@@ -6,12 +6,27 @@
   let loading = null;
   let isEnabled = false;
 
+  /**
+   * Queued before Firebase starts, so that it applies to everything Google's script sends. The script ignores these in
+   * Firebase's configuration, and sends its first page view before Firebase's own setDefaultEventParameters applies.
+   */
+  function gtag() {
+    window.dataLayer ??= [];
+    window.dataLayer.push(arguments);
+  }
+
   async function load() {
     const [{ initializeApp }, analytics] = await Promise.all([import(SDK + "firebase-app.js"), import(SDK + "firebase-analytics.js")]);
     if (!(await analytics.isSupported())) return null;
-    const instance = analytics.initializeAnalytics(initializeApp(window.doubleCubeFirebaseConfig), {
-      config: { allow_google_signals: false, allow_ad_personalization_signals: false },
+    analytics.setConsent({ analytics_storage: "granted", ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied" });
+    gtag("set", {
+      allow_google_signals: false,
+      allow_ad_personalization_signals: false,
+      // An invite's address holds its code, which lets anyone take the seat, so the real address mustn't be sent.
+      page_location: location.origin + "/play",
+      page_referrer: document.referrer && new URL(document.referrer).origin,
     });
+    const instance = analytics.initializeAnalytics(initializeApp(window.doubleCubeFirebaseConfig));
     return { analytics, instance };
   }
 
