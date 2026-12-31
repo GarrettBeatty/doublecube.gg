@@ -1,0 +1,151 @@
+# Tests the server on every pull request. On main it also tests and builds the game, and publishes the site if all of
+# that worked. README.md lists the secrets it needs; until they are there, the game's part is skipped with a warning.
+name: Test and publish
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time, and never interrupted: a stopped build could keep the Unity license, and a stopped release is worse.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CF_SEND_TELEMETRY: "false"
+
+jobs:
+  server:
+    name: Test the server
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            server/package-lock.json
+            site/package-lock.json
+      - run: npm ci
+        working-directory: server
+      - run: npm ci
+        working-directory: site
+      - name: Check types
+        run: |
+          npx tsc --noEmit
+          npx tsc -p ../site
+        working-directory: server
+      - name: Test on Node.js
+        run: npm test
+        working-directory: server
+      - name: Test on Cloudflare's local runtime
+        run: |
+          mkdir -p ../site/public
+          (cd ../site && exec npx vite --port 5199 --strictPort) &
+          timeout 60 bash -c 'until curl -sf http://localhost:5199/api/presence; do sleep 1; done'
+          SERVER_URL=http://localhost:5199 npx vitest run tests/online.test.ts
+        working-directory: server
+
+  ready:
+    name: Look for the secrets
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      ready: ${{ steps.look.outputs.ready }}
+    steps:
+      - id: look
+        env:
+          HAS_ALL: ${{ secrets.UNITY_EMAIL != '' && secrets.UNITY_PASSWORD != '' && secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+        run: |
+          echo "ready=$HAS_ALL" >> "$GITHUB_OUTPUT"
+          if [ "$HAS_ALL" != true ]; then echo "::warning::Not published, because some of the secrets listed in README.md are missing."; fi
+
+  game:
+    name: Test and build the game
+    needs: ready
+    if: needs.ready.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+      GAME_CI: v0.1.86
+      IMAGE: unityci/editor:ubuntu-6000.7.1f1-webgl-4.0.0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check that the Unity version is the project's
+        run: grep -qF "m_EditorVersion: $(echo "$IMAGE" | cut -d- -f2)" unity-client/ProjectSettings/ProjectVersion.txt
+      - name: Make room for Unity
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: unity-client/Library
+          key: unity-${{ hashFiles('unity-client/Assets/**', 'unity-client/Packages/**', 'unity-client/ProjectSettings/**') }}
+          restore-keys: unity-
+      - name: Test
+        uses: game-ci/unity-test-runner@bc6f9fd0366fedf9f18b938c5e7a8e9d9714269a # v4.4.1
+        with:
+          projectPath: unity-client
+          testMode: editmode
+          coverageEnabled: false
+          customImage: ${{ env.IMAGE }}
+          cliVersion: ${{ env.GAME_CI }}
+          githubToken: ""
+      - name: Build
+        uses: game-ci/unity-builder@0f5bb589bc44895b88a5ce023182e4271420cf54 # v6.0.1
+        with:
+          projectPath: unity-client
+          targetPlatform: WebGL
+          buildMethod: DoubleCube.Editor.BuildScript.BuildWebGL
+          versioning: None
+          allowDirtyBuild: true
+          customImage: ${{ env.IMAGE }}
+          cliVersion: ${{ env.GAME_CI }}
+      - name: Take the files back from the container's user
+        if: always()
+        run: sudo chown -R "$(id -u):$(id -g)" unity-client
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: webgl
+          path: unity-client/Builds/WebGL
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish
+    needs: [server, game]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: webgl
+          path: unity-client/Builds/WebGL
+      - run: npm ci
+        working-directory: site
+      - run: npm run deploy
+        working-directory: site
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

@@ -187,6 +187,7 @@ describe("playing online", () => {
     const [ann, bob] = (await startMatch(1)).map((grant) => new Player(grant));
     const players = { white: ann, black: bob };
     let { state } = await ann.next("match_started");
+    await bob.next("match_started"); // Either of them may have the first turn.
     for (;;) {
       const mover = players[state.turn];
       if (state.turnPhase === "roll") mover.send({ type: "roll_dice" });

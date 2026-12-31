@@ -18,6 +18,7 @@ What could come next, as of 2026-12-31. [DESIGN.md](DESIGN.md) and [MATCHMAKING.
 - Nine color themes, and a theme editor for making your own
 - Layouts for desktop, phone portrait and phone landscape
 - Browser version on Cloudflare, with a landing page
+- Automatic tests, builds and publishing on every push to `main`
 
 ## Suggested next
 
@@ -104,7 +105,6 @@ What could come next, as of 2026-12-31. [DESIGN.md](DESIGN.md) and [MATCHMAKING.
 
 | Task | Why | Size |
 |---|---|---|
-| ☐ Automatic tests on every push | Tests only run by hand today | M |
 | ☐ Shared rule tests | Checks that the game and the server agree on every legal move | M |
 | ☐ Usage alert and error monitoring | Know about costs and crashes before players report them | S |
 | ☐ Update dependencies | Two Dependabot pull requests are open, including Node 20 to 26 | S |

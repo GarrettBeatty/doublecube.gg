@@ -97,6 +97,18 @@ npm run check         # prepares and checks the files without publishing
 npm run deploy
 ```
 
+#### Automatically
+
+`.github/workflows/publish.yml` does the same on every push to `main`: it tests the server and the game, builds the game with Unity, and publishes only if everything worked. It needs these repository secrets (**Settings → Secrets and variables → Actions**), and skips the game until they are all there:
+
+| Secret | What it is |
+|---|---|
+| `UNITY_EMAIL`, `UNITY_PASSWORD` | A Unity account with a free Personal license. It has to sign in with a password and without two-factor authentication, so make one just for this |
+| `CLOUDFLARE_API_TOKEN` | A token made from Cloudflare's **Edit Cloudflare Workers** template, limited to this account and domain |
+| `CLOUDFLARE_ACCOUNT_ID` | The account's ID, shown in the Cloudflare dashboard |
+
+When updating Unity, change the version in the workflow's `IMAGE` too.
+
 `site/cloudflare.config.ts` holds the domain, which must be in the Cloudflare account you sign in to.
 
 ## Enabling Optional SDKs (Firebase, Crashlytics, AdMob)
