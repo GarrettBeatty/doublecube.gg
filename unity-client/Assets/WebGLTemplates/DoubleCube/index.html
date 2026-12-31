@@ -15,6 +15,11 @@
     // Unity keeps saved games per page address, so an invite link (/j/CODE) has to become the home page before it starts.
     const invite = location.pathname.match(/^\/j\/([^/]+)/);
     if (invite) history.replaceState(null, "", "/?invite=" + invite[1]);
+
+    // Unity 6000.7 crashes on every touch in browsers with JSPI, such as Safari 27 (Unity issue UUM-164207). Without it,
+    // Unity does the same as in browsers that never had it. Try removing this after updating Unity.
+    delete WebAssembly.promising;
+    delete WebAssembly.Suspending;
   </script>
   <style>
     html, body { margin: 0; height: 100%; overflow: hidden; background: #261A12; overscroll-behavior: none; }
