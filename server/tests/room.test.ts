@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { ClientMessage, MatchLength, parseClientMessage, parseMatchLength, parsePlayerName, PROTOCOL_VERSION, ServerMessage } from "../src/protocol.js";
-import { IDLE_LIMIT_MS, MatchRoom, SEAT_HOLD_MS } from "../src/room.js";
+import { CLOSED_MEMORY_MS, IDLE_LIMIT_MS, INVITE_LIMIT_MS, MatchRoom } from "../src/room.js";
 import { Connection, receive } from "../src/table.js";
 
 class Client implements Connection {
@@ -25,7 +25,7 @@ class Client implements Connection {
 
   public drop(): void {
     this.host.clients.delete(this);
-    if (this.seat !== null) this.host.room.disconnect(this.seat, this.host.now);
+    if (this.seat !== null) this.host.room.disconnect(this.seat);
     this.host.reload();
   }
 
@@ -58,6 +58,10 @@ class TestHost {
     };
   }
 
+  public join(name: string): string {
+    return this.room.join(name, this.now).seatToken;
+  }
+
   public reload(): void {
     this.room = MatchRoom.restore(JSON.parse(JSON.stringify(this.room.save())), this.options);
   }
@@ -82,39 +86,31 @@ class TestHost {
 }
 
 describe("an invite", () => {
-  it("waits for a friend, then starts once both are here", () => {
+  it("waits for a friend, and starts when they join", () => {
     const host = new TestHost(5);
     const ann = host.connect(host.room.hostGrant().seatToken);
-    expect(ann.last("waiting")).toMatchObject({ roomCode: "ABC234", matchLength: 5, opponentName: "" });
+    expect(ann.last("waiting")).toEqual({ type: "waiting", roomCode: "ABC234", matchLength: 5 });
     expect(host.room.info()).toEqual({ roomCode: "ABC234", hostName: "Ann", matchLength: 5, isOpen: true });
 
-    const bob = host.connect(host.room.join("Bob").seatToken);
+    const bob = host.connect(host.join("Bob"));
     expect(ann.last("match_started")).toMatchObject({ playerColor: "white", opponentName: "Bob", match: { length: 5 } });
-    expect(bob.last("match_started")).toMatchObject({ playerColor: "black", opponentName: "Ann" });
-    expect(() => host.room.join("Cy")).toThrow(/already has two players/);
+    expect(bob.last("match_started")).toMatchObject({ playerColor: "black", opponentName: "Ann", opponentIsHere: true });
+    expect(ann.last("opponent_presence").isHere).toBe(true);
+    expect(() => host.join("Cy")).toThrow(/already has two players/);
   });
 
-  it("stays open while its creator is away, and only starts when they return", () => {
+  it("starts without its creator, who sees the start when they return", () => {
     const host = new TestHost();
     const { seatToken } = host.room.hostGrant();
     host.connect(seatToken).drop();
-    host.wait(IDLE_LIMIT_MS / 2);
+    host.wait(INVITE_LIMIT_MS / 2);
 
-    const bob = host.connect(host.room.join("Bob").seatToken);
-    expect(bob.last("waiting").opponentName).toBe("Ann");
+    const bob = host.connect(host.join("Bob"));
+    expect(bob.last("match_started")).toMatchObject({ opponentName: "Ann", opponentIsHere: false });
     const ann = host.connect(seatToken);
     expect(ann.types()).toEqual(["match_started"]);
-    expect(bob.types()).toEqual(["waiting", "match_started"]);
-  });
-
-  it("frees the seat of a friend who leaves before the start", () => {
-    const host = new TestHost();
-    const { seatToken } = host.room.hostGrant();
-    host.connect(seatToken).drop();
-    const { seatToken: bobsToken } = host.room.join("Bob");
-    host.connect(bobsToken).say({ type: "leave_match" });
-    expect(host.room.info().isOpen).toBe(true);
-    expect(host.connect(bobsToken).last("error").code).toBe("REJOIN_FAILED");
+    ann.drop();
+    expect(host.connect(seatToken).types()).toEqual(["match_resumed"]);
   });
 
   it("can be cancelled by its creator", () => {
@@ -122,14 +118,18 @@ describe("an invite", () => {
     const { seatToken } = host.room.hostGrant();
     host.connect(seatToken).say({ type: "leave_match" });
     expect(() => host.room.info()).toThrow(/no longer open/);
-    expect(() => host.room.join("Bob")).toThrow(/no longer open/);
+    expect(() => host.join("Bob")).toThrow(/no longer open/);
+    expect(host.room.summary(seatToken)).toBeNull();
   });
 
-  it("closes after a day, and is forgotten a day later", () => {
+  it("closes after a day, and is forgotten later", () => {
     const host = new TestHost();
-    expect(host.wait(IDLE_LIMIT_MS)).toBe(true);
+    const { seatToken } = host.room.hostGrant();
+    expect(host.room.summary(seatToken)).toMatchObject({ status: "waiting", opponentName: "", isYourTurn: false });
+    expect(host.wait(INVITE_LIMIT_MS)).toBe(true);
     expect(() => host.room.info()).toThrow(/no longer open/);
-    expect(host.wait(IDLE_LIMIT_MS)).toBe(false);
+    expect(host.room.summary(seatToken)).toBeNull();
+    expect(host.wait(CLOSED_MEMORY_MS)).toBe(false);
   });
 });
 
@@ -141,7 +141,7 @@ describe("a match", () => {
 
   beforeEach(() => {
     host = new TestHost();
-    const [a, b] = [host.room.hostGrant().seatToken, host.room.join("Bob").seatToken];
+    const [a, b] = [host.room.hostGrant().seatToken, host.join("Bob")];
     [ann, bob] = [host.connect(a), host.connect(b)];
     tokens = new Map([
       [ann, a],
@@ -212,35 +212,78 @@ describe("a match", () => {
     expect(ann.types()).not.toContain("game_over");
   });
 
-  it("brings a dropped player back to the same position, color and score", () => {
+  it("waits for players who are away, and takes them back to the same position", () => {
     bob.drop();
-    expect(ann.last("opponent_connection_lost").secondsLeft).toBe(SEAT_HOLD_MS / 1000);
-    host.wait(SEAT_HOLD_MS - 1000);
+    expect(ann.last("opponent_presence").isHere).toBe(false);
+    ann.drop();
+    expect(host.wait(IDLE_LIMIT_MS - 1000)).toBe(true);
 
     const returning = comeBack(bob);
     const { state, match } = ann.last("match_started");
-    expect(returning.last("match_resumed")).toMatchObject({ playerColor: "black", opponentName: "Ann", state, match });
-    expect(ann.types()).toContain("opponent_reconnected");
-
-    // The old deadline no longer applies, and the seat really works.
-    host.wait(SEAT_HOLD_MS * 2);
+    expect(returning.last("match_resumed")).toMatchObject({ playerColor: "black", opponentIsHere: false, state, match });
     returning.say({ type: "resign" });
-    expect(ann.last("game_over").winner).toBe("white");
+    // Every action starts the wait over.
+    expect(host.wait(IDLE_LIMIT_MS - 1000)).toBe(true);
+    expect(comeBack(ann).last("game_over").winner).toBe("white");
   });
 
-  it("ends when the player does not return in time", () => {
-    bob.drop();
-    host.wait(SEAT_HOLD_MS);
-    expect(ann.types()).toContain("opponent_disconnected");
+  it("ends when it stands still for too long", () => {
+    host.wait(IDLE_LIMIT_MS);
+    expect(ann.last("match_closed").opponentLeft).toBe(false);
     expect(comeBack(bob).last("error").code).toBe("REJOIN_FAILED");
+    expect(host.room.summary(tokens.get(ann)!)).toMatchObject({ status: "closed", opponentLeft: false });
   });
 
   it("ends at once when a player leaves on purpose", () => {
     bob.say({ type: "leave_match" });
-    expect(ann.types()).toContain("opponent_disconnected");
-    expect(ann.types()).not.toContain("opponent_connection_lost");
-    expect(bob.types()).not.toContain("opponent_disconnected");
+    expect(ann.last("match_closed").opponentLeft).toBe(true);
+    expect(bob.types()).not.toContain("match_closed");
     expect(host.room.isClosed).toBe(true);
+    expect(host.room.summary(tokens.get(bob)!)).toBeNull();
+    expect(host.room.summary(tokens.get(ann)!)).toMatchObject({ status: "closed", opponentLeft: true, opponentName: "Bob" });
+  });
+
+  it("tells each player's list whose turn it is, and the score from their side", () => {
+    const summaries = () => [ann, bob].map((player) => host.room.summary(tokens.get(player)!)!);
+    const mover = ann.last("match_started").state.turn === "white" ? 0 : 1;
+    expect(summaries()[mover]).toMatchObject({ status: "playing", isYourTurn: true, opponentIsHere: true });
+    expect(summaries()[1 - mover].isYourTurn).toBe(false);
+
+    bob.say({ type: "resign" });
+    expect(summaries()).toMatchObject([
+      { yourScore: 1, opponentScore: 0, isYourTurn: true },
+      { yourScore: 0, opponentScore: 1, isYourTurn: true },
+    ]);
+    ann.say({ type: "next_game" });
+    expect(summaries().map((s) => s.isYourTurn)).toEqual([false, true]);
+    bob.say({ type: "next_game" });
+
+    for (let game = 0; game < 2; game++) {
+      bob.say({ type: "resign" });
+      for (const player of [ann, bob]) player.say({ type: "next_game" });
+    }
+    expect(summaries()).toMatchObject([
+      { status: "finished", isYourTurn: false, yourScore: 3 },
+      { status: "finished", isYourTurn: false, opponentScore: 3 },
+    ]);
+    expect(host.room.summary("guess")).toBeNull();
+  });
+
+  it("waits for the answer to a double from the player who has to give it", () => {
+    // Two turns in, somebody is about to roll and may double.
+    for (;;) {
+      const state = (ann.messages.filter((m) => "state" in m).pop() as { state: { turn: string; turnPhase: string; legalMoves: { from: number; to: number }[] } }).state;
+      const mover = state.turn === "white" ? ann : bob;
+      if (state.turnPhase === "roll") {
+        mover.say({ type: "offer_double" });
+        const answers = host.room.summary(tokens.get(mover === ann ? bob : ann)!)!;
+        expect(answers.isYourTurn).toBe(true);
+        expect(host.room.summary(tokens.get(mover)!)!.isYourTurn).toBe(false);
+        return;
+      }
+      if (state.legalMoves.length > 0) mover.say({ type: "make_move", from: state.legalMoves[0].from, to: state.legalMoves[0].to });
+      else mover.say({ type: "end_turn" });
+    }
   });
 
   it("only gives a seat to the holder of its token", () => {
@@ -259,7 +302,7 @@ describe("a match", () => {
     expect(bob.isClosed).toBe(true);
 
     bob.drop(); // The old connection closing late must not affect the new one.
-    expect(ann.types()).not.toContain("opponent_connection_lost");
+    expect(ann.last("opponent_presence").isHere).toBe(true);
     returning.say({ type: "resign" });
     expect(ann.types()).toContain("game_over");
   });
@@ -279,8 +322,8 @@ describe("a match", () => {
       ann.say({ type: again });
     }
     // Colors swapped for the rematch; the token still opens the same person's seat.
-    expect(ann.types().slice(-2)).toEqual(["match_started", "opponent_connection_lost"]);
-    expect(comeBack(bob).last("match_resumed")).toMatchObject({ playerColor: "white", opponentName: "Ann" });
+    expect(ann.last("match_started").opponentIsHere).toBe(false);
+    expect(comeBack(bob).last("match_started")).toMatchObject({ playerColor: "white", opponentName: "Ann" });
   });
 });
 

@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { matchNotFound } from "../../server/src/api.js";
-import type { MatchInfo, MatchLength, SeatGrant } from "../../server/src/protocol.js";
+import type { MatchInfo, MatchLength, MatchSummary, SeatGrant } from "../../server/src/protocol.js";
 import { MatchRoom, RoomError, type RoomOptions, type SavedRoom, type SeatIndex } from "../../server/src/room.js";
 import { type Connection, receive } from "../../server/src/table.js";
 
@@ -44,7 +44,7 @@ export class MatchObject extends DurableObject {
 
     // Connections can disappear without a word when the object is restarted.
     const present = new Set(this.connections().map((connection) => connection.seat));
-    for (const seat of [0, 1] as const) if (!present.has(seat)) this.room.disconnect(seat, Date.now());
+    for (const seat of [0, 1] as const) if (!present.has(seat)) this.room.disconnect(seat);
   }
 
   // ------------------------------------------------------------------
@@ -64,9 +64,13 @@ export class MatchObject extends DurableObject {
   }
 
   async join(name: string): Promise<Result<SeatGrant>> {
-    const result = this.attempt((room) => room.join(name));
+    const result = this.attempt((room) => room.join(name, Date.now()));
     await this.settle();
     return result;
+  }
+
+  summary(seatToken: string): MatchSummary | null {
+    return this.room?.summary(seatToken) ?? null;
   }
 
   private attempt<T>(action: (room: MatchRoom) => T): Result<T> {
@@ -114,7 +118,7 @@ export class MatchObject extends DurableObject {
       // Someone who never took a seat has no reason to stay, however alive they are.
       const silence = now - (seat === null ? openedAt : lastHeard);
       if (silence < SILENCE_LIMIT_MS) continue;
-      this.release(ws, now);
+      this.release(ws);
       ws.close(1001, "No longer responding");
     }
 
@@ -132,17 +136,17 @@ export class MatchObject extends DurableObject {
   }
 
   private async drop(ws: WebSocket): Promise<void> {
-    this.release(ws, Date.now());
+    this.release(ws);
     await this.settle();
   }
 
   /** Frees the seat of a connection that is gone. */
-  private release(ws: WebSocket, now: number): void {
+  private release(ws: WebSocket): void {
     const connection = new SocketConnection(ws);
     const seat = connection.seat;
     if (seat === null) return;
     connection.seat = null;
-    this.room?.disconnect(seat, now);
+    this.room?.disconnect(seat);
   }
 
   /** Stores the match and makes sure to wake up in time for whatever is next. */

@@ -3,12 +3,14 @@ using System.Collections;
 using System.Text;
 using UnityEngine;
 using UnityEngine.Networking;
+using DoubleCube.Core;
 
 namespace DoubleCube.Network
 {
     /// <summary>
-    /// The server's HTTP API, for getting a seat in a match. Playing happens over <see cref="BackgammonNetClient"/>.
-    /// Every call is a coroutine that ends in either done, or failed with words to show the player.
+    /// The server's HTTP API, for the player's matches and getting a seat in new ones. Playing happens over
+    /// <see cref="BackgammonNetClient"/>. Every call is a coroutine that ends in either done, or failed with words to
+    /// show the player.
     /// </summary>
     public static class MatchApi
     {
@@ -16,29 +18,82 @@ namespace DoubleCube.Network
 
         public static IEnumerator Create(string server, string playerName, int matchLength, Action<SeatGrant> done, Action<string> failed)
         {
-            return Send(server, "", new CreateMatchRequest { playerName = playerName, matchLength = matchLength }, done, failed);
+            return SendAsPlayer(server, "matches", new CreateMatchRequest { playerName = playerName, matchLength = matchLength }, done, failed);
         }
 
         public static IEnumerator LookUp(string server, string code, Action<MatchInfo> done, Action<string> failed)
         {
-            return Send(server, "/" + code, null, done, failed);
+            return Send(server, $"matches/{code}", null, null, done, (_, message) => failed(message));
         }
 
         public static IEnumerator Join(string server, string code, string playerName, Action<SeatGrant> done, Action<string> failed)
         {
-            return Send(server, $"/{code}/join", new JoinMatchRequest { playerName = playerName }, done, failed);
+            return SendAsPlayer(server, $"matches/{code}/join", new JoinMatchRequest { playerName = playerName }, done, failed);
         }
 
-        private static IEnumerator Send<T>(string server, string path, object body, Action<T> done, Action<string> failed) where T : class
+        /// <summary>The player's own matches.</summary>
+        public static IEnumerator List(string server, Action<MatchList> done, Action<string> failed)
         {
-            string url = server + "/api/matches" + path;
-            using (var request = new UnityWebRequest(url, body == null ? "GET" : "POST", new DownloadHandlerBuffer(), null))
+            return SendAsPlayer(server, "matches", null, done, failed);
+        }
+
+        /// <summary>Takes a match that is over off the player's list.</summary>
+        public static IEnumerator Clear(string server, string code, Action<MatchList> done, Action<string> failed)
+        {
+            return SendAsPlayer(server, $"matches/{code}/clear", new EmptyRequest(), done, failed);
+        }
+
+        /// <summary>Tells the server that a game is open, and gets how many are.</summary>
+        /// <param name="session">A random ID that is only used until the game closes.</param>
+        public static IEnumerator CheckIn(string server, string session, Action<PresenceInfo> done)
+        {
+            return Send(server, "presence", new PresenceRequest { session = session }, null, done, (_, __) => { });
+        }
+
+        /// <summary>Sends a request that needs a player, who is made up the first time.</summary>
+        private static IEnumerator SendAsPlayer<T>(string server, string path, object body, Action<T> done, Action<string> failed) where T : class
+        {
+            bool isRetry = false;
+            for (;;)
+            {
+                PlayerCredentials player = PlayerAccount.Load(server);
+                if (player == null)
+                {
+                    string problem = null;
+                    yield return Send<PlayerCredentials>(server, "players", new EmptyRequest(), null,
+                        created => PlayerAccount.Save(server, player = created), (_, message) => problem = message);
+                    if (player == null)
+                    {
+                        failed(problem);
+                        yield break;
+                    }
+                }
+
+                bool isUnknown = false;
+                yield return Send(server, path, body, player, done, (code, message) =>
+                {
+                    isUnknown = code == "UNKNOWN_PLAYER" && !isRetry;
+                    if (!isUnknown) failed(message);
+                });
+                if (!isUnknown) yield break;
+
+                // The server has never heard of this player, such as a local one that was restarted. Start over.
+                PlayerAccount.Forget(server);
+                isRetry = true;
+            }
+        }
+
+        /// <param name="failed">Gets the server's error code, or null when there was none, and words for the player.</param>
+        private static IEnumerator Send<T>(string server, string path, object body, PlayerCredentials player,
+            Action<T> done, Action<string, string> failed) where T : class
+        {
+            using (var request = new UnityWebRequest($"{server}/api/{path}", body == null ? "GET" : "POST", new DownloadHandlerBuffer(), null))
             {
                 request.timeout = TimeoutSeconds;
+                if (player != null) request.SetRequestHeader("Authorization", $"Bearer {player.playerId}.{player.secret}");
                 if (body != null)
                 {
-                    // Plain text, because browsers ask the server for permission first when it's called JSON.
-                    request.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(JsonUtility.ToJson(body))) { contentType = "text/plain" };
+                    request.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(JsonUtility.ToJson(body))) { contentType = "application/json" };
                 }
                 yield return request.SendWebRequest();
 
@@ -47,16 +102,18 @@ namespace DoubleCube.Network
                 {
                     T answer = Read<T>(text);
                     if (answer != null) done(answer);
-                    else failed("The server gave an unexpected answer. Please try again.");
+                    else failed(null, "The server gave an unexpected answer. Please try again.");
                 }
                 else if (request.result == UnityWebRequest.Result.ProtocolError)
                 {
-                    string message = Read<ApiError>(text)?.message;
-                    failed(string.IsNullOrEmpty(message) ? "Online play isn't available right now. Please try again later." : message);
+                    ApiError error = Read<ApiError>(text);
+                    failed(error?.code, string.IsNullOrEmpty(error?.message)
+                        ? "Online play isn't available right now. Please try again later."
+                        : error.message);
                 }
                 else
                 {
-                    failed("Can't reach the server. Check your connection and try again.");
+                    failed(null, "Can't reach the server. Check your connection and try again.");
                 }
             }
         }

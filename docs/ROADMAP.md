@@ -11,6 +11,9 @@ What could come next, as of 2026-12-31. [DESIGN.md](DESIGN.md) and [MATCHMAKING.
 - Matches to 1, 3, 5 or 7 points, with the doubling cube and Crawford rule
 - Pass and play on one device
 - Playing a friend by link or code, with rematches and reconnecting
+- Several online matches at once, kept open while you are away
+- A player ID made automatically, with no sign-up
+- A live count of players online
 - Save and resume, a history of the last 20 local games, replays and game review
 - Nine color themes, and a theme editor for making your own
 - Layouts for desktop, phone portrait and phone landscape
@@ -41,12 +44,12 @@ What could come next, as of 2026-12-31. [DESIGN.md](DESIGN.md) and [MATCHMAKING.
 | ☐ Find an opponent | Matches you with a stranger while you play the computer. Replaces the old Quick Match | L |
 | ☐ Online history, replay and review | The server has to record each game's moves first | M |
 | ☐ Reactions | Six preset ones, such as "Nice roll", with a mute button | S |
-| ☐ Player profiles | Created automatically, with no sign-up | M |
-| ☐ Sign in with Apple or Google | Optional. Moves your progress between devices | M |
+| ☐ Player profiles | A page with your name, results and settings, on top of today's automatic ID | M |
+| ☐ Sign in with Apple or Google | Optional. Moves your matches between devices, and gets them back after clearing a browser | M |
 | ☐ Ratings | A visible number for rated matches | M |
 | ☐ Friends list | Challenge someone again without a new link | M |
-| ☐ Play by turns | Days per move, with a notification when it's your turn | L |
-| ☐ Spectating | Watch a friend's match by link | M |
+| ☐ Your-turn notifications | Matches already wait for days; this tells you when it's your move while the game is closed | M |
+| ☐ Watching games | Watch a match by link, without a seat. By default only people with the link can | M |
 | ☐ Clubs and tournaments | Brackets and leagues for groups | L |
 
 ## Learning

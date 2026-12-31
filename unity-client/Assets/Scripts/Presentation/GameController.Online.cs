@@ -1,4 +1,6 @@
+using System;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using DoubleCube.Core;
 using DoubleCube.Network;
@@ -8,12 +10,29 @@ using DoubleCube.Sessions;
 namespace DoubleCube.Presentation
 {
     /// <summary>
-    /// Finding someone to play online: inviting a friend, and joining from a link or code. An open invite waits in
-    /// the background while its owner does something else.
+    /// Playing online: inviting a friend, joining from a link or code, and going back and forth between matches. One
+    /// match is open at a time. The server keeps the others, and is asked now and then whether anything happened there.
     /// </summary>
     public partial class GameController
     {
+        private const float MatchRefreshSeconds = 15f;
+        private const float CheckInSeconds = 30f;
+
         private Coroutine _onlineRequest;
+
+        // The player's matches, or null until the server has been asked
+        private OnlineMatch[] _onlineMatches;
+        private bool _isRefreshingMatches;
+        private float _matchRefreshTimer = MatchRefreshSeconds;
+
+        // Matches this player has ended, which the server may not know yet when it is asked for the list
+        private readonly HashSet<string> _givenUp = new HashSet<string>();
+
+        // The match that was open most recently, whose state is no news to the player
+        private string _lastOpened;
+
+        private readonly string _checkInSession = Guid.NewGuid().ToString();
+        private float _checkInTimer;
 
         private void WireOnlineEvents(bool subscribe)
         {
@@ -27,6 +46,9 @@ namespace DoubleCube.Presentation
                 _hud.OnShareInviteClicked += HandleShareInvite;
                 _hud.OnCloseInviteClicked += HandleCloseInvite;
                 _hud.OnOnlineBackClicked += HandleOnlineBack;
+                _hud.OnMatchClicked += HandleMatchClicked;
+                _hud.OnNewOnlineMatchClicked += HandleNewOnlineMatch;
+                _hud.OnEndMatchRequested += HandleEndMatchRequested;
 
                 _net.OnInviteChanged += HandleInviteChanged;
                 _net.OnMatchStarted += HandleNetMatchStarted;
@@ -43,6 +65,9 @@ namespace DoubleCube.Presentation
                 _hud.OnShareInviteClicked -= HandleShareInvite;
                 _hud.OnCloseInviteClicked -= HandleCloseInvite;
                 _hud.OnOnlineBackClicked -= HandleOnlineBack;
+                _hud.OnMatchClicked -= HandleMatchClicked;
+                _hud.OnNewOnlineMatchClicked -= HandleNewOnlineMatch;
+                _hud.OnEndMatchRequested -= HandleEndMatchRequested;
 
                 _net.OnInviteChanged -= HandleInviteChanged;
                 _net.OnMatchStarted -= HandleNetMatchStarted;
@@ -51,12 +76,124 @@ namespace DoubleCube.Presentation
             }
         }
 
-        /// <summary>Goes back to a match or invite from last time, and opens the link the page was opened with.</summary>
+        /// <summary>Opens the link the page was opened with, or else the match that was on screen last time.</summary>
         private void StartOnline()
         {
-            _net.TryRejoinSavedSeat();
             string code = InviteCode.FromLink(WebPage.Url);
             if (code != null) OpenInvite(code);
+            else _net.TryRejoinSavedSeat();
+        }
+
+        private void UpdateOnline(float deltaTime)
+        {
+            _matchRefreshTimer -= deltaTime;
+            if (_matchRefreshTimer <= 0f)
+            {
+                _matchRefreshTimer = MatchRefreshSeconds;
+                if (_onlineMatches == null || _onlineMatches.Length > 0) RefreshOnlineMatches();
+            }
+
+            _checkInTimer -= deltaTime;
+            if (_checkInTimer <= 0f)
+            {
+                _checkInTimer = CheckInSeconds;
+                StartCoroutine(MatchApi.CheckIn(_net.ServerUrl, _checkInSession, info => _hud.SetPlayersOnline(info.playersOnline)));
+            }
+        }
+
+        // ------------------------------------------------------------------
+        // The player's matches
+        // ------------------------------------------------------------------
+
+        private void RefreshOnlineMatches()
+        {
+            if (_isRefreshingMatches || !PlayerAccount.Exists(_net.ServerUrl)) return;
+            _isRefreshingMatches = true;
+            _matchRefreshTimer = MatchRefreshSeconds;
+            StartCoroutine(MatchApi.List(_net.ServerUrl, HandleMatchesLoaded, _ => _isRefreshingMatches = false));
+        }
+
+        private void ClearMatch(string code)
+        {
+            StartCoroutine(MatchApi.Clear(_net.ServerUrl, code, HandleMatchesLoaded, _ => { }));
+        }
+
+        private void HandleMatchesLoaded(MatchList list)
+        {
+            _isRefreshingMatches = false;
+            OnlineMatch[] matches = Array.FindAll(list.matches, match => !_givenUp.Contains(match.roomCode));
+            Array.Sort(matches, OnlineMatch.Compare);
+            OnlineMatchNews news = OnlineMatchNews.Between(_onlineMatches ?? matches, matches,
+                code => code == _net.RoomCode || code == _lastOpened);
+            _onlineMatches = matches;
+            _lastOpened = _net.RoomCode;
+            _hud.SetOnlineMatches(matches);
+            TellNews(news);
+        }
+
+        private void TellNews(OnlineMatchNews news)
+        {
+            if (news.Joined.Count == 0 && news.YourTurn.Count == 0) return;
+            _audio.PlayTurnChime();
+
+            if (news.Joined.Count > 0)
+            {
+                OnlineMatch match = news.Joined[0];
+                // Don't interrupt a match against someone else, or whatever is being answered right now.
+                if (_session is OnlineSession || _hud.IsAnyModalOpen()) _hud.ShowToast($"{match.opponentName} joined your match.", 4f);
+                else AskToOpenMatch(match);
+                return;
+            }
+            _hud.ShowToast(news.YourTurn.Count == 1
+                ? $"It's your turn against {news.YourTurn[0].opponentName}."
+                : $"It's your turn in {news.YourTurn.Count} matches.", 4f);
+        }
+
+        private void AskToOpenMatch(OnlineMatch match)
+        {
+            string saved = _session is LocalSession ? "\nYour game here is saved for later."
+                : _session is TutorialSession ? "\nYou can finish the lesson later." : "";
+            _hud.ShowQuestion("YOUR FRIEND IS HERE", $"{match.opponentName} joined your match.{saved}",
+                "PLAY", () => OpenMatch(match), "LATER", null);
+        }
+
+        private void HandleMatchClicked(OnlineMatch match)
+        {
+            _audio.PlayUiClick();
+            if (match.IsClosed) ClearMatch(match.roomCode);
+            else OpenMatch(match);
+        }
+
+        private void OpenMatch(OnlineMatch match)
+        {
+            OpenSeat(match.roomCode, match.seatToken, hasStarted: !match.IsWaiting);
+        }
+
+        private void OpenSeat(string code, string seatToken, bool hasStarted)
+        {
+            CloseSession();
+            _lastOpened = code;
+            _net.TakeSeat(code, seatToken, hasStarted);
+            if (hasStarted) _hud.ShowConnectionDialog("OPENING YOUR MATCH", "Connecting...", "MAIN MENU");
+            else ShowInvite();
+        }
+
+        private void HandleEndMatchRequested()
+        {
+            var session = _session as OnlineSession;
+            if (session == null) return;
+            _hud.ShowConfirm("END THIS MATCH?", "It ends for both of you. To just take a break, go to the main menu instead.", "END IT", () =>
+            {
+                if (_session != session) return;
+                if (!_net.IsConnected)
+                {
+                    _hud.ShowToast("There's no connection right now. Please try again.", 3f);
+                    return;
+                }
+                _givenUp.Add(session.RoomCode);
+                session.GiveUp();
+                HandleReturnToMenu();
+            });
         }
 
         // ------------------------------------------------------------------
@@ -66,9 +203,15 @@ namespace DoubleCube.Presentation
         private void HandlePlayOnline()
         {
             _audio.PlayUiClick();
-            _net.CancelRejoin();
-            if (_net.HasInvite) ShowInvite();
+            _net.Disconnect();
+            if (_onlineMatches != null && _onlineMatches.Length > 0) _hud.ShowMatchList();
             else _hud.ShowOnlineMenu();
+        }
+
+        private void HandleNewOnlineMatch()
+        {
+            _audio.PlayUiClick();
+            _hud.ShowOnlineMenu();
         }
 
         private void HandleInvite(string playerName)
@@ -76,7 +219,7 @@ namespace DoubleCube.Presentation
             _audio.PlayUiClick();
             int length = _hud.SelectedMatchLength;
             RunOnlineRequest("Making your invite...", MatchApi.Create(_net.ServerUrl, playerName, length,
-                grant => TakeSeat(grant, isHost: true, length), HandleRequestFailed));
+                grant => TakeSeat(grant, hasStarted: false), HandleRequestFailed));
         }
 
         private void HandleCodeEntered(string text)
@@ -89,36 +232,46 @@ namespace DoubleCube.Presentation
 
         private void OpenInvite(string code)
         {
+            _hud.ShowOnlineMenu();
+            RunOnlineRequest("Looking for the match...", FindMatch(code));
+        }
+
+        private IEnumerator FindMatch(string code)
+        {
             // Following the link to your own match just brings you back to it.
-            if (code == _net.InviteCode)
+            if (PlayerAccount.Exists(_net.ServerUrl)) yield return MatchApi.List(_net.ServerUrl, HandleMatchesLoaded, _ => { });
+            OnlineMatch mine = _onlineMatches == null ? null : Array.Find(_onlineMatches, match => match.roomCode == code && !match.IsClosed);
+            if (mine != null)
             {
-                if (_net.HasInvite) ShowInvite();
-                return;
+                FinishOnlineRequest();
+                WebPage.ShowHomeUrl();
+                OpenMatch(mine);
+                yield break;
             }
 
-            _hud.ShowOnlineMenu();
-            RunOnlineRequest("Looking for the match...", MatchApi.LookUp(_net.ServerUrl, code, info =>
+            yield return MatchApi.LookUp(_net.ServerUrl, code, info =>
             {
                 FinishOnlineRequest();
                 if (info.isOpen) _hud.ShowInvitation(info.roomCode, info.hostName, info.matchLength);
                 else _hud.ShowOnlineMenu("That match already has two players.");
-            }, HandleRequestFailed));
+            }, HandleRequestFailed);
         }
 
-        private void HandleJoinInvite(string code, int matchLength, string playerName)
+        private void HandleJoinInvite(string code, string playerName)
         {
             _audio.PlayUiClick();
             RunOnlineRequest("Joining...", MatchApi.Join(_net.ServerUrl, code, playerName,
-                grant => TakeSeat(grant, isHost: false, matchLength), HandleRequestFailed));
+                grant => TakeSeat(grant, hasStarted: true), HandleRequestFailed));
         }
 
-        private void TakeSeat(SeatGrant grant, bool isHost, int matchLength)
+        private void TakeSeat(SeatGrant grant, bool hasStarted)
         {
             FinishOnlineRequest();
             // Somebody who plays a friend doesn't need asking whether they know the game.
             TutorialStore.WasWelcomed = true;
-            _net.TakeSeat(grant, isHost, matchLength);
-            ShowInvite();
+            WebPage.ShowHomeUrl();
+            OpenSeat(grant.roomCode, grant.seatToken, hasStarted);
+            RefreshOnlineMatches();
         }
 
         private void HandleCopyInvite()
@@ -135,17 +288,21 @@ namespace DoubleCube.Presentation
         private void HandleCloseInvite()
         {
             _audio.PlayUiClick();
-            if (_net.IsInviteHost)
-            {
-                _hud.ShowConfirm("CANCEL THIS INVITE?", "The link will stop working.", "CANCEL IT", CloseInvite);
-            }
-            else CloseInvite();
+            _hud.ShowConfirm("CANCEL THIS INVITE?", "The link will stop working.", "CANCEL IT", CloseInvite);
         }
 
         private void CloseInvite()
         {
+            // The friend may have joined while the question was open.
+            if (!_net.HasInvite) return;
+            if (!_net.IsConnected)
+            {
+                _hud.SetOnlineStatus("There's no connection right now. Please try again.");
+                return;
+            }
+            _givenUp.Add(_net.RoomCode);
             _net.Leave();
-            WebPage.ShowHomeUrl();
+            RefreshOnlineMatches();
             _hud.ShowOnlineMenu();
         }
 
@@ -156,6 +313,7 @@ namespace DoubleCube.Presentation
             if (_onlineRequest != null) StopCoroutine(_onlineRequest);
             FinishOnlineRequest();
             WebPage.ShowHomeUrl();
+            _net.Disconnect();
             ShowTitleScreen();
         }
 
@@ -181,8 +339,7 @@ namespace DoubleCube.Presentation
 
         private void ShowInvite()
         {
-            WebPage.ShowHomeUrl();
-            _hud.ShowOpenInvite(_net.InviteCode, _net.InviteLink, _net.IsInviteHost, WebPage.CanShare);
+            _hud.ShowOpenInvite(_net.RoomCode, _net.InviteLink, WebPage.CanShare);
             HandleInviteChanged();
         }
 
@@ -192,49 +349,32 @@ namespace DoubleCube.Presentation
 
         private void HandleInviteChanged()
         {
-            _hud.SetOpenInvite(_net.HasInvite ? _net.InviteCode : null);
             if (!_net.HasInvite || !_hud.IsShowingOpenInvite) return;
-
-            string opponent = _net.InviteOpponent;
-            _hud.SetOnlineStatus(
-                _net.IsReconnecting ? "Connecting..."
-                : opponent.Length == 0 ? "Waiting for your friend to open the link..."
-                : $"You're in! Waiting for {opponent} to come back...");
+            _hud.SetOnlineStatus(_net.IsReconnecting ? "Connecting..." : "Waiting for your friend to open the link...");
         }
 
         private void HandleNetReconnectFailed(string reason)
         {
             // Once a match is on, its session deals with this.
-            if (_hud.IsShowingOpenInvite) _hud.ShowOnlineMenu(reason);
-            else if (!(_session is OnlineSession)) _hud.ShowToast(reason, 4f);
+            if (_session is OnlineSession) return;
+            _hud.HideConnectionDialog();
+            if (_hud.IsShowingOpenInvite)
+            {
+                _hud.ShowOnlineMenu(reason);
+                return;
+            }
+            ShowTitleScreen();
+            _hud.ShowToast(reason, 4f);
         }
 
         private void HandleNetMatchStarted(string opponentName, SerializedBoardState serialized, SerializedMatchState match)
         {
-            if (_session == null || _session is OnlineSession) OpenOnlineSession().StartGame(opponentName, serialized, match);
-            else AskToLeaveForOnlineMatch(opponentName);
+            OpenOnlineSession().StartGame(opponentName, serialized, match);
         }
 
         private void HandleNetMatchResumed(string opponentName, SerializedBoardState serialized, SerializedMatchState match)
         {
-            if (_session == null || _session is OnlineSession) OpenOnlineSession().RestoreGame(opponentName, serialized, match);
-            else AskToLeaveForOnlineMatch(opponentName);
-        }
-
-        /// <summary>The friend turned up while the player was busy with something else.</summary>
-        private void AskToLeaveForOnlineMatch(string opponentName)
-        {
-            _audio.PlayTurnChime();
-            string saved = _session is LocalSession ? "\nYour game here is saved for later."
-                : _session is TutorialSession ? "\nYou can finish the lesson later." : "";
-            _hud.ShowQuestion("YOUR FRIEND IS HERE", $"{opponentName} is ready to play.{saved}",
-                "PLAY", () =>
-                {
-                    // The match may have moved on in the meantime, so have the server describe it again.
-                    CloseSession();
-                    _net.Reload();
-                },
-                "NOT NOW", () => _net.Leave());
+            OpenOnlineSession().RestoreGame(opponentName, serialized, match);
         }
 
         private OnlineSession OpenOnlineSession()
@@ -242,6 +382,7 @@ namespace DoubleCube.Presentation
             if (_session is OnlineSession current) return current;
             if (_onlineRequest != null) StopCoroutine(_onlineRequest);
             FinishOnlineRequest();
+            _lastOpened = _net.RoomCode;
             var session = new OnlineSession(_net);
             OpenSession(session);
             return session;

@@ -1,15 +1,22 @@
-import { errorResponse, handleApi, type MatchDirectory, parseCode } from "../../server/src/api.js";
+import { errorResponse, handleApi, type Directory, parseCode } from "../../server/src/api.js";
 import type { MatchInfo } from "../../server/src/protocol.js";
 import { RoomError } from "../../server/src/room.js";
+import type { LobbyObject } from "./lobby-object.js";
 import type { MatchObject, Result } from "./match-object.js";
+import type { PlayerObject } from "./player-object.js";
 
+export { LobbyObject } from "./lobby-object.js";
 export { MatchObject } from "./match-object.js";
+export { PlayerObject } from "./player-object.js";
 
 interface Env {
   ASSETS: { fetch(request: Request | URL): Promise<Response> };
   MATCHES: DurableObjectNamespace<MatchObject>;
+  LOBBY: DurableObjectNamespace<LobbyObject>;
+  PLAYERS: DurableObjectNamespace<PlayerObject>;
   CREATE_LIMIT: RateLimit;
   LOOKUP_LIMIT: RateLimit;
+  ROUTINE_LIMIT: RateLimit;
 }
 
 // Cloudflare serves the site's files by itself. Only these paths come through here (see cloudflare.config.ts).
@@ -34,19 +41,40 @@ async function api(request: Request, env: Env): Promise<Response> {
   return handleApi(request, directory(env));
 }
 
-/** Creating is limited to stop floods, and looking up codes to stop anyone from guessing open invites. */
+/**
+ * Creating is limited to stop floods, and looking up codes to stop anyone from guessing open invites. What every open
+ * game does by itself a few times a minute has plenty of room, because many players can share one address.
+ */
 async function isAllowed(request: Request, env: Env): Promise<boolean> {
   if (request.method === "OPTIONS") return true;
-  const isCreate = request.method === "POST" && new URL(request.url).pathname === "/api/matches";
   const key = request.headers.get("CF-Connecting-IP") ?? "unknown";
-  return (await (isCreate ? env.CREATE_LIMIT : env.LOOKUP_LIMIT).limit({ key })).success;
+  return (await limitFor(request, env).limit({ key })).success;
 }
 
-function directory(env: Env): MatchDirectory {
+function limitFor(request: Request, env: Env): RateLimit {
+  switch (`${request.method} ${new URL(request.url).pathname}`) {
+    case "POST /api/matches":
+    case "POST /api/players":
+      return env.CREATE_LIMIT;
+    case "GET /api/matches":
+    case "POST /api/presence":
+      return env.ROUTINE_LIMIT;
+    default:
+      return env.LOOKUP_LIMIT;
+  }
+}
+
+function directory(env: Env): Directory {
   return {
-    create: (code, hostName, length) => env.MATCHES.getByName(code).create(code, hostName, length),
-    info: async (code) => unwrap(await env.MATCHES.getByName(code).info()),
-    join: async (code, name) => unwrap(await env.MATCHES.getByName(code).join(name)),
+    createMatch: (code, hostName, length) => env.MATCHES.getByName(code).create(code, hostName, length),
+    matchInfo: async (code) => unwrap(await env.MATCHES.getByName(code).info()),
+    joinMatch: async (code, name) => unwrap(await env.MATCHES.getByName(code).join(name)),
+    matchSummary: ({ roomCode, seatToken }) => env.MATCHES.getByName(roomCode).summary(seatToken),
+    checkIn: (session) => env.LOBBY.getByName("everyone").checkIn(session),
+    createPlayer: (id, secretHash) => env.PLAYERS.getByName(id).create(secretHash),
+    seatsOf: (id, secretHash) => env.PLAYERS.getByName(id).seats(secretHash),
+    addSeat: (id, seat) => env.PLAYERS.getByName(id).addSeat(seat),
+    dropSeats: (id, seatTokens) => env.PLAYERS.getByName(id).dropSeats(seatTokens),
   };
 }
 
@@ -73,7 +101,7 @@ async function invitePage(request: Request, env: Env, pathname: string): Promise
   const code = parseCode(pathname.slice("/j/".length));
   let info: MatchInfo | null = null;
   if (code && (await isAllowed(request, env))) {
-    info = await directory(env).info(code).catch(() => null);
+    info = await directory(env).matchInfo(code).catch(() => null);
   }
 
   const title = info ? `${info.hostName} invited you to play backgammon` : "Play backgammon on DoubleCube";

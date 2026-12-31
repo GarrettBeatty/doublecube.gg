@@ -21,8 +21,9 @@ namespace DoubleCube.Network
     /// All callbacks and events are dispatched on the Unity main thread.
     ///
     /// <see cref="MatchApi"/> gets the player a seat; <see cref="TakeSeat"/> then connects to it. From there a dropped
-    /// connection is retried automatically until the player is back or the server has given up the seat.
-    /// A seat in a match that hasn't started yet is an open invite, which waits for as long as the server keeps it.
+    /// connection is retried automatically until the player is back or the match turns out to be over.
+    /// This is about the one match on screen. The player can have others, which the server keeps for them:
+    /// <see cref="Disconnect"/> puts a match aside, and only <see cref="Leave"/> ends it.
     /// </summary>
     public class BackgammonNetClient : MonoBehaviour
     {
@@ -31,20 +32,16 @@ namespace DoubleCube.Network
         private const float PingIntervalSeconds = 8f;
         private const float SilenceTimeoutSeconds = 20f;
         private const float ResumeCheckSeconds = 4f;
-        private const float SeatHoldSeconds = 180f;
         private const float AttemptTimeoutSeconds = 8f;
         private const float MaxRetryDelaySeconds = 5f;
-        private const float MaxInviteRetryDelaySeconds = 20f;
 
-        /// <summary>What it takes to get back into a match, even after the app was closed.</summary>
+        /// <summary>What it takes to get back into a match. Saved while one is on screen, to return to it if the app closes.</summary>
         [Serializable]
         private class Seat
         {
             public string serverUrl;
             public string roomCode;
             public string seatToken;
-            public bool isHost;
-            public int matchLength;
             public bool hasStarted;
         }
 
@@ -64,9 +61,6 @@ namespace DoubleCube.Network
 
         /// <summary>True while trying to get to the seat, for the first time or after losing the connection.</summary>
         public bool IsReconnecting { get; private set; }
-
-        /// <summary>Roughly how long the server will keep holding the seat.</summary>
-        public float ReconnectSecondsLeft { get; private set; }
 
         public PlayerColor LocalColor { get; private set; } = PlayerColor.White;
 
@@ -99,22 +93,20 @@ namespace DoubleCube.Network
 
         /// <summary>True while holding a seat in a match that hasn't started.</summary>
         public bool HasInvite => _seat != null && !_seat.hasStarted;
-        public string InviteCode => _seat?.roomCode;
+        /// <summary>The code of the match this is connected or connecting to, or null.</summary>
+        public string RoomCode => _seat?.roomCode;
         public string InviteLink => _seat == null ? null : Core.InviteCode.ToLink(_seat.serverUrl, _seat.roomCode);
-        public bool IsInviteHost => _seat != null && _seat.isHost;
-        public int InviteMatchLength => _seat?.matchLength ?? 0;
-        /// <summary>The other player's name once they have joined, although they may not be here. Otherwise empty.</summary>
-        public string InviteOpponent { get; private set; } = "";
+        /// <summary>Whether the opponent has the match open right now.</summary>
+        public bool OpponentIsHere { get; private set; }
 
-        /// <summary>An invite was opened, changed or closed, or its connection came or went.</summary>
+        /// <summary>The connection to an open invite came or went.</summary>
         public event Action OnInviteChanged;
         public event Action<string, SerializedBoardState, SerializedMatchState> OnMatchStarted;
         public event Action<SerializedBoardState, string, SerializedMove> OnStateUpdated;
         public event Action<PlayerColor, int> OnDoubleOffered;
         public event Action<PlayerColor, string, int, SerializedBoardState, SerializedMatchState> OnGameOver;
-        public event Action OnOpponentDisconnected;
-        public event Action<int> OnOpponentConnectionLost;
-        public event Action OnOpponentReconnected;
+        /// <summary>The match is over for good. True when that's because the opponent left it.</summary>
+        public event Action<bool> OnMatchClosed;
         /// <summary>The connection to a running match dropped and is being retried.</summary>
         public event Action OnConnectionLost;
         public event Action<string, SerializedBoardState, SerializedMatchState> OnMatchResumed;
@@ -197,35 +189,37 @@ namespace DoubleCube.Network
         // Connection Lifecycle
         // =====================================================================
 
-        /// <summary>Connects to a seat that <see cref="MatchApi"/> got, giving up any other this player still had.</summary>
-        public void TakeSeat(SeatGrant grant, bool isHost, int matchLength)
+        /// <summary>Connects to one of the player's seats, putting aside the match that was open.</summary>
+        /// <param name="hasStarted">False for an invite that nobody has answered.</param>
+        public void TakeSeat(string roomCode, string seatToken, bool hasStarted)
         {
-            Leave();
+            Disconnect();
             _seat = new Seat
             {
                 serverUrl = ServerUrl,
-                roomCode = grant.roomCode,
-                seatToken = grant.seatToken,
-                isHost = isHost,
-                matchLength = matchLength
+                roomCode = roomCode,
+                seatToken = seatToken,
+                hasStarted = hasStarted
             };
-            SaveSeat();
             BeginReconnect();
-            OnInviteChanged?.Invoke();
         }
 
-        /// <summary>Leaves on purpose. A running match ends right away for both players, and an invite is taken back.</summary>
+        /// <summary>Gives the match up. It ends right away for both players, and an invite is taken back.</summary>
         public void Leave()
         {
-            bool hadInvite = HasInvite;
-            if (_isOpen && _seat != null) SendRaw(new LeaveMatchRequest());
+            if (IsConnected && _seat != null) SendRaw(new LeaveMatchRequest());
+            Disconnect();
+        }
+
+        /// <summary>Puts the match aside. It stays open, and <see cref="TakeSeat"/> returns to it.</summary>
+        public void Disconnect()
+        {
             ForgetSeat();
             CloseTransport();
-            if (hadInvite) OnInviteChanged?.Invoke();
         }
 
         /// <summary>
-        /// Quietly tries to return to a match or invite from before the app closed.
+        /// Quietly tries to return to the match that was on screen when the app closed.
         /// Raises <see cref="OnMatchResumed"/> or <see cref="OnMatchStarted"/> if it is on, and no errors otherwise.
         /// </summary>
         public void TryRejoinSavedSeat()
@@ -239,30 +233,17 @@ namespace DoubleCube.Network
             _seat = saved;
             BeginReconnect();
             _isQuiet = true;
-            if (HasInvite) OnInviteChanged?.Invoke();
-        }
-
-        /// <summary>Stops a quiet rejoin because the player has started something else. Invites stay open.</summary>
-        public void CancelRejoin()
-        {
-            if (IsReconnecting && !HasInvite) Leave();
-        }
-
-        /// <summary>Connects again, which makes the server describe the whole match from the start.</summary>
-        public void Reload()
-        {
-            if (_seat == null) return;
-            CloseTransport();
-            BeginReconnect();
         }
 
         /// <summary>The server let us in.</summary>
-        private void ConfirmSeat(bool hasStarted)
+        private void ConfirmSeat(ServerEnvelope envelope)
         {
             IsReconnecting = false;
             _isQuiet = false;
-            if (_seat == null || _seat.hasStarted == hasStarted) return;
-            _seat.hasStarted = hasStarted;
+            _seat.hasStarted = envelope.type != "waiting";
+            if (!_seat.hasStarted) return;
+            LocalColor = NetProtocol.ParsePlayerColor(envelope.playerColor);
+            OpponentIsHere = envelope.opponentIsHere;
             SaveSeat();
         }
 
@@ -276,7 +257,6 @@ namespace DoubleCube.Network
         {
             IsReconnecting = false;
             _isQuiet = false;
-            InviteOpponent = "";
             if (_seat == null) return;
             _seat = null;
             if (keepOnDisk) return;
@@ -312,7 +292,6 @@ namespace DoubleCube.Network
         private void BeginReconnect()
         {
             IsReconnecting = true;
-            ReconnectSecondsLeft = SeatHoldSeconds;
             _retryDelay = 0.5f;
             _retryTimer = 0f;
             _isAttempting = false;
@@ -322,18 +301,11 @@ namespace DoubleCube.Network
         {
             _isAttempting = false;
             _retryTimer = _retryDelay;
-            _retryDelay = Mathf.Min(_retryDelay * 2f, HasInvite ? MaxInviteRetryDelaySeconds : MaxRetryDelaySeconds);
+            _retryDelay = Mathf.Min(_retryDelay * 2f, MaxRetryDelaySeconds);
         }
 
         private void UpdateReconnect(float dt)
         {
-            if (_seat.hasStarted) ReconnectSecondsLeft -= dt;
-            if (ReconnectSecondsLeft <= 0f)
-            {
-                FailReconnect("The connection could not be restored in time.");
-                return;
-            }
-
             if (_isAttempting)
             {
                 _attemptTimer += dt;
@@ -352,10 +324,8 @@ namespace DoubleCube.Network
         private void FailReconnect(string reason, bool keepOnDisk = false)
         {
             bool isQuiet = _isQuiet;
-            bool hadInvite = HasInvite;
             ForgetSeat(keepOnDisk);
             CloseTransport();
-            if (hadInvite) OnInviteChanged?.Invoke();
             if (!isQuiet) OnReconnectFailed?.Invoke(reason);
         }
 
@@ -475,6 +445,7 @@ namespace DoubleCube.Network
             }
 
             _silence = 0f;
+            if (_seat == null) return; // Still on its way when the match was put aside.
 
             ServerEnvelope envelope;
             try
@@ -495,20 +466,17 @@ namespace DoubleCube.Network
             switch (envelope.type)
             {
                 case "waiting":
-                    ConfirmSeat(hasStarted: false);
-                    InviteOpponent = envelope.opponentName ?? "";
+                    ConfirmSeat(envelope);
                     OnInviteChanged?.Invoke();
                     break;
 
                 case "match_started":
-                    ConfirmSeat(hasStarted: true);
-                    LocalColor = NetProtocol.ParsePlayerColor(envelope.playerColor);
+                    ConfirmSeat(envelope);
                     OnMatchStarted?.Invoke(envelope.opponentName, envelope.state, envelope.match);
                     break;
 
                 case "match_resumed":
-                    ConfirmSeat(hasStarted: true);
-                    LocalColor = NetProtocol.ParsePlayerColor(envelope.playerColor);
+                    ConfirmSeat(envelope);
                     OnMatchResumed?.Invoke(envelope.opponentName, envelope.state, envelope.match);
                     break;
 
@@ -526,21 +494,17 @@ namespace DoubleCube.Network
                     OnGameOver?.Invoke(winner, envelope.winType, envelope.pointsAwarded, envelope.state, envelope.match);
                     break;
 
-                case "opponent_connection_lost":
-                    OnOpponentConnectionLost?.Invoke(envelope.secondsLeft);
+                case "opponent_presence":
+                    OpponentIsHere = envelope.isHere;
                     break;
 
-                case "opponent_reconnected":
-                    OnOpponentReconnected?.Invoke();
-                    break;
-
-                case "opponent_disconnected" when HasInvite:
+                case "match_closed" when HasInvite:
                     FailReconnect("This invite is no longer open.");
                     break;
 
-                case "opponent_disconnected":
+                case "match_closed":
                     ForgetSeat();
-                    OnOpponentDisconnected?.Invoke();
+                    OnMatchClosed?.Invoke(envelope.opponentLeft);
                     break;
 
                 case "error" when envelope.code == "REJOIN_FAILED":

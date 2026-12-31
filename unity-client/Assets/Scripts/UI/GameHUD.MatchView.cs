@@ -29,6 +29,9 @@ namespace DoubleCube.UI
 
         /// <summary>Set during a lesson, which swaps the action buttons for the instructions.</summary>
         public LessonHudModel Lesson;
+
+        /// <summary>An online match can also be ended early, which takes both players out of it.</summary>
+        public bool IsOnline;
     }
 
     /// <summary>
@@ -525,9 +528,15 @@ namespace DoubleCube.UI
         // Pause Menu & Confirmation
         // ------------------------------------------------------------------
 
+        private static readonly Vector2 PauseCardSize = new Vector2(480f, 410f);
+        private const float PauseRowHeight = 72f;
+
         private GameObject _pauseModal;
         private Button _resignButton;
         private Button _leaveButton;
+        private Button _endMatchButton;
+        private RectTransform _pauseCard;
+        private RectTransform _pauseRows;
         private GameObject _confirmModal;
         private Text _confirmTitle;
         private Text _confirmBody;
@@ -539,11 +548,13 @@ namespace DoubleCube.UI
 
         public event Action OnResignRequested;
         public event Action OnLeaveMatchRequested;
+        public event Action OnEndMatchRequested;
 
         private void BuildPauseMenu()
         {
             _pauseModal = CreateFullscreenDimmer("PauseModal", Palette.ScrimDark);
-            RectTransform card = CreateRoundedCard(_pauseModal.transform, "PauseCard", new Vector2(480f, 410f), Palette.PanelCard, Palette.Accent, 2.2f);
+            _pauseCard = CreateRoundedCard(_pauseModal.transform, "PauseCard", PauseCardSize, Palette.PanelCard, Palette.Accent, 2.2f);
+            RectTransform card = _pauseRows = CreateGroup(_pauseCard, "Rows");
             CreateText(card, "PauseTitle", "MENU", 30, FontStyle.Bold, Palette.AccentBright,
                 new Vector2(0f, 172f), new Vector2(420f, 44f), TextAnchor.MiddleCenter);
             CreateDivider(card, "PauseDivider", new Vector2(0f, 138f), 380f);
@@ -557,6 +568,8 @@ namespace DoubleCube.UI
                 Palette.ButtonDanger, Palette.TextCream, 19, () => { HidePauseMenu(); OnResignRequested?.Invoke(); }, outlineColor: Palette.HighlightDanger);
             _leaveButton = CreateButton(card, "BtnLeaveMatch", "MAIN MENU", new Vector2(0f, -130f), size,
                 Palette.ButtonDark, Palette.TextCream, 19, () => { HidePauseMenu(); OnLeaveMatchRequested?.Invoke(); }, outlineColor: Palette.ButtonLight);
+            _endMatchButton = CreateButton(card, "BtnEndMatch", "END MATCH", new Vector2(0f, -202f), size,
+                Palette.ButtonDanger, Palette.TextCream, 19, () => { HidePauseMenu(); OnEndMatchRequested?.Invoke(); }, outlineColor: Palette.HighlightDanger);
             _pauseModal.SetActive(false);
         }
 
@@ -635,6 +648,12 @@ namespace DoubleCube.UI
             _resignButton.gameObject.SetActive(canResign);
             _leaveButton.GetComponentInChildren<Text>().text = _isReplay ? "LEAVE REPLAY" : _isLesson ? "LEAVE LESSON" : "MAIN MENU";
             ((RectTransform)_leaveButton.transform).anchoredPosition = new Vector2(0f, canResign ? -130f : -58f);
+
+            // One more row, with the card still in the middle
+            bool canEnd = _lastModel.IsOnline;
+            _endMatchButton.gameObject.SetActive(canEnd);
+            _pauseCard.sizeDelta = PauseCardSize + new Vector2(0f, canEnd ? PauseRowHeight : 0f);
+            _pauseRows.anchoredPosition = new Vector2(0f, canEnd ? PauseRowHeight * 0.5f : 0f);
             _pauseModal.SetActive(true);
         }
 

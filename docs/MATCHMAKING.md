@@ -36,14 +36,14 @@ Built without *Find an opponent*, which joins later:
 
 1. Taps *Invite a friend*. The match exists straight away.
 2. Sees the link `doublecube.gg/j/K7M4QX`, with **Share** (phones) or **Copy link** (computers), and the code in large letters for reading aloud.
-3. Can stay, play the computer, or close the app. The invite lasts **24 hours** and shows on the home screen as *Waiting for your friend*, with a cancel button.
+3. Can stay, play the computer, or close the app. The invite lasts **24 hours** and is listed under *Online matches*, where it can also be cancelled. A message tells them when the friend joins.
 
 **The friend**
 
 1. Opens the link. A small page appears at once, while the game loads behind it: *"Robin invited you to a match to 3."*
 2. Confirms a name and taps **JOIN**. No account, no install.
 
-**When both are there,** the match starts. If the inviter is away, the friend sees *"Robin isn't here yet"* and can wait or play the computer. Neither player's clock runs until both have arrived.
+**The match starts when the friend joins.** If the inviter is away, the friend sees *"Robin isn't here right now"* and can wait, or go and do something else. Neither player's clock should run until both have arrived.
 
 | What can go wrong | What the friend sees |
 |---|---|
@@ -69,9 +69,10 @@ Built without *Find an opponent*, which joins later:
 
 - **Start:** both names, the match length, and the opening roll that decides who begins.
 - **End:** *Rematch*, *Review game*, *New opponent*. A rematch needs both players, and shows when the other one has asked or left.
-- **Dropped connection:** the seat is held and rejoined automatically, as today.
-- **Closed the app:** the home screen's large button becomes *Continue vs Sam*.
-- **One live match at a time.** Starting a search with an invite open is fine. Whichever comes first wins, and the other is cancelled after asking.
+- **Dropped connection:** the game reconnects by itself, and the seat stays taken in the meantime.
+- **Closed the app:** it opens the match that was on screen.
+- **Several matches at a time (built).** A match against a friend stays open when either player leaves the screen, and ends after three days without a move. *Online matches* lists up to 20, with your turns first. Going to the main menu never ends a match; *End match* does.
+- **Matches against strangers** need a clock instead. Both players expect to finish those in one sitting.
 
 ## 5. How it works on Cloudflare
 
@@ -105,4 +106,4 @@ The turn clock and forfeits (phase 5 in DESIGN.md) should come before *Find an o
 | Match lengths when searching | "Any of these", with 3 and 5 on |
 | Play the computer while waiting? | Yes. It's what makes a quiet server bearable |
 | How long an invite lasts | 24 hours |
-| Show how many people are online? | Not until the number is encouraging |
+| Show how many people are online? | **Built:** shown from five players up |

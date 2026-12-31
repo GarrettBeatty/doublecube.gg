@@ -59,7 +59,7 @@ export interface SerializedMatchState {
  * Joining a match happens over HTTP (see api.ts), which hands out a seat token. Playing happens over a
  * WebSocket at /ws/match/{code}, where the first message has to be a hello with that token.
  */
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 4;
 
 // ============================================================================
 // HTTP
@@ -69,6 +69,41 @@ export const PROTOCOL_VERSION = 3;
 export interface SeatGrant {
   roomCode: string;
   seatToken: string;
+}
+
+/**
+ * Who someone is, kept on their device. The server makes it up when they first play online, so nobody has to sign up.
+ * It is sent with every request as "Authorization: Bearer {playerId}.{secret}".
+ */
+export interface PlayerCredentials {
+  playerId: string;
+  secret: string;
+}
+
+/** The answer to a game checking in with a random ID that it makes up each time it starts. */
+export interface PresenceInfo {
+  playersOnline: number;
+}
+
+/** One of a player's own matches. */
+export interface MatchSummary extends SeatGrant {
+  matchLength: MatchLength;
+  /** Waiting for a friend to join, being played, finished with a rematch still possible, or closed for good. */
+  status: "waiting" | "playing" | "finished" | "closed";
+  /** Empty while nobody has joined. */
+  opponentName: string;
+  opponentIsHere: boolean;
+  /** Closed because the opponent left, instead of by standing still for too long. */
+  opponentLeft: boolean;
+  isYourTurn: boolean;
+  yourScore: number;
+  opponentScore: number;
+  /** In seconds since 1970. */
+  updatedAt: number;
+}
+
+export interface MatchList {
+  matches: MatchSummary[];
 }
 
 /** What anyone with the code may know about a match. */
@@ -92,7 +127,7 @@ export interface ApiError {
 export type ClientMessage =
   /** Takes the seat the token belongs to, for the first time or after losing the connection. */
   | { type: "hello"; protocol: number; seatToken: string }
-  /** Leaves on purpose: the match ends at once instead of holding the seat. */
+  /** Gives the match up, which ends it. Just closing the connection keeps the seat. */
   | { type: "leave_match" }
   | GameAction
   | { type: "ping" };
@@ -113,19 +148,14 @@ export type GameAction =
 // ============================================================================
 
 export type ServerMessage =
-  /** Seated, but the match can't start yet: the other seat is empty, or its player isn't here. */
-  | {
-      type: "waiting";
-      roomCode: string;
-      matchLength: MatchLength;
-      /** Empty while nobody has joined. */
-      opponentName: string;
-    }
+  /** Seated, but nobody has joined yet. */
+  | { type: "waiting"; roomCode: string; matchLength: MatchLength }
   | {
       type: "match_started" | "match_resumed";
       roomCode: string;
       playerColor: PlayerColor;
       opponentName: string;
+      opponentIsHere: boolean;
       state: SerializedBoardState;
       match: SerializedMatchState;
     }
@@ -145,11 +175,10 @@ export type ServerMessage =
       state: SerializedBoardState;
       match: SerializedMatchState;
     }
-  /** The opponent dropped out, and has this long to come back before the match ends. */
-  | { type: "opponent_connection_lost"; secondsLeft: number }
-  | { type: "opponent_reconnected" }
-  /** The opponent left or ran out of time. The match is over and the room is gone. */
-  | { type: "opponent_disconnected" }
+  /** The opponent opened the match, or closed it or lost the connection. Their seat stays theirs either way. */
+  | { type: "opponent_presence"; isHere: boolean }
+  /** The match is gone: the opponent left it, or it stood still for too long. */
+  | { type: "match_closed"; opponentLeft: boolean }
   | { type: "error"; code: string; message: string }
   | { type: "pong" };
 

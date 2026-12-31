@@ -402,7 +402,7 @@ namespace DoubleCube.UI
             CreateText(card, "TitleHeading", "DOUBLECUBE", 42, FontStyle.Bold, Palette.AccentBright,
                 new Vector2(0f, 229f), new Vector2(490f, 54f), TextAnchor.MiddleCenter);
 
-            CreateText(card, "TitleSubtitle", "Open-Source 2D Parlor Backgammon  ·  doublecube.gg", 15, FontStyle.Italic, Palette.TextMuted,
+            _titleTagline = CreateText(card, "TitleSubtitle", TitleTagline, 15, FontStyle.Italic, Palette.TextMuted,
                 new Vector2(0f, 189f), new Vector2(500f, 28f), TextAnchor.MiddleCenter);
 
             CreateDivider(card, "TitleDividerTop", new Vector2(0f, 161f), 440f);
@@ -447,7 +447,7 @@ namespace DoubleCube.UI
             _onlineButtonLabel = CreateButton(card, "BtnPlayOnline", "", new Vector2(0f, -251f), new Vector2(446f, 52f),
                 Palette.ButtonLight, Palette.TextCream, 19, () => OnPlayOnlineClicked?.Invoke(),
                 outlineColor: Palette.Accent).GetComponentInChildren<Text>();
-            SetOpenInvite(null);
+            RefreshOnlineButton();
 
             CreateDivider(card, "TitleDividerBottom", new Vector2(0f, -297f), 440f);
 

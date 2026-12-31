@@ -19,13 +19,13 @@ export function receive(room: MatchRoom | null, all: Iterable<Connection>, from:
     if (message.type === "ping") {
       from.send({ type: "pong" });
     } else if (message.type === "hello") {
-      takeSeat(room, all, from, message, now);
+      takeSeat(room, all, from, message);
     } else if (from.seat === null || !room || room.isClosed) {
       throw new RoomError("NOT_SEATED", "You are not in this match.");
     } else if (message.type === "leave_match") {
       const seat = from.seat;
       from.seat = null;
-      room.leave(seat);
+      room.leave(seat, now);
       from.close();
     } else {
       room.act(from.seat, message, now);
@@ -46,7 +46,6 @@ function takeSeat(
   all: Iterable<Connection>,
   from: Connection,
   hello: { protocol: number; seatToken: string },
-  now: number,
 ): void {
   if (from.seat !== null) return;
   const refuse = (code: string, message: string) => {
@@ -66,5 +65,5 @@ function takeSeat(
     connection.close();
   }
   from.seat = seat;
-  room.connect(seat, now);
+  room.connect(seat);
 }

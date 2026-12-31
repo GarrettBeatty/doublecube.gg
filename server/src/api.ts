@@ -1,4 +1,15 @@
-import { MatchInfo, MatchLength, parseMatchLength, parsePlayerName, SeatGrant } from "./protocol.js";
+import { hashSecret, MAX_MATCHES, unknownPlayer } from "./players.js";
+import {
+  MatchInfo,
+  MatchLength,
+  MatchList,
+  MatchSummary,
+  parseMatchLength,
+  parsePlayerName,
+  PlayerCredentials,
+  PresenceInfo,
+  SeatGrant,
+} from "./protocol.js";
 import { RoomError } from "./room.js";
 
 // Without 0/O, 1/I/L, which are easy to mix up when read aloud.
@@ -8,18 +19,32 @@ const MAX_BODY_BYTES = 1024;
 
 const STATUS: Record<string, number> = {
   INVALID_REQUEST: 400,
+  UNKNOWN_PLAYER: 401,
+  NOT_FOUND: 404,
   MATCH_NOT_FOUND: 404,
   MATCH_FULL: 409,
+  TOO_MANY_MATCHES: 409,
   MATCH_CLOSED: 410,
   TOO_MANY_REQUESTS: 429,
 };
 
-/** What the HTTP API needs from whoever keeps the matches. Problems are thrown as {@link RoomError}. */
-export interface MatchDirectory {
+/** What the HTTP API needs from whoever keeps the matches and players. Problems are thrown as {@link RoomError}. */
+export interface Directory {
   /** Returns null when the code is taken. */
-  create(code: string, hostName: string, length: MatchLength): Promise<SeatGrant | null>;
-  info(code: string): Promise<MatchInfo>;
-  join(code: string, name: string): Promise<SeatGrant>;
+  createMatch(code: string, hostName: string, length: MatchLength): Promise<SeatGrant | null>;
+  matchInfo(code: string): Promise<MatchInfo>;
+  joinMatch(code: string, name: string): Promise<SeatGrant>;
+  /** Returns null when the match has nothing more to tell this player. */
+  matchSummary(seat: SeatGrant): Promise<MatchSummary | null>;
+
+  /** Notes that a game is open, and returns how many are. */
+  checkIn(session: string): Promise<number>;
+
+  createPlayer(id: string, secretHash: string): Promise<void>;
+  /** Returns null when there is no such player, or the secret is wrong. */
+  seatsOf(id: string, secretHash: string): Promise<SeatGrant[] | null>;
+  addSeat(id: string, seat: SeatGrant): Promise<void>;
+  dropSeats(id: string, seatTokens: string[]): Promise<void>;
 }
 
 export function matchNotFound(): RoomError {
@@ -33,16 +58,20 @@ export function parseCode(text: string): string | null {
 }
 
 /**
- * The API for finding a match, the same on every host:
+ * The API for finding matches, the same on every host. Those marked * need a player (see PlayerCredentials):
  *
- *     POST /api/matches              { playerName, matchLength }  ->  SeatGrant
- *     GET  /api/matches/{code}                                    ->  MatchInfo
- *     POST /api/matches/{code}/join  { playerName }               ->  SeatGrant
+ *     POST /api/presence                { session }                  ->  PresenceInfo
+ *     POST /api/players                                              ->  PlayerCredentials
+ *     GET  /api/matches              *                               ->  MatchList, the player's own
+ *     POST /api/matches              *  { playerName, matchLength }  ->  SeatGrant
+ *     GET  /api/matches/{code}                                       ->  MatchInfo
+ *     POST /api/matches/{code}/join  *  { playerName }               ->  SeatGrant
+ *     POST /api/matches/{code}/clear *                               ->  MatchList, without that match if it was closed
  */
-export async function handleApi(request: Request, matches: MatchDirectory): Promise<Response> {
+export async function handleApi(request: Request, directory: Directory): Promise<Response> {
   if (request.method === "OPTIONS") return withCors(new Response(null, { status: 204 }));
   try {
-    return withCors(Response.json(await route(request, matches)));
+    return withCors(Response.json(await route(request, directory)));
   } catch (error) {
     if (error instanceof RoomError) return errorResponse(error);
     console.error(error);
@@ -54,27 +83,119 @@ export function errorResponse(error: RoomError): Response {
   return withCors(Response.json({ code: error.code, message: error.message }, { status: STATUS[error.code] ?? 400 }));
 }
 
-async function route(request: Request, matches: MatchDirectory): Promise<SeatGrant | MatchInfo> {
+async function route(request: Request, directory: Directory): Promise<PresenceInfo | PlayerCredentials | MatchList | SeatGrant | MatchInfo> {
   const [, api, collection, codeText, action, ...rest] = new URL(request.url).pathname.split("/");
-  if (api !== "api" || collection !== "matches" || rest.length > 0) throw new RoomError("MATCH_NOT_FOUND", "Not found.");
+  const endpoint = `${request.method} ${collection}${codeText === undefined ? "" : "/code"}${action === undefined ? "" : `/${action}`}`;
+  if (api !== "api" || rest.length > 0) throw new RoomError("NOT_FOUND", "Not found.");
 
-  if (codeText === undefined && request.method === "POST") {
-    const body = await readBody(request);
-    const length = parseMatchLength(body.matchLength);
-    if (length === null) throw new RoomError("INVALID_REQUEST", "That match length isn't supported.");
-    return createMatch(matches, parsePlayerName(body.playerName), length);
+  switch (endpoint) {
+    case "POST presence": {
+      const { session } = await readBody(request);
+      if (typeof session !== "string" || !ID_PATTERN.test(session)) throw new RoomError("INVALID_REQUEST", "The request couldn't be read.");
+      return { playersOnline: await directory.checkIn(session) };
+    }
+
+    case "POST players":
+      return createPlayer(directory);
+
+    case "GET matches":
+      return { matches: await openMatches(directory, await identify(request, directory)) };
+
+    case "POST matches": {
+      const player = await identify(request, directory);
+      const body = await readBody(request);
+      const length = parseMatchLength(body.matchLength);
+      if (length === null) throw new RoomError("INVALID_REQUEST", "That match length isn't supported.");
+      await requireRoom(directory, player);
+      const grant = await createMatch(directory, parsePlayerName(body.playerName), length);
+      await directory.addSeat(player.id, grant);
+      return grant;
+    }
+
+    case "GET matches/code":
+      return directory.matchInfo(requireCode(codeText));
+
+    case "POST matches/code/join": {
+      const code = requireCode(codeText);
+      const player = await identify(request, directory);
+      const name = parsePlayerName((await readBody(request)).playerName);
+      // Following the link to a match you're already in just brings you back to it.
+      const existing = player.seats.find((seat) => seat.roomCode === code);
+      if (existing && (await directory.matchSummary(existing))) return existing;
+      await requireRoom(directory, player);
+      const grant = await directory.joinMatch(code, name);
+      await directory.addSeat(player.id, grant);
+      return grant;
+    }
+
+    case "POST matches/code/clear": {
+      const code = requireCode(codeText);
+      const player = await identify(request, directory);
+      const matches = await openMatches(directory, player);
+      const cleared = matches.filter((match) => match.roomCode === code && match.status === "closed");
+      if (cleared.length > 0) await directory.dropSeats(player.id, cleared.map((match) => match.seatToken));
+      return { matches: matches.filter((match) => !cleared.includes(match)) };
+    }
+
+    default:
+      throw new RoomError("NOT_FOUND", "Not found.");
   }
-
-  const code = parseCode(codeText ?? "");
-  if (!code) throw matchNotFound();
-  if (action === undefined && request.method === "GET") return matches.info(code);
-  if (action === "join" && request.method === "POST") return matches.join(code, parsePlayerName((await readBody(request)).playerName));
-  throw new RoomError("INVALID_REQUEST", "That isn't something this server can do.");
 }
 
-async function createMatch(matches: MatchDirectory, hostName: string, length: MatchLength): Promise<SeatGrant> {
+function requireCode(text: string): string {
+  const code = parseCode(text);
+  if (!code) throw matchNotFound();
+  return code;
+}
+
+// ------------------------------------------------------------------
+// Players
+// ------------------------------------------------------------------
+
+interface Player {
+  id: string;
+  seats: SeatGrant[];
+}
+
+const ID_PATTERN = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+
+async function createPlayer(directory: Directory): Promise<PlayerCredentials> {
+  const credentials = { playerId: crypto.randomUUID(), secret: crypto.randomUUID() };
+  await directory.createPlayer(credentials.playerId, await hashSecret(credentials.secret));
+  return credentials;
+}
+
+async function identify(request: Request, directory: Directory): Promise<Player> {
+  const [id, secret, ...rest] = (request.headers.get("Authorization") ?? "").replace(/^Bearer /, "").split(".");
+  if (!ID_PATTERN.test(id) || !ID_PATTERN.test(secret ?? "") || rest.length > 0) throw unknownPlayer();
+  const seats = await directory.seatsOf(id, await hashSecret(secret));
+  if (!seats) throw unknownPlayer();
+  return { id, seats };
+}
+
+/** Asks each of the player's matches how it's going, and forgets the ones that are over. */
+async function openMatches(directory: Directory, player: Player): Promise<MatchSummary[]> {
+  const summaries = await Promise.all(player.seats.map((seat) => directory.matchSummary(seat)));
+  const over = player.seats.filter((_, i) => summaries[i] === null).map((seat) => seat.seatToken);
+  if (over.length > 0) await directory.dropSeats(player.id, over);
+  return summaries.filter((summary) => summary !== null).sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
+async function requireRoom(directory: Directory, player: Player): Promise<void> {
+  if (player.seats.length < MAX_MATCHES) return;
+  const open = (await openMatches(directory, player)).filter((match) => match.status !== "closed");
+  if (open.length >= MAX_MATCHES) {
+    throw new RoomError("TOO_MANY_MATCHES", `You already have ${MAX_MATCHES} matches going. Finish or leave one first.`);
+  }
+}
+
+// ------------------------------------------------------------------
+// Details
+// ------------------------------------------------------------------
+
+async function createMatch(directory: Directory, hostName: string, length: MatchLength): Promise<SeatGrant> {
   for (let attempt = 0; attempt < 5; attempt++) {
-    const grant = await matches.create(randomCode(), hostName, length);
+    const grant = await directory.createMatch(randomCode(), hostName, length);
     if (grant) return grant;
   }
   throw new Error("Couldn't find a free code.");
@@ -108,7 +229,7 @@ async function readBody(request: Request): Promise<Record<string, unknown>> {
 function withCors(response: Response): Response {
   response.headers.set("Access-Control-Allow-Origin", "*");
   response.headers.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-  response.headers.set("Access-Control-Allow-Headers", "Content-Type");
+  response.headers.set("Access-Control-Allow-Headers", "Authorization, Content-Type");
   response.headers.set("Cache-Control", "no-store");
   return response;
 }

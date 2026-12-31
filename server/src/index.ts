@@ -2,7 +2,9 @@ import http from "node:http";
 import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { WebSocket, WebSocketServer } from "ws";
-import { handleApi, MatchDirectory, matchNotFound, parseCode } from "./api.js";
+import { Directory, handleApi, matchNotFound, parseCode } from "./api.js";
+import { PlayerRecord, unknownPlayer } from "./players.js";
+import { PresenceCounter } from "./presence.js";
 import { MatchRoom } from "./room.js";
 import { Connection, receive } from "./table.js";
 
@@ -10,7 +12,7 @@ import { Connection, receive } from "./table.js";
 const HEARTBEAT_INTERVAL_MS = 10_000;
 const MAX_TIMEOUT_MS = 2 ** 31 - 1;
 
-/** A match with its connections. Matches live in memory, so they end when this server stops. */
+/** A match with its connections. Matches and players live in memory, so they are gone when this server stops. */
 class Table {
   public readonly connections = new Set<Connection>();
   public readonly room: MatchRoom;
@@ -50,8 +52,15 @@ export function createAppServer(heartbeatIntervalMs = HEARTBEAT_INTERVAL_MS): Ap
     if (!table) throw matchNotFound();
     return table;
   };
-  const matches: MatchDirectory = {
-    async create(code, hostName, length) {
+  const players = new Map<string, PlayerRecord>();
+  const playerOf = (id: string): PlayerRecord => {
+    const player = players.get(id);
+    if (!player) throw unknownPlayer();
+    return player;
+  };
+  const presence = new PresenceCounter();
+  const directory: Directory = {
+    async createMatch(code, hostName, length) {
       if (tables.has(code)) return null;
       const table = new Table(
         (send) => MatchRoom.create(code, hostName, length, Date.now(), { send }),
@@ -60,13 +69,24 @@ export function createAppServer(heartbeatIntervalMs = HEARTBEAT_INTERVAL_MS): Ap
       tables.set(code, table);
       return table.room.hostGrant();
     },
-    info: async (code) => tableOf(code).room.info(),
-    join: async (code, name) => tableOf(code).room.join(name),
+    matchInfo: async (code) => tableOf(code).room.info(),
+    async joinMatch(code, name) {
+      const table = tableOf(code);
+      const grant = table.room.join(name, Date.now());
+      table.schedule();
+      return grant;
+    },
+    matchSummary: async ({ roomCode, seatToken }) => tables.get(roomCode)?.room.summary(seatToken) ?? null,
+    checkIn: async (session) => presence.checkIn(session, Date.now()),
+    createPlayer: async (id, secretHash) => void players.set(id, PlayerRecord.create(secretHash, Date.now())),
+    seatsOf: async (id, secretHash) => players.get(id)?.seats(secretHash) ?? null,
+    addSeat: async (id, seat) => playerOf(id).addSeat(seat),
+    dropSeats: async (id, seatTokens) => playerOf(id).dropSeats(seatTokens),
   };
 
   const server = http.createServer(async (req, res) => {
     const response =
-      req.url === "/health" ? Response.json({ status: "ok", matches: tables.size }) : await handleApi(toRequest(req), matches);
+      req.url === "/health" ? Response.json({ status: "ok", matches: tables.size }) : await handleApi(toRequest(req), directory);
     res.writeHead(response.status, Object.fromEntries(response.headers));
     res.end(await response.text());
   });
@@ -106,7 +126,7 @@ function seatAt(table: Table | undefined, ws: WebSocket): void {
   ws.on("close", () => {
     table?.connections.delete(connection);
     if (connection.seat === null) return;
-    table?.room.disconnect(connection.seat, Date.now());
+    table?.room.disconnect(connection.seat);
     table?.schedule();
   });
 }

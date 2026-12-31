@@ -1,16 +1,15 @@
 import { Match, SavedMatch } from "./match.js";
-import { GameAction, MatchInfo, MatchLength, Move, PlayerColor, SeatGrant, ServerMessage } from "./protocol.js";
+import { GameAction, MatchInfo, MatchLength, MatchSummary, Move, PlayerColor, SeatGrant, ServerMessage } from "./protocol.js";
 import { BackgammonGame, DieRoller, GameOverResult, RuleError, SavedGame } from "./rules.js";
 
-const MINUTE = 60_000;
-const HOUR = 60 * MINUTE;
+const DAY = 24 * 60 * 60_000;
 
-/** How long an invite stays open, and how long a match may stand still. */
-export const IDLE_LIMIT_MS = 24 * HOUR;
-/** How long a seat is held for a player who lost the connection. */
-export const SEAT_HOLD_MS = 3 * MINUTE;
-/** How long a closed match is remembered, so its link can say that it's over instead of unknown. */
-const CLOSED_MEMORY_MS = 24 * HOUR;
+/** How long an invite stays open. */
+export const INVITE_LIMIT_MS = DAY;
+/** How long a match may stand still. Players come and go in the meantime, and may have other matches going. */
+export const IDLE_LIMIT_MS = 3 * DAY;
+/** How long a closed match is remembered, so its players and its link can be told what became of it. */
+export const CLOSED_MEMORY_MS = 3 * DAY;
 
 /** The person who made the match, or the one who joined it. Colors can swap between matches; seats never do. */
 export type SeatIndex = 0 | 1;
@@ -20,8 +19,8 @@ interface Seat {
   token: string;
   color: PlayerColor;
   connected: boolean;
-  /** While the player is away during a match: when their seat is given up. */
-  heldUntil: number | null;
+  /** Whether this player has been shown the start of the current game. */
+  sawStart: boolean;
 }
 
 /** Plain data, so a host can store it and carry on after a restart. */
@@ -29,12 +28,16 @@ export interface SavedRoom {
   code: string;
   seats: [Seat, Seat | null];
   match: SavedMatch;
-  /** Null until both players have been here. */
+  /** Null until a friend has joined. */
   game: SavedGame | null;
   /** Seats ready to continue: to the next game, or to a new match once this one is over. */
   votes: SeatIndex[];
+  /** When the match last changed. */
+  updatedAt: number;
   expiresAt: number;
   isClosed: boolean;
+  /** Who ended the match by leaving. Null when it ran out of time. */
+  leftBy: SeatIndex | null;
 }
 
 /** Something the caller asked for that isn't possible, with words to show the player. */
@@ -76,8 +79,10 @@ export class MatchRoom {
         match: new Match(length).save(),
         game: null,
         votes: [],
-        expiresAt: now + IDLE_LIMIT_MS,
+        updatedAt: now,
+        expiresAt: now + INVITE_LIMIT_MS,
         isClosed: false,
+        leftBy: null,
       },
       options,
     );
@@ -114,11 +119,12 @@ export class MatchRoom {
     return { roomCode: this.data.code, seatToken: this.data.seats[0].token };
   }
 
-  /** Takes the free seat. The match starts once both players are connected. */
-  public join(name: string): SeatGrant {
+  /** Takes the free seat, which starts the match. Whoever isn't here sees the start when they come. */
+  public join(name: string, now: number): SeatGrant {
     if (!this.info().isOpen) throw new RoomError("MATCH_FULL", "This match already has two players.");
     const seat = createSeat(name, "black");
     this.data.seats[1] = seat;
+    this.startGame(now);
     return { roomCode: this.data.code, seatToken: seat.token };
   }
 
@@ -129,58 +135,73 @@ export class MatchRoom {
     return index === -1 ? null : (index as SeatIndex);
   }
 
-  public connect(index: SeatIndex, now: number): void {
-    const seat = this.seat(index);
-    const wasHeld = seat.heldUntil !== null;
-    seat.connected = true;
-    seat.heldUntil = null;
-
-    const opponent = this.data.seats[other(index)];
+  public connect(index: SeatIndex): void {
+    this.seat(index).connected = true;
     if (!this.game) {
-      if (opponent?.connected) this.startGame(now);
-      else this.sendWaiting(index);
+      this.options.send(index, { type: "waiting", roomCode: this.data.code, matchLength: this.match.length });
       return;
     }
-
-    this.options.send(index, this.describeMatch("match_resumed", index));
+    this.describeMatch(index);
     this.sendResult(index);
-    this.announceHeldSeat(other(index), now);
-    if (wasHeld) this.options.send(other(index), { type: "opponent_reconnected" });
+    this.announcePresence(index);
   }
 
-  /** The connection dropped. During a match, the seat is held for a while so the player can come back. */
-  public disconnect(index: SeatIndex, now: number): void {
+  /** The player closed the match or lost the connection. The seat stays theirs. */
+  public disconnect(index: SeatIndex): void {
     const seat = this.data.seats[index];
     if (!seat?.connected || this.data.isClosed) return;
     seat.connected = false;
-    if (!this.game) return;
-    seat.heldUntil = now + SEAT_HOLD_MS;
-    this.announceHeldSeat(index, now);
+    this.announcePresence(index);
   }
 
-  /** The player left on purpose. */
-  public leave(index: SeatIndex): void {
-    if (index === 1 && !this.game) {
-      // Someone who changes their mind before the start leaves the invite open for somebody else.
-      this.data.seats[1] = null;
-      if (this.data.seats[0].connected) this.sendWaiting(0);
-      return;
-    }
-    this.close(index);
+  /** The player gave the match up on purpose, which ends it. */
+  public leave(index: SeatIndex, now: number): void {
+    this.close(index, now);
+  }
+
+  /** The match in a player's own list, or null when it has nothing more to tell them. */
+  public summary(token: string): MatchSummary | null {
+    const index = this.data.seats.findIndex((seat) => seat?.token === token) as SeatIndex | -1;
+    if (index === -1 || this.data.leftBy === index) return null;
+    // Nobody needs to hear about an invite that wasn't answered, or a match that had been played to the end.
+    if (this.data.isClosed && (!this.game || this.match.isOver)) return null;
+
+    const { color } = this.seat(index);
+    const opponent = this.data.seats[other(index)];
+    const { whiteScore, blackScore } = this.match;
+    return {
+      roomCode: this.data.code,
+      seatToken: token,
+      matchLength: this.match.length,
+      status: this.data.isClosed ? "closed" : !this.game ? "waiting" : this.match.isOver ? "finished" : "playing",
+      opponentName: opponent?.name ?? "",
+      opponentIsHere: opponent?.connected ?? false,
+      opponentLeft: this.data.leftBy === other(index),
+      isYourTurn: !this.data.isClosed && this.isWaitingFor(index),
+      yourScore: color === "white" ? whiteScore : blackScore,
+      opponentScore: color === "white" ? blackScore : whiteScore,
+      updatedAt: Math.floor(this.data.updatedAt / 1000),
+    };
+  }
+
+  /** Whether the match can't go on without this player. */
+  private isWaitingFor(index: SeatIndex): boolean {
+    if (!this.game) return false;
+    if (this.game.turnPhase === "game_over") return !this.match.isOver && !this.data.votes.includes(index);
+    const isOnRoll = this.game.turn === this.seat(index).color;
+    return this.game.turnPhase === "double_response" ? !isOnRoll : isOnRoll;
   }
 
   /** The next time that {@link tick} has something to do. */
   public get nextDeadline(): number {
-    const holds = this.data.seats.map((seat) => seat?.heldUntil ?? Infinity);
-    return Math.min(this.data.expiresAt, ...holds);
+    return this.data.expiresAt;
   }
 
   /** Acts on the deadlines that have passed. Returns false once the match can be forgotten altogether. */
   public tick(now: number): boolean {
     if (now < this.nextDeadline) return true;
     if (this.data.isClosed) return false;
-    this.close(null);
-    this.data.expiresAt = now + CLOSED_MEMORY_MS;
+    this.close(null, now);
     return true;
   }
 
@@ -196,6 +217,11 @@ export class MatchRoom {
       if (error instanceof RuleError) throw new RoomError(error.code, error.message);
       throw error;
     }
+    this.touch(now);
+  }
+
+  private touch(now: number): void {
+    this.data.updatedAt = now;
     this.data.expiresAt = now + IDLE_LIMIT_MS;
   }
 
@@ -280,10 +306,10 @@ export class MatchRoom {
   private startGame(now: number): void {
     this.game = new BackgammonGame(this.options.rollDie, false, this.match.isCubeInPlay);
     this.data.votes = [];
-    this.data.expiresAt = now + IDLE_LIMIT_MS;
+    this.touch(now);
     for (const index of [0, 1] as const) {
-      this.options.send(index, this.describeMatch("match_started", index));
-      this.announceHeldSeat(other(index), now);
+      this.seat(index).sawStart = false;
+      if (this.seat(index).connected) this.describeMatch(index);
     }
   }
 
@@ -295,12 +321,14 @@ export class MatchRoom {
   }
 
   /** Ends the match and tells everyone except the player who left. */
-  private close(leaver: SeatIndex | null): void {
+  private close(leaver: SeatIndex | null, now: number): void {
     this.data.isClosed = true;
+    this.data.leftBy = leaver;
+    this.data.updatedAt = now;
+    this.data.expiresAt = now + CLOSED_MEMORY_MS;
     this.data.seats.forEach((seat, index) => {
       if (!seat) return;
-      seat.heldUntil = null;
-      if (index !== leaver && seat.connected) this.options.send(index as SeatIndex, { type: "opponent_disconnected" });
+      if (index !== leaver && seat.connected) this.options.send(index as SeatIndex, { type: "match_closed", opponentLeft: leaver !== null });
       seat.connected = false;
     });
   }
@@ -315,25 +343,21 @@ export class MatchRoom {
     return seat;
   }
 
-  private sendWaiting(index: SeatIndex): void {
-    this.options.send(index, {
-      type: "waiting",
-      roomCode: this.data.code,
-      matchLength: this.match.length,
-      opponentName: this.data.seats[other(index)]?.name ?? "",
-    });
-  }
-
-  private describeMatch(type: "match_started" | "match_resumed", index: SeatIndex): ServerMessage {
+  /** Tells a player everything about the match: as a new game the first time, and as one to return to after that. */
+  private describeMatch(index: SeatIndex): void {
     if (!this.game) throw new Error("The match hasn't started.");
-    return {
-      type,
+    const seat = this.seat(index);
+    const opponent = this.seat(other(index));
+    this.options.send(index, {
+      type: seat.sawStart ? "match_resumed" : "match_started",
       roomCode: this.data.code,
-      playerColor: this.seat(index).color,
-      opponentName: this.seat(other(index)).name,
+      playerColor: seat.color,
+      opponentName: opponent.name,
+      opponentIsHere: opponent.connected,
       state: this.game.serialize(),
       match: this.match.serialize(),
-    };
+    });
+    seat.sawStart = true;
   }
 
   /** Repeats how the current game ended, if it has. */
@@ -348,12 +372,10 @@ export class MatchRoom {
     });
   }
 
-  /** Lets the opponent of a player who is away know how long their seat will be held. */
-  private announceHeldSeat(away: SeatIndex, now: number): void {
-    const heldUntil = this.data.seats[away]?.heldUntil;
-    if (!heldUntil) return;
-    const secondsLeft = Math.max(1, Math.ceil((heldUntil - now) / 1000));
-    this.options.send(other(away), { type: "opponent_connection_lost", secondsLeft });
+  /** Lets the opponent know that a player came or went. */
+  private announcePresence(index: SeatIndex): void {
+    if (!this.game) return;
+    this.options.send(other(index), { type: "opponent_presence", isHere: this.seat(index).connected });
   }
 
   private broadcastState(lastEvent: string, move?: Move): void {
@@ -372,5 +394,5 @@ function other(index: SeatIndex): SeatIndex {
 }
 
 function createSeat(name: string, color: PlayerColor): Seat {
-  return { name, token: crypto.randomUUID(), color, connected: false, heldUntil: null };
+  return { name, token: crypto.randomUUID(), color, connected: false, sawStart: false };
 }

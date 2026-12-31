@@ -6,8 +6,8 @@ using DoubleCube.Core;
 namespace DoubleCube.UI
 {
     /// <summary>
-    /// The online screen. It shows one of three things: the menu, an invitation from someone else, or the player's
-    /// own open invite.
+    /// The online screen. It shows one of these: the player's matches, the menu for a new one, an invitation from
+    /// someone else, or the player's own open invite.
     /// </summary>
     public partial class GameHUD
     {
@@ -18,8 +18,8 @@ namespace DoubleCube.UI
         public event Action<string> OnInviteClicked;
         /// <summary>Passes whatever was typed: a code, or a whole link.</summary>
         public event Action<string> OnCodeEntered;
-        /// <summary>Passes the code and match length of the invitation on screen, and the player's name.</summary>
-        public event Action<string, int, string> OnJoinInviteClicked;
+        /// <summary>Passes the code of the invitation on screen, and the player's name.</summary>
+        public event Action<string, string> OnJoinInviteClicked;
         public event Action OnCopyInviteClicked;
         public event Action OnShareInviteClicked;
         public event Action OnCloseInviteClicked;
@@ -38,16 +38,12 @@ namespace DoubleCube.UI
         private GameObject _invitation;
         private Text _invitationText;
         private string _invitationCode;
-        private int _invitationLength;
 
         private GameObject _openInvite;
-        private GameObject _openInviteHostGroup;
-        private Text _openInviteText;
         private Text _openInviteCode;
         private Text _openInviteLink;
         private RectTransform _copyInviteButton;
         private GameObject _shareInviteButton;
-        private Text _closeInviteLabel;
 
         public bool IsShowingOpenInvite => _onlinePanel.activeSelf && _openInvite.activeSelf;
 
@@ -62,6 +58,7 @@ namespace DoubleCube.UI
 
             RectTransform controls = CreateGroup(card, "Controls");
             _onlineControls = controls.gameObject.AddComponent<CanvasGroup>();
+            BuildMatchList(controls);
             BuildOnlineName(controls);
             BuildOnlineMenu(controls);
             BuildInvitation(controls);
@@ -116,34 +113,31 @@ namespace DoubleCube.UI
                 new Vector2(0f, 186f), new Vector2(540f, 90f), TextAnchor.MiddleCenter);
             CreateButton(group, "BtnJoinInvite", "JOIN THE MATCH", new Vector2(0f, -30f), new Vector2(540f, 66f),
                 Palette.Accent, Palette.PanelCard, 23,
-                () => OnJoinInviteClicked?.Invoke(_invitationCode, _invitationLength, SavePlayerName()), outlineColor: Palette.AccentBright);
+                () => OnJoinInviteClicked?.Invoke(_invitationCode, SavePlayerName()), outlineColor: Palette.AccentBright);
         }
 
         private void BuildOpenInvite(RectTransform parent)
         {
             RectTransform group = CreateGroup(parent, "OpenInvite");
             _openInvite = group.gameObject;
-            _openInviteText = CreateText(group, "OpenInviteText", "", 19, FontStyle.Normal, Palette.TextCream,
+            CreateText(group, "OpenInviteText", "Send your friend this link, or tell them the code.\nThe match starts when they join.", 19, FontStyle.Normal, Palette.TextCream,
                 new Vector2(0f, 210f), new Vector2(540f, 60f), TextAnchor.MiddleCenter);
 
-            RectTransform host = CreateGroup(group, "HostGroup");
-            _openInviteHostGroup = host.gameObject;
-            RectTransform box = CreateRoundedBox(host, "CodeBox", new Vector2(0f, 98f), new Vector2(540f, 128f), Palette.PanelBg, Palette.ButtonLight, 1.2f, false);
+            RectTransform box = CreateRoundedBox(group, "CodeBox", new Vector2(0f, 98f), new Vector2(540f, 128f), Palette.PanelBg, Palette.ButtonLight, 1.2f, false);
             _openInviteCode = CreateText(box, "InviteCode", "", 54, FontStyle.Bold, Palette.AccentBright,
                 new Vector2(0f, 18f), new Vector2(520f, 70f), TextAnchor.MiddleCenter);
             _openInviteLink = CreateText(box, "InviteLink", "", 18, FontStyle.Normal, Palette.TextMuted,
                 new Vector2(0f, -40f), new Vector2(520f, 28f), TextAnchor.MiddleCenter);
 
-            _copyInviteButton = CreateButton(host, "BtnCopyInvite", "COPY LINK", Vector2.zero, new Vector2(262f, 60f),
+            _copyInviteButton = CreateButton(group, "BtnCopyInvite", "COPY LINK", Vector2.zero, new Vector2(262f, 60f),
                 Palette.Accent, Palette.PanelCard, 20, () => OnCopyInviteClicked?.Invoke(), outlineColor: Palette.AccentBright).GetComponent<RectTransform>();
-            _shareInviteButton = CreateButton(host, "BtnShareInvite", "SHARE", new Vector2(139f, -12f), new Vector2(262f, 60f),
+            _shareInviteButton = CreateButton(group, "BtnShareInvite", "SHARE", new Vector2(139f, -12f), new Vector2(262f, 60f),
                 Palette.ButtonGo, Palette.TextCream, 20, () => OnShareInviteClicked?.Invoke(), outlineColor: Palette.ButtonGoEdge).gameObject;
 
-            CreateText(group, "InviteHelp", "Feel free to go back and play the computer meanwhile.\nWe'll tell you when your friend is here.",
+            CreateText(group, "InviteHelp", "You can go back and do something else meanwhile.\nWe'll tell you when your friend is here.",
                 16, FontStyle.Italic, Palette.TextMuted, new Vector2(0f, -82f), new Vector2(540f, 48f), TextAnchor.MiddleCenter);
-            _closeInviteLabel = CreateButton(group, "BtnCloseInvite", "", new Vector2(0f, -146f), new Vector2(262f, 46f),
-                Palette.ButtonMid, Palette.TextCream, 17, () => OnCloseInviteClicked?.Invoke(), outlineColor: Palette.ButtonLight)
-                .GetComponentInChildren<Text>();
+            CreateButton(group, "BtnCloseInvite", "CANCEL INVITE", new Vector2(0f, -146f), new Vector2(262f, 46f),
+                Palette.ButtonMid, Palette.TextCream, 17, () => OnCloseInviteClicked?.Invoke(), outlineColor: Palette.ButtonLight);
         }
 
         // ------------------------------------------------------------------
@@ -159,34 +153,29 @@ namespace DoubleCube.UI
         public void ShowInvitation(string code, string hostName, int matchLength)
         {
             _invitationCode = code;
-            _invitationLength = matchLength;
             _invitationText.text = $"{hostName} invited you to a match\nto {matchLength} point{(matchLength == 1 ? "" : "s")}.";
             ShowOnlineView(_invitation, "YOU'RE INVITED", "");
         }
 
-        /// <param name="isHost">Whether this player sent the invite, or joined someone who isn't here yet.</param>
-        public void ShowOpenInvite(string code, string link, bool isHost, bool canShare)
+        public void ShowOpenInvite(string code, string link, bool canShare)
         {
-            _openInviteHostGroup.SetActive(isHost);
-            _openInviteText.text = isHost
-                ? "Send your friend this link, or tell them the code.\nThe match starts when they join."
-                : "The match starts by itself once you're both here.";
             _openInviteCode.text = code;
             _openInviteLink.text = link.Substring(link.IndexOf("//", StringComparison.Ordinal) + 2);
             _shareInviteButton.SetActive(canShare);
             _copyInviteButton.anchoredPosition = new Vector2(canShare ? -139f : 0f, -12f);
-            _closeInviteLabel.text = isHost ? "CANCEL INVITE" : "LEAVE MATCH";
-            ShowOnlineView(_openInvite, isHost ? "YOUR INVITE" : "ALMOST THERE", "");
+            ShowOnlineView(_openInvite, "YOUR INVITE", "");
         }
 
         private void ShowOnlineView(GameObject view, string heading, string status)
         {
             _titlePanel.SetActive(false);
+            _matchHudRoot.SetActive(false);
             _onlinePanel.SetActive(true);
+            _matchList.SetActive(view == _matchList);
             _onlineMenu.SetActive(view == _onlineMenu);
             _invitation.SetActive(view == _invitation);
             _openInvite.SetActive(view == _openInvite);
-            _onlineNameGroup.SetActive(view != _openInvite);
+            _onlineNameGroup.SetActive(view == _onlineMenu || view == _invitation);
             // An invitation leads with who it's from.
             ((RectTransform)_onlineNameGroup.transform).anchoredPosition = new Vector2(0f, view == _invitation ? -122f : 0f);
             _onlineHeading.text = heading;
@@ -202,12 +191,6 @@ namespace DoubleCube.UI
         public void SetOnlineBusy(bool isBusy)
         {
             _onlineControls.interactable = !isBusy;
-        }
-
-        /// <summary>Shows on the title screen that an invite is waiting for an answer. Null when there is none.</summary>
-        public void SetOpenInvite(string code)
-        {
-            _onlineButtonLabel.text = code == null ? "PLAY A FRIEND ONLINE" : $"WAITING FOR YOUR FRIEND  ·  {code}";
         }
 
         private string SavePlayerName()

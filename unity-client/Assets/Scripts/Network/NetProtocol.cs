@@ -6,7 +6,7 @@ namespace DoubleCube.Network
     public static class NetProtocol
     {
         /// <summary>Has to match the server's. A server that has moved on asks the player to update.</summary>
-        public const int Version = 3;
+        public const int Version = 4;
 
         public static PlayerColor ParsePlayerColor(string value, PlayerColor fallback = PlayerColor.White)
         {
@@ -183,6 +183,36 @@ namespace DoubleCube.Network
     // HTTP
     // =========================================================================
 
+    /// <summary>
+    /// Who the player is, made up by the server when they first play online.
+    /// Sent with every request as "Authorization: Bearer {playerId}.{secret}".
+    /// </summary>
+    [Serializable]
+    public class PlayerCredentials
+    {
+        public string playerId;
+        public string secret;
+    }
+
+    /// <summary>The player's own matches.</summary>
+    [Serializable]
+    public class MatchList
+    {
+        public OnlineMatch[] matches;
+    }
+
+    [Serializable]
+    public class PresenceRequest
+    {
+        public string session;
+    }
+
+    [Serializable]
+    public class PresenceInfo
+    {
+        public int playersOnline;
+    }
+
     [Serializable]
     public class CreateMatchRequest
     {
@@ -191,12 +221,17 @@ namespace DoubleCube.Network
     }
 
     [Serializable]
+    public class EmptyRequest
+    {
+    }
+
+    [Serializable]
     public class JoinMatchRequest
     {
         public string playerName;
     }
 
-    /// <summary>The answer to creating or joining a match. The token proves whose seat it is.</summary>
+    /// <summary>The answer to creating or joining a match, which adds it to the player's matches. The token proves whose seat it is.</summary>
     [Serializable]
     public class SeatGrant
     {
@@ -237,7 +272,9 @@ namespace DoubleCube.Network
         public SerializedMatchState match;
         public string lastEvent;
         public SerializedMove move;
-        public int secondsLeft;
+        public bool opponentIsHere;
+        public bool isHere;
+        public bool opponentLeft;
         public string by;
         public int newValue;
         public string winner;

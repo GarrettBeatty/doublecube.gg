@@ -10,7 +10,7 @@ An open-source, cross-platform 2D Backgammon game built with **Unity 6 (URP)** a
 - **3 Game Modes**:
   - **vs Computer** — Five opponents with their own habits, from Pip, who learned the rules last week, to The Professor, who plays the best move it can find. They share one neural network that taught itself by playing, and runs entirely on your device.
   - **Local Pass & Play** — Two players on the same device.
-  - **Play a Friend Online** — Send a link such as `doublecube.gg/j/ABC234`, or read out its 6-character code. No account needed. The invite stays open for a day, and you can play the computer while you wait. The server rolls the dice and checks every move.
+  - **Play a Friend Online** — Send a link such as `doublecube.gg/j/ABC234`, or read out its 6-character code. No account needed. The invite stays open for a day, and you can play the computer while you wait. Have as many as 20 matches going at once: **Online Matches** lists them, with your turns on top. The server rolls the dice and checks every move.
 - **Full Official Backgammon Rules**:
   - 24-point standard layout, opening roll, doubles (4 moves), mandatory bar re-entry, blot hitting, exact/overshoot bearing off, must-use-both-dice & higher-die-only enforcement, per-turn undo, doubling cube (2–64), and Normal / Gammon / Backgammon scoring.
 - **Learn to Play**: Six short lessons on the real board, from the first move to the doubling cube. You make the moves, wrong ones get a friendly explanation, and your progress is saved. New players are asked if they'd like to start there.
@@ -18,7 +18,7 @@ An open-source, cross-platform 2D Backgammon game built with **Unity 6 (URP)** a
 - **Match Play**: 1, 3, 5, or 7-point matches in every mode, with the Crawford rule.
 - **Drag & Drop or Click**: Drag a checker straight to any legal destination, including moves that use several dice, with a dotted preview of its path. The board can turn to Black's side for Pass & Play and online games. Tap the dice to swap which one is played first, and see your opponent's last move traced on the board.
 - **Made for Every Screen**: Separate layouts for desktop, phone landscape, and phone portrait.
-- **Pick Up Where You Left Off**: Unfinished local matches are saved automatically and can be resumed from the title screen. Online, a dropped player's seat is held for 3 minutes and the game reconnects by itself, even after the app was closed.
+- **Pick Up Where You Left Off**: Unfinished local matches are saved automatically and can be resumed from the title screen. Online matches stay open while either player is away, and end after three days without a move. A dropped connection comes back by itself.
 - **Game History & Replays**: The last 20 finished local games are kept on the device. Play them back, step through them either way, or drag to any point.
 - **Game Review**: After a game, or from any replay, see which of your decisions were good and which cost you the most, with your play and the best one drawn on the board.
 - **Themes**: Nine looks for the board and menus, from Walnut to High Contrast. Or make up to six of your own: pick the eight main colors and see them on the board as you go. Find them under Settings.

@@ -104,9 +104,6 @@ namespace DoubleCube.Sessions
         /// <summary>Who gives up when the resign button is used.</summary>
         public virtual PlayerColor Resigner => PlayerColor.White;
 
-        /// <summary>What leaving would cost, when the player should confirm it first. Otherwise null.</summary>
-        public virtual string LeaveWarning => null;
-
         /// <summary>A message to keep on screen for as long as it applies, or null.</summary>
         public virtual string Notice => null;
 

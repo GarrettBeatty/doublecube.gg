@@ -176,7 +176,7 @@ DO = Durable Object: a small single-threaded server with its own database. Each 
 | Table | Holds |
 |---|---|
 | `match` | Length, score, status, settings, dice commitment |
-| `seats` | Color, player, token hash, clock bank, held-until time |
+| `seats` | Color, player, token hash, clock bank, whether they are connected |
 | `events` | The event log |
 | `deadlines` | Upcoming seat, clock and cleanup times |
 
@@ -195,6 +195,8 @@ DO = Durable Object: a small single-threaded server with its own database. Each 
 
 | Step | Request |
 |---|---|
+| First time online | `POST /api/players` → player ID and secret |
+| Your matches | `GET /api/matches` → each match with its score, whose turn it is, and your seat token |
 | Invite a friend | `POST /api/matches` → code and seat token |
 | Look up a code | `GET /api/matches/{code}` → host, length and whether a seat is free |
 | Quick Match | `WS /ws/queue` → code and seat token when paired |
@@ -203,7 +205,11 @@ DO = Durable Object: a small single-threaded server with its own database. Each 
 
 Playing and rejoining become the same step, which simplifies the client. Tokens go in a message, never in the URL, because URLs end up in logs.
 
-Every connection starts with `{ "type": "hello", "protocol": 3, "seatToken": "…" }`. Older apps get a clear "please update" message. Once there are app store releases, the server should support the previous protocol too. App stores roll updates out slowly, so this matters from the first release.
+**Several matches at once.** A game is connected to one match at a time, and closing the connection leaves the match open. A player object, one per player, only stores which seats that player holds. The list asks each match how it's going, so nothing has to be kept in sync. The game asks again every 15 seconds while the player has matches.
+
+**Players online.** Every open game checks in every 30 seconds with a random ID, and one lobby object counts them. It saves the list at most every 5 seconds. The number appears on the title screen from five players up.
+
+Every connection starts with `{ "type": "hello", "protocol": 4, "seatToken": "…" }`. Older apps get a clear "please update" message. Once there are app store releases, the server should support the previous protocol too. App stores roll updates out slowly, so this matters from the first release.
 
 ### 3.5 Shared data (D1)
 
@@ -272,7 +278,7 @@ The rules exist in C# and TypeScript. Add `shared/rules-vectors.json`: several t
 
 ### 3.9 Accounts
 
-1. **First launch:** the server creates a player ID and a secret, kept on the device. No screen, no typing.
+1. **First online match (exists):** the server creates a player ID and a secret, kept on the device. No screen, no typing. The server stores only a hash of the secret.
 2. **Optional sign-in** with Apple or Google links to that ID, so progress moves between devices.
 3. **Deletion** from inside the app removes the profile and identities. Finished games stay for the opponent, showing "Deleted player".
 
@@ -351,7 +357,8 @@ Why this order:
 - Resigning always costs a single game, even when losing a gammon.
 - There's no turn clock online.
 - Leaving an online match gives nobody the win.
-- On the self-hosted server, matches are lost when it restarts.
+- On the self-hosted server, matches and players are lost when it restarts.
+- A player who clears their browser data loses their online matches, because nothing else says who they are until there is a sign-in.
 - Analytics consent starts switched on; it should start off (3.12).
 - The browser build works, and the iPhone build works in the Simulator. Neither a real phone nor Android has been tried.
 - In browsers, the built-in font lacks some characters, so player names in non-Latin scripts may not show. Bundle a font before the beta.

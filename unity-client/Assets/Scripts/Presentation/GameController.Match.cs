@@ -44,6 +44,7 @@ namespace DoubleCube.Presentation
         private void OpenSession(MatchSession session)
         {
             CloseSession();
+            if (!(session is OnlineSession)) _net.Disconnect();
             _session = session;
             _session.Happened += HandleSessionEvent;
         }
@@ -68,13 +69,6 @@ namespace DoubleCube.Presentation
             return session;
         }
 
-        private void HandleLeaveMatchRequested()
-        {
-            string warning = _session?.LeaveWarning;
-            if (warning == null) HandleReturnToMenu();
-            else _hud.ShowConfirm("LEAVE MATCH?", warning, "LEAVE", HandleReturnToMenu);
-        }
-
         private void HandleReturnToMenu()
         {
             _audio.PlayUiClick();
@@ -86,7 +80,9 @@ namespace DoubleCube.Presentation
 
             bool wasReplay = _session is ReplaySession;
             bool wasLesson = _session is TutorialSession;
+            if (_session is OnlineSession online && online.Match.IsOver) _givenUp.Add(online.RoomCode);
             CloseSession();
+            _net.Disconnect(); // Also stops opening a match that hasn't answered yet.
             _hud.SetNotice(null);
             _hud.HideConnectionDialog();
             _boardView.SetHighlights(null, null, PlayerColor.White);
@@ -214,6 +210,7 @@ namespace DoubleCube.Presentation
                     break;
 
                 case SessionEventType.MatchAborted:
+                    if (_session is OnlineSession ended) ClearMatch(ended.RoomCode);
                     _hud.CloseNonBlockingModals();
                     _hud.ShowConnectionDialog("MATCH ENDED", e.Message, "MAIN MENU");
                     RefreshTurnState();
@@ -585,7 +582,7 @@ namespace DoubleCube.Presentation
 
             _hud.SetNotice(_reviewNotice ?? _session.Notice);
             string reconnecting = _session.ReconnectingMessage;
-            if (reconnecting != null) _hud.ShowConnectionDialog("CONNECTION LOST", reconnecting, "LEAVE MATCH");
+            if (reconnecting != null) _hud.ShowConnectionDialog("CONNECTION LOST", reconnecting, "MAIN MENU");
         }
 
         /// <summary>Redraws the board from the side of whoever should be sitting at the bottom.</summary>
@@ -628,7 +625,8 @@ namespace DoubleCube.Presentation
                     IsPlaying = replay.IsPlaying,
                     CanReview = _reviewCoroutine == null
                 },
-                Lesson = DescribeLesson()
+                Lesson = DescribeLesson(),
+                IsOnline = _session is OnlineSession
             });
             ShowLessonOnBoard();
         }

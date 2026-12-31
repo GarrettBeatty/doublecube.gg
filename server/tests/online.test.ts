@@ -2,7 +2,16 @@ import { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { WebSocket } from "ws";
 import { createAppServer } from "../src/index.js";
-import { ClientMessage, PROTOCOL_VERSION, SeatGrant, ServerMessage } from "../src/protocol.js";
+import {
+  ClientMessage,
+  MatchList,
+  MatchSummary,
+  PlayerCredentials,
+  PresenceInfo,
+  PROTOCOL_VERSION,
+  SeatGrant,
+  ServerMessage,
+} from "../src/protocol.js";
 
 // Runs against a server of its own, or against any other one, such as the Cloudflare version:
 // SERVER_URL=http://localhost:5173 npm test
@@ -22,9 +31,26 @@ afterAll(() => {
   own?.server.close();
 });
 
-async function call<T>(method: string, path: string, body?: object): Promise<{ status: number; body: T }> {
-  const response = await fetch(`${baseUrl}/api/matches${path}`, { method, body: body && JSON.stringify(body) });
+async function call<T>(method: string, path: string, body?: object, who?: PlayerCredentials): Promise<{ status: number; body: T }> {
+  const response = await fetch(`${baseUrl}/api${path}`, {
+    method,
+    body: body && JSON.stringify(body),
+    headers: who ? { Authorization: `Bearer ${who.playerId}.${who.secret}` } : {},
+  });
   return { status: response.status, body: (await response.json()) as T };
+}
+
+/** The same two people play every test, because servers limit how fast someone can sign up. */
+let annId: PlayerCredentials;
+let bobId: PlayerCredentials;
+
+beforeAll(async () => {
+  annId = (await call<PlayerCredentials>("POST", "/players")).body;
+  bobId = (await call<PlayerCredentials>("POST", "/players")).body;
+});
+
+async function matchesOf(who: PlayerCredentials): Promise<MatchSummary[]> {
+  return (await call<MatchList>("GET", "/matches", undefined, who)).body.matches;
 }
 
 class Player {
@@ -33,7 +59,7 @@ class Player {
   private wake: () => void = () => {};
   public readonly closed: Promise<void>;
 
-  constructor(private readonly grant: SeatGrant) {
+  constructor(grant: SeatGrant) {
     this.ws = new WebSocket(`${baseUrl.replace(/^http/, "ws")}/ws/match/${grant.roomCode}`);
     this.ws.on("open", () => this.send({ type: "hello", protocol: PROTOCOL_VERSION, seatToken: grant.seatToken }));
     this.ws.on("message", (data) => {
@@ -52,10 +78,6 @@ class Player {
     return this;
   }
 
-  public comeBack(): Player {
-    return new Player(this.grant);
-  }
-
   /** The next message of a type, skipping others. */
   public async next<T extends ServerMessage["type"]>(...types: T[]): Promise<Extract<ServerMessage, { type: T }>> {
     for (;;) {
@@ -69,58 +91,99 @@ class Player {
   }
 }
 
-async function startMatch(matchLength: number): Promise<[Player, Player]> {
-  const { body: host } = await call<SeatGrant>("POST", "", { playerName: "Ann", matchLength });
-  const { body: guest } = await call<SeatGrant>("POST", `/${host.roomCode}/join`, { playerName: "Bob" });
-  return [new Player(host), new Player(guest)];
+async function startMatch(matchLength: number): Promise<[SeatGrant, SeatGrant]> {
+  const { body: host } = await call<SeatGrant>("POST", "/matches", { playerName: "Ann", matchLength }, annId);
+  const { body: guest } = await call<SeatGrant>("POST", `/matches/${host.roomCode}/join`, { playerName: "Bob" }, bobId);
+  return [host, guest];
 }
 
 describe("playing online", () => {
   it("goes from an invite to a match, and tells others what became of it", async () => {
-    const { body: host } = await call<SeatGrant>("POST", "", { playerName: "Ann", matchLength: 3 });
-    const path = `/${host.roomCode}`;
+    const { body: host } = await call<SeatGrant>("POST", "/matches", { playerName: "Ann", matchLength: 3 }, annId);
+    const path = `/matches/${host.roomCode}`;
     const ann = new Player(host);
-    expect(await ann.next("waiting")).toMatchObject({ opponentName: "" });
+    await ann.next("waiting");
     ann.send({ type: "ping" });
     await ann.next("pong");
 
-    const info = await call("GET", `/${host.roomCode.toLowerCase()}`);
+    const info = await call("GET", `/matches/${host.roomCode.toLowerCase()}`);
     expect(info.body).toEqual({ roomCode: host.roomCode, hostName: "Ann", matchLength: 3, isOpen: true });
-    const { body: guest } = await call<SeatGrant>("POST", `${path}/join`, { playerName: "Bob" });
-    const bob = new Player(guest);
+    expect((await call("POST", `${path}/join`, { playerName: "Ann" }, annId)).body).toEqual(host);
+    const { body: guest } = await call<SeatGrant>("POST", `${path}/join`, { playerName: "Bob" }, bobId);
     expect((await ann.next("match_started")).opponentName).toBe("Bob");
+    expect((await call("POST", `${path}/join`, { playerName: "Bob" }, bobId)).body).toEqual(guest);
+    const bob = new Player(guest);
     await bob.next("match_started");
-    expect(await call("POST", `${path}/join`, { playerName: "Cy" })).toMatchObject({ status: 409, body: { code: "MATCH_FULL" } });
+    expect((await ann.next("opponent_presence")).isHere).toBe(true);
 
     bob.send({ type: "leave_match" });
-    await ann.next("opponent_disconnected");
+    expect((await ann.next("match_closed")).opponentLeft).toBe(true);
     await bob.closed;
     expect(await call("GET", path)).toMatchObject({ status: 410, body: { code: "MATCH_CLOSED" } });
-    expect(await call("GET", "/ZZZZZZ")).toMatchObject({ status: 404 });
-    expect(await call("POST", "", { playerName: "Ann", matchLength: 4 })).toMatchObject({ status: 400 });
+    expect(await call("GET", "/matches/ZZZZZZ")).toMatchObject({ status: 404 });
+    expect(await call("POST", "/matches", { playerName: "Ann", matchLength: 4 }, annId)).toMatchObject({ status: 400 });
     ann.drop();
   });
 
-  it("holds the seat of a player who drops, and carries on where they were", async () => {
-    const [ann, bob] = await startMatch(1);
-    const { state } = await ann.next("match_started");
-    await bob.next("match_started");
-    bob.drop();
-    expect((await ann.next("opponent_connection_lost")).secondsLeft).toBeGreaterThan(170);
-    const back = bob.comeBack();
-    expect((await back.next("match_resumed")).state).toEqual(state);
-    await ann.next("opponent_reconnected");
+  it("keeps several matches going for the same people", async () => {
+    const [[ann1, bob1], [ann2]] = [await startMatch(1), await startMatch(5)];
+    const codes = [ann1.roomCode, ann2.roomCode];
+    const both = (await matchesOf(annId)).filter((match) => codes.includes(match.roomCode));
+    expect(both).toHaveLength(2);
+    expect(both.find((match) => match.roomCode === ann2.roomCode)).toMatchObject({
+      seatToken: ann2.seatToken,
+      matchLength: 5,
+      status: "playing",
+      opponentName: "Bob",
+      opponentIsHere: false,
+    });
 
-    const newer = back.comeBack();
+    // Going from one to the other and back again
+    const first = new Player(ann1);
+    const { state } = await first.next("match_started");
+    first.drop();
+    const second = new Player(ann2);
+    await second.next("match_started");
+    second.drop();
+    const back = new Player(ann1);
+    expect((await back.next("match_resumed")).state).toEqual(state);
+
+    // A second window takes over from the first
+    const newer = new Player(ann1);
     await newer.next("match_resumed");
     await back.closed;
+
     newer.send({ type: "leave_match" });
-    await ann.next("opponent_disconnected");
-    ann.drop();
+    await newer.closed;
+    expect((await matchesOf(annId)).map((match) => match.roomCode)).not.toContain(ann1.roomCode);
+    expect((await matchesOf(bobId)).find((match) => match.seatToken === bob1.seatToken)).toMatchObject({
+      status: "closed",
+      opponentLeft: true,
+    });
+    const clear = async (code: string) => (await call<MatchList>("POST", `/matches/${code}/clear`, {}, bobId)).body.matches;
+    expect((await clear(bob1.roomCode)).map((match) => match.roomCode)).not.toContain(bob1.roomCode);
+    // Only closed ones can be cleared away.
+    expect((await clear(ann2.roomCode)).map((match) => match.roomCode)).toContain(ann2.roomCode);
+  });
+
+  it("only shows and gives matches to the player they belong to", async () => {
+    const impostor = { playerId: annId.playerId, secret: bobId.secret };
+    for (const who of [undefined, impostor, { playerId: "nobody", secret: "x" }, { ...annId, playerId: crypto.randomUUID() }]) {
+      expect(await call("GET", "/matches", undefined, who)).toMatchObject({ status: 401, body: { code: "UNKNOWN_PLAYER" } });
+    }
+    expect(await call("POST", "/matches", { playerName: "Eve", matchLength: 1 })).toMatchObject({ status: 401 });
+  });
+
+  it("counts open games", async () => {
+    const [mine, other] = [crypto.randomUUID(), crypto.randomUUID()];
+    const checkIn = async (session: string) => (await call<PresenceInfo>("POST", "/presence", { session })).body.playersOnline;
+    const before = await checkIn(mine);
+    expect(await checkIn(other)).toBeGreaterThanOrEqual(before + 1);
+    expect(await call("POST", "/presence", { session: "x" })).toMatchObject({ status: 400 });
   });
 
   it("plays a whole game", async () => {
-    const [ann, bob] = await startMatch(1);
+    const [ann, bob] = (await startMatch(1)).map((grant) => new Player(grant));
     const players = { white: ann, black: bob };
     let { state } = await ann.next("match_started");
     for (;;) {

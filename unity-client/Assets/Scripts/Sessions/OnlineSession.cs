@@ -15,9 +15,12 @@ namespace DoubleCube.Sessions
         private readonly BoardState _state = new BoardState();
         private string _opponentName = "Opponent";
 
-        // Counts down while a disconnected opponent's seat is held; null when they are connected
-        private float? _opponentSecondsLeft;
+        // Short interruptions aren't worth mentioning.
+        private const float AwayNoticeDelay = 6f;
+        private float _opponentAwayTime;
         private bool _resultAnnounced;
+
+        public string RoomCode { get; }
 
         public override GameMode Mode => GameMode.OnlineMultiplayer;
         public override BoardState State => _state;
@@ -25,27 +28,27 @@ namespace DoubleCube.Sessions
         public override bool CanUndo => _state.RemainingDice.Count < (_state.Dice[0] == _state.Dice[1] ? 4 : 2);
         public override PlayerColor NearSide => _net.LocalColor;
         public override PlayerColor Resigner => _net.LocalColor;
-        public override string LeaveWarning => _net.IsConnected ? $"This ends the match for you and {_opponentName}." : null;
 
-        public override string Notice => _opponentSecondsLeft.HasValue
-            ? $"{_opponentName} lost connection. Waiting {Mathf.CeilToInt(_opponentSecondsLeft.Value)}s for them to return."
+        public override string Notice => IsOpponentAway
+            ? $"{_opponentName} isn't here right now. The match is saved, so you can come back later."
             : null;
 
         public override string ReconnectingMessage => _net.IsReconnecting
-            ? $"Reconnecting...\nYour seat is held for about {Mathf.CeilToInt(_net.ReconnectSecondsLeft)} more seconds."
+            ? "Reconnecting...\nYour match is saved, so you can also come back later."
             : null;
+
+        private bool IsOpponentAway => _opponentAwayTime >= AwayNoticeDelay && !Match.IsOver;
 
         public OnlineSession(BackgammonNetClient net)
         {
             _net = net;
+            RoomCode = net.RoomCode;
             _net.OnStateUpdated += HandleStateUpdated;
             _net.OnDoubleOffered += HandleDoubleOffered;
             _net.OnGameOver += HandleGameOver;
             _net.OnConnectionLost += HandleConnectionLost;
             _net.OnReconnectFailed += HandleReconnectFailed;
-            _net.OnOpponentConnectionLost += HandleOpponentConnectionLost;
-            _net.OnOpponentReconnected += HandleOpponentReconnected;
-            _net.OnOpponentDisconnected += HandleOpponentLeft;
+            _net.OnMatchClosed += HandleMatchClosed;
             _net.OnServerError += HandleServerError;
         }
 
@@ -56,12 +59,16 @@ namespace DoubleCube.Sessions
             _net.OnGameOver -= HandleGameOver;
             _net.OnConnectionLost -= HandleConnectionLost;
             _net.OnReconnectFailed -= HandleReconnectFailed;
-            _net.OnOpponentConnectionLost -= HandleOpponentConnectionLost;
-            _net.OnOpponentReconnected -= HandleOpponentReconnected;
-            _net.OnOpponentDisconnected -= HandleOpponentLeft;
+            _net.OnMatchClosed -= HandleMatchClosed;
             _net.OnServerError -= HandleServerError;
-            _net.Leave();
+
+            // The match stays open for later, unless there's nothing left to play.
+            if (Match != null && Match.IsOver) _net.Leave();
+            else _net.Disconnect();
         }
+
+        /// <summary>Ends the match for both players. The session still has to be closed.</summary>
+        public void GiveUp() => _net.Leave();
 
         public override string NameOf(PlayerColor color)
         {
@@ -101,7 +108,14 @@ namespace DoubleCube.Sessions
 
         public override void Tick(float deltaTime)
         {
-            if (_opponentSecondsLeft.HasValue) _opponentSecondsLeft = Mathf.Max(0f, _opponentSecondsLeft.Value - deltaTime);
+            if (!_net.IsConnected || _net.OpponentIsHere)
+            {
+                bool wasAway = _net.OpponentIsHere && IsOpponentAway;
+                _opponentAwayTime = 0f;
+                if (wasAway) Raise(SessionEventType.Updated, _net.LocalColor.Opponent(), $"{_opponentName} is here.");
+                return;
+            }
+            _opponentAwayTime += deltaTime;
         }
 
         // ------------------------------------------------------------------
@@ -126,6 +140,7 @@ namespace DoubleCube.Sessions
                 message = $"Game {Match.GameNumber} vs {_opponentName}.{crawford}";
             }
             Raise(SessionEventType.GameStarted, _state.CurrentTurn, message);
+            AnnounceOpenDouble();
         }
 
         /// <summary>Picks an interrupted match back up exactly where the server has it.</summary>
@@ -136,13 +151,19 @@ namespace DoubleCube.Sessions
             bool isOver = _state.Phase == TurnPhase.GameOver;
             if (!isOver) _resultAnnounced = false;
             Raise(SessionEventType.GameRestored, _state.CurrentTurn, isOver ? null : "You're back in the match.");
+            AnnounceOpenDouble();
+        }
+
+        /// <summary>A double that was offered while the player was away still needs its answer.</summary>
+        private void AnnounceOpenDouble()
+        {
             if (_state.Phase == TurnPhase.DoubleOffered) HandleDoubleOffered(_state.CurrentTurn, _state.DoublingCube * 2);
         }
 
         private void Load(string opponentName, SerializedBoardState serialized, SerializedMatchState match)
         {
             _opponentName = string.IsNullOrEmpty(opponentName) ? "Opponent" : opponentName;
-            _opponentSecondsLeft = null;
+            _opponentAwayTime = 0f;
             Match = match.ToMatchState();
             serialized.ApplyTo(_state);
             _state.PutHighDieFirst();
@@ -241,7 +262,6 @@ namespace DoubleCube.Sessions
         /// <summary>Our own connection dropped. The network client is already trying to get it back.</summary>
         private void HandleConnectionLost()
         {
-            _opponentSecondsLeft = null;
             Raise(SessionEventType.ConnectionLost, _net.LocalColor);
         }
 
@@ -250,21 +270,10 @@ namespace DoubleCube.Sessions
             Raise(SessionEventType.MatchAborted, _net.LocalColor, reason);
         }
 
-        private void HandleOpponentConnectionLost(int secondsLeft)
+        private void HandleMatchClosed(bool opponentLeft)
         {
-            _opponentSecondsLeft = secondsLeft;
-        }
-
-        private void HandleOpponentReconnected()
-        {
-            _opponentSecondsLeft = null;
-            Raise(SessionEventType.Updated, _net.LocalColor.Opponent(), $"{_opponentName} is back.");
-        }
-
-        private void HandleOpponentLeft()
-        {
-            _opponentSecondsLeft = null;
-            Raise(SessionEventType.MatchAborted, _net.LocalColor.Opponent(), $"{_opponentName} left the match.");
+            Raise(SessionEventType.MatchAborted, _net.LocalColor.Opponent(),
+                opponentLeft ? $"{_opponentName} left the match." : "Nobody played for three days, so this match has ended.");
         }
 
         private void HandleServerError(string code, string message)

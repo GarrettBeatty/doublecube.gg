@@ -76,6 +76,7 @@ namespace DoubleCube.Presentation
             HandleKeyboardShortcuts();
             UpdateTheme();
             UpdateSession();
+            UpdateOnline(Time.unscaledDeltaTime);
         }
 
         private void LateUpdate()
@@ -138,7 +139,7 @@ namespace DoubleCube.Presentation
                     _hud.OnEndTurnClicked += HandleEndTurnClicked;
                     _hud.OnDoubleClicked += HandleDoubleClicked;
                     _hud.OnHintClicked += HandleHintClicked;
-                    _hud.OnLeaveMatchRequested += HandleLeaveMatchRequested;
+                    _hud.OnLeaveMatchRequested += HandleReturnToMenu;
                     _hud.OnConnectionDialogDismissed += HandleReturnToMenu;
                     _hud.OnResignRequested += HandleResignRequested;
 
@@ -178,7 +179,7 @@ namespace DoubleCube.Presentation
                     _hud.OnEndTurnClicked -= HandleEndTurnClicked;
                     _hud.OnDoubleClicked -= HandleDoubleClicked;
                     _hud.OnHintClicked -= HandleHintClicked;
-                    _hud.OnLeaveMatchRequested -= HandleLeaveMatchRequested;
+                    _hud.OnLeaveMatchRequested -= HandleReturnToMenu;
                     _hud.OnConnectionDialogDismissed -= HandleReturnToMenu;
                     _hud.OnResignRequested -= HandleResignRequested;
 
@@ -230,6 +231,7 @@ namespace DoubleCube.Presentation
             }
             _hud.ShowTitleScreen(summary);
             ShowTutorialEntry(hasSavedMatch: saved != null);
+            RefreshOnlineMatches();
         }
 
         private void HandlePlayVsAI(int opponentIndex)
@@ -264,7 +266,6 @@ namespace DoubleCube.Presentation
 
         private void StartLocalSession(LocalSession session)
         {
-            _net.CancelRejoin();
             OpenSession(session);
             session.Begin();
         }
