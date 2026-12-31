@@ -54,3 +54,10 @@ server/coverage/
 .DS_Store
 Thumbs.db
 *.swp
+
+# Website
+site/node_modules/
+site/public/
+site/.cloudflare/
+site/.env*
+site/.dev.vars*

@@ -40,27 +40,16 @@ namespace DoubleCube.Services
         private const string SupporterPrefKey = "DoubleCube.IsSupporter";
 
         // Edit these URLs in one place when deploying your own fork/release.
-        public const string WebsiteUrl = "https://doublecube.beatty.codes";
+        public const string WebsiteUrl = "https://doublecube.gg";
 
         private static readonly DonationOption[] DefaultOptions =
         {
+            // Add tip pages here only once the accounts exist and belong to the project.
             new DonationOption(
-                "website_donate",
-                "DoubleCube Website",
-                "Visit doublecube.beatty.codes to support & learn more",
-                "https://doublecube.beatty.codes"
-            ),
-            new DonationOption(
-                "github_sponsors",
-                "GitHub Sponsors",
-                "Monthly or one-time open-source sponsorship",
-                "https://github.com/sponsors/doublecube"
-            ),
-            new DonationOption(
-                "kofi",
-                "Ko-fi",
-                "Drop a quick tip with zero platform fee",
-                "https://ko-fi.com/doublecube"
+                "github",
+                "GitHub",
+                "Star the project, report a bug, or contribute",
+                "https://github.com/GarrettBeatty/doublecube.gg"
             )
         };
 

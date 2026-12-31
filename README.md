@@ -2,7 +2,7 @@
 
 An open-source, cross-platform 2D Backgammon game built with **Unity 6 (URP)** and a self-hostable **Node.js + TypeScript** WebSocket multiplayer backend.
 
-**Website:** [doublecube.beatty.codes](https://doublecube.beatty.codes)
+**Website:** [doublecube.gg](https://doublecube.gg)
 
 ## Features
 
@@ -10,7 +10,7 @@ An open-source, cross-platform 2D Backgammon game built with **Unity 6 (URP)** a
 - **3 Game Modes**:
   - **vs Computer** — Five opponents with their own habits, from Pip, who learned the rules last week, to The Professor, who plays the best move it can find. They share one neural network that taught itself by playing, and runs entirely on your device.
   - **Local Pass & Play** — Two players on the same device.
-  - **Online Multiplayer** — Quick Match queue and 6-character private room codes over WebSockets with server-authoritative rule validation.
+  - **Online Multiplayer** (Editor and development builds only, until there is a public server) — Quick Match queue and 6-character private room codes over WebSockets with server-authoritative rule validation.
 - **Full Official Backgammon Rules**:
   - 24-point standard layout, opening roll, doubles (4 moves), mandatory bar re-entry, blot hitting, exact/overshoot bearing off, must-use-both-dice & higher-die-only enforcement, per-turn undo, doubling cube (2–64), and Normal / Gammon / Backgammon scoring.
 - **Hints**: In local games, ask for the best play, whether to double, or whether to accept a double, along with your chance of winning.
@@ -21,7 +21,7 @@ An open-source, cross-platform 2D Backgammon game built with **Unity 6 (URP)** a
 - **Game History & Replays**: The last 20 finished local games are kept on the device. Play them back, step through them either way, or drag to any point.
 - **Tactile Parlor Aesthetic**: Warm walnut wood, emerald baize felt, ivory & ebony checkers, brushed brass accents, URP post-processing, and procedural wooden audio.
 - **Open-Source Friendly Monetization & Telemetry Hooks**:
-  - Voluntary **Support / Donate** modal (GitHub Sponsors, Ko-fi, Buy Me a Coffee) + ready-to-wire Unity IAP tip-jar interface.
+  - Voluntary **Support / Donate** modal (links to GitHub; add your own tip pages in `DonationService.cs`) + ready-to-wire Unity IAP tip-jar interface.
   - Privacy-respecting **Firebase Analytics & Crashlytics** adapters (`#if FIREBASE_ANALYTICS`, `#if FIREBASE_CRASHLYTICS`) with an in-game opt-out toggle.
   - Optional **AdMob** adapter (`#if ADMOB_ENABLED`) automatically disabled for supporters.
 
@@ -32,6 +32,7 @@ doublecube/
 ├── unity-client/     # Unity 6000.7.1f1 URP 2D client (Desktop, WebGL, Android, iOS)
 ├── server/           # Authoritative Node.js + TypeScript WebSocket multiplayer server
 ├── engine-trainer/   # Trains and measures the backgammon engine (C#, uses the client's own code)
+├── site/             # Publishes the browser build to doublecube.gg (Cloudflare)
 ├── docs/             # Game design and technical architecture
 ├── LICENSE           # MIT License
 └── README.md
@@ -74,6 +75,20 @@ node unity-client/Tools/serve-webgl.mjs
 ```
 
 Then open `http://localhost:8090`.
+
+### 4. Publish to doublecube.gg
+
+The site is static files plus one small script, served by Cloudflare. Make a WebGL build first, then:
+
+```bash
+cd site
+npm install
+npx cf auth login     # once per computer
+npm run check         # prepares and checks the files without publishing
+npm run deploy
+```
+
+`site/cloudflare.config.ts` holds the domain, which must be in the Cloudflare account you sign in to.
 
 ## Enabling Optional SDKs (Firebase, Crashlytics, AdMob)
 

@@ -59,6 +59,12 @@ namespace DoubleCube.UI
 
         // Root panels
         private GameObject _titlePanel;
+        /// <summary>
+        /// There is no public server yet, so released builds leave online play out.
+        /// The Editor and development builds keep it for testing.
+        /// </summary>
+        private static bool OffersOnline => Debug.isDebugBuild;
+
         private GameObject _onlinePanel;
         private GameObject _matchHudRoot;
         private GameObject _doubleModal;
@@ -411,7 +417,7 @@ namespace DoubleCube.UI
             CreateText(card, "TitleHeading", "DOUBLECUBE", 42, FontStyle.Bold, Palette.BrassBright,
                 new Vector2(0f, 229f), new Vector2(490f, 54f), TextAnchor.MiddleCenter);
 
-            CreateText(card, "TitleSubtitle", "Open-Source 2D Parlor Backgammon  ·  doublecube.beatty.codes", 15, FontStyle.Italic, Palette.TextMuted,
+            CreateText(card, "TitleSubtitle", "Open-Source 2D Parlor Backgammon  ·  doublecube.gg", 15, FontStyle.Italic, Palette.TextMuted,
                 new Vector2(0f, 189f), new Vector2(500f, 28f), TextAnchor.MiddleCenter);
 
             CreateDivider(card, "TitleDividerTop", new Vector2(0f, 161f), 440f);
@@ -445,17 +451,20 @@ namespace DoubleCube.UI
             card = _titleBottomGroup;
 
             // Primary / Secondary / Tertiary CTAs
-            CreateButton(card, "BtnPlayAI", "PLAY VS COMPUTER", new Vector2(0f, -122f), new Vector2(446f, 56f),
+            CreateButton(card, "BtnPlayAI", "PLAY VS COMPUTER", new Vector2(0f, OffersOnline ? -122f : -146f), new Vector2(446f, OffersOnline ? 56f : 64f),
                 Palette.BrassAccent, Palette.PanelCard, 21, () => OnPlayVsAIClicked?.Invoke(_selectedOpponent),
                 outlineColor: Palette.BrassBright);
 
-            CreateButton(card, "BtnPlayLocal", "LOCAL PASS & PLAY", new Vector2(0f, -188f), new Vector2(446f, 52f),
+            CreateButton(card, "BtnPlayLocal", "LOCAL PASS & PLAY", new Vector2(0f, OffersOnline ? -188f : -228f), new Vector2(446f, OffersOnline ? 52f : 60f),
                 Palette.FeltEmerald, Palette.TextCream, 19, () => OnPlayLocalClicked?.Invoke(),
                 outlineColor: Palette.HighlightValid);
 
-            CreateButton(card, "BtnPlayOnline", "ONLINE MULTIPLAYER", new Vector2(0f, -251f), new Vector2(446f, 52f),
-                Palette.WalnutLight, Palette.TextCream, 19, () => OnOpenOnlineLobbyClicked?.Invoke(),
-                outlineColor: Palette.BrassAccent);
+            if (OffersOnline)
+            {
+                CreateButton(card, "BtnPlayOnline", "ONLINE MULTIPLAYER", new Vector2(0f, -251f), new Vector2(446f, 52f),
+                    Palette.WalnutLight, Palette.TextCream, 19, () => OnOpenOnlineLobbyClicked?.Invoke(),
+                    outlineColor: Palette.BrassAccent);
+            }
 
             CreateDivider(card, "TitleDividerBottom", new Vector2(0f, -297f), 440f);
 
@@ -597,15 +606,17 @@ namespace DoubleCube.UI
                     if (!_suppressCallbacks) OnFlipBoardChanged?.Invoke(on);
                 });
 
-            // Online Server URL
-            CreateText(card, "SettingsServerLabel", "ONLINE MULTIPLAYER SERVER URL", 14, FontStyle.Bold, Palette.TextMuted,
-                new Vector2(-115f, -82f), new Vector2(320f, 26f), TextAnchor.MiddleLeft);
-            _settingsServerInput = CreateInputField(card, "SettingsServerInput", "ws://localhost:8080/ws",
-                "ws://localhost:8080/ws", new Vector2(0f, -124f), new Vector2(540f, 48f));
-            _settingsServerInput.onEndEdit.AddListener(val =>
+            if (OffersOnline)
             {
-                if (!_suppressCallbacks) OnServerUrlChanged?.Invoke(val);
-            });
+                CreateText(card, "SettingsServerLabel", "ONLINE MULTIPLAYER SERVER URL", 14, FontStyle.Bold, Palette.TextMuted,
+                    new Vector2(-115f, -82f), new Vector2(320f, 26f), TextAnchor.MiddleLeft);
+                _settingsServerInput = CreateInputField(card, "SettingsServerInput", "ws://localhost:8080/ws",
+                    "ws://localhost:8080/ws", new Vector2(0f, -124f), new Vector2(540f, 48f));
+                _settingsServerInput.onEndEdit.AddListener(val =>
+                {
+                    if (!_suppressCallbacks) OnServerUrlChanged?.Invoke(val);
+                });
+            }
 
             CreateDivider(card, "SettingsDividerBottom", new Vector2(0f, -184f), 540f);
 
@@ -626,8 +637,8 @@ namespace DoubleCube.UI
             CreateDivider(card, "SupportDividerTop", new Vector2(0f, 218f), 560f);
 
             CreateText(card, "SupportBody",
-                "DoubleCube is 100% free, open-source (MIT), and built for classic parlor play.\n" +
-                "Voluntary tips help fund community multiplayer servers and ongoing updates!",
+                "DoubleCube is free and open source, with no ads.\n" +
+                "Stars, bug reports and ideas on GitHub all help it grow.",
                 18, FontStyle.Normal, Palette.TextCream,
                 new Vector2(0f, 162f), new Vector2(580f, 76f), TextAnchor.MiddleCenter);
 

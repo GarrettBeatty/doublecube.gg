@@ -57,7 +57,7 @@ Match length and difficulty move off the home screen into each mode's own setup,
 |---|---|---|
 | Computer | Five named opponents (2.5) | **Exists** |
 | Quick Match | 1, 3, 5 or 7 points; rated or casual | **Exists**, unrated |
-| Friend by link | `doublecube.beatty.codes/j/ABC123` opens the app or the browser | Room codes **exist** |
+| Friend by link | `doublecube.gg/j/ABC123` opens the app or the browser | Room codes **exist** |
 | Pass and play | Board turns for each player | **Exists** |
 | Daily puzzle | One position a day, the same for everyone | Planned |
 | Play by turns | Days per move, with notifications | Later |
@@ -319,7 +319,7 @@ Why this order:
 
 - **Learning first** (decided 2026-12-31). It works for a single player from day one, while online play needs enough people around to find a match.
 - **Foundations before the engine**, because review and replay both read the event log.
-- **The first beta needs no server.** Games, reviews and the skill trend are kept on the device, and puzzles ship with the app, chosen by date. The Online button is hidden in that build. The online code stays in the project and keeps its tests.
+- **The first beta needs no server.** Games, reviews and the skill trend are kept on the device, and puzzles ship with the app, chosen by date. Release builds hide the Online button; the Editor and development builds show it. The online code stays in the project and keeps its tests.
 - **Fair play before the online beta.** Stalling and dodged gammons would drive off the first players.
 - **Ratings last.** They need fair play, identity and enough players to match.
 
@@ -345,4 +345,4 @@ Why this order:
 - The server sets no limit on message size.
 - The browser build works, and the iPhone build works in the Simulator. Neither a real phone nor Android has been tried.
 - In browsers, the built-in font lacks some characters, so player names in non-Latin scripts may not show. Bundle a font before the beta.
-- Each static file on Cloudflare Workers can be at most 25 MiB, so larger WebGL files must come from R2. The whole browser build is about 11 MB today, so none are needed yet.
+- Each static file on Cloudflare Workers can be at most 25 MiB, so larger WebGL files must come from R2. The whole browser build is about 11 MB today, so none are needed yet. Files Unity has already compressed go through the small script in `site/src/worker.ts`, because Cloudflare would otherwise compress them again and the game wouldn't start.
