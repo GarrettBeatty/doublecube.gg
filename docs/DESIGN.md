@@ -62,6 +62,8 @@ Match length and difficulty move off the home screen into each mode's own setup,
 | Daily puzzle | One position a day, the same for everyone | Planned |
 | Play by turns | Days per move, with notifications | Later |
 
+How inviting a friend and finding an opponent should work in detail: [MATCHMAKING.md](MATCHMAKING.md) (proposal).
+
 ### 2.4 At the board
 
 **Exists:** drag or tap to move, multi-dice moves, path preview, undo, tap dice to swap, tap cube to double, last-move trace, hints, three screen layouts, save and resume, reconnect.
