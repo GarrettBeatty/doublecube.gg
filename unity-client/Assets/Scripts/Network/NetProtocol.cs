@@ -5,6 +5,9 @@ namespace DoubleCube.Network
 {
     public static class NetProtocol
     {
+        /// <summary>Has to match the server's. A server that has moved on asks the player to update.</summary>
+        public const int Version = 3;
+
         public static PlayerColor ParsePlayerColor(string value, PlayerColor fallback = PlayerColor.White)
         {
             if (string.Equals(value, "black", StringComparison.OrdinalIgnoreCase))
@@ -177,6 +180,48 @@ namespace DoubleCube.Network
     }
 
     // =========================================================================
+    // HTTP
+    // =========================================================================
+
+    [Serializable]
+    public class CreateMatchRequest
+    {
+        public string playerName;
+        public int matchLength;
+    }
+
+    [Serializable]
+    public class JoinMatchRequest
+    {
+        public string playerName;
+    }
+
+    /// <summary>The answer to creating or joining a match. The token proves whose seat it is.</summary>
+    [Serializable]
+    public class SeatGrant
+    {
+        public string roomCode;
+        public string seatToken;
+    }
+
+    /// <summary>What anyone with the code may know about a match.</summary>
+    [Serializable]
+    public class MatchInfo
+    {
+        public string roomCode;
+        public string hostName;
+        public int matchLength;
+        public bool isOpen;
+    }
+
+    [Serializable]
+    public class ApiError
+    {
+        public string code;
+        public string message;
+    }
+
+    // =========================================================================
     // Server -> Client Envelope
     // =========================================================================
 
@@ -185,7 +230,7 @@ namespace DoubleCube.Network
     {
         public string type;
         public string roomCode;
-        public string seatToken;
+        public int matchLength;
         public string playerColor;
         public string opponentName;
         public SerializedBoardState state;
@@ -207,34 +252,10 @@ namespace DoubleCube.Network
     // =========================================================================
 
     [Serializable]
-    public class QuickMatchRequest
+    public class HelloRequest
     {
-        public string type = "quick_match";
-        public string playerName;
-        public int matchLength;
-    }
-
-    [Serializable]
-    public class CreateRoomRequest
-    {
-        public string type = "create_room";
-        public string playerName;
-        public int matchLength;
-    }
-
-    [Serializable]
-    public class JoinRoomRequest
-    {
-        public string type = "join_room";
-        public string roomCode;
-        public string playerName;
-    }
-
-    [Serializable]
-    public class RejoinMatchRequest
-    {
-        public string type = "rejoin_match";
-        public string roomCode;
+        public string type = "hello";
+        public int protocol = NetProtocol.Version;
         public string seatToken;
     }
 

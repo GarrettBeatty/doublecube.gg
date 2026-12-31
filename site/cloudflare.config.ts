@@ -1,4 +1,4 @@
-import { bindings, defineConfig } from "cf/config";
+import { bindings, defineConfig, exports } from "cf/config";
 import * as entrypoint from "./src/worker.ts" with { type: "cf-worker" };
 
 export default defineConfig({
@@ -7,7 +7,14 @@ export default defineConfig({
     entrypoint,
     compatibilityDate: "2026-12-17",
     domains: ["doublecube.gg"],
-    assets: { runWorkerFirst: ["/Build/*.br"] },
-    env: { ASSETS: bindings.assets() },
+    assets: { runWorkerFirst: ["/Build/*.br", "/api/*", "/ws/*", "/j/*"] },
+    exports: { MatchObject: exports.durableObject({ storage: "sqlite" }) },
+    env: {
+      ASSETS: bindings.assets(),
+      MATCHES: bindings.durableObject({ worker: "doublecube", exportName: "MatchObject" }),
+      // Per visitor address and minute
+      CREATE_LIMIT: bindings.rateLimit({ namespace: "1001", simple: { limit: 10, period: 60 } }),
+      LOOKUP_LIMIT: bindings.rateLimit({ namespace: "1002", simple: { limit: 40, period: 60 } }),
+    },
   },
 });

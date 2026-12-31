@@ -1,6 +1,6 @@
 # Playing someone online
 
-**Status: proposal.** Nothing here is built yet. It details sections 2.3, 3.3 and 3.4 of [DESIGN.md](DESIGN.md).
+**Status:** inviting a friend is built (steps 1 and 2 in section 6). Finding an opponent is a proposal. This details sections 2.3, 3.3 and 3.4 of [DESIGN.md](DESIGN.md).
 
 ## The idea
 
@@ -13,7 +13,7 @@ Two ways to find an opponent, and neither should ever leave you staring at a spi
 
 ## 1. The online screen
 
-Today's screen asks for a server address and has five controls of equal weight. The new one:
+Built without *Find an opponent*, which joins later:
 
 ```
               PLAY ONLINE
@@ -27,7 +27,7 @@ Today's screen asks for a server address and has five controls of equal weight. 
    Have a code?  [ ______ ]  JOIN
 ```
 
-- The name and match length are remembered. The first time, a name is suggested, so nobody has to type before playing.
+- The name and match length are remembered. A name is optional, so nobody has to type before playing.
 - The server address moves to Settings, in development builds only.
 
 ## 2. Inviting a friend

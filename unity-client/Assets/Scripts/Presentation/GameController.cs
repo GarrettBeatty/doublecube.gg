@@ -26,9 +26,6 @@ namespace DoubleCube.Presentation
 
         private const string FlipBoardPrefKey = "obg_flip_board";
 
-        // Online pending lobby request
-        private Action _pendingOnlineAction;
-
         private void Awake()
         {
 #if (UNITY_IOS || UNITY_ANDROID) && !UNITY_EDITOR
@@ -70,7 +67,7 @@ namespace DoubleCube.Presentation
             _idleState.ResetStandard();
             _boardView.SyncBoard(_idleState, animate: false);
             ShowTitleScreen();
-            _net.TryRejoinSavedMatch();
+            StartOnline();
         }
 
         private void Update()
@@ -133,11 +130,6 @@ namespace DoubleCube.Presentation
                     _hud.OnPlayVsAIClicked += HandlePlayVsAI;
                     _hud.OnPlayLocalClicked += HandlePlayLocal;
                     _hud.OnResumeClicked += HandleResume;
-                    _hud.OnOpenOnlineLobbyClicked += HandleOpenOnlineLobby;
-                    _hud.OnQuickMatchClicked += HandleQuickMatch;
-                    _hud.OnCreateRoomClicked += HandleCreateRoom;
-                    _hud.OnJoinRoomClicked += HandleJoinRoom;
-                    _hud.OnOnlineBackClicked += HandleOnlineBack;
 
                     _hud.OnRollClicked += HandleRollClicked;
                     _hud.OnUndoClicked += HandleUndoClicked;
@@ -178,11 +170,6 @@ namespace DoubleCube.Presentation
                     _hud.OnPlayVsAIClicked -= HandlePlayVsAI;
                     _hud.OnPlayLocalClicked -= HandlePlayLocal;
                     _hud.OnResumeClicked -= HandleResume;
-                    _hud.OnOpenOnlineLobbyClicked -= HandleOpenOnlineLobby;
-                    _hud.OnQuickMatchClicked -= HandleQuickMatch;
-                    _hud.OnCreateRoomClicked -= HandleCreateRoom;
-                    _hud.OnJoinRoomClicked -= HandleJoinRoom;
-                    _hud.OnOnlineBackClicked -= HandleOnlineBack;
 
                     _hud.OnRollClicked -= HandleRollClicked;
                     _hud.OnUndoClicked -= HandleUndoClicked;
@@ -220,31 +207,7 @@ namespace DoubleCube.Presentation
                 }
             }
 
-            if (_net != null)
-            {
-                if (subscribe)
-                {
-                    _net.OnConnected += HandleNetConnected;
-                    _net.OnDisconnected += HandleNetDisconnected;
-                    _net.OnRoomCreated += HandleNetRoomCreated;
-                    _net.OnMatchStarted += HandleNetMatchStarted;
-                    _net.OnConnectionLost += HandleNetConnectionLost;
-                    _net.OnMatchResumed += HandleNetMatchResumed;
-                    _net.OnReconnectFailed += HandleNetReconnectFailed;
-                    _net.OnServerError += HandleNetServerError;
-                }
-                else
-                {
-                    _net.OnConnected -= HandleNetConnected;
-                    _net.OnDisconnected -= HandleNetDisconnected;
-                    _net.OnRoomCreated -= HandleNetRoomCreated;
-                    _net.OnMatchStarted -= HandleNetMatchStarted;
-                    _net.OnConnectionLost -= HandleNetConnectionLost;
-                    _net.OnMatchResumed -= HandleNetMatchResumed;
-                    _net.OnReconnectFailed -= HandleNetReconnectFailed;
-                    _net.OnServerError -= HandleNetServerError;
-                }
-            }
+            WireOnlineEvents(subscribe);
         }
 
         // ------------------------------------------------------------------
@@ -306,133 +269,6 @@ namespace DoubleCube.Presentation
             if (paused) PlayerPrefs.Save();
         }
 
-        private void HandleOpenOnlineLobby()
-        {
-            _audio.PlayUiClick();
-            _net.CancelRejoin();
-            _hud.ShowOnlineLobby(_net.ServerUrl, _net.IsConnected ? "Connected to server." : "Enter name & choose Quick Match or Room.");
-        }
-
-        private void HandleOnlineBack()
-        {
-            _audio.PlayUiClick();
-            _pendingOnlineAction = null;
-            _net.Disconnect();
-            ShowTitleScreen();
-        }
-
-        // ------------------------------------------------------------------
-        // Online Multiplayer Handlers
-        // ------------------------------------------------------------------
-
-        private void HandleQuickMatch(string playerName, string serverUrl)
-        {
-            _audio.PlayUiClick();
-            ConnectAndRun(serverUrl, () =>
-            {
-                _hud.SetOnlineStatus($"Searching for an opponent ({_hud.SelectedMatchLength}-point match)...");
-                _net.QuickMatch(playerName, _hud.SelectedMatchLength);
-            });
-        }
-
-        private void HandleCreateRoom(string playerName, string serverUrl)
-        {
-            _audio.PlayUiClick();
-            ConnectAndRun(serverUrl, () =>
-            {
-                _hud.SetOnlineStatus("Creating private room...");
-                _net.CreateRoom(playerName, _hud.SelectedMatchLength);
-            });
-        }
-
-        private void HandleJoinRoom(string roomCode, string playerName, string serverUrl)
-        {
-            _audio.PlayUiClick();
-            if (string.IsNullOrWhiteSpace(roomCode))
-            {
-                _hud.SetOnlineStatus("Please enter a room code first.");
-                return;
-            }
-            ConnectAndRun(serverUrl, () =>
-            {
-                _hud.SetOnlineStatus($"Joining room {roomCode.Trim().ToUpperInvariant()}...");
-                _net.JoinRoom(roomCode, playerName);
-            });
-        }
-
-        private void ConnectAndRun(string serverUrl, Action action)
-        {
-            if (!string.IsNullOrWhiteSpace(serverUrl))
-            {
-                _net.ServerUrl = serverUrl.Trim();
-            }
-
-            if (_net.IsConnected)
-            {
-                action?.Invoke();
-            }
-            else
-            {
-                _pendingOnlineAction = action;
-                _hud.SetOnlineStatus($"Connecting to {_net.ServerUrl}...");
-                _net.Connect(_net.ServerUrl);
-            }
-        }
-
-        private void HandleNetConnected()
-        {
-            _hud.SetOnlineStatus("Connected!");
-            Action act = _pendingOnlineAction;
-            _pendingOnlineAction = null;
-            act?.Invoke();
-        }
-
-        private void HandleNetDisconnected(string reason)
-        {
-            _pendingOnlineAction = null;
-            _hud.SetOnlineStatus($"Disconnected: {reason}");
-        }
-
-        // Once a match is on, its session deals with connection problems.
-
-        private void HandleNetConnectionLost()
-        {
-            if (_session == null) _hud.SetOnlineStatus("Connection lost. Reconnecting; your room code still works...");
-        }
-
-        private void HandleNetReconnectFailed(string reason)
-        {
-            if (_session == null) _hud.SetOnlineStatus(reason);
-        }
-
-        private void HandleNetServerError(string code, string message)
-        {
-            if (_session == null) _hud.SetOnlineStatus($"Error ({code}): {message}");
-        }
-
-        private void HandleNetRoomCreated(string roomCode, PlayerColor color)
-        {
-            _hud.SetOnlineStatus($"Room created! Share code: {roomCode}  (Waiting for opponent...)");
-        }
-
-        private void HandleNetMatchStarted(string roomCode, PlayerColor localColor, string opponentName, SerializedBoardState serialized, SerializedMatchState match)
-        {
-            OpenOnlineSession().StartGame(opponentName, serialized, match);
-        }
-
-        private void HandleNetMatchResumed(PlayerColor localColor, string opponentName, SerializedBoardState serialized, SerializedMatchState match)
-        {
-            OpenOnlineSession().RestoreGame(opponentName, serialized, match);
-        }
-
-        private OnlineSession OpenOnlineSession()
-        {
-            if (_session is OnlineSession current) return current;
-            var session = new OnlineSession(_net);
-            OpenSession(session);
-            return session;
-        }
-
         // ------------------------------------------------------------------
         // Game History
         // ------------------------------------------------------------------
@@ -489,10 +325,7 @@ namespace DoubleCube.Presentation
 
         private void HandleServerUrlChanged(string url)
         {
-            if (!string.IsNullOrWhiteSpace(url))
-            {
-                _net.ServerUrl = url.Trim();
-            }
+            _net.ServerUrl = url;
         }
 
         private void HandleCloseSettings()

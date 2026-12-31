@@ -56,8 +56,8 @@ Match length and difficulty move off the home screen into each mode's own setup,
 | Mode | Details | State |
 |---|---|---|
 | Computer | Five named opponents (2.5) | **Exists** |
-| Quick Match | 1, 3, 5 or 7 points; rated or casual | **Exists**, unrated |
-| Friend by link | `doublecube.gg/j/ABC123` opens the app or the browser | Room codes **exist** |
+| Quick Match | 1, 3, 5 or 7 points; rated or casual | Planned ([MATCHMAKING.md](MATCHMAKING.md)) |
+| Friend by link | `doublecube.gg/j/ABC234` opens the browser, and later the app | **Exists**, in the browser |
 | Pass and play | Board turns for each player | **Exists** |
 | Daily puzzle | One position a day, the same for everyone | Planned |
 | Play by turns | Days per move, with notifications | Later |
@@ -166,7 +166,7 @@ DO = Durable Object: a small single-threaded server with its own database. Each 
 
 ### 3.3 Match Durable Object
 
-Reuses `rules.ts`, `match.ts` and the message types. Replaces `rooms.ts` and `index.ts`.
+**Exists**, in a simpler form. `server/src/room.ts` holds the whole match and knows nothing about where it runs. `site/src/match-object.ts` hosts it on Cloudflare, and `server/src/index.ts` on Node. The match is stored as one snapshot after every change. The event log below comes with online history (phase 6).
 
 **Its tables**
 
@@ -188,18 +188,19 @@ Reuses `rules.ts`, `match.ts` and the message types. Replaces `rooms.ts` and `in
 
 ### 3.4 Connecting
 
-The current protocol opens one socket and then says what it wants. On Cloudflare the address must already identify the match:
+**Exists**, except Quick Match. The address of each request identifies the match:
 
 | Step | Request |
 |---|---|
-| Create a room | `POST /api/matches` → code and seat token |
+| Invite a friend | `POST /api/matches` → code and seat token |
+| Look up a code | `GET /api/matches/{code}` → host, length and whether a seat is free |
 | Quick Match | `WS /ws/queue` → code and seat token when paired |
 | Join | `POST /api/matches/{code}/join` → seat token |
 | Play or rejoin | `WS /ws/match/{code}`, first message carries the token |
 
 Playing and rejoining become the same step, which simplifies the client. Tokens go in a message, never in the URL, because URLs end up in logs.
 
-Every connection starts with `{ "type": "hello", "protocol": 3, "seatToken": "…" }`. The server supports the current and previous protocol; older apps get a clear "please update" message. App stores roll updates out slowly, so this matters from the first release.
+Every connection starts with `{ "type": "hello", "protocol": 3, "seatToken": "…" }`. Older apps get a clear "please update" message. Once there are app store releases, the server should support the previous protocol too. App stores roll updates out slowly, so this matters from the first release.
 
 ### 3.5 Shared data (D1)
 
@@ -310,7 +311,7 @@ Each phase ends with something playable. Sizes are relative to each other, not c
 | 2 | **Engine** (done, except timing on a real phone) | Training tool, five opponents, hints | L | Beats today's Hard AI convincingly, and answers quickly on a phone |
 | 3 | **Learning** (started) | Game review (done), tutorial, daily puzzle, skill trend | L | A new player can go from the rules to a reviewed game |
 | | **→ Public beta, without online play** | | | |
-| 4 | **Cloudflare** | Worker, Match and Matchmaker objects, new connection flow, shared rule vectors | L | An online match survives a deploy mid-game |
+| 4 | **Cloudflare** (friends can play; matchmaker and shared rule vectors to do) | Worker, Match and Matchmaker objects, new connection flow, shared rule vectors | L | An online match survives a deploy mid-game |
 | 5 | **Fair play** | Turn clock, forfeits, resignation offers, checkable dice | M | Nobody can stall, dodge a loss, or steer a roll |
 | 6 | **Identity** | Anonymous players, D1, online history | M | Finish an online game, reopen the app, replay and review it |
 | | **→ Online beta** | | | |
@@ -322,8 +323,8 @@ Why this order:
 
 - **Learning first** (decided 2026-12-31). It works for a single player from day one, while online play needs enough people around to find a match.
 - **Foundations before the engine**, because review and replay both read the event log.
-- **The first beta needs no server.** Games, reviews and the skill trend are kept on the device, and puzzles ship with the app, chosen by date. Release builds hide the Online button; the Editor and development builds show it. The online code stays in the project and keeps its tests.
-- **Fair play before the online beta.** Stalling and dodged gammons would drive off the first players.
+- **The first beta barely needs a server.** Games, reviews and the skill trend are kept on the device, and puzzles ship with the app, chosen by date. Only playing a friend uses the server, and that works without a crowd.
+- **Fair play before matching strangers.** Stalling and dodged gammons would drive off the first players.
 - **Ratings last.** They need fair play, identity and enough players to match.
 
 ## 5. Decisions to make
@@ -333,7 +334,7 @@ Why this order:
 | Lead with online play or with learning? | **Decided: learning first.** |
 | Which platform launches first? | WebGL beta, since a link is the easiest way to invite someone. It's only static files, so it can go on Cloudflare before the server does. Then iOS and Android. |
 | Ads? | Leave them off. |
-| Self-hosting? | The README promises a Node and Docker server. Keep the rules and match code free of Cloudflare imports, but support one server. Say so in the README when phase 4 lands. |
+| Self-hosting? | The README promises a Node and Docker server. **Done:** the rules and match code are free of Cloudflare imports, and both hosts pass the same tests. |
 | Is "DoubleCube" available? | Check app stores and trademarks before phase 0 sets the bundle IDs. |
 
 ## 6. Known gaps today
@@ -342,10 +343,8 @@ Why this order:
 - Resigning always costs a single game, even when losing a gammon.
 - There's no turn clock online.
 - Leaving an online match gives nobody the win.
-- Dice use `Math.random()`.
-- Online matches are lost when the server restarts.
+- On the self-hosted server, matches are lost when it restarts.
 - Analytics consent starts switched on; it should start off (3.12).
-- The server sets no limit on message size.
 - The browser build works, and the iPhone build works in the Simulator. Neither a real phone nor Android has been tried.
 - In browsers, the built-in font lacks some characters, so player names in non-Latin scripts may not show. Bundle a font before the beta.
 - Each static file on Cloudflare Workers can be at most 25 MiB, so larger WebGL files must come from R2. The whole browser build is about 11 MB today, so none are needed yet. Files Unity has already compressed go through the small script in `site/src/worker.ts`, because Cloudflare would otherwise compress them again and the game wouldn't start.

@@ -20,11 +20,7 @@ namespace DoubleCube.UI
         public event Action<int> OnPlayVsAIClicked;
         public event Action OnPlayLocalClicked;
         public event Action OnResumeClicked;
-        public event Action OnOpenOnlineLobbyClicked;
-        public event Action<string, string> OnQuickMatchClicked;
-        public event Action<string, string> OnCreateRoomClicked;
-        public event Action<string, string, string> OnJoinRoomClicked;
-        public event Action OnOnlineBackClicked;
+        public event Action OnPlayOnlineClicked;
 
         public event Action OnRollClicked;
         public event Action OnUndoClicked;
@@ -59,12 +55,6 @@ namespace DoubleCube.UI
 
         // Root panels
         private GameObject _titlePanel;
-        /// <summary>
-        /// There is no public server yet, so released builds leave online play out.
-        /// The Editor and development builds keep it for testing.
-        /// </summary>
-        private static bool OffersOnline => Debug.isDebugBuild;
-
         private GameObject _onlinePanel;
         private GameObject _matchHudRoot;
         private GameObject _doubleModal;
@@ -80,6 +70,7 @@ namespace DoubleCube.UI
         private RectTransform _titleBottomGroup;
         private Button _resumeButton;
         private Text _resumeButtonLabel;
+        private Text _onlineButtonLabel;
 
         // Title opponent selector
         private const string OpponentPrefKey = "obg_opponent";
@@ -93,12 +84,6 @@ namespace DoubleCube.UI
         private readonly List<(Image bg, int length)> _matchLengthButtons = new List<(Image, int)>();
 
         public int SelectedMatchLength { get; private set; } = MatchState.DefaultLength;
-
-        // Online lobby widgets
-        private InputField _onlineNameInput;
-        private InputField _onlineServerInput;
-        private InputField _onlineRoomCodeInput;
-        private Text _onlineStatusText;
 
         // Double modal widgets
         private Text _doubleOfferBody;
@@ -172,7 +157,7 @@ namespace DoubleCube.UI
 
             BuildCanvas();
             BuildTitlePanel();
-            BuildOnlineLobbyPanel();
+            BuildOnlinePanel();
             BuildMatchHUD();
             BuildDoubleOfferModal();
             BuildPauseMenu();
@@ -211,26 +196,6 @@ namespace DoubleCube.UI
             _doubleModal.SetActive(false);
             _gameOverModal.SetActive(false);
             RefreshOpponentVisuals();
-        }
-
-        public void ShowOnlineLobby(string serverUrl, string status = "")
-        {
-            BuildUIIfNeeded();
-            _titlePanel.SetActive(false);
-            _onlinePanel.SetActive(true);
-            _matchHudRoot.SetActive(false);
-            _doubleModal.SetActive(false);
-            _gameOverModal.SetActive(false);
-
-            if (_onlineServerInput != null && !string.IsNullOrEmpty(serverUrl))
-                _onlineServerInput.text = serverUrl;
-            SetOnlineStatus(status);
-        }
-
-        public void SetOnlineStatus(string status)
-        {
-            if (_onlineStatusText != null)
-                _onlineStatusText.text = string.IsNullOrEmpty(status) ? "Ready to connect." : status;
         }
 
         public void ShowMatchHUD()
@@ -276,7 +241,7 @@ namespace DoubleCube.UI
             if (_sfxValueText != null) _sfxValueText.text = $"{Mathf.RoundToInt(sfxVolume * 100f)}%";
             if (_analyticsToggle != null) _analyticsToggle.isOn = analyticsConsent;
             if (_flipBoardToggle != null) _flipBoardToggle.isOn = flipBoard;
-            if (_settingsServerInput != null) _settingsServerInput.text = serverUrl ?? "ws://localhost:8080/ws";
+            if (_settingsServerInput != null) _settingsServerInput.text = serverUrl;
             _suppressCallbacks = false;
             _settingsModal.SetActive(true);
         }
@@ -457,20 +422,18 @@ namespace DoubleCube.UI
             card = _titleBottomGroup;
 
             // Primary / Secondary / Tertiary CTAs
-            CreateButton(card, "BtnPlayAI", "PLAY VS COMPUTER", new Vector2(0f, OffersOnline ? -122f : -146f), new Vector2(446f, OffersOnline ? 56f : 64f),
+            CreateButton(card, "BtnPlayAI", "PLAY VS COMPUTER", new Vector2(0f, -122f), new Vector2(446f, 56f),
                 Palette.BrassAccent, Palette.PanelCard, 21, () => OnPlayVsAIClicked?.Invoke(_selectedOpponent),
                 outlineColor: Palette.BrassBright);
 
-            CreateButton(card, "BtnPlayLocal", "LOCAL PASS & PLAY", new Vector2(0f, OffersOnline ? -188f : -228f), new Vector2(446f, OffersOnline ? 52f : 60f),
+            CreateButton(card, "BtnPlayLocal", "LOCAL PASS & PLAY", new Vector2(0f, -188f), new Vector2(446f, 52f),
                 Palette.FeltEmerald, Palette.TextCream, 19, () => OnPlayLocalClicked?.Invoke(),
                 outlineColor: Palette.HighlightValid);
 
-            if (OffersOnline)
-            {
-                CreateButton(card, "BtnPlayOnline", "ONLINE MULTIPLAYER", new Vector2(0f, -251f), new Vector2(446f, 52f),
-                    Palette.WalnutLight, Palette.TextCream, 19, () => OnOpenOnlineLobbyClicked?.Invoke(),
-                    outlineColor: Palette.BrassAccent);
-            }
+            _onlineButtonLabel = CreateButton(card, "BtnPlayOnline", "", new Vector2(0f, -251f), new Vector2(446f, 52f),
+                Palette.WalnutLight, Palette.TextCream, 19, () => OnPlayOnlineClicked?.Invoke(),
+                outlineColor: Palette.BrassAccent).GetComponentInChildren<Text>();
+            SetOpenInvite(null);
 
             CreateDivider(card, "TitleDividerBottom", new Vector2(0f, -297f), 440f);
 
@@ -486,68 +449,6 @@ namespace DoubleCube.UI
             CreateButton(card, "BtnSupport", "Support", new Vector2(153f, -343f), new Vector2(140f, 44f),
                 Palette.WalnutDark, Palette.BrassBright, 17, () => OnOpenSupportClicked?.Invoke(),
                 outlineColor: Palette.BrassAccent);
-        }
-
-        private void BuildOnlineLobbyPanel()
-        {
-            _onlinePanel = CreateFullscreenDimmer("OnlineLobbyPanel", Palette.ScrimDark);
-            RectTransform card = CreateRoundedCard(_onlinePanel.transform, "OnlineCard", new Vector2(700f, 780f), Palette.PanelCard, Palette.BrassAccent, 2.2f);
-
-            CreateText(card, "OnlineHeading", "ONLINE MULTIPLAYER", 34, FontStyle.Bold, Palette.BrassBright,
-                new Vector2(0f, 334f), new Vector2(620f, 48f), TextAnchor.MiddleCenter);
-
-            CreateDivider(card, "OnlineDividerTop", new Vector2(0f, 298f), 600f);
-
-            CreateText(card, "LblName", "PLAYER NAME", 14, FontStyle.Bold, Palette.TextMuted,
-                new Vector2(-170f, 268f), new Vector2(260f, 24f), TextAnchor.MiddleLeft);
-            _onlineNameInput = CreateInputField(card, "InputPlayerName", PlayerPrefs.GetString("obg_player_name", "Player"),
-                "Enter display name...", new Vector2(0f, 230f), new Vector2(600f, 46f));
-
-            CreateText(card, "LblServer", "SERVER WEBSOCKET URL", 14, FontStyle.Bold, Palette.TextMuted,
-                new Vector2(-170f, 184f), new Vector2(260f, 24f), TextAnchor.MiddleLeft);
-            _onlineServerInput = CreateInputField(card, "InputServerUrl", "ws://localhost:8080/ws",
-                "ws://localhost:8080/ws", new Vector2(0f, 146f), new Vector2(600f, 46f));
-
-            CreateText(card, "LblMatchLength", "MATCH LENGTH (POINTS)", 14, FontStyle.Bold, Palette.TextMuted,
-                new Vector2(-170f, 100f), new Vector2(260f, 24f), TextAnchor.MiddleLeft);
-            BuildMatchLengthSelector(card, new Vector2(0f, 62f), 600f);
-
-            CreateButton(card, "BtnQuickMatch", "QUICK MATCH", new Vector2(-154f, -10f), new Vector2(292f, 56f),
-                Palette.BrassAccent, Palette.PanelCard, 20, () =>
-                {
-                    SavePlayerName();
-                    OnQuickMatchClicked?.Invoke(_onlineNameInput.text, _onlineServerInput.text);
-                }, outlineColor: Palette.BrassBright);
-
-            CreateButton(card, "BtnCreateRoom", "CREATE PRIVATE ROOM", new Vector2(154f, -10f), new Vector2(292f, 56f),
-                Palette.FeltEmerald, Palette.TextCream, 19, () =>
-                {
-                    SavePlayerName();
-                    OnCreateRoomClicked?.Invoke(_onlineNameInput.text, _onlineServerInput.text);
-                }, outlineColor: Palette.HighlightValid);
-
-            CreateText(card, "LblRoomCode", "JOIN BY ROOM CODE", 14, FontStyle.Bold, Palette.TextMuted,
-                new Vector2(-170f, -74f), new Vector2(260f, 24f), TextAnchor.MiddleLeft);
-            _onlineRoomCodeInput = CreateInputField(card, "InputRoomCode", "",
-                "6-character code (e.g. ABC123)", new Vector2(-104f, -114f), new Vector2(392f, 48f));
-
-            CreateButton(card, "BtnJoinRoom", "JOIN ROOM", new Vector2(200f, -114f), new Vector2(200f, 48f),
-                Palette.WalnutLight, Palette.TextCream, 19, () =>
-                {
-                    SavePlayerName();
-                    OnJoinRoomClicked?.Invoke(_onlineRoomCodeInput.text, _onlineNameInput.text, _onlineServerInput.text);
-                }, outlineColor: Palette.BrassAccent);
-
-            // Status readout pill
-            RectTransform statusBox = CreateRoundedBox(card, "StatusBox", new Vector2(0f, -208f), new Vector2(600f, 76f), Palette.PanelBg, Palette.WalnutLight, 1.2f, false);
-            _onlineStatusText = CreateText(statusBox, "StatusText", "Ready to connect.", 18, FontStyle.Normal, Palette.TextCream,
-                Vector2.zero, new Vector2(560f, 64f), TextAnchor.MiddleCenter);
-
-            CreateDivider(card, "OnlineDividerBottom", new Vector2(0f, -276f), 600f);
-
-            CreateButton(card, "BtnOnlineBack", "BACK TO MENU", new Vector2(0f, -326f), new Vector2(260f, 48f),
-                Palette.WalnutDark, Palette.TextCream, 18, () => OnOnlineBackClicked?.Invoke(),
-                outlineColor: Palette.WalnutLight);
         }
 
         private void BuildDoubleOfferModal()
@@ -612,12 +513,13 @@ namespace DoubleCube.UI
                     if (!_suppressCallbacks) OnFlipBoardChanged?.Invoke(on);
                 });
 
-            if (OffersOnline)
+            // Players of released builds have no use for another server.
+            if (Debug.isDebugBuild)
             {
-                CreateText(card, "SettingsServerLabel", "ONLINE MULTIPLAYER SERVER URL", 14, FontStyle.Bold, Palette.TextMuted,
-                    new Vector2(-115f, -82f), new Vector2(320f, 26f), TextAnchor.MiddleLeft);
-                _settingsServerInput = CreateInputField(card, "SettingsServerInput", "ws://localhost:8080/ws",
-                    "ws://localhost:8080/ws", new Vector2(0f, -124f), new Vector2(540f, 48f));
+                CreateText(card, "SettingsServerLabel", "SERVER FOR ONLINE PLAY (DEVELOPMENT ONLY)", 14, FontStyle.Bold, Palette.TextMuted,
+                    new Vector2(0f, -82f), new Vector2(540f, 26f), TextAnchor.MiddleLeft);
+                _settingsServerInput = CreateInputField(card, "SettingsServerInput", "",
+                    "Leave empty for the usual one", new Vector2(0f, -124f), new Vector2(540f, 48f));
                 _settingsServerInput.onEndEdit.AddListener(val =>
                 {
                     if (!_suppressCallbacks) OnServerUrlChanged?.Invoke(val);
@@ -783,15 +685,6 @@ namespace DoubleCube.UI
             var txt = bg.GetComponentInChildren<Text>();
             if (txt != null)
                 txt.color = active ? Palette.PanelCard : Palette.TextMuted;
-        }
-
-        private void SavePlayerName()
-        {
-            if (_onlineNameInput != null && !string.IsNullOrWhiteSpace(_onlineNameInput.text))
-            {
-                PlayerPrefs.SetString("obg_player_name", _onlineNameInput.text.Trim());
-                PlayerPrefs.Save();
-            }
         }
 
         // ------------------------------------------------------------------

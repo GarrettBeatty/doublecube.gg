@@ -60,7 +60,7 @@ namespace DoubleCube.Sessions
             _net.OnOpponentReconnected -= HandleOpponentReconnected;
             _net.OnOpponentDisconnected -= HandleOpponentLeft;
             _net.OnServerError -= HandleServerError;
-            _net.Disconnect();
+            _net.Leave();
         }
 
         public override string NameOf(PlayerColor color)
