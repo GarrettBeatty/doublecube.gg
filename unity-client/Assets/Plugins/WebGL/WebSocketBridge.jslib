@@ -40,9 +40,9 @@ mergeInto(LibraryManager.library, {
       };
 
       ws.onclose = function (evt) {
-        if (window.__obWebSocket === ws) {
-          window.__obWebSocket = null;
-        }
+        // Closing a replaced or deliberately closed socket is not news.
+        if (window.__obWebSocket !== ws) return;
+        window.__obWebSocket = null;
         var reason = (evt && evt.reason) ? evt.reason : ("code:" + (evt ? evt.code : 0));
         SendMessage(goName, "OnWebGLClose", reason);
       };

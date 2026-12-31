@@ -1,6 +1,6 @@
 {
-    "name": "DoubleCube.AI",
-    "rootNamespace": "DoubleCube.AI",
+    "name": "DoubleCube.Engine",
+    "rootNamespace": "DoubleCube.Engine",
     "references": [
         "DoubleCube.Core"
     ],
@@ -12,5 +12,5 @@
     "autoReferenced": true,
     "defineConstraints": [],
     "versionDefines": [],
-    "noEngineReferences": false
+    "noEngineReferences": true
 }

@@ -94,6 +94,7 @@ namespace DoubleCube.Network
         public int[] remainingDice;
         public int doublingCube;
         public string cubeOwner;
+        public bool cubeEnabled;
         public bool pendingDouble;
         public string turnPhase;
         public SerializedMove[] legalMoves;
@@ -148,6 +149,7 @@ namespace DoubleCube.Network
 
             target.DoublingCube = doublingCube > 0 ? doublingCube : 1;
             target.CubeOwner = NetProtocol.ParseCubeOwner(cubeOwner);
+            target.CubeEnabled = cubeEnabled;
 
             TurnPhase parsedPhase = NetProtocol.ParseTurnPhase(turnPhase);
             if (pendingDouble && parsedPhase != TurnPhase.GameOver)
@@ -156,6 +158,21 @@ namespace DoubleCube.Network
             }
             target.Phase = parsedPhase;
             target.Winner = target.Phase == TurnPhase.GameOver ? target.CheckWin() : null;
+        }
+    }
+
+    [Serializable]
+    public class SerializedMatchState
+    {
+        public int length;
+        public int whiteScore;
+        public int blackScore;
+        public int gameNumber;
+        public bool isCrawfordGame;
+
+        public MatchState ToMatchState()
+        {
+            return MatchState.FromSnapshot(length, whiteScore, blackScore, gameNumber, isCrawfordGame);
         }
     }
 
@@ -168,10 +185,14 @@ namespace DoubleCube.Network
     {
         public string type;
         public string roomCode;
+        public string seatToken;
         public string playerColor;
         public string opponentName;
         public SerializedBoardState state;
+        public SerializedMatchState match;
         public string lastEvent;
+        public SerializedMove move;
+        public int secondsLeft;
         public string by;
         public int newValue;
         public string winner;
@@ -190,6 +211,7 @@ namespace DoubleCube.Network
     {
         public string type = "quick_match";
         public string playerName;
+        public int matchLength;
     }
 
     [Serializable]
@@ -197,6 +219,7 @@ namespace DoubleCube.Network
     {
         public string type = "create_room";
         public string playerName;
+        public int matchLength;
     }
 
     [Serializable]
@@ -205,6 +228,20 @@ namespace DoubleCube.Network
         public string type = "join_room";
         public string roomCode;
         public string playerName;
+    }
+
+    [Serializable]
+    public class RejoinMatchRequest
+    {
+        public string type = "rejoin_match";
+        public string roomCode;
+        public string seatToken;
+    }
+
+    [Serializable]
+    public class LeaveMatchRequest
+    {
+        public string type = "leave_match";
     }
 
     [Serializable]
@@ -250,6 +287,12 @@ namespace DoubleCube.Network
     public class ResignRequest
     {
         public string type = "resign";
+    }
+
+    [Serializable]
+    public class NextGameRequest
+    {
+        public string type = "next_game";
     }
 
     [Serializable]

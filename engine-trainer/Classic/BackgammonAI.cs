@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using DoubleCube.Core;
 
-namespace DoubleCube.AI
+namespace DoubleCube.Trainer
 {
     public enum AIDifficulty
     {
@@ -12,8 +12,8 @@ namespace DoubleCube.AI
     }
 
     /// <summary>
-    /// Heuristic and strategic Backgammon AI supporting Easy, Medium, and Hard difficulty levels,
-    /// plus doubling cube offer/accept decisions.
+    /// The game's first AI, with hand-written scoring rules and no learning. The engine replaced it;
+    /// it stays here as the opponent to measure new engines against.
     /// </summary>
     public static class BackgammonAI
     {
@@ -85,10 +85,21 @@ namespace DoubleCube.AI
             return scored[0].seq;
         }
 
-        public static bool ShouldOfferDouble(BoardState state, PlayerColor aiColor, AIDifficulty difficulty)
+        public static bool ShouldOfferDouble(BoardState state, PlayerColor aiColor, AIDifficulty difficulty, MatchState match = null)
         {
             if (!BackgammonRules.CanOfferDouble(state, aiColor))
                 return false;
+
+            if (match != null)
+            {
+                // Winning at the current stake already takes the match, so doubling only helps the opponent.
+                if (match.PointsNeeded(aiColor) <= state.DoublingCube)
+                    return false;
+
+                // Losing at the current stake already loses the match, so doubling costs nothing.
+                if (match.PointsNeeded(aiColor.Opponent()) <= state.DoublingCube)
+                    return true;
+            }
 
             float advantage = EstimateAdvantage(state, aiColor);
 
@@ -110,10 +121,14 @@ namespace DoubleCube.AI
             }
         }
 
-        public static bool ShouldAcceptDouble(BoardState state, PlayerColor aiColor, AIDifficulty difficulty)
+        public static bool ShouldAcceptDouble(BoardState state, PlayerColor aiColor, AIDifficulty difficulty, MatchState match = null)
         {
             if (state == null || state.Phase != TurnPhase.DoubleOffered)
                 return false;
+
+            // Dropping would hand the opponent the match, so there is nothing to save by declining.
+            if (match != null && match.PointsNeeded(aiColor.Opponent()) <= state.DoublingCube)
+                return true;
 
             float advantage = EstimateAdvantage(state, aiColor);
 

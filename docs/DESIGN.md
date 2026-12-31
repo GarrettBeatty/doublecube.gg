@@ -1,0 +1,348 @@
+# DoubleCube: Game Design and Technical Architecture
+
+Status: proposal, 2026-12-31. Items marked **Exists** are in the code today; everything else is planned.
+
+## 1. What we're making
+
+**DoubleCube is the backgammon board that is fair, calm, and makes you better.**
+
+Most people who want to play backgammon online meet the same three problems: they don't trust the dice, the app is loud and full of coins, and nobody explains why they lost. Those are our three openings.
+
+| Pillar | What it means in practice |
+|---|---|
+| **Fair** | Dice anyone can check after the game. The server decides every online move. No paid advantage. |
+| **Calm** | A beautiful wooden board, quick to start, no coins, no pop-ups during play. |
+| **Teaches** | Hints, a review after each game, and a rating that shows you improving. |
+
+**Who it's for**, in priority order:
+
+1. **The casual player** who knows the rules and wants a good game in five minutes.
+2. **The improver** who wants to know which move was the mistake.
+3. **The learner** who has seen a board but never knew the rules.
+4. **Friends** who want to play each other without making accounts.
+
+**Not doing:** gambling or coin stakes, energy timers, loot boxes, open text chat, or variants (Nackgammon, Acey-Deucey) before the main game is excellent.
+
+## 2. The player's experience
+
+### 2.1 First five minutes
+
+1. The app opens straight to the board. No sign-up, no permission prompts.
+2. One question: **"Have you played backgammon before?"**
+   - *No* → the interactive tutorial (2.6).
+   - *I know the rules* → a 1-point game against an easy opponent.
+   - *I play* → the home screen.
+3. After the first game, the review shows one good move and one to improve. This is the moment the app sets itself apart.
+
+### 2.2 Home screen
+
+One large button that does the most likely thing, with everything else below it.
+
+```
+            DOUBLECUBE
+   [ CONTINUE vs Robin · 2–1 · your turn ]   ← only when something is unfinished
+   [ PLAY ONLINE ]
+   [ PLAY THE COMPUTER ]
+   [ PLAY A FRIEND ]        → share a link, or pass and play
+   Daily puzzle · day 12 streak
+   ─────────────────────────
+   Profile      Learn      Settings
+```
+
+Match length and difficulty move off the home screen into each mode's own setup, and remember the last choice.
+
+### 2.3 Ways to play
+
+| Mode | Details | State |
+|---|---|---|
+| Computer | Five named opponents (2.5) | **Exists** |
+| Quick Match | 1, 3, 5 or 7 points; rated or casual | **Exists**, unrated |
+| Friend by link | `doublecube.beatty.codes/j/ABC123` opens the app or the browser | Room codes **exist** |
+| Pass and play | Board turns for each player | **Exists** |
+| Daily puzzle | One position a day, the same for everyone | Planned |
+| Play by turns | Days per move, with notifications | Later |
+
+### 2.4 At the board
+
+**Exists:** drag or tap to move, multi-dice moves, path preview, undo, tap dice to swap, tap cube to double, last-move trace, hints, three screen layouts, save and resume, reconnect.
+
+**To add:**
+
+- **Turn clock** (online). Each turn has a free 12 seconds, then draws from a bank of 2 minutes per match point. The clock is only prominent when you're into your bank. Running out loses the match. *Today a player can stall forever.*
+- **Proper resigning.** You offer to resign a single game, gammon or backgammon, and the opponent accepts or refuses. *Today resigning always costs a single game, so a player about to lose a gammon can escape by resigning.*
+- **Leaving counts.** Leaving on purpose, or not returning within 90 seconds, loses the match. *Today it ends with no winner.*
+- **Less waiting.** Automatic rolling when doubling isn't possible, forced moves played for you (optional), and an offer to finish races that can no longer change.
+- **Reactions.** Six preset ones, such as "Nice roll" and "Good game", with a mute button. No free text, so there's nothing to moderate.
+- **Feel.** Checker weight and landing sounds, haptics on phones, and a dice cup shake.
+- **Accessibility.** Scalable text, reduced motion, patterns as well as color for highlights, and full keyboard play.
+
+### 2.5 Computer opponents
+
+All five use the same engine (3.6), made weaker by a controlled amount, so they make *human* mistakes instead of random ones.
+
+**Exists.** The last column is how often each one beats the opponent above it in a 5-point match (400 matches each).
+
+| Name | Plays like | For | Beats the one above |
+|---|---|---|---|
+| Pip | A first-week beginner | Learners | |
+| Marlow | Races, leaves blots | Casual players | 90% |
+| Odette | Solid, cautious with the cube | Most players | 88% |
+| Bastian | Aggressive, primes and attacks | Improvers | 72% |
+| The Professor | Full strength | Anyone who dares | 58% |
+
+Each one misjudges positions by a set amount and has its own habits, such as liking to run or to hit. So they get close decisions wrong often and obvious ones rarely, as people do. The names replaced Easy, Medium and Hard: Marlow plays a little below the old Medium, and Odette above the old Hard.
+
+### 2.6 Learning
+
+- **Tutorial:** six short interactive lessons. Moving, hitting and entering, bearing off, blocking, gammons, and the doubling cube.
+- **Hints** (computer games and casual pass and play only): the best move, with a one-line reason such as "makes your 5-point". Never available in online games.
+- **Game review:** every decision marked *best*, *fine*, *mistake* or *blunder*, with your move and the best one shown on the board. It opens on your three most costly decisions, not a wall of numbers.
+- **Daily puzzle:** pick the best move or cube action. Shareable as a line of text, and scored by how close you were.
+- **Skill trend:** average error per decision over time. It improves as you do, even when the dice are against you.
+
+### 2.7 Fair dice
+
+Complaints about dice are the loudest ones in online backgammon, so we make them checkable:
+
+1. Before the game, the server commits to a secret by publishing its hash.
+2. Each player's device then adds its own random value.
+3. Every roll is computed from the secret, both values and the roll number.
+4. After the game, the secret is revealed, and a **"Check these dice"** screen recomputes every roll.
+
+Neither the server nor a player can steer a roll without the check failing. (The server does know upcoming rolls, so it must never log or expose the secret during a game.) A stats page also shows your real roll distribution, which answers most suspicion by itself.
+
+### 2.8 Reasons to come back
+
+Daily puzzle and streak, a visible rating, the skill trend, unfinished matches, and rematches with recent opponents. Notifications only for things you asked for: your turn, or a friend's challenge.
+
+### 2.9 Money
+
+Free and open source, without ads during play.
+
+- **Tip jar** and a **supporter pack** of cosmetic boards, checkers and dice.
+- **iOS:** tips should go through in-app purchase. The current donation links open external sites, which Apple may reject, so check the rules before submitting.
+- The AdMob adapter **exists**. I recommend leaving it off: it earns little at small scale and works against "calm".
+
+## 3. Architecture
+
+### 3.1 The central idea: one event log
+
+A game is a **list of events**. Everything else is derived from it.
+
+```jsonc
+{ "n": 0, "t": "start", "length": 5, "game": 1, "crawford": false }
+{ "n": 1, "t": "roll",  "p": "white", "dice": [6, 3] }
+{ "n": 2, "t": "move",  "p": "white", "from": 0, "to": 6 }
+{ "n": 3, "t": "end",   "p": "white" }
+{ "n": 4, "t": "double","p": "black", "value": 2 }
+```
+
+The same list drives live play, animation, saving, reconnecting, undo, history, replay, review and the dice check. Local games use the same format, so review and replay work offline.
+
+Undo is an event too. The history screen hides undone moves; the log keeps them.
+
+**Exists for local games** (`GameEvent`, `LocalGame`, `GameRecord` in `Core/`). Field names there differ from the example above, and match details sit beside the list instead of in a `start` event. The server doesn't record or send events yet. When it does, in phase 4, both sides should settle on one format, with a converter if stored games need it.
+
+### 3.2 Overview
+
+```
+ Unity client (iOS · Android · WebGL · desktop)
+   │ HTTPS  /api/*                 │ WebSocket
+   ▼                               ▼
+ ┌──────────────────── Cloudflare Worker ────────────────────┐
+ │ routing · login · API · static files (site and WebGL)     │
+ └───┬───────────────────┬──────────────────────┬────────────┘
+     ▼                   ▼                      ▼
+ Matchmaker DO      Match DO (one per match)    D1
+ pairs players      rules · clocks · seats      players · ratings
+                    SQLite event log ─────────► finished games
+                                                R2: large WebGL files,
+                                                old game logs
+```
+
+DO = Durable Object: a small single-threaded server with its own database. Each match gets one, so matches can't affect each other.
+
+### 3.3 Match Durable Object
+
+Reuses `rules.ts`, `match.ts` and the message types. Replaces `rooms.ts` and `index.ts`.
+
+**Its tables**
+
+| Table | Holds |
+|---|---|
+| `match` | Length, score, status, settings, dice commitment |
+| `seats` | Color, player, token hash, clock bank, held-until time |
+| `events` | The event log |
+| `deadlines` | Upcoming seat, clock and cleanup times |
+
+**Rules it follows**
+
+- Save the event first, then tell the players. A crash can never lose a move someone has seen.
+- State is rebuilt by replaying events, so the object can sleep at any time.
+- Use Cloudflare's hibernating WebSockets. No `setTimeout` or `setInterval`; both prevent sleep.
+- An object has only one alarm, so it's always set to the earliest row in `deadlines`. Alarms can fire twice, so handlers must check before acting.
+- The client's ping is answered by the platform's automatic reply without waking the object. The time of the last reply shows whether a connection is dead.
+- When a match ends, its result is written to D1 with the match ID as key, and retried until it succeeds. The object's own storage is deleted after seven days.
+
+### 3.4 Connecting
+
+The current protocol opens one socket and then says what it wants. On Cloudflare the address must already identify the match:
+
+| Step | Request |
+|---|---|
+| Create a room | `POST /api/matches` → code and seat token |
+| Quick Match | `WS /ws/queue` → code and seat token when paired |
+| Join | `POST /api/matches/{code}/join` → seat token |
+| Play or rejoin | `WS /ws/match/{code}`, first message carries the token |
+
+Playing and rejoining become the same step, which simplifies the client. Tokens go in a message, never in the URL, because URLs end up in logs.
+
+Every connection starts with `{ "type": "hello", "protocol": 3, "seatToken": "…" }`. The server supports the current and previous protocol; older apps get a clear "please update" message. App stores roll updates out slowly, so this matters from the first release.
+
+### 3.5 Shared data (D1)
+
+```sql
+players        (id, display_name, secret_hash, created_at, deleted_at)
+identities     (provider, subject, player_id)            -- Apple or Google, optional
+ratings        (player_id, rating, experience, updated_at)
+matches        (id, length, rated, winner_color, ended_reason, ended_at)
+match_players  (match_id, color, player_id, score, rating_before, rating_after, error_rate)
+games          (match_id, game_no, winner_color, win_type, points, dice_proof, log)
+puzzles        (day, position, answer, analysis)
+puzzle_results (day, player_id, score)
+friends        (player_id, friend_id, status)
+```
+
+- `log` is a whole game's events in one compressed row, so history costs one read per game.
+- A D1 database holds at most 10 GB. Old logs can move to R2 without changing the API.
+
+### 3.6 The engine
+
+This is the most valuable piece to build, because **five features depend on it**: strong opponents, hints, review, puzzles and the skill trend. The first AI scored positions with hand-tuned points. That was fine for casual play, but it couldn't say how *likely* you are to win, which review and cube advice need.
+
+**Exists:** a small neural network trained by playing itself, the method that TD-Gammon proved on backgammon in the 1990s.
+
+- **In:** the position. **Out:** the chance of winning, and of winning or losing a gammon or backgammon.
+- **Size:** 270 KB, in plain C# without a second thread, because web pages can't use one. It thinks in slices of a few milliseconds per frame.
+- **Speed:** the deepest look ahead takes about 60 ms in a desktop browser. It hasn't been timed on a real phone yet.
+- **Training:** `engine-trainer/` compiles the game's own engine code, so what's measured is what ships. Its README has the commands and results.
+- **Strength:** The Professor and hints look two rolls ahead, Bastian one, and the others none.
+- **Cube decisions:** from the win chances plus a match-score table, both worked out from the rules.
+- **Hints:** the best play drawn on the board, whether to double, and whether to accept. Local games only.
+- **License:** GNU Backgammon is GPL. Don't copy its code, weights or tables into this MIT project. Comparing results against it as a separate program is fine.
+
+It runs **on the device**, so analysis is free, private and works offline. If ranked cheating becomes a problem, the server can analyze suspicious games later.
+
+**Strength so far:** in 20,000 single games it won 79% against the old Hard AI and gained 0.99 points a game, even without looking ahead. The Professor won 90% of 5-point matches against it. The old AI now lives in the trainer as the yardstick. How it compares with established programs such as GNU Backgammon hasn't been measured.
+
+### 3.7 Unity client
+
+Code is split by role. `Screens/` is still to come:
+
+```
+Core/          rules, match, events, dice check       (no Unity UI; fully tested)
+Engine/        network, search, cube decisions        (no Unity UI; fully tested)
+Sessions/      MatchSession
+                 ├ LocalSession    pass and play
+                 ├ ComputerSession
+                 ├ OnlineSession
+                 └ ReplaySession   history and review
+Presentation/  GameController (menus) and GameController.Match (shows a session) → BoardView2D
+Screens/       Home, Setup, Match, Review, Learn, Profile, Settings
+Services/      API, identity, analytics, purchases, notifications
+```
+
+A session accepts player actions and emits events. The presenter turns events into animation and works the same for every kind, apart from the replay controls.
+
+`GameHUD` should split into one class per screen as the learning screens arrive. The runtime-built uGUI, `Palette`, and the New Input System all stay.
+
+### 3.8 Keeping two rule books in agreement
+
+The rules exist in C# and TypeScript. Add `shared/rules-vectors.json`: several thousand positions with every legal move sequence, plus scoring and dice-check cases. Both test suites run it, and a mismatch fails the build.
+
+### 3.9 Accounts
+
+1. **First launch:** the server creates a player ID and a secret, kept on the device. No screen, no typing.
+2. **Optional sign-in** with Apple or Google links to that ID, so progress moves between devices.
+3. **Deletion** from inside the app removes the profile and identities. Finished games stay for the opponent, showing "Deleted player".
+
+A player who never signs in and loses their phone loses their history. The app should say so once, after they have something worth keeping.
+
+### 3.10 Ratings
+
+The FIBS formula, backgammon's long-standing standard. It accounts for match length, and new players' ratings move faster at first. Only rated online matches count. Matchmaking starts with close ratings and widens as you wait; after 20 seconds, offer a computer game while the search continues.
+
+### 3.11 Cheating and abuse
+
+| Risk | Answer |
+|---|---|
+| Illegal moves, forged dice | Server decides both. **Exists** |
+| Predictable dice | Replace `Math.random()` with the scheme in 2.7 |
+| Stalling, quitting, dodging a gammon | Clock, forfeits, resignation offers |
+| Using an engine | Compare error rate with rating; review by hand before acting |
+| Farming rating with a second account | Limit rated games against the same opponent |
+| Spam and floods | Per-IP and per-player rate limits, message size limit |
+| Offensive names | Word filter, report button, renaming |
+
+### 3.12 Running it
+
+- **Environments:** local, preview per pull request, production.
+- **On every change:** server tests, shared rule vectors, Unity EditMode tests, and a scripted online match.
+- **Watch:** matches started and finished, reconnect success, rule rejections (should be near zero; a rise means the client and server disagree), failed D1 writes, and crashes.
+- **Product numbers:** finished first games, players returning after a day and a week, and how often reviews are opened. Analytics are off until the player agrees.
+- **Backups:** D1 can be restored to any minute in the last 30 days on the paid plan, 7 on free.
+
+### 3.13 Cost
+
+The free plan allows 100,000 Durable Object rows written per day. Assuming about 5 writes per turn and 50 turns per game, that's roughly **400 online games a day** before paying. This is an estimate to replace with measurements. The paid plan starts at $5 a month and includes 50 million rows a month. Computer games, reviews and hints cost nothing, since they run on the device.
+
+## 4. Build order
+
+Each phase ends with something playable. Sizes are relative to each other, not calendar estimates.
+
+| # | Phase | Contains | Size | Done when |
+|---|---|---|---|---|
+| 0 | **Lock in** | Commit current work, real bundle IDs, WebGL and phone builds, CI | S | The current game runs on a real phone and in a browser |
+| 1 | **Foundations** (done) | Event log, session split, replay of local games | M | All modes play as before, and any local game can be replayed |
+| 2 | **Engine** (done, except timing on a real phone) | Training tool, five opponents, hints | L | Beats today's Hard AI convincingly, and answers quickly on a phone |
+| 3 | **Learning** | Game review, tutorial, daily puzzle, skill trend | L | A new player can go from the rules to a reviewed game |
+| | **→ Public beta, without online play** | | | |
+| 4 | **Cloudflare** | Worker, Match and Matchmaker objects, new connection flow, shared rule vectors | L | An online match survives a deploy mid-game |
+| 5 | **Fair play** | Turn clock, forfeits, resignation offers, checkable dice | M | Nobody can stall, dodge a loss, or steer a roll |
+| 6 | **Identity** | Anonymous players, D1, online history | M | Finish an online game, reopen the app, replay and review it |
+| | **→ Online beta** | | | |
+| 7 | **Compete** | Ratings, rated matchmaking, sign-in, friends | M | Ratings settle, and progress moves between devices |
+| | **→ 1.0 on the app stores** | | | |
+| 8 | **Later** | Play by turns, clubs, tournaments, cosmetics, spectating | | |
+
+Why this order:
+
+- **Learning first** (decided 2026-12-31). It works for a single player from day one, while online play needs enough people around to find a match.
+- **Foundations before the engine**, because review and replay both read the event log.
+- **The first beta needs no server.** Games, reviews and the skill trend are kept on the device, and puzzles ship with the app, chosen by date. The Online button is hidden in that build. The online code stays in the project and keeps its tests.
+- **Fair play before the online beta.** Stalling and dodged gammons would drive off the first players.
+- **Ratings last.** They need fair play, identity and enough players to match.
+
+## 5. Decisions to make
+
+| Decision | Recommendation |
+|---|---|
+| Lead with online play or with learning? | **Decided: learning first.** |
+| Which platform launches first? | WebGL beta, since a link is the easiest way to invite someone. It's only static files, so it can go on Cloudflare before the server does. Then iOS and Android. |
+| Ads? | Leave them off. |
+| Self-hosting? | The README promises a Node and Docker server. Keep the rules and match code free of Cloudflare imports, but support one server. Say so in the README when phase 4 lands. |
+| Is "DoubleCube" available? | Check app stores and trademarks before phase 0 sets the bundle IDs. |
+
+## 6. Known gaps today
+
+- Online games can't be replayed, because the server doesn't record events yet.
+- Resigning always costs a single game, even when losing a gammon.
+- There's no turn clock online.
+- Leaving an online match gives nobody the win.
+- Dice use `Math.random()`.
+- Online matches are lost when the server restarts.
+- Analytics consent starts switched on; it should start off (3.12).
+- The server sets no limit on message size.
+- The browser build works, and the iPhone build works in the Simulator. Neither a real phone nor Android has been tried.
+- In browsers, the built-in font lacks some characters, so player names in non-Latin scripts may not show. Bundle a font before the beta.
+- Each static file on Cloudflare Workers can be at most 25 MiB, so larger WebGL files must come from R2. The whole browser build is about 11 MB today, so none are needed yet.

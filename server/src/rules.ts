@@ -314,6 +314,7 @@ export class BackgammonGame {
   public remainingDice: number[];
   public doublingCube: number;
   public cubeOwner: CubeOwner;
+  public cubeEnabled: boolean;
   public pendingDouble: boolean;
   public turnPhase: TurnPhase;
 
@@ -321,7 +322,7 @@ export class BackgammonGame {
   private turnStartSnapshot: TurnSnapshot | null = null;
   private gameOverResult: GameOverResult | null = null;
 
-  constructor(rollDie: DieRoller = defaultRollDie, skipOpeningRoll = false) {
+  constructor(rollDie: DieRoller = defaultRollDie, skipOpeningRoll = false, cubeEnabled = true) {
     this.rollDie = rollDie;
     this.points = createInitialPoints();
     this.whiteBar = 0;
@@ -333,6 +334,7 @@ export class BackgammonGame {
     this.remainingDice = [];
     this.doublingCube = 1;
     this.cubeOwner = "none";
+    this.cubeEnabled = cubeEnabled;
     this.pendingDouble = false;
     this.turnPhase = "roll";
 
@@ -400,6 +402,7 @@ export class BackgammonGame {
     if (partial.remainingDice !== undefined) this.remainingDice = [...partial.remainingDice];
     if (partial.doublingCube !== undefined) this.doublingCube = partial.doublingCube;
     if (partial.cubeOwner !== undefined) this.cubeOwner = partial.cubeOwner;
+    if (partial.cubeEnabled !== undefined) this.cubeEnabled = partial.cubeEnabled;
     if (partial.pendingDouble !== undefined) this.pendingDouble = partial.pendingDouble;
     if (partial.turnPhase !== undefined) this.turnPhase = partial.turnPhase;
     this.gameOverResult = null;
@@ -535,6 +538,9 @@ export class BackgammonGame {
     if (this.turnPhase !== "roll") {
       throw new RuleError("INVALID_PHASE", "You can only offer a double before rolling the dice.");
     }
+    if (!this.cubeEnabled) {
+      throw new RuleError("CUBE_DISABLED", "The doubling cube is not in play this game.");
+    }
     if (this.pendingDouble) {
       throw new RuleError("DOUBLE_PENDING", "A double offer is already pending.");
     }
@@ -611,6 +617,7 @@ export class BackgammonGame {
       remainingDice: [...this.remainingDice],
       doublingCube: this.doublingCube,
       cubeOwner: this.cubeOwner,
+      cubeEnabled: this.cubeEnabled,
       pendingDouble: this.pendingDouble,
       turnPhase: this.turnPhase,
       legalMoves: this.getLegalMoves(),

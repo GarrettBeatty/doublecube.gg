@@ -11,7 +11,7 @@ namespace DoubleCube.Presentation
     /// Luxury 2D tabletop Backgammon board presentation built with crisp SDF sprites,
     /// walnut-and-brass framing, woven emerald baize, 30 turned checkers with soft drop
     /// shadows, stack count badges, bouncy 2D dice, sliding brass doubling cube,
-    /// glowing legal-move highlights, and New Input System 2D pointer picking & hover.
+    /// glowing legal-move highlights, drag-and-drop with a move-path preview, and New Input System picking.
     /// </summary>
     public class BoardView2D : MonoBehaviour
     {
@@ -67,6 +67,8 @@ namespace DoubleCube.Presentation
         private const int SortCheckerBase = 12;
         private const int SortCheckerAnimatingShadow = 24;
         private const int SortCheckerAnimating = 25;
+        private const int SortLastMove = 21;
+        private const int SortPathPreview = 27;
         private const int SortBadgeBg = 29;
         private const int SortBadgeText = 30;
         private const int SortDiceShadow = 34;
@@ -74,9 +76,33 @@ namespace DoubleCube.Presentation
         private const int SortCubeShadow = 34;
         private const int SortCube = 35;
         private const int SortCubeText = 36;
+        private const int SortCheckerHeldShadow = 40;
+        private const int SortCheckerHeld = 41;
+
+        private const float MoveArcHeight = 0.72f;
+        private const float DropArcHeight = 0.08f;
+        private const float HitDelay = 0.17f;
+        private const float DragThreshold = 0.18f;
+        private const float HeldCheckerTimeout = 1.5f;
+        private const float CubeScale = 0.84f;
+        private const float CubeOnBarScale = 0.62f;
+
+        // World size kept in view: the board alone, or with room for the cube beside it.
+        private static readonly Vector2 BoardExtent = new Vector2(FrameWidth + 0.20f, FrameHeight + 0.20f);
+        private static readonly Vector2 BoardWithCubeExtent = new Vector2(FrameWidth + 3.0f, FrameHeight + 0.20f);
 
         public event Action<int> OnLocationClicked;
         public event Action OnDiceClicked;
+        public event Action OnCubeClicked;
+
+        /// <summary>A checker was picked up from this location. The listener selects it via SetHighlights to allow the drag.</summary>
+        public event Action<int> OnDragStarted;
+
+        /// <summary>
+        /// A dragged checker was dropped (from, to); "to" is null off the board. The checker stays where it was
+        /// dropped until the next SyncBoard or <see cref="ReturnDroppedChecker"/>.
+        /// </summary>
+        public event Action<int, int?> OnCheckerDropped;
 
         private Transform _boardRoot;
         private bool _built;
@@ -115,6 +141,32 @@ namespace DoubleCube.Presentation
         private int? _selectedFrom;
         private BoardState _lastState;
         private readonly HashSet<int> _interactiveLocations = new HashSet<int>();
+        private readonly HashSet<int> _sourceLocations = new HashSet<int>();
+        private readonly Dictionary<int, List<Move>> _routesByDestination = new Dictionary<int, List<Move>>();
+
+        // Flipped = Black's home board sits at the bottom right instead of White's.
+        private bool _flipped;
+
+        // Pointer press, drag, and drop
+        private int? _pressLocation;
+        private Vector2 _pressWorld;
+        private InputAction _mousePress;
+        private bool _mousePressPending;
+        private Vector2 _mousePressScreen;
+        private Vector2 _dragWorld;
+        private CheckerVisual _dragChecker;
+        private CheckerVisual _droppedChecker;
+        private float _droppedTimer;
+
+        private MovePathRenderer _pathPreview;
+        private int? _previewedDestination;
+        private MovePathRenderer _lastMovePath;
+        private MovePathRenderer _hintPath;
+
+        // Camera framing
+        private Rect _fittedRect;
+        private Vector2 _fittedScreen;
+        private bool _cubeOnBar;
 
         private class CheckerVisual
         {
@@ -126,6 +178,7 @@ namespace DoubleCube.Presentation
             public Vector3 TargetScale;
             public float AnimTime;
             public float AnimDuration;
+            public float ArcHeight;
             public bool IsAnimating;
             public int LogicalLocation;
             public int BaseSortOrder;
@@ -162,22 +215,44 @@ namespace DoubleCube.Presentation
         private enum LocationKind
         {
             Point,
-            WhiteBar,
-            BlackBar,
-            WhiteOff,
-            BlackOff,
-            Dice
+            BottomBar,
+            TopBar,
+            BottomOff,
+            TopOff,
+            Dice,
+            Cube
         }
 
         private class BoardLocationCollider2D : MonoBehaviour
         {
             public LocationKind Kind;
+            /// <summary>Point index in the unflipped layout (points only).</summary>
             public int Index;
         }
 
         private void Awake()
         {
+            // Runs as each input event is processed, so a trackpad tap or quick flick that
+            // starts and ends within one frame is still seen, at the position where it began.
+            _mousePress = new InputAction("MousePress", InputActionType.Button, "<Mouse>/leftButton");
+            _mousePress.started += _ =>
+            {
+                _mousePressPending = true;
+                _mousePressScreen = Mouse.current.position.ReadValue();
+            };
+
             BuildBoardIfNeeded();
+        }
+
+        private void OnEnable()
+        {
+            _mousePress.Enable();
+        }
+
+        private void OnDisable()
+        {
+            _mousePress.Disable();
+            _mousePressPending = false;
         }
 
         public void BuildBoardIfNeeded()
@@ -188,7 +263,7 @@ namespace DoubleCube.Presentation
             Camera cam = Camera.main;
             if (cam != null)
             {
-                cam.backgroundColor = Palette.SkyTop;
+                cam.backgroundColor = Palette.GroundWarm;
             }
 
             var rootGo = new GameObject("BackgammonBoard2D");
@@ -203,16 +278,29 @@ namespace DoubleCube.Presentation
             BuildDice();
             BuildDoublingCube();
             BuildHighlights();
+            _pathPreview = new MovePathRenderer("PathPreview", _boardRoot, SortPathPreview, BoardCenterY);
+            _lastMovePath = new MovePathRenderer("LastMove", _boardRoot, SortLastMove, BoardCenterY);
+            _hintPath = new MovePathRenderer("Hint", _boardRoot, SortPathPreview, BoardCenterY);
 
             var defaultState = new BoardState();
             defaultState.ResetStandard();
             SyncBoard(defaultState, animate: false);
         }
 
+        /// <summary>Shows the board from Black's side. Call before SyncBoard and SetHighlights, which redraw it.</summary>
+        public void SetFlipped(bool flipped)
+        {
+            BuildBoardIfNeeded();
+            _flipped = flipped;
+        }
+
         public void SyncBoard(BoardState state, bool animate = true)
         {
             BuildBoardIfNeeded();
             if (state == null) return;
+
+            CancelDrag();
+            HidePathPreview();
 
             _lastState = state.Clone();
             _activePlayer = state.CurrentTurn;
@@ -307,88 +395,73 @@ namespace DoubleCube.Presentation
                 });
             }
 
-            AssignCheckerTargets(_whiteCheckers, whiteTargets, animate);
-            AssignCheckerTargets(_blackCheckers, blackTargets, animate);
+            AssignCheckerTargets(_whiteCheckers, whiteTargets, animate, _droppedChecker);
+            AssignCheckerTargets(_blackCheckers, blackTargets, animate, _droppedChecker);
+            _droppedChecker = null;
 
             UpdateStackBadges(state);
             UpdateDoublingCubeState(state, animate);
             UpdateDiceState(state);
         }
 
-        public void SetHighlights(int? selectedFrom, List<Move> legalMoves, PlayerColor activePlayer)
+        /// <summary>
+        /// Highlights movable checkers, or, once one is selected, everywhere it can go. "routes" lists the ways the
+        /// selected checker can travel (see BackgammonRules.GetCheckerRoutes), including moves that use several dice.
+        /// </summary>
+        public void SetHighlights(int? selectedFrom, List<Move> legalMoves, PlayerColor activePlayer, List<List<Move>> routes = null)
         {
             BuildBoardIfNeeded();
             _selectedFrom = selectedFrom;
             _activePlayer = activePlayer;
 
+            if (_dragChecker != null && selectedFrom != _pressLocation)
+                CancelDrag();
+
             HideAllHighlights();
+            HidePathPreview();
+            _lastMovePath.SetVisible(!selectedFrom.HasValue);
             _interactiveLocations.Clear();
+            _sourceLocations.Clear();
+            _routesByDestination.Clear();
 
             if (legalMoves == null || legalMoves.Count == 0) return;
 
+            for (int i = 0; i < legalMoves.Count; i++)
+            {
+                _sourceLocations.Add(legalMoves[i].From);
+            }
+
             if (!selectedFrom.HasValue)
             {
-                var sources = new HashSet<int>();
-                for (int i = 0; i < legalMoves.Count; i++)
-                {
-                    sources.Add(legalMoves[i].From);
-                }
-
-                foreach (int src in sources)
+                foreach (int src in _sourceLocations)
                 {
                     _interactiveLocations.Add(src);
-                    if (src >= 0 && src < 24)
-                    {
-                        ShowPointHighlight(src, Palette.HighlightSelect);
-                    }
-                    else if (src == Move.WhiteBar && activePlayer == PlayerColor.White)
-                    {
-                        ShowHighlight(_whiteBarHighlight, Palette.HighlightSelect);
-                    }
-                    else if (src == Move.BlackBar && activePlayer == PlayerColor.Black)
-                    {
-                        ShowHighlight(_blackBarHighlight, Palette.HighlightSelect);
-                    }
+                    ShowHighlight(src, Palette.HighlightSelect);
                 }
+                return;
             }
-            else
+
+            _interactiveLocations.Add(selectedFrom.Value);
+            ShowHighlight(selectedFrom.Value, Palette.HighlightSelect);
+
+            if (routes == null) return;
+            for (int i = 0; i < routes.Count; i++)
             {
-                int from = selectedFrom.Value;
-                _interactiveLocations.Add(from);
+                List<Move> route = routes[i];
+                Move last = route[route.Count - 1];
+                _routesByDestination[last.To] = route;
+                _interactiveLocations.Add(last.To);
 
-                if (from >= 0 && from < 24)
-                    ShowPointHighlight(from, Palette.HighlightSelect);
-                else if (from == Move.WhiteBar && activePlayer == PlayerColor.White)
-                    ShowHighlight(_whiteBarHighlight, Palette.HighlightSelect);
-                else if (from == Move.BlackBar && activePlayer == PlayerColor.Black)
-                    ShowHighlight(_blackBarHighlight, Palette.HighlightSelect);
-
-                for (int i = 0; i < legalMoves.Count; i++)
-                {
-                    Move m = legalMoves[i];
-                    if (m.From != from) continue;
-
-                    if (m.IsBearOff)
-                    {
-                        if (activePlayer == PlayerColor.White)
-                        {
-                            _interactiveLocations.Add(Move.WhiteOff);
-                            ShowHighlight(_whiteOffHighlight, Palette.HighlightValid);
-                        }
-                        else
-                        {
-                            _interactiveLocations.Add(Move.BlackOff);
-                            ShowHighlight(_blackOffHighlight, Palette.HighlightValid);
-                        }
-                    }
-                    else if (m.To >= 0 && m.To < 24)
-                    {
-                        _interactiveLocations.Add(m.To);
-                        Color col = m.IsHit ? Palette.HighlightDanger : Palette.HighlightValid;
-                        ShowPointHighlight(m.To, col);
-                    }
-                }
+                // Destinations that need more than one die are shown fainter than single-die moves.
+                Color col = last.IsHit ? Palette.HighlightDanger : Palette.HighlightValid;
+                ShowHighlight(last.To, WithAlpha(col, route.Count > 1 ? 0.5f : 1f));
             }
+        }
+
+        /// <summary>Sends a checker the player just dropped back to where it came from.</summary>
+        public void ReturnDroppedChecker()
+        {
+            _droppedChecker = null;
         }
 
         public void PlayDiceRollAnimation(int d1, int d2)
@@ -425,39 +498,91 @@ namespace DoubleCube.Presentation
         // Update Loop: Animations, Hover & Input
         // ------------------------------------------------------------------
 
-        private float _lastFittedAspect = -1f;
-
         private void Update()
         {
             if (!_built) return;
 
-            UpdateResponsiveCameraFit();
             UpdateCheckerAnimations();
             UpdateDiceAnimation();
             UpdateDoublingCubeMotion();
             UpdateHighlightPulse();
-            HandlePointerHoverAndClick();
+            HandlePointer();
         }
 
-        private void UpdateResponsiveCameraFit()
+        /// <summary>
+        /// Frames the board inside a screen rectangle (in pixels). When there is no room beside the board,
+        /// the doubling cube sits on the bar instead.
+        /// </summary>
+        public void FitToScreenRect(Rect rect, bool cubeOnBar)
         {
+            BuildBoardIfNeeded();
             Camera cam = Camera.main;
-            if (cam == null || !cam.orthographic) return;
+            if (cam == null || rect.width <= 1f || rect.height <= 1f) return;
 
-            float aspect = cam.aspect;
-            if (aspect <= 0.01f || Mathf.Abs(aspect - _lastFittedAspect) < 0.002f) return;
-            _lastFittedAspect = aspect;
+            var screen = new Vector2(cam.pixelWidth, cam.pixelHeight);
+            if (rect == _fittedRect && screen == _fittedScreen && cubeOnBar == _cubeOnBar) return;
+            _fittedRect = rect;
+            _fittedScreen = screen;
 
-            // Keep full board width (~16.6 world units including doubling cube + trays)
-            // and full height (10.8 world units including top/bottom HUD) always visible.
-            const float minOrthoHeight = 5.4f;
-            const float requiredHalfWidth = 8.9f;
-            cam.orthographicSize = Mathf.Max(minOrthoHeight, requiredHalfWidth / aspect);
+            Vector2 extent = cubeOnBar ? BoardExtent : BoardWithCubeExtent;
+            float unitsPerPixel = Mathf.Max(extent.x / rect.width, extent.y / rect.height);
+            Vector2 offset = (rect.center - screen * 0.5f) * unitsPerPixel;
+            cam.orthographicSize = screen.y * 0.5f * unitsPerPixel;
+            cam.transform.position = new Vector3(-offset.x, BoardCenterY - offset.y, cam.transform.position.z);
+
+            _cubeOnBar = cubeOnBar;
+            if (_lastState != null) UpdateDoublingCubeState(_lastState, animate: false);
+        }
+
+        /// <summary>Marks the moves the previous player made, until the board is told otherwise.</summary>
+        public void ShowLastMoves(List<Move> moves, PlayerColor mover)
+        {
+            BuildBoardIfNeeded();
+            DrawMoves(_lastMovePath, moves, mover, WithAlpha(Palette.BrassBright, 0.7f), WithAlpha(Palette.HighlightDanger, 0.7f));
+        }
+
+        /// <summary>Draws a suggested play.</summary>
+        public void ShowHint(List<Move> moves, PlayerColor mover)
+        {
+            BuildBoardIfNeeded();
+            // The last move's arrows would only be confusing next to these.
+            _lastMovePath.Clear();
+            DrawMoves(_hintPath, moves, mover, Palette.HighlightValid, Palette.HighlightValid);
+        }
+
+        public void ClearHint()
+        {
+            _hintPath?.Clear();
+        }
+
+        private void DrawMoves(MovePathRenderer path, List<Move> moves, PlayerColor mover, Color moveColor, Color hitColor)
+        {
+            path.Clear();
+            for (int i = 0; i < moves.Count; i++)
+            {
+                Move move = moves[i];
+                Color color = move.IsHit ? hitColor : moveColor;
+                Vector3 end = GetRestingPosition(move.To, mover);
+                bool continues = i + 1 < moves.Count && moves[i + 1].From == move.To;
+                path.AddLeg(GetRestingPosition(move.From, mover), end, color, withArrow: !continues);
+                if (continues) path.AddStop(end, color);
+            }
+        }
+
+        public void ClearLastMoves()
+        {
+            _lastMovePath?.Clear();
         }
 
         private void UpdateCheckerAnimations()
         {
             float dt = Time.deltaTime;
+            if (_droppedChecker != null)
+            {
+                _droppedTimer -= dt;
+                if (_droppedTimer <= 0f) _droppedChecker = null;
+            }
+
             float pulse = Mathf.Sin(Time.time * 5.2f) * 0.04f + 0.07f;
 
             UpdateCheckerList(_whiteCheckers, PlayerColor.White, dt, pulse);
@@ -473,7 +598,11 @@ namespace DoubleCube.Presentation
                 CheckerVisual cv = list[i];
                 if (cv.Root == null) continue;
 
-                if (cv.IsAnimating)
+                if (cv == _dragChecker || cv == _droppedChecker)
+                {
+                    UpdateHeldChecker(cv, dt);
+                }
+                else if (cv.IsAnimating)
                 {
                     cv.AnimTime += dt;
                     float u = Mathf.Clamp01(cv.AnimTime / cv.AnimDuration);
@@ -481,7 +610,7 @@ namespace DoubleCube.Presentation
                     float arc = Mathf.Sin(u * Mathf.PI);
 
                     Vector3 pos = Vector3.Lerp(cv.StartPos, cv.TargetPos, smooth);
-                    pos.y += arc * 0.72f;
+                    pos.y += arc * cv.ArcHeight;
                     cv.Root.localPosition = pos;
 
                     float scaleLift = 1f + arc * 0.16f;
@@ -532,6 +661,7 @@ namespace DoubleCube.Presentation
                         if (cv.Shadow != null)
                         {
                             cv.Shadow.transform.localPosition = new Vector3(0.04f, -0.05f, 0f);
+                            cv.Shadow.sortingOrder = SortCheckerShadowBase;
                         }
                     }
 
@@ -540,6 +670,17 @@ namespace DoubleCube.Presentation
                     cv.Root.localScale = Vector3.Lerp(cv.Root.localScale, desiredScale, lerpT);
                 }
             }
+        }
+
+        private void UpdateHeldChecker(CheckerVisual cv, float dt)
+        {
+            Vector3 pointer = _boardRoot.InverseTransformPoint(new Vector3(_dragWorld.x, _dragWorld.y, _boardRoot.position.z));
+            var lifted = new Vector3(CheckerDiameter * 1.12f, CheckerDiameter * 1.12f, 1f);
+            cv.Root.localPosition = Vector3.Lerp(cv.Root.localPosition, pointer, Mathf.Clamp01(dt * 40f));
+            cv.Root.localScale = Vector3.Lerp(cv.Root.localScale, lifted, Mathf.Clamp01(dt * 16f));
+            cv.Body.sortingOrder = SortCheckerHeld;
+            cv.Shadow.sortingOrder = SortCheckerHeldShadow;
+            cv.Shadow.transform.localPosition = new Vector3(0.10f, -0.15f, 0f);
         }
 
         private void UpdateDiceAnimation()
@@ -652,144 +793,249 @@ namespace DoubleCube.Presentation
             }
         }
 
-        private void HandlePointerHoverAndClick()
+        private struct PointerSample
+        {
+            public Vector2 Screen;
+            public bool PressedThisFrame;
+            public bool IsHeld;
+            public bool IsTouch;
+            public int TouchId;
+        }
+
+        private bool TryReadPointer(out PointerSample sample)
+        {
+            sample = default;
+            bool mousePressed = _mousePressPending;
+            _mousePressPending = false;
+
+            if (Touchscreen.current != null)
+            {
+                var touch = Touchscreen.current.primaryTouch;
+                if (touch.press.isPressed || touch.press.wasReleasedThisFrame)
+                {
+                    sample.PressedThisFrame = touch.press.wasPressedThisFrame;
+                    // A fast finger can already have moved by the first frame that sees it.
+                    sample.Screen = sample.PressedThisFrame
+                        ? touch.startPosition.ReadValue()
+                        : touch.position.ReadValue();
+                    sample.IsHeld = touch.press.isPressed;
+                    sample.IsTouch = true;
+                    sample.TouchId = touch.touchId.ReadValue();
+                    return true;
+                }
+            }
+
+            if (Mouse.current != null)
+            {
+                sample.PressedThisFrame = mousePressed;
+                sample.Screen = mousePressed ? _mousePressScreen : Mouse.current.position.ReadValue();
+                sample.IsHeld = Mouse.current.leftButton.isPressed;
+                return true;
+            }
+
+            return false;
+        }
+
+        private static bool IsOverUI(in PointerSample pointer)
+        {
+            if (EventSystem.current == null) return false;
+            return pointer.IsTouch
+                ? EventSystem.current.IsPointerOverGameObject(pointer.TouchId)
+                : EventSystem.current.IsPointerOverGameObject();
+        }
+
+        private void HandlePointer()
         {
             Camera cam = Camera.main;
             if (cam == null) return;
 
-            // Hover ring on mouse
-            if (Mouse.current != null)
+            if (!TryReadPointer(out PointerSample pointer))
             {
-                Vector2 mouseScreen = Mouse.current.position.ReadValue();
-                bool overUI = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
-                if (!overUI)
-                {
-                    Vector2 worldPos = ScreenToBoardWorld(cam, mouseScreen);
-                    UpdateHoverHighlight(worldPos);
-                }
-                else
-                {
-                    HideHoverHighlight();
-                }
+                CancelDrag();
+                UpdateHover(null);
+                return;
             }
 
-            // Click / tap detection (New Input System only)
-            Vector2 screenPos = Vector2.zero;
-            bool clicked = false;
-            int pointerId = -1;
+            Vector2 world = ScreenToBoardWorld(cam, pointer.Screen);
 
-            if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
+            if (_pressLocation.HasValue)
             {
-                screenPos = Mouse.current.position.ReadValue();
-                clicked = true;
-            }
-            else if (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.wasPressedThisFrame)
-            {
-                screenPos = Touchscreen.current.primaryTouch.position.ReadValue();
-                pointerId = Touchscreen.current.primaryTouch.touchId.ReadValue();
-                clicked = true;
+                if (pointer.IsHeld) ContinuePress(world);
+                else EndPress(world);
+                return;
             }
 
-            if (!clicked) return;
-
-            if (EventSystem.current != null)
+            if (IsOverUI(pointer))
             {
-                if (pointerId >= 0)
-                {
-                    if (EventSystem.current.IsPointerOverGameObject(pointerId)) return;
-                }
-                else
-                {
-                    if (EventSystem.current.IsPointerOverGameObject()) return;
-                }
+                UpdateHover(null);
+                return;
             }
 
-            Vector2 clickWorld = ScreenToBoardWorld(cam, screenPos);
-            Collider2D[] hits = Physics2D.OverlapPointAll(clickWorld);
-            if (hits == null || hits.Length == 0) return;
+            UpdateHover(FindLocationAt(world));
+            if (pointer.PressedThisFrame) BeginPress(world);
+        }
 
-            // Prioritize dice click over underlying point collider
-            BoardLocationCollider2D locationHit = null;
-            for (int i = 0; i < hits.Length; i++)
+        private void BeginPress(Vector2 world)
+        {
+            if (IsOver(LocationKind.Cube, world))
             {
-                var loc = hits[i].GetComponent<BoardLocationCollider2D>();
-                if (loc == null) continue;
-                if (loc.Kind == LocationKind.Dice)
-                {
-                    OnDiceClicked?.Invoke();
-                    return;
-                }
-                locationHit = loc;
+                OnCubeClicked?.Invoke();
+                return;
             }
 
-            if (locationHit != null)
+            // The dice can overlap the tips of tall stacks; a checker under the pointer wins.
+            if (IsOver(LocationKind.Dice, world) && !IsOverMovableChecker(world))
             {
-                DispatchLocationClick(locationHit);
+                OnDiceClicked?.Invoke();
+                return;
+            }
+
+            int? location = FindLocationAt(world);
+            if (!location.HasValue) return;
+
+            if (_sourceLocations.Contains(location.Value))
+            {
+                // Could be a click or the start of a drag; decided on movement or release.
+                _pressLocation = location;
+                _pressWorld = world;
+            }
+            else
+            {
+                OnLocationClicked?.Invoke(location.Value);
             }
         }
 
-        private void UpdateHoverHighlight(Vector2 worldPos)
+        private void ContinuePress(Vector2 world)
         {
-            if (_hoverHighlight == null) return;
+            _dragWorld = world;
 
-            Collider2D[] hits = Physics2D.OverlapPointAll(worldPos);
-            BoardLocationCollider2D loc = null;
-            for (int i = 0; i < hits.Length; i++)
+            if (_dragChecker == null)
             {
-                var candidate = hits[i].GetComponent<BoardLocationCollider2D>();
-                if (candidate != null && candidate.Kind != LocationKind.Dice)
+                if ((world - _pressWorld).sqrMagnitude < DragThreshold * DragThreshold) return;
+
+                int from = _pressLocation.Value;
+                OnDragStarted?.Invoke(from);
+                _dragChecker = _selectedFrom == from ? FindTopChecker(from) : null;
+                if (_dragChecker == null)
                 {
-                    loc = candidate;
-                    break;
+                    _pressLocation = null;
+                    return;
                 }
+                _dragChecker.IsAnimating = false;
+                UpdateStackBadges(_lastState);
             }
 
-            if (loc == null)
+            UpdateHover(FindLocationAt(world));
+        }
+
+        private void EndPress(Vector2 world)
+        {
+            // A quick flick can end before any frame saw it move, so check the distance here too.
+            ContinuePress(world);
+            if (!_pressLocation.HasValue) return;
+
+            int from = _pressLocation.Value;
+            _pressLocation = null;
+
+            if (_dragChecker == null)
             {
-                HideHoverHighlight();
+                OnLocationClicked?.Invoke(from);
                 return;
             }
 
-            int logicalIndex;
-            Vector3 ringPos;
+            _dragWorld = world;
+            _droppedChecker = _dragChecker;
+            _droppedTimer = HeldCheckerTimeout;
+            _dragChecker = null;
+            OnCheckerDropped?.Invoke(from, FindLocationAt(world));
+            UpdateStackBadges(_lastState);
+        }
+
+        private void CancelDrag()
+        {
+            bool wasDragging = _dragChecker != null;
+            _dragChecker = null;
+            _pressLocation = null;
+            if (wasDragging) UpdateStackBadges(_lastState);
+        }
+
+        private CheckerVisual FindTopChecker(int location)
+        {
+            List<CheckerVisual> list = _activePlayer == PlayerColor.White ? _whiteCheckers : _blackCheckers;
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (list[i].IsTopOfStack && !list[i].IsBorneOff && list[i].LogicalLocation == location)
+                    return list[i];
+            }
+            return null;
+        }
+
+        private static bool IsOver(LocationKind kind, Vector2 world)
+        {
+            Collider2D[] hits = Physics2D.OverlapPointAll(world);
+            for (int i = 0; i < hits.Length; i++)
+            {
+                var loc = hits[i].GetComponent<BoardLocationCollider2D>();
+                if (loc != null && loc.Kind == kind) return true;
+            }
+            return false;
+        }
+
+        private bool IsOverMovableChecker(Vector2 world)
+        {
+            int? location = FindLocationAt(world);
+            if (!location.HasValue || !_sourceLocations.Contains(location.Value)) return false;
+            Vector2 top = _boardRoot.TransformPoint(GetHighlightPosition(location.Value));
+            return (world - top).sqrMagnitude <= CheckerRadius * CheckerRadius;
+        }
+
+        /// <summary>Returns the board location under a world position, or null. Only the active player's bar and tray count.</summary>
+        private int? FindLocationAt(Vector2 world)
+        {
+            Collider2D[] hits = Physics2D.OverlapPointAll(world);
+            for (int i = 0; i < hits.Length; i++)
+            {
+                var loc = hits[i].GetComponent<BoardLocationCollider2D>();
+                if (loc == null || loc.Kind == LocationKind.Dice || loc.Kind == LocationKind.Cube) continue;
+
+                int? logical = ToLogicalLocation(loc);
+                if (logical.HasValue) return logical;
+            }
+            return null;
+        }
+
+        private int? ToLogicalLocation(BoardLocationCollider2D loc)
+        {
+            bool activeAtBottom = IsAtBottom(_activePlayer);
+            bool activeIsWhite = _activePlayer == PlayerColor.White;
             switch (loc.Kind)
             {
                 case LocationKind.Point:
-                    logicalIndex = loc.Index;
-                    ringPos = GetPointHighlightPosition(loc.Index);
-                    break;
-                case LocationKind.WhiteBar:
-                    if (_activePlayer != PlayerColor.White) { HideHoverHighlight(); return; }
-                    logicalIndex = Move.WhiteBar;
-                    ringPos = GetBarCheckerPosition(PlayerColor.White, 0);
-                    break;
-                case LocationKind.BlackBar:
-                    if (_activePlayer != PlayerColor.Black) { HideHoverHighlight(); return; }
-                    logicalIndex = Move.BlackBar;
-                    ringPos = GetBarCheckerPosition(PlayerColor.Black, 0);
-                    break;
-                case LocationKind.WhiteOff:
-                    if (_activePlayer != PlayerColor.White) { HideHoverHighlight(); return; }
-                    logicalIndex = Move.WhiteOff;
-                    ringPos = new Vector3(TrayCenterX, BoardCenterY - HalfInnerH * 0.5f, 0f);
-                    break;
-                case LocationKind.BlackOff:
-                    if (_activePlayer != PlayerColor.Black) { HideHoverHighlight(); return; }
-                    logicalIndex = Move.BlackOff;
-                    ringPos = new Vector3(TrayCenterX, BoardCenterY + HalfInnerH * 0.5f, 0f);
-                    break;
+                    return FlipPoint(loc.Index);
+                case LocationKind.BottomBar:
+                case LocationKind.TopBar:
+                    if (activeAtBottom != (loc.Kind == LocationKind.BottomBar)) return null;
+                    return activeIsWhite ? Move.WhiteBar : Move.BlackBar;
+                case LocationKind.BottomOff:
+                case LocationKind.TopOff:
+                    if (activeAtBottom != (loc.Kind == LocationKind.BottomOff)) return null;
+                    return activeIsWhite ? Move.WhiteOff : Move.BlackOff;
                 default:
-                    HideHoverHighlight();
-                    return;
+                    return null;
             }
+        }
 
-            if (!_interactiveLocations.Contains(logicalIndex))
+        private void UpdateHover(int? location)
+        {
+            UpdatePathPreview(location);
+
+            if (!location.HasValue || !_interactiveLocations.Contains(location.Value))
             {
                 HideHoverHighlight();
                 return;
             }
 
-            _hoverHighlight.Root.transform.localPosition = ringPos;
+            _hoverHighlight.Root.transform.localPosition = GetHighlightPosition(location.Value);
             _hoverHighlight.Renderer.color = WithAlpha(Palette.BrassBright, 0.55f);
             _hoverHighlight.Root.SetActive(true);
         }
@@ -809,30 +1055,36 @@ namespace DoubleCube.Presentation
             return new Vector2(world.x, world.y);
         }
 
-        private void DispatchLocationClick(BoardLocationCollider2D loc)
+        // ------------------------------------------------------------------
+        // Move-Path Preview
+        // ------------------------------------------------------------------
+
+        private void UpdatePathPreview(int? destination)
         {
-            switch (loc.Kind)
+            if (destination == _previewedDestination) return;
+            HidePathPreview();
+
+            if (!destination.HasValue || !_routesByDestination.TryGetValue(destination.Value, out List<Move> route)) return;
+            _previewedDestination = destination;
+
+            Vector3 start = GetHighlightPosition(route[0].From);
+            for (int i = 0; i < route.Count; i++)
             {
-                case LocationKind.Point:
-                    OnLocationClicked?.Invoke(loc.Index);
-                    break;
-                case LocationKind.WhiteBar:
-                    if (_activePlayer == PlayerColor.White)
-                        OnLocationClicked?.Invoke(Move.WhiteBar);
-                    break;
-                case LocationKind.BlackBar:
-                    if (_activePlayer == PlayerColor.Black)
-                        OnLocationClicked?.Invoke(Move.BlackBar);
-                    break;
-                case LocationKind.WhiteOff:
-                    if (_activePlayer == PlayerColor.White)
-                        OnLocationClicked?.Invoke(Move.WhiteOff);
-                    break;
-                case LocationKind.BlackOff:
-                    if (_activePlayer == PlayerColor.Black)
-                        OnLocationClicked?.Invoke(Move.BlackOff);
-                    break;
+                Move move = route[i];
+                Vector3 end = GetLandingPosition(move);
+                Color color = move.IsHit ? Palette.HighlightDanger : Palette.HighlightValid;
+                bool isLastLeg = i == route.Count - 1;
+
+                _pathPreview.AddLeg(start, end, color, isLastLeg);
+                if (!isLastLeg) _pathPreview.AddStop(end, color);
+                start = end;
             }
+        }
+
+        private void HidePathPreview()
+        {
+            _previewedDestination = null;
+            _pathPreview.Clear();
         }
 
         // ------------------------------------------------------------------
@@ -848,7 +1100,7 @@ namespace DoubleCube.Presentation
 
             // 1. Parlor tabletop backdrop
             CreateSpriteStretched("TabletopBackdrop", roundedRect, new Vector3(0f, 0f, 0f),
-                new Vector2(28f, 16f), Palette.GroundWarm, SortTabletop);
+                new Vector2(60f, 60f), Palette.GroundWarm, SortTabletop);
 
             // 2. Soft drop shadow beneath the walnut case
             CreateSlicedSprite("BoardCaseShadow", roundedRect, new Vector3(0.10f, BoardCenterY - 0.14f, 0f),
@@ -938,7 +1190,7 @@ namespace DoubleCube.Presentation
                     new Vector2(PointWidth * 0.94f, PointLength),
                     pointCol, SortPoints);
 
-                // Subtle brass point number (1..24 from White's home perspective) along top/bottom rail
+                // Subtle brass point number (1..24 from the bottom player's perspective, so it holds when flipped) along top/bottom rail
                 int displayNum = 24 - p;
                 float railNumY = isTop
                     ? (BoardCenterY + HalfInnerH + RailY * 0.52f)
@@ -954,29 +1206,29 @@ namespace DoubleCube.Presentation
                     LocationKind.Point, p);
             }
 
-            // White Bar collider (bottom half of center bar)
-            CreateLocationCollider2D("WhiteBarCollider",
+            // Bottom player's bar (White unless flipped)
+            CreateLocationCollider2D("BottomBarCollider",
                 new Vector3(BarCenterX, BoardCenterY - 1.45f, 0f),
                 new Vector2(BarWidth * 1.15f, 2.75f),
-                LocationKind.WhiteBar, Move.WhiteBar);
+                LocationKind.BottomBar, -1);
 
-            // Black Bar collider (top half of center bar)
-            CreateLocationCollider2D("BlackBarCollider",
+            // Top player's bar
+            CreateLocationCollider2D("TopBarCollider",
                 new Vector3(BarCenterX, BoardCenterY + 1.45f, 0f),
                 new Vector2(BarWidth * 1.15f, 2.75f),
-                LocationKind.BlackBar, Move.BlackBar);
+                LocationKind.TopBar, -1);
 
-            // White Bear-Off Tray collider (bottom-right tray)
-            CreateLocationCollider2D("WhiteOffCollider",
+            // Bottom player's bear-off tray
+            CreateLocationCollider2D("BottomOffCollider",
                 new Vector3(TrayCenterX, BoardCenterY - HalfInnerH * 0.5f, 0f),
                 new Vector2(TrayWidth * 1.05f, HalfInnerH * 0.94f),
-                LocationKind.WhiteOff, Move.WhiteOff);
+                LocationKind.BottomOff, -1);
 
-            // Black Bear-Off Tray collider (top-right tray)
-            CreateLocationCollider2D("BlackOffCollider",
+            // Top player's bear-off tray
+            CreateLocationCollider2D("TopOffCollider",
                 new Vector3(TrayCenterX, BoardCenterY + HalfInnerH * 0.5f, 0f),
                 new Vector2(TrayWidth * 1.05f, HalfInnerH * 0.94f),
-                LocationKind.BlackOff, Move.BlackOff);
+                LocationKind.TopOff, -1);
         }
 
         private void BuildCheckers()
@@ -1116,7 +1368,7 @@ namespace DoubleCube.Presentation
             root.SetParent(_boardRoot, false);
             _cubeTargetPos = new Vector3(DoublingCubeX, BoardCenterY, 0f);
             root.localPosition = _cubeTargetPos;
-            root.localScale = new Vector3(0.84f, 0.84f, 1f);
+            root.localScale = new Vector3(CubeScale, CubeScale, 1f);
 
             var bodySr = root.gameObject.AddComponent<SpriteRenderer>();
             bodySr.sprite = SpriteFactory2D.GetDoublingCubeSprite(64);
@@ -1138,6 +1390,10 @@ namespace DoubleCube.Presentation
             TextMesh label = CreateWorldText("CubeValue", "64", Vector3.zero, 0.095f, 44, Palette.WalnutDark, SortCubeText, root);
             label.fontStyle = FontStyle.Bold;
 
+            var col = root.gameObject.AddComponent<BoxCollider2D>();
+            col.size = new Vector2(1.15f, 1.15f);
+            root.gameObject.AddComponent<BoardLocationCollider2D>().Kind = LocationKind.Cube;
+
             _cubeRoot = root;
             _cubeRenderer = bodySr;
             _cubeText = label;
@@ -1152,8 +1408,8 @@ namespace DoubleCube.Presentation
 
             _whiteBarHighlight = CreateHighlightRing("HighlightWhiteBar", GetBarCheckerPosition(PlayerColor.White, 0), 0.86f, SortHighlights);
             _blackBarHighlight = CreateHighlightRing("HighlightBlackBar", GetBarCheckerPosition(PlayerColor.Black, 0), 0.86f, SortHighlights);
-            _whiteOffHighlight = CreateHighlightRing("HighlightWhiteOff", new Vector3(TrayCenterX, BoardCenterY - HalfInnerH * 0.5f, 0f), 0.96f, SortHighlights);
-            _blackOffHighlight = CreateHighlightRing("HighlightBlackOff", new Vector3(TrayCenterX, BoardCenterY + HalfInnerH * 0.5f, 0f), 0.96f, SortHighlights);
+            _whiteOffHighlight = CreateHighlightRing("HighlightWhiteOff", GetTrayCenter(PlayerColor.White), 0.96f, SortHighlights);
+            _blackOffHighlight = CreateHighlightRing("HighlightBlackOff", GetTrayCenter(PlayerColor.Black), 0.96f, SortHighlights);
             _hoverHighlight = CreateHighlightRing("HoverHighlight", Vector3.zero, 0.94f, SortHoverHighlight);
 
             HideAllHighlights();
@@ -1190,6 +1446,7 @@ namespace DoubleCube.Presentation
             for (int p = 0; p < 24; p++)
             {
                 int count = Mathf.Abs(state.Points[p]);
+                if (_dragChecker != null && _dragChecker.LogicalLocation == p) count--;
                 StackBadge badge = _pointBadges[p];
                 if (count > MaxVisiblePointStack)
                 {
@@ -1237,18 +1494,19 @@ namespace DoubleCube.Presentation
         {
             if (_cubeRoot == null) return;
 
+            _cubeRoot.gameObject.SetActive(state.CubeEnabled);
             int displayVal = state.DoublingCube <= 1 ? 64 : state.DoublingCube;
             _cubeRenderer.sprite = SpriteFactory2D.GetDoublingCubeSprite(displayVal);
             _cubeText.text = displayVal.ToString();
 
+            float ownedOffset = _cubeOnBar ? 3.10f : 2.35f;
             float targetY = BoardCenterY;
             if (state.CubeOwner.HasValue)
-            {
-                targetY = state.CubeOwner.Value == PlayerColor.White
-                    ? (BoardCenterY - 2.35f)
-                    : (BoardCenterY + 2.35f);
-            }
-            _cubeTargetPos = new Vector3(DoublingCubeX, targetY, 0f);
+                targetY += IsAtBottom(state.CubeOwner.Value) ? -ownedOffset : ownedOffset;
+
+            float scale = _cubeOnBar ? CubeOnBarScale : CubeScale;
+            _cubeRoot.localScale = new Vector3(scale, scale, 1f);
+            _cubeTargetPos = new Vector3(_cubeOnBar ? BarCenterX : DoublingCubeX, targetY, 0f);
             if (!animate)
             {
                 _cubeRoot.localPosition = _cubeTargetPos;
@@ -1341,26 +1599,37 @@ namespace DoubleCube.Presentation
             if (_blackOffHighlight != null) _blackOffHighlight.Root.SetActive(false);
         }
 
-        private void ShowPointHighlight(int point, Color color)
+        private void ShowHighlight(int location, Color color)
         {
-            if (point < 0 || point >= 24) return;
-            HighlightRing ring = _pointHighlights[point];
-            if (ring == null) return;
-            ring.Root.transform.localPosition = GetPointHighlightPosition(point);
+            HighlightRing ring = GetHighlightRing(location);
+            ring.Root.transform.localPosition = GetHighlightPosition(location);
             ring.Renderer.color = color;
             ring.Root.SetActive(true);
         }
 
-        private static void ShowHighlight(HighlightRing ring, Color color)
+        /// <summary>Bar and tray share indices between colors, so off-board locations are read as the active player's.</summary>
+        private HighlightRing GetHighlightRing(int location)
         {
-            if (ring == null) return;
-            ring.Renderer.color = color;
-            ring.Root.SetActive(true);
+            if (location >= 0 && location < 24) return _pointHighlights[location];
+            if (_activePlayer == PlayerColor.White)
+                return location == Move.WhiteBar ? _whiteBarHighlight : _whiteOffHighlight;
+            return location == Move.BlackBar ? _blackBarHighlight : _blackOffHighlight;
         }
 
         // ------------------------------------------------------------------
         // Coordinate & Slot Math (Classic Counter-Clockwise White 0 -> 23)
         // ------------------------------------------------------------------
+
+        /// <summary>Converts between a point and its slot in the unflipped layout (its own inverse).</summary>
+        private int FlipPoint(int point)
+        {
+            return _flipped ? 23 - point : point;
+        }
+
+        private bool IsAtBottom(PlayerColor color)
+        {
+            return (color == PlayerColor.White) != _flipped;
+        }
 
         private static float GetPointX(int point)
         {
@@ -1389,14 +1658,42 @@ namespace DoubleCube.Presentation
             }
         }
 
-        private static Vector3 GetPointCheckerPosition(int point, int visualSlot)
+        private Vector3 GetPointCheckerPosition(int point, int visualSlot)
         {
+            point = FlipPoint(point);
             bool isTop = point < 12;
             float x = GetPointX(point);
             float y = isTop
                 ? (BoardCenterY + HalfInnerH - CheckerRadius - 0.06f) - visualSlot * CheckerSpacingY
                 : (BoardCenterY - HalfInnerH + CheckerRadius + 0.06f) + visualSlot * CheckerSpacingY;
             return new Vector3(x, y, 0f);
+        }
+
+        private Vector3 GetHighlightPosition(int location)
+        {
+            return GetRestingPosition(location, _activePlayer);
+        }
+
+        /// <summary>The top checker's position at a location, reading bar and tray as belonging to the given color.</summary>
+        private Vector3 GetRestingPosition(int location, PlayerColor color)
+        {
+            if (location >= 0 && location < 24) return GetPointHighlightPosition(location);
+            bool isBar = location == (color == PlayerColor.White ? Move.WhiteBar : Move.BlackBar);
+            return isBar ? GetBarCheckerPosition(color, 0) : GetTrayCenter(color);
+        }
+
+        /// <summary>Where the active player's checker comes to rest after this move.</summary>
+        private Vector3 GetLandingPosition(Move move)
+        {
+            if (move.IsBearOff) return GetTrayCenter(_activePlayer);
+            int ownCount = _lastState != null ? _lastState.CountAt(move.To, _activePlayer) : 0;
+            return GetPointCheckerPosition(move.To, Mathf.Min(ownCount, MaxVisiblePointStack - 1));
+        }
+
+        private Vector3 GetTrayCenter(PlayerColor color)
+        {
+            float ySign = IsAtBottom(color) ? -1f : 1f;
+            return new Vector3(TrayCenterX, BoardCenterY + ySign * HalfInnerH * 0.5f, 0f);
         }
 
         private Vector3 GetPointHighlightPosition(int point)
@@ -1406,19 +1703,20 @@ namespace DoubleCube.Presentation
             return GetPointCheckerPosition(point, slot);
         }
 
-        private static Vector3 GetBarCheckerPosition(PlayerColor color, int visualSlot)
+        private Vector3 GetBarCheckerPosition(PlayerColor color, int visualSlot)
         {
-            float ySign = color == PlayerColor.White ? -1f : 1f;
+            float ySign = IsAtBottom(color) ? -1f : 1f;
             float y = BoardCenterY + ySign * (0.68f + visualSlot * 0.62f);
             return new Vector3(BarCenterX, y, 0f);
         }
 
-        private static Vector3 GetOffCheckerPosition(PlayerColor color, int index)
+        private Vector3 GetOffCheckerPosition(PlayerColor color, int index)
         {
-            float yStart = color == PlayerColor.White
+            bool atBottom = IsAtBottom(color);
+            float yStart = atBottom
                 ? (BoardCenterY - HalfInnerH + 0.22f)
                 : (BoardCenterY + HalfInnerH - 0.22f);
-            float yDir = color == PlayerColor.White ? 1f : -1f;
+            float yDir = atBottom ? 1f : -1f;
             float y = yStart + yDir * (index * 0.205f);
             return new Vector3(TrayCenterX, y, 0f);
         }
@@ -1446,7 +1744,8 @@ namespace DoubleCube.Presentation
         private static void AssignCheckerTargets(
             List<CheckerVisual> visuals,
             List<CheckerTarget> targets,
-            bool animate)
+            bool animate,
+            CheckerVisual dropped)
         {
             int n = Mathf.Min(visuals.Count, targets.Count);
             bool[] usedTarget = new bool[targets.Count];
@@ -1454,8 +1753,10 @@ namespace DoubleCube.Presentation
             for (int i = 0; i < assigned.Length; i++) assigned[i] = -1;
 
             // Pass 1: exact or near-exact match so stationary checkers stay put
+            // (a checker the player just dropped is the one that moved, even if an identical one shared its spot)
             for (int i = 0; i < n; i++)
             {
+                if (visuals[i] == dropped) continue;
                 Vector3 cur = visuals[i].TargetPos;
                 for (int j = 0; j < n; j++)
                 {
@@ -1525,8 +1826,11 @@ namespace DoubleCube.Presentation
                 {
                     cv.StartPos = cv.Root.localPosition;
                     cv.TargetPos = target.Pos;
-                    cv.AnimTime = 0f;
-                    cv.AnimDuration = 0.28f;
+                    // A hit checker waits for the one that hit it to land.
+                    bool sentToBar = target.Location == Move.WhiteBar || target.Location == Move.BlackBar;
+                    cv.AnimTime = sentToBar && !target.IsOff ? -HitDelay : 0f;
+                    cv.AnimDuration = cv == dropped ? 0.12f : 0.28f;
+                    cv.ArcHeight = cv == dropped ? DropArcHeight : MoveArcHeight;
                     cv.IsAnimating = true;
                 }
             }

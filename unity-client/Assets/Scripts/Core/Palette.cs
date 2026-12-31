@@ -42,6 +42,7 @@ namespace DoubleCube.Core
         public static readonly Color KeyLightWarm = Hex("#FFE8C8");
         public static readonly Color RimLightCool = Hex("#B8D4E8");
         public static readonly Color WhiteTint = Hex("#FFFFFF");
+        public static readonly Color Transparent = new Color(0f, 0f, 0f, 0f);
         public static readonly Color ShadowSoft = Hex("#000000", 0.42f);
 
         /// <summary>

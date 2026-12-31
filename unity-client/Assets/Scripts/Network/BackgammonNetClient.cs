@@ -19,20 +19,55 @@ namespace DoubleCube.Network
     /// Cross-platform WebSocket client for DoubleCube online multiplayer.
     /// Uses WebSocketBridge.jslib on WebGL and System.Net.WebSockets.ClientWebSocket on Desktop/Mobile/Editor.
     /// All callbacks and events are dispatched on the Unity main thread.
+    ///
+    /// Once the server has given this player a seat, a dropped connection is retried automatically
+    /// with the seat's token until the player is back in the match or the server has given up the seat.
     /// </summary>
     public class BackgammonNetClient : MonoBehaviour
     {
         private const string ServerUrlPrefKey = "DoubleCube.ServerUrl";
         private const string DefaultServerUrl = "ws://localhost:8080/ws";
-        private const float PingIntervalSeconds = 25f;
+        private const string SeatPrefKey = "DoubleCube.OnlineSeat";
+        private const float PingIntervalSeconds = 8f;
+        private const float SilenceTimeoutSeconds = 20f;
+        private const float ResumeCheckSeconds = 4f;
+        private const float SeatHoldSeconds = 90f;
+        private const float QuietRejoinSeconds = 20f;
+        private const float AttemptTimeoutSeconds = 8f;
+        private const float MaxRetryDelaySeconds = 5f;
+
+        /// <summary>What it takes to get back into a match after losing the connection.</summary>
+        [Serializable]
+        private class Seat
+        {
+            public string serverUrl;
+            public string roomCode;
+            public string seatToken;
+        }
 
         [SerializeField]
         private string serverUrl = DefaultServerUrl;
 
         private float _pingTimer;
+        private float _silence;
+        private bool _isOpen;
 
-        public bool IsConnected { get; private set; }
-        public string CurrentRoomCode { get; private set; }
+        private Seat _seat;
+        private float _retryDelay;
+        private float _retryTimer;
+        private float _attemptTimer;
+        private bool _isAttempting;
+        private bool _isQuiet;
+
+        /// <summary>True when commands can be sent: the connection is up and any interrupted match has been rejoined.</summary>
+        public bool IsConnected => _isOpen && !IsReconnecting;
+
+        /// <summary>True while trying to get back into a match.</summary>
+        public bool IsReconnecting { get; private set; }
+
+        /// <summary>Roughly how long the server will keep holding the seat.</summary>
+        public float ReconnectSecondsLeft { get; private set; }
+
         public PlayerColor LocalColor { get; private set; } = PlayerColor.White;
 
         public string ServerUrl
@@ -50,11 +85,18 @@ namespace DoubleCube.Network
         public event Action OnConnected;
         public event Action<string> OnDisconnected;
         public event Action<string, PlayerColor> OnRoomCreated;
-        public event Action<string, PlayerColor, string, SerializedBoardState> OnMatchStarted;
-        public event Action<SerializedBoardState, string> OnStateUpdated;
+        public event Action<string, PlayerColor, string, SerializedBoardState, SerializedMatchState> OnMatchStarted;
+        public event Action<SerializedBoardState, string, SerializedMove> OnStateUpdated;
         public event Action<PlayerColor, int> OnDoubleOffered;
-        public event Action<PlayerColor, string, int, SerializedBoardState> OnGameOver;
+        public event Action<PlayerColor, string, int, SerializedBoardState, SerializedMatchState> OnGameOver;
         public event Action OnOpponentDisconnected;
+        public event Action<int> OnOpponentConnectionLost;
+        public event Action OnOpponentReconnected;
+        /// <summary>The connection dropped and is being retried.</summary>
+        public event Action OnConnectionLost;
+        public event Action<PlayerColor, string, SerializedBoardState, SerializedMatchState> OnMatchResumed;
+        /// <summary>The match can't be rejoined any more. Carries the reason, to show to the player.</summary>
+        public event Action<string> OnReconnectFailed;
         public event Action<string, string> OnServerError;
 
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -68,7 +110,7 @@ namespace DoubleCube.Network
         private static extern void OB_WS_Close();
 #else
         private readonly ConcurrentQueue<Action> _mainThreadQueue = new ConcurrentQueue<Action>();
-        private readonly SemaphoreSlim _sendLock = new SemaphoreSlim(1, 1);
+        private Task _lastSend = Task.CompletedTask;
         private ClientWebSocket _socket;
         private CancellationTokenSource _cts;
 #endif
@@ -101,25 +143,50 @@ namespace DoubleCube.Network
             }
 #endif
 
-            if (IsConnected)
+            // A frame can be very long after the app was suspended; that isn't silence from the server.
+            float dt = Mathf.Min(Time.unscaledDeltaTime, 1f);
+            if (_isOpen) UpdateHeartbeat(dt);
+            if (IsReconnecting) UpdateReconnect(dt);
+        }
+
+        private void UpdateHeartbeat(float dt)
+        {
+            _silence += dt;
+            if (_silence >= SilenceTimeoutSeconds)
             {
-                _pingTimer += Time.unscaledDeltaTime;
-                if (_pingTimer >= PingIntervalSeconds)
-                {
-                    _pingTimer = 0f;
-                    SendPing();
-                }
+                HandleTransportLost("The server stopped responding");
+                return;
             }
+
+            _pingTimer += dt;
+            if (_pingTimer >= PingIntervalSeconds)
+            {
+                _pingTimer = 0f;
+                SendPing();
+            }
+        }
+
+        private void OnApplicationPause(bool paused)
+        {
+            if (paused || !_isOpen) return;
+
+            // The connection often dies while a phone app is in the background, so find out quickly.
+            _silence = Mathf.Max(_silence, SilenceTimeoutSeconds - ResumeCheckSeconds);
+            _pingTimer = 0f;
+            SendPing();
         }
 
         private void OnDestroy()
         {
-            Disconnect();
-#if !(UNITY_WEBGL && !UNITY_EDITOR)
-            _sendLock.Dispose();
-#endif
+            // Closing the app is not the same as leaving the match: the seat stays saved for next time.
+            CloseTransport();
         }
 
+        // =====================================================================
+        // Connection Lifecycle
+        // =====================================================================
+
+        /// <summary>Opens a fresh connection, giving up any match this player still had a seat in.</summary>
         public void Connect(string url = null)
         {
             if (!string.IsNullOrWhiteSpace(url))
@@ -127,8 +194,143 @@ namespace DoubleCube.Network
                 ServerUrl = url;
             }
 
-            string targetUrl = ServerUrl;
-            DisconnectInternal(notifyEvent: false, reason: null);
+            ForgetSeat();
+            OpenTransport(ServerUrl);
+        }
+
+        /// <summary>Leaves on purpose. Any match ends right away for both players.</summary>
+        public void Disconnect()
+        {
+            bool wasOpen = _isOpen;
+            if (_isOpen && _seat != null) SendRaw(new LeaveMatchRequest());
+            ForgetSeat();
+            CloseTransport();
+            if (wasOpen) OnDisconnected?.Invoke("Disconnected");
+        }
+
+        /// <summary>
+        /// Quietly tries to return to a match that was interrupted by the app closing.
+        /// Raises <see cref="OnMatchResumed"/> if it is still running, and nothing otherwise.
+        /// </summary>
+        public void TryRejoinSavedMatch()
+        {
+            string json = PlayerPrefs.GetString(SeatPrefKey, "");
+            if (string.IsNullOrEmpty(json)) return;
+
+            Seat saved = JsonUtility.FromJson<Seat>(json);
+            if (string.IsNullOrEmpty(saved?.seatToken)) return;
+
+            _seat = saved;
+            BeginReconnect();
+            _isQuiet = true;
+            ReconnectSecondsLeft = QuietRejoinSeconds;
+        }
+
+        /// <summary>Stops a quiet rejoin because the player has started something else.</summary>
+        public void CancelRejoin()
+        {
+            if (IsReconnecting) Disconnect();
+        }
+
+        private void TakeSeat(string roomCode, string seatToken)
+        {
+            string url = IsReconnecting ? _seat.serverUrl : ServerUrl;
+            _seat = new Seat { serverUrl = url, roomCode = roomCode, seatToken = seatToken };
+            IsReconnecting = false;
+            _isQuiet = false;
+            PlayerPrefs.SetString(SeatPrefKey, JsonUtility.ToJson(_seat));
+            PlayerPrefs.Save();
+        }
+
+        private void ForgetSeat()
+        {
+            IsReconnecting = false;
+            _isQuiet = false;
+            if (_seat == null) return;
+            _seat = null;
+            PlayerPrefs.DeleteKey(SeatPrefKey);
+            PlayerPrefs.Save();
+        }
+
+        private void HandleTransportOpened()
+        {
+            _isOpen = true;
+            _pingTimer = 0f;
+            _silence = 0f;
+
+            if (IsReconnecting) SendRaw(new RejoinMatchRequest { roomCode = _seat.roomCode, seatToken = _seat.seatToken });
+            else OnConnected?.Invoke();
+        }
+
+        private void HandleTransportLost(string reason)
+        {
+            CloseTransport();
+
+            if (_seat == null)
+            {
+                OnDisconnected?.Invoke(reason);
+            }
+            else if (!IsReconnecting)
+            {
+                BeginReconnect();
+                OnConnectionLost?.Invoke();
+            }
+            else
+            {
+                ScheduleRetry();
+            }
+        }
+
+        private void BeginReconnect()
+        {
+            IsReconnecting = true;
+            ReconnectSecondsLeft = SeatHoldSeconds;
+            _retryDelay = 0.5f;
+            _retryTimer = 0f;
+            _isAttempting = false;
+        }
+
+        private void ScheduleRetry()
+        {
+            _isAttempting = false;
+            _retryTimer = _retryDelay;
+            _retryDelay = Mathf.Min(_retryDelay * 2f, MaxRetryDelaySeconds);
+        }
+
+        private void UpdateReconnect(float dt)
+        {
+            ReconnectSecondsLeft -= dt;
+            if (ReconnectSecondsLeft <= 0f)
+            {
+                FailReconnect("The connection could not be restored in time.");
+                return;
+            }
+
+            if (_isAttempting)
+            {
+                _attemptTimer += dt;
+                if (_attemptTimer >= AttemptTimeoutSeconds) HandleTransportLost("Timed out");
+                return;
+            }
+
+            _retryTimer -= dt;
+            if (_retryTimer > 0f) return;
+            _isAttempting = true;
+            _attemptTimer = 0f;
+            OpenTransport(_seat.serverUrl);
+        }
+
+        private void FailReconnect(string reason)
+        {
+            bool isQuiet = _isQuiet;
+            ForgetSeat();
+            CloseTransport();
+            if (!isQuiet) OnReconnectFailed?.Invoke(reason);
+        }
+
+        private void OpenTransport(string targetUrl)
+        {
+            CloseTransport();
 
 #if UNITY_WEBGL && !UNITY_EDITOR
             OB_WS_Connect(targetUrl, gameObject.name);
@@ -137,73 +339,35 @@ namespace DoubleCube.Network
 #endif
         }
 
-        public void Disconnect()
+        private void CloseTransport()
         {
-            DisconnectInternal(notifyEvent: true, reason: "Disconnected by client");
-        }
-
-        private void DisconnectInternal(bool notifyEvent, string reason)
-        {
-            bool wasConnected = IsConnected;
-            IsConnected = false;
-            CurrentRoomCode = null;
+            _isOpen = false;
             _pingTimer = 0f;
 
 #if UNITY_WEBGL && !UNITY_EDITOR
             OB_WS_Close();
 #else
-            var cts = _cts;
-            _cts = null;
-            if (cts != null)
-            {
-                try
-                {
-                    cts.Cancel();
-                }
-                catch
-                {
-                    // Ignore cancellation errors during teardown
-                }
-                cts.Dispose();
-            }
-
-            var socket = _socket;
+            ClientWebSocket socket = _socket;
+            CancellationTokenSource cts = _cts;
             _socket = null;
-            if (socket != null)
-            {
-                try
-                {
-                    if (socket.State == WebSocketState.Open || socket.State == WebSocketState.CloseReceived)
-                    {
-                        socket.Abort();
-                    }
-                    socket.Dispose();
-                }
-                catch
-                {
-                    // Ignore disposal errors
-                }
-            }
+            _cts = null;
+            if (socket != null) CloseAfterSendsAsync(_lastSend, socket, cts);
+            _lastSend = Task.CompletedTask;
 #endif
-
-            if (notifyEvent && wasConnected)
-            {
-                OnDisconnected?.Invoke(reason ?? "Disconnected");
-            }
         }
 
         // =====================================================================
         // Client -> Server Commands
         // =====================================================================
 
-        public void QuickMatch(string playerName)
+        public void QuickMatch(string playerName, int matchLength)
         {
-            SendJson(new QuickMatchRequest { playerName = SanitizePlayerName(playerName) });
+            SendJson(new QuickMatchRequest { playerName = SanitizePlayerName(playerName), matchLength = matchLength });
         }
 
-        public void CreateRoom(string playerName)
+        public void CreateRoom(string playerName, int matchLength)
         {
-            SendJson(new CreateRoomRequest { playerName = SanitizePlayerName(playerName) });
+            SendJson(new CreateRoomRequest { playerName = SanitizePlayerName(playerName), matchLength = matchLength });
         }
 
         public void JoinRoom(string roomCode, string playerName)
@@ -250,14 +414,19 @@ namespace DoubleCube.Network
             SendJson(new ResignRequest());
         }
 
+        public void SendNextGame()
+        {
+            SendJson(new NextGameRequest());
+        }
+
         public void SendRematch()
         {
             SendJson(new RematchRequest());
         }
 
-        public void SendPing()
+        private void SendPing()
         {
-            SendJson(new PingRequest());
+            SendRaw(new PingRequest());
         }
 
         private void SendJson<T>(T payload)
@@ -268,6 +437,11 @@ namespace DoubleCube.Network
                 return;
             }
 
+            SendRaw(payload);
+        }
+
+        private void SendRaw<T>(T payload)
+        {
             string json = JsonUtility.ToJson(payload);
 
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -299,6 +473,8 @@ namespace DoubleCube.Network
                 return;
             }
 
+            _silence = 0f;
+
             ServerEnvelope envelope;
             try
             {
@@ -318,19 +494,25 @@ namespace DoubleCube.Network
             switch (envelope.type)
             {
                 case "room_created":
-                    CurrentRoomCode = envelope.roomCode;
+                    TakeSeat(envelope.roomCode, envelope.seatToken);
                     LocalColor = NetProtocol.ParsePlayerColor(envelope.playerColor, PlayerColor.White);
-                    OnRoomCreated?.Invoke(CurrentRoomCode, LocalColor);
+                    OnRoomCreated?.Invoke(envelope.roomCode, LocalColor);
                     break;
 
                 case "match_started":
-                    CurrentRoomCode = envelope.roomCode;
+                    TakeSeat(envelope.roomCode, envelope.seatToken);
                     LocalColor = NetProtocol.ParsePlayerColor(envelope.playerColor, PlayerColor.White);
-                    OnMatchStarted?.Invoke(CurrentRoomCode, LocalColor, envelope.opponentName, envelope.state);
+                    OnMatchStarted?.Invoke(envelope.roomCode, LocalColor, envelope.opponentName, envelope.state, envelope.match);
+                    break;
+
+                case "match_resumed":
+                    TakeSeat(envelope.roomCode, envelope.seatToken);
+                    LocalColor = NetProtocol.ParsePlayerColor(envelope.playerColor, PlayerColor.White);
+                    OnMatchResumed?.Invoke(LocalColor, envelope.opponentName, envelope.state, envelope.match);
                     break;
 
                 case "state_update":
-                    OnStateUpdated?.Invoke(envelope.state, envelope.lastEvent);
+                    OnStateUpdated?.Invoke(envelope.state, envelope.lastEvent, envelope.move);
                     break;
 
                 case "double_offered":
@@ -340,11 +522,30 @@ namespace DoubleCube.Network
 
                 case "game_over":
                     PlayerColor winner = NetProtocol.ParsePlayerColor(envelope.winner, PlayerColor.White);
-                    OnGameOver?.Invoke(winner, envelope.winType, envelope.pointsAwarded, envelope.state);
+                    OnGameOver?.Invoke(winner, envelope.winType, envelope.pointsAwarded, envelope.state, envelope.match);
+                    break;
+
+                case "opponent_connection_lost":
+                    OnOpponentConnectionLost?.Invoke(envelope.secondsLeft);
+                    break;
+
+                case "opponent_reconnected":
+                    OnOpponentReconnected?.Invoke();
                     break;
 
                 case "opponent_disconnected":
+                    ForgetSeat();
                     OnOpponentDisconnected?.Invoke();
+                    break;
+
+                case "error" when envelope.code == "REJOIN_FAILED":
+                    FailReconnect(envelope.message);
+                    break;
+
+                case "error" when envelope.code == "SEAT_TAKEN_OVER":
+                    // The saved seat now belongs to the other window, so leave it on disk.
+                    _seat = null;
+                    FailReconnect(envelope.message);
                     break;
 
                 case "error":
@@ -366,9 +567,7 @@ namespace DoubleCube.Network
 
         public void OnWebGLOpen(string _)
         {
-            IsConnected = true;
-            _pingTimer = 0f;
-            OnConnected?.Invoke();
+            HandleTransportOpened();
         }
 
         public void OnWebGLMessage(string json)
@@ -378,21 +577,12 @@ namespace DoubleCube.Network
 
         public void OnWebGLClose(string reason)
         {
-            bool wasConnected = IsConnected;
-            IsConnected = false;
-            CurrentRoomCode = null;
-            _pingTimer = 0f;
-            if (wasConnected)
-            {
-                OnDisconnected?.Invoke(string.IsNullOrEmpty(reason) ? "Connection closed" : reason);
-            }
+            HandleTransportLost(string.IsNullOrEmpty(reason) ? "Connection closed" : reason);
         }
 
         public void OnWebGLError(string error)
         {
-            IsConnected = false;
-            OnServerError?.Invoke("WS_ERROR", string.IsNullOrEmpty(error) ? "WebSocket error" : error);
-            OnDisconnected?.Invoke(string.IsNullOrEmpty(error) ? "WebSocket error" : error);
+            HandleTransportLost(string.IsNullOrEmpty(error) ? "WebSocket error" : error);
         }
 
         // =====================================================================
@@ -400,21 +590,12 @@ namespace DoubleCube.Network
         // =====================================================================
 
 #if !(UNITY_WEBGL && !UNITY_EDITOR)
-        private void EnqueueMainThread(Action action)
-        {
-            if (action != null)
-            {
-                _mainThreadQueue.Enqueue(action);
-            }
-        }
-
         private void ConnectNativeAsync(string targetUrl)
         {
             if (!Uri.TryCreate(targetUrl, UriKind.Absolute, out Uri uri) ||
                 (uri.Scheme != "ws" && uri.Scheme != "wss"))
             {
-                OnServerError?.Invoke("INVALID_URL", $"Invalid WebSocket URL: {targetUrl}");
-                OnDisconnected?.Invoke($"Invalid WebSocket URL: {targetUrl}");
+                HandleTransportLost($"Invalid WebSocket URL: {targetUrl}");
                 return;
             }
 
@@ -425,46 +606,33 @@ namespace DoubleCube.Network
 
             Task.Run(async () =>
             {
+                string reason;
                 try
                 {
                     await socket.ConnectAsync(uri, cts.Token).ConfigureAwait(false);
-                    if (cts.IsCancellationRequested || _socket != socket)
-                    {
-                        return;
-                    }
-
-                    EnqueueMainThread(() =>
-                    {
-                        if (_socket != socket) return;
-                        IsConnected = true;
-                        _pingTimer = 0f;
-                        OnConnected?.Invoke();
-                    });
-
-                    await ReceiveLoopAsync(socket, cts.Token).ConfigureAwait(false);
-                }
-                catch (OperationCanceledException)
-                {
-                    // Expected when Disconnect() is called
+                    EnqueueForSocket(socket, HandleTransportOpened);
+                    reason = await ReceiveLoopAsync(socket, cts.Token).ConfigureAwait(false);
                 }
                 catch (Exception ex)
                 {
-                    string message = ex.Message;
-                    EnqueueMainThread(() =>
-                    {
-                        if (_socket == socket)
-                        {
-                            IsConnected = false;
-                            CurrentRoomCode = null;
-                        }
-                        OnServerError?.Invoke("CONNECTION_FAILED", message);
-                        OnDisconnected?.Invoke(message);
-                    });
+                    // Closing the transport ourselves also ends up here, but by then the socket is no longer current.
+                    reason = ex.Message;
                 }
+                EnqueueForSocket(socket, () => HandleTransportLost(reason));
             });
         }
 
-        private async Task ReceiveLoopAsync(ClientWebSocket socket, CancellationToken token)
+        /// <summary>Runs an action on the main thread, unless the socket it is about has been replaced by then.</summary>
+        private void EnqueueForSocket(ClientWebSocket socket, Action action)
+        {
+            _mainThreadQueue.Enqueue(() =>
+            {
+                if (_socket == socket) action();
+            });
+        }
+
+        /// <summary>Receives until the connection ends, and returns why it did.</summary>
+        private async Task<string> ReceiveLoopAsync(ClientWebSocket socket, CancellationToken token)
         {
             byte[] buffer = new byte[8192];
             using (var ms = new MemoryStream())
@@ -478,20 +646,9 @@ namespace DoubleCube.Network
                         result = await socket.ReceiveAsync(new ArraySegment<byte>(buffer), token).ConfigureAwait(false);
                         if (result.MessageType == WebSocketMessageType.Close)
                         {
-                            string closeReason = string.IsNullOrEmpty(result.CloseStatusDescription)
+                            return string.IsNullOrEmpty(result.CloseStatusDescription)
                                 ? "Server closed connection"
                                 : result.CloseStatusDescription;
-
-                            EnqueueMainThread(() =>
-                            {
-                                if (_socket == socket)
-                                {
-                                    IsConnected = false;
-                                    CurrentRoomCode = null;
-                                    OnDisconnected?.Invoke(closeReason);
-                                }
-                            });
-                            return;
                         }
 
                         if (result.Count > 0)
@@ -503,10 +660,11 @@ namespace DoubleCube.Network
                     if (result.MessageType == WebSocketMessageType.Text && ms.Length > 0)
                     {
                         string text = Encoding.UTF8.GetString(ms.GetBuffer(), 0, (int)ms.Length);
-                        EnqueueMainThread(() => HandleRawMessage(text));
+                        EnqueueForSocket(socket, () => HandleRawMessage(text));
                     }
                 }
             }
+            return "Connection closed";
         }
 
         private void SendNativeAsync(string json)
@@ -522,40 +680,44 @@ namespace DoubleCube.Network
             var segment = new ArraySegment<byte>(bytes);
             CancellationToken token = cts.Token;
 
-            Task.Run(async () =>
+            // Chain sends so messages arrive in the order they were made (a multi-dice drag sends several moves).
+            _lastSend = SendAfterAsync(_lastSend, socket, segment, token);
+        }
+
+        private async Task SendAfterAsync(Task previous, ClientWebSocket socket, ArraySegment<byte> segment, CancellationToken token)
+        {
+            await previous.ConfigureAwait(false);
+            try
             {
-                try
+                if (socket.State == WebSocketState.Open && !token.IsCancellationRequested)
                 {
-                    await _sendLock.WaitAsync(token).ConfigureAwait(false);
-                    try
-                    {
-                        if (socket.State == WebSocketState.Open && !token.IsCancellationRequested)
-                        {
-                            await socket.SendAsync(segment, WebSocketMessageType.Text, true, token).ConfigureAwait(false);
-                        }
-                    }
-                    finally
-                    {
-                        _sendLock.Release();
-                    }
+                    await socket.SendAsync(segment, WebSocketMessageType.Text, true, token).ConfigureAwait(false);
                 }
-                catch (OperationCanceledException)
-                {
-                    // Ignore cancellation during disconnect
-                }
-                catch (ObjectDisposedException)
-                {
-                    // Ignore disposal during teardown
-                }
-                catch (Exception ex)
-                {
-                    string message = ex.Message;
-                    EnqueueMainThread(() =>
-                    {
-                        OnServerError?.Invoke("SEND_FAILED", message);
-                    });
-                }
-            });
+            }
+            catch (Exception)
+            {
+                // A broken connection also ends the receive loop, which starts the reconnect.
+            }
+        }
+
+        /// <summary>Lets messages already on their way out (such as leaving the match) go first, but not for long.</summary>
+        private static async void CloseAfterSendsAsync(Task pendingSends, ClientWebSocket socket, CancellationTokenSource cts)
+        {
+            await Task.WhenAny(pendingSends, Task.Delay(500)).ConfigureAwait(false);
+            try
+            {
+                cts.Cancel();
+                socket.Abort();
+            }
+            catch (Exception)
+            {
+                // It is being thrown away; nothing useful is left to do with an error.
+            }
+            finally
+            {
+                socket.Dispose();
+                cts.Dispose();
+            }
         }
 #endif
     }

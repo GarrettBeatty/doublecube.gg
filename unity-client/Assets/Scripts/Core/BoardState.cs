@@ -23,6 +23,8 @@ namespace DoubleCube.Core
 
         public int DoublingCube = 1;
         public PlayerColor? CubeOwner;
+        /// <summary>False when doubling is not allowed this game (Crawford game or 1-point match).</summary>
+        public bool CubeEnabled = true;
         public TurnPhase Phase = TurnPhase.WaitingForRoll;
         public WinInfo? Winner;
 
@@ -58,8 +60,20 @@ namespace DoubleCube.Core
 
             DoublingCube = 1;
             CubeOwner = null;
+            CubeEnabled = true;
             Phase = TurnPhase.WaitingForRoll;
             Winner = null;
+        }
+
+        /// <summary>Only changes which die is shown first, and so which one a quick move uses.</summary>
+        public void SwapDice()
+        {
+            (Dice[0], Dice[1]) = (Dice[1], Dice[0]);
+        }
+
+        public void PutHighDieFirst()
+        {
+            if (Dice[0] < Dice[1]) SwapDice();
         }
 
         public BoardState Clone()
@@ -73,6 +87,7 @@ namespace DoubleCube.Core
                 CurrentTurn = CurrentTurn,
                 DoublingCube = DoublingCube,
                 CubeOwner = CubeOwner,
+                CubeEnabled = CubeEnabled,
                 Phase = Phase,
                 Winner = Winner
             };
