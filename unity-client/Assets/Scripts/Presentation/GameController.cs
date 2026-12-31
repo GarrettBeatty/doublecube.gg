@@ -1,54 +1,41 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.InputSystem;
-using DoubleCube.AI;
 using DoubleCube.Core;
+using DoubleCube.Engine;
 using DoubleCube.Network;
 using DoubleCube.Services;
+using DoubleCube.Sessions;
 using DoubleCube.UI;
 
 namespace DoubleCube.Presentation
 {
-    public enum GameMode
-    {
-        VsAI,
-        LocalPassAndPlay,
-        OnlineMultiplayer
-    }
-
     /// <summary>
-    /// Orchestrates the full DoubleCube game loop across VsAI, Local Pass & Play,
-    /// and Online Multiplayer modes, coordinating BoardView2D, GameHUD, ProceduralAudio,
-    /// BackgammonAI, BackgammonNetClient, and Services.
+    /// Runs the menus and starts matches. The other half of this class, in GameController.Match.cs,
+    /// shows whichever match is on and passes the player's input to it.
     /// </summary>
-    public class GameController : MonoBehaviour
+    public partial class GameController : MonoBehaviour
     {
-        public GameMode CurrentMode { get; private set; } = GameMode.VsAI;
-        public AIDifficulty CurrentDifficulty { get; private set; } = AIDifficulty.Medium;
-        public BoardState State => _state;
-
         private BoardView2D _boardView;
         private GameHUD _hud;
         private ProceduralAudio _audio;
         private BackgammonNetClient _net;
 
-        private readonly BoardState _state = new BoardState();
-        private readonly TurnHistory _turnHistory = new TurnHistory();
-        private List<Move> _legalMoves = new List<Move>();
-        private int? _selectedFrom;
-        private bool _inMatch;
-        private int _totalMovesInMatch;
-        private Coroutine _aiCoroutine;
-        private Coroutine _autoPassCoroutine;
+        private bool _flipBoardForBlack;
+        private WinCelebration _celebration;
+
+        private const string FlipBoardPrefKey = "obg_flip_board";
 
         // Online pending lobby request
         private Action _pendingOnlineAction;
-        private string _opponentName = "Opponent";
 
         private void Awake()
         {
+#if (UNITY_IOS || UNITY_ANDROID) && !UNITY_EDITOR
+            // Phones otherwise run at 30 frames per second, which makes dragging feel sticky.
+            Application.targetFrameRate = 60;
+#endif
+
             AnalyticsService.Instance.Initialize();
             DonationService.Instance.Initialize();
             AdsService.Instance.Initialize();
@@ -57,6 +44,11 @@ namespace DoubleCube.Presentation
             _boardView = GetComponent<BoardView2D>() ?? FindFirstObjectByType<BoardView2D>() ?? gameObject.AddComponent<BoardView2D>();
             _hud = GetComponent<GameHUD>() ?? FindFirstObjectByType<GameHUD>() ?? gameObject.AddComponent<GameHUD>();
             _net = GetComponent<BackgammonNetClient>() ?? FindFirstObjectByType<BackgammonNetClient>() ?? gameObject.AddComponent<BackgammonNetClient>();
+
+            _flipBoardForBlack = PlayerPrefs.GetInt(FlipBoardPrefKey, 1) == 1;
+
+            _celebration = new GameObject("WinCelebration").AddComponent<WinCelebration>();
+            _celebration.transform.SetParent(transform, false);
 
             _audio.EnsureInitialized();
             _boardView.BuildBoardIfNeeded();
@@ -75,42 +67,37 @@ namespace DoubleCube.Presentation
 
         private void Start()
         {
-            _state.ResetStandard();
-            _boardView.SyncBoard(_state, animate: false);
-            _hud.ShowTitleScreen();
+            _idleState.ResetStandard();
+            _boardView.SyncBoard(_idleState, animate: false);
+            ShowTitleScreen();
+            _net.TryRejoinSavedMatch();
         }
 
         private void Update()
         {
             HandleKeyboardShortcuts();
+            UpdateSession();
+        }
+
+        private void LateUpdate()
+        {
+            _boardView.FitToScreenRect(_hud.GetBoardScreenRect(), _hud.IsCubeOnBar);
         }
 
         // ------------------------------------------------------------------
         // Public Verification Helpers
         // ------------------------------------------------------------------
 
-        public void StartQuickDemoVsAI(AIDifficulty difficulty = AIDifficulty.Medium)
+        public void StartQuickDemoVsAI(int opponentIndex = 2)
         {
-            StartVsAIMatch(difficulty);
+            StartVsAIMatch(opponentIndex);
         }
 
         public void RollAndAutoMoveForTest()
         {
-            if (!_inMatch || _state.Phase == TurnPhase.GameOver) return;
-
-            if (_state.Phase == TurnPhase.WaitingForRoll && IsLocalControlActive())
-            {
-                HandleRollClicked();
-            }
-
-            if (_state.Phase == TurnPhase.Moving && IsLocalControlActive())
-            {
-                var moves = BackgammonRules.GetLegalMoves(_state);
-                if (moves.Count > 0)
-                {
-                    ExecuteLocalMove(moves[0]);
-                }
-            }
+            if (!CanAct) return;
+            if (State.Phase == TurnPhase.WaitingForRoll) HandleRollClicked();
+            if (_legalMoves.Count > 0) PlayRoute(new List<Move> { _legalMoves[0] });
         }
 
         // ------------------------------------------------------------------
@@ -124,12 +111,18 @@ namespace DoubleCube.Presentation
                 if (subscribe)
                 {
                     _boardView.OnLocationClicked += HandleBoardLocationClicked;
-                    _boardView.OnDiceClicked += HandleRollClicked;
+                    _boardView.OnDiceClicked += HandleDiceClicked;
+                    _boardView.OnCubeClicked += HandleDoubleClicked;
+                    _boardView.OnDragStarted += HandleDragStarted;
+                    _boardView.OnCheckerDropped += HandleCheckerDropped;
                 }
                 else
                 {
                     _boardView.OnLocationClicked -= HandleBoardLocationClicked;
-                    _boardView.OnDiceClicked -= HandleRollClicked;
+                    _boardView.OnDiceClicked -= HandleDiceClicked;
+                    _boardView.OnCubeClicked -= HandleDoubleClicked;
+                    _boardView.OnDragStarted -= HandleDragStarted;
+                    _boardView.OnCheckerDropped -= HandleCheckerDropped;
                 }
             }
 
@@ -139,6 +132,7 @@ namespace DoubleCube.Presentation
                 {
                     _hud.OnPlayVsAIClicked += HandlePlayVsAI;
                     _hud.OnPlayLocalClicked += HandlePlayLocal;
+                    _hud.OnResumeClicked += HandleResume;
                     _hud.OnOpenOnlineLobbyClicked += HandleOpenOnlineLobby;
                     _hud.OnQuickMatchClicked += HandleQuickMatch;
                     _hud.OnCreateRoomClicked += HandleCreateRoom;
@@ -149,12 +143,16 @@ namespace DoubleCube.Presentation
                     _hud.OnUndoClicked += HandleUndoClicked;
                     _hud.OnEndTurnClicked += HandleEndTurnClicked;
                     _hud.OnDoubleClicked += HandleDoubleClicked;
-                    _hud.OnMenuClicked += HandleReturnToMenu;
+                    _hud.OnHintClicked += HandleHintClicked;
+                    _hud.OnLeaveMatchRequested += HandleLeaveMatchRequested;
+                    _hud.OnConnectionDialogDismissed += HandleReturnToMenu;
+                    _hud.OnResignRequested += HandleResignRequested;
 
                     _hud.OnDoubleResponseClicked += HandleDoubleResponse;
                     _hud.OnOpenSettingsClicked += HandleOpenSettings;
                     _hud.OnSfxVolumeChanged += HandleSfxVolumeChanged;
                     _hud.OnAnalyticsConsentChanged += HandleAnalyticsConsentChanged;
+                    _hud.OnFlipBoardChanged += HandleFlipBoardChanged;
                     _hud.OnServerUrlChanged += HandleServerUrlChanged;
                     _hud.OnCloseSettingsClicked += HandleCloseSettings;
 
@@ -163,13 +161,21 @@ namespace DoubleCube.Presentation
                     _hud.OnSupporterToggleChanged += HandleSupporterToggleChanged;
                     _hud.OnCloseSupportClicked += HandleCloseSupport;
 
-                    _hud.OnRematchClicked += HandleRematch;
+                    _hud.OnContinueClicked += HandleContinueClicked;
                     _hud.OnMainMenuFromGameOverClicked += HandleReturnToMenu;
+
+                    _hud.OnOpenHistoryClicked += HandleOpenHistory;
+                    _hud.OnHistoryGameClicked += HandleWatchGame;
+                    _hud.OnWatchLastGameClicked += HandleWatchLastGame;
+                    _hud.OnReplayStep += HandleReplayStep;
+                    _hud.OnReplayPlayPause += HandleReplayPlayPause;
+                    _hud.OnReplaySeek += HandleReplaySeek;
                 }
                 else
                 {
                     _hud.OnPlayVsAIClicked -= HandlePlayVsAI;
                     _hud.OnPlayLocalClicked -= HandlePlayLocal;
+                    _hud.OnResumeClicked -= HandleResume;
                     _hud.OnOpenOnlineLobbyClicked -= HandleOpenOnlineLobby;
                     _hud.OnQuickMatchClicked -= HandleQuickMatch;
                     _hud.OnCreateRoomClicked -= HandleCreateRoom;
@@ -180,12 +186,16 @@ namespace DoubleCube.Presentation
                     _hud.OnUndoClicked -= HandleUndoClicked;
                     _hud.OnEndTurnClicked -= HandleEndTurnClicked;
                     _hud.OnDoubleClicked -= HandleDoubleClicked;
-                    _hud.OnMenuClicked -= HandleReturnToMenu;
+                    _hud.OnHintClicked -= HandleHintClicked;
+                    _hud.OnLeaveMatchRequested -= HandleLeaveMatchRequested;
+                    _hud.OnConnectionDialogDismissed -= HandleReturnToMenu;
+                    _hud.OnResignRequested -= HandleResignRequested;
 
                     _hud.OnDoubleResponseClicked -= HandleDoubleResponse;
                     _hud.OnOpenSettingsClicked -= HandleOpenSettings;
                     _hud.OnSfxVolumeChanged -= HandleSfxVolumeChanged;
                     _hud.OnAnalyticsConsentChanged -= HandleAnalyticsConsentChanged;
+                    _hud.OnFlipBoardChanged -= HandleFlipBoardChanged;
                     _hud.OnServerUrlChanged -= HandleServerUrlChanged;
                     _hud.OnCloseSettingsClicked -= HandleCloseSettings;
 
@@ -194,8 +204,15 @@ namespace DoubleCube.Presentation
                     _hud.OnSupporterToggleChanged -= HandleSupporterToggleChanged;
                     _hud.OnCloseSupportClicked -= HandleCloseSupport;
 
-                    _hud.OnRematchClicked -= HandleRematch;
+                    _hud.OnContinueClicked -= HandleContinueClicked;
                     _hud.OnMainMenuFromGameOverClicked -= HandleReturnToMenu;
+
+                    _hud.OnOpenHistoryClicked -= HandleOpenHistory;
+                    _hud.OnHistoryGameClicked -= HandleWatchGame;
+                    _hud.OnWatchLastGameClicked -= HandleWatchLastGame;
+                    _hud.OnReplayStep -= HandleReplayStep;
+                    _hud.OnReplayPlayPause -= HandleReplayPlayPause;
+                    _hud.OnReplaySeek -= HandleReplaySeek;
                 }
             }
 
@@ -207,10 +224,9 @@ namespace DoubleCube.Presentation
                     _net.OnDisconnected += HandleNetDisconnected;
                     _net.OnRoomCreated += HandleNetRoomCreated;
                     _net.OnMatchStarted += HandleNetMatchStarted;
-                    _net.OnStateUpdated += HandleNetStateUpdated;
-                    _net.OnDoubleOffered += HandleNetDoubleOffered;
-                    _net.OnGameOver += HandleNetGameOver;
-                    _net.OnOpponentDisconnected += HandleNetOpponentDisconnected;
+                    _net.OnConnectionLost += HandleNetConnectionLost;
+                    _net.OnMatchResumed += HandleNetMatchResumed;
+                    _net.OnReconnectFailed += HandleNetReconnectFailed;
                     _net.OnServerError += HandleNetServerError;
                 }
                 else
@@ -219,10 +235,9 @@ namespace DoubleCube.Presentation
                     _net.OnDisconnected -= HandleNetDisconnected;
                     _net.OnRoomCreated -= HandleNetRoomCreated;
                     _net.OnMatchStarted -= HandleNetMatchStarted;
-                    _net.OnStateUpdated -= HandleNetStateUpdated;
-                    _net.OnDoubleOffered -= HandleNetDoubleOffered;
-                    _net.OnGameOver -= HandleNetGameOver;
-                    _net.OnOpponentDisconnected -= HandleNetOpponentDisconnected;
+                    _net.OnConnectionLost -= HandleNetConnectionLost;
+                    _net.OnMatchResumed -= HandleNetMatchResumed;
+                    _net.OnReconnectFailed -= HandleNetReconnectFailed;
                     _net.OnServerError -= HandleNetServerError;
                 }
             }
@@ -232,63 +247,65 @@ namespace DoubleCube.Presentation
         // Mode Launchers
         // ------------------------------------------------------------------
 
-        private void HandlePlayVsAI(AIDifficulty difficulty)
+        private void ShowTitleScreen()
         {
-            _audio.PlayUiClick();
-            StartVsAIMatch(difficulty);
+            SavedMatch saved = LocalGameStore.LoadMatch();
+            string summary = null;
+            if (saved != null)
+            {
+                string opponent = (GameMode)saved.mode == GameMode.VsAI ? $"vs {Opponent.FromIndex(saved.opponent).Name}" : "Pass & Play";
+                string score = saved.matchLength > 1 ? $"  ·  {saved.whiteScore}-{saved.blackScore}" : "";
+                summary = opponent + score;
+            }
+            _hud.ShowTitleScreen(summary);
         }
 
-        private void StartVsAIMatch(AIDifficulty difficulty)
+        private void HandlePlayVsAI(int opponentIndex)
         {
-            StopActiveCoroutines();
-            CurrentMode = GameMode.VsAI;
-            CurrentDifficulty = difficulty;
-            StartLocalMatch("vs_ai", difficulty.ToString());
+            _audio.PlayUiClick();
+            ConfirmReplacingSavedMatch(() => StartVsAIMatch(opponentIndex));
+        }
+
+        private void ConfirmReplacingSavedMatch(Action start)
+        {
+            if (LocalGameStore.LoadMatch() == null) start();
+            else _hud.ShowConfirm("START A NEW MATCH?", "Your unfinished match will be lost.", "START NEW", start);
+        }
+
+        private void StartVsAIMatch(int opponentIndex)
+        {
+            StartLocalSession(new ComputerSession(this, new MatchState(_hud.SelectedMatchLength), opponentIndex));
         }
 
         private void HandlePlayLocal()
         {
             _audio.PlayUiClick();
-            StopActiveCoroutines();
-            CurrentMode = GameMode.LocalPassAndPlay;
-            StartLocalMatch("local_pass_and_play", "none");
+            ConfirmReplacingSavedMatch(() => StartLocalSession(new LocalSession(this, new MatchState(_hud.SelectedMatchLength))));
         }
 
-        private void StartLocalMatch(string analyticsMode, string difficultyLabel)
+        private void HandleResume()
         {
-            _inMatch = true;
-            _totalMovesInMatch = 0;
-            _selectedFrom = null;
-            _state.ResetStandard();
+            _audio.PlayUiClick();
+            SavedMatch saved = LocalGameStore.LoadMatch();
+            if (saved != null) StartLocalSession(LocalSession.FromSave(this, saved));
+        }
 
-            var (wDie, bDie, starter) = BackgammonRules.RollOpening();
-            _state.CurrentTurn = starter;
-            BackgammonRules.SetDice(_state, wDie, bDie);
-            _turnHistory.BeginTurn(_state);
+        private void StartLocalSession(LocalSession session)
+        {
+            _net.CancelRejoin();
+            OpenSession(session);
+            session.Begin();
+        }
 
-            _hud.ShowMatchHUD();
-            _boardView.SyncBoard(_state, animate: false);
-            _boardView.PlayDiceRollAnimation(wDie, bDie);
-            _audio.PlayDiceRoll();
-
-            string starterStr = starter == PlayerColor.White ? "White" : "Black";
-            _hud.ShowToast($"Opening roll {wDie}-{bDie}: {starterStr} moves first!", 2.8f);
-
-            AnalyticsService.Instance.TrackMatchStart(analyticsMode, difficultyLabel);
-            RefreshTurnState();
-
-            if (CurrentMode == GameMode.VsAI && _state.CurrentTurn == PlayerColor.Black)
-            {
-                _aiCoroutine = StartCoroutine(RunAITurnCoroutine(alreadyRolled: true));
-            }
+        private void OnApplicationPause(bool paused)
+        {
+            if (paused) PlayerPrefs.Save();
         }
 
         private void HandleOpenOnlineLobby()
         {
             _audio.PlayUiClick();
-            StopActiveCoroutines();
-            _inMatch = false;
-            CurrentMode = GameMode.OnlineMultiplayer;
+            _net.CancelRejoin();
             _hud.ShowOnlineLobby(_net.ServerUrl, _net.IsConnected ? "Connected to server." : "Enter name & choose Quick Match or Room.");
         }
 
@@ -297,371 +314,7 @@ namespace DoubleCube.Presentation
             _audio.PlayUiClick();
             _pendingOnlineAction = null;
             _net.Disconnect();
-            _hud.ShowTitleScreen();
-        }
-
-        private void HandleReturnToMenu()
-        {
-            _audio.PlayUiClick();
-            StopActiveCoroutines();
-            _inMatch = false;
-            _selectedFrom = null;
-            if (CurrentMode == GameMode.OnlineMultiplayer && _net.IsConnected)
-            {
-                _net.Disconnect();
-            }
-            _boardView.SetHighlights(null, null, PlayerColor.White);
-            _hud.HideGameOver();
-            _hud.HideDoubleOffer();
-            _hud.ShowTitleScreen();
-        }
-
-        private void HandleRematch()
-        {
-            _audio.PlayUiClick();
-            _hud.HideGameOver();
-            if (CurrentMode == GameMode.VsAI)
-            {
-                StartVsAIMatch(CurrentDifficulty);
-            }
-            else if (CurrentMode == GameMode.LocalPassAndPlay)
-            {
-                StartLocalMatch("local_pass_and_play", "none");
-            }
-            else if (CurrentMode == GameMode.OnlineMultiplayer)
-            {
-                _net.SendRematch();
-                _hud.ShowToast("Rematch requested — waiting for opponent...", 3f);
-            }
-        }
-
-        // ------------------------------------------------------------------
-        // Match Input & Gameplay Actions
-        // ------------------------------------------------------------------
-
-        private void HandleRollClicked()
-        {
-            if (!_inMatch || !IsLocalControlActive() || _state.Phase != TurnPhase.WaitingForRoll) return;
-
-            if (CurrentMode == GameMode.OnlineMultiplayer)
-            {
-                _audio.PlayDiceRoll();
-                _net.SendRollDice();
-                return;
-            }
-
-            BackgammonRules.RollDice(_state);
-            _turnHistory.BeginTurn(_state);
-            _selectedFrom = null;
-
-            _audio.PlayDiceRoll();
-            _boardView.PlayDiceRollAnimation(_state.Dice[0], _state.Dice[1]);
-            RefreshTurnState();
-
-            if (_legalMoves.Count == 0)
-            {
-                _hud.ShowToast($"Rolled {_state.Dice[0]}-{_state.Dice[1]}: No legal moves — passing turn.", 2.2f);
-                _autoPassCoroutine = StartCoroutine(AutoPassAfterDelay(1.35f));
-            }
-        }
-
-        private void HandleBoardLocationClicked(int location)
-        {
-            if (!_inMatch || !IsLocalControlActive() || _state.Phase != TurnPhase.Moving) return;
-            if (_hud.IsAnyModalOpen()) return;
-
-            // Smart Quick-Move UX: clicking an already-selected source executes the highest-die legal move from it
-            if (_selectedFrom.HasValue && _selectedFrom.Value == location)
-            {
-                Move? quickMove = FindHighestDieMoveFrom(location);
-                if (quickMove.HasValue)
-                {
-                    DispatchPlayerMove(quickMove.Value);
-                    return;
-                }
-
-                _selectedFrom = null;
-                _audio.PlayUiClick();
-                _boardView.SetHighlights(null, _legalMoves, _state.CurrentTurn);
-                return;
-            }
-
-            // If a source is selected, check if clicked location is a valid destination
-            if (_selectedFrom.HasValue)
-            {
-                Move? chosen = FindMatchingMove(_selectedFrom.Value, location);
-                if (chosen.HasValue)
-                {
-                    DispatchPlayerMove(chosen.Value);
-                    return;
-                }
-            }
-
-            // Otherwise, check if clicked location is a valid source
-            if (HasMoveFrom(location))
-            {
-                _selectedFrom = location;
-                _audio.PlayUiClick();
-                _boardView.SetHighlights(_selectedFrom, _legalMoves, _state.CurrentTurn);
-            }
-            else if (_selectedFrom.HasValue)
-            {
-                _selectedFrom = null;
-                _boardView.SetHighlights(null, _legalMoves, _state.CurrentTurn);
-            }
-        }
-
-        private void DispatchPlayerMove(Move move)
-        {
-            if (CurrentMode == GameMode.OnlineMultiplayer)
-            {
-                _selectedFrom = null;
-                _net.SendMove(move.From, move.To);
-            }
-            else
-            {
-                ExecuteLocalMove(move);
-            }
-        }
-
-        private void ExecuteLocalMove(Move move)
-        {
-            BackgammonRules.ApplyMove(_state, move);
-            _turnHistory.PushState(_state);
-            _totalMovesInMatch++;
-            _selectedFrom = null;
-
-            PlayMoveSound(move);
-            _boardView.SyncBoard(_state, animate: true);
-
-            if (_state.Phase == TurnPhase.GameOver && _state.Winner.HasValue)
-            {
-                HandleMatchFinished(_state.Winner.Value);
-                return;
-            }
-
-            RefreshTurnState();
-
-            if (_legalMoves.Count == 0 && _state.RemainingDice.Count > 0)
-            {
-                _hud.ShowToast("No remaining legal moves — click End Turn.", 2.2f);
-            }
-        }
-
-        private void HandleUndoClicked()
-        {
-            if (!_inMatch || !IsLocalControlActive() || _state.Phase != TurnPhase.Moving) return;
-
-            if (CurrentMode == GameMode.OnlineMultiplayer)
-            {
-                _audio.PlayUiClick();
-                _net.SendUndoTurn();
-                return;
-            }
-
-            if (!_turnHistory.CanUndo) return;
-
-            BoardState prev = _turnHistory.UndoOne();
-            if (prev != null)
-            {
-                CopyState(prev, _state);
-                _selectedFrom = null;
-                _audio.PlayUiClick();
-                _boardView.SyncBoard(_state, animate: true);
-                RefreshTurnState();
-            }
-        }
-
-        private void HandleEndTurnClicked()
-        {
-            if (!_inMatch || !IsLocalControlActive() || _state.Phase != TurnPhase.Moving) return;
-
-            if (_legalMoves.Count > 0)
-            {
-                _hud.ShowToast("You must play all legal dice before ending your turn.", 2.0f);
-                return;
-            }
-
-            if (CurrentMode == GameMode.OnlineMultiplayer)
-            {
-                _audio.PlayTurnChime();
-                _net.SendEndTurn();
-                return;
-            }
-
-            CompleteLocalTurn();
-        }
-
-        private void CompleteLocalTurn()
-        {
-            BackgammonRules.EndTurn(_state);
-            _turnHistory.Clear();
-            _selectedFrom = null;
-            _audio.PlayTurnChime();
-            _boardView.SyncBoard(_state, animate: true);
-            RefreshTurnState();
-
-            if (CurrentMode == GameMode.VsAI && _state.CurrentTurn == PlayerColor.Black && _state.Phase != TurnPhase.GameOver)
-            {
-                _aiCoroutine = StartCoroutine(RunAITurnCoroutine(alreadyRolled: false));
-            }
-        }
-
-        private void HandleDoubleClicked()
-        {
-            if (!_inMatch || !IsLocalControlActive()) return;
-            if (!BackgammonRules.CanOfferDouble(_state, _state.CurrentTurn)) return;
-
-            if (CurrentMode == GameMode.OnlineMultiplayer)
-            {
-                _audio.PlayUiClick();
-                _net.SendOfferDouble();
-                return;
-            }
-
-            if (!BackgammonRules.OfferDouble(_state)) return;
-
-            _audio.PlayUiClick();
-            RefreshTurnState();
-
-            if (CurrentMode == GameMode.VsAI)
-            {
-                StartCoroutine(AIRespondToDoubleCoroutine());
-            }
-            else
-            {
-                _hud.ShowDoubleOffer(_state.CurrentTurn, _state.DoublingCube * 2);
-            }
-        }
-
-        private void HandleDoubleResponse(bool accept)
-        {
-            _audio.PlayUiClick();
-            _hud.HideDoubleOffer();
-
-            if (CurrentMode == GameMode.OnlineMultiplayer)
-            {
-                _net.SendRespondDouble(accept);
-                return;
-            }
-
-            BackgammonRules.RespondDouble(_state, accept);
-            _boardView.SyncBoard(_state, animate: true);
-
-            if (_state.Phase == TurnPhase.GameOver && _state.Winner.HasValue)
-            {
-                HandleMatchFinished(_state.Winner.Value);
-                return;
-            }
-
-            _hud.ShowToast($"Double accepted! Stakes are now {_state.DoublingCube}x.", 2.4f);
-            RefreshTurnState();
-
-            if (CurrentMode == GameMode.VsAI && _state.CurrentTurn == PlayerColor.Black)
-            {
-                _aiCoroutine = StartCoroutine(RunAITurnCoroutine(alreadyRolled: false));
-            }
-        }
-
-        // ------------------------------------------------------------------
-        // AI Coroutines
-        // ------------------------------------------------------------------
-
-        private IEnumerator RunAITurnCoroutine(bool alreadyRolled)
-        {
-            yield return new WaitForSeconds(0.55f);
-
-            if (!_inMatch || _state.Phase == TurnPhase.GameOver || _state.CurrentTurn != PlayerColor.Black)
-                yield break;
-
-            if (!alreadyRolled && _state.Phase == TurnPhase.WaitingForRoll)
-            {
-                if (BackgammonAI.ShouldOfferDouble(_state, PlayerColor.Black, CurrentDifficulty))
-                {
-                    if (BackgammonRules.OfferDouble(_state))
-                    {
-                        _audio.PlayTurnChime();
-                        RefreshTurnState();
-                        _hud.ShowDoubleOffer(PlayerColor.Black, _state.DoublingCube * 2);
-                        yield break;
-                    }
-                }
-
-                BackgammonRules.RollDice(_state);
-                _audio.PlayDiceRoll();
-                _boardView.PlayDiceRollAnimation(_state.Dice[0], _state.Dice[1]);
-                RefreshTurnState();
-                yield return new WaitForSeconds(0.68f);
-            }
-
-            List<Move> plannedMoves = BackgammonAI.ChooseTurnMoves(_state, CurrentDifficulty);
-            if (plannedMoves == null || plannedMoves.Count == 0)
-            {
-                _hud.ShowToast($"Computer rolled {_state.Dice[0]}-{_state.Dice[1]}: No legal moves.", 2.0f);
-                yield return new WaitForSeconds(0.95f);
-                if (_inMatch && _state.Phase != TurnPhase.GameOver)
-                {
-                    CompleteLocalTurn();
-                }
-                yield break;
-            }
-
-            for (int i = 0; i < plannedMoves.Count; i++)
-            {
-                if (!_inMatch || _state.Phase == TurnPhase.GameOver) yield break;
-
-                Move m = plannedMoves[i];
-                BackgammonRules.ApplyMove(_state, m);
-                _totalMovesInMatch++;
-                PlayMoveSound(m);
-                _boardView.SyncBoard(_state, animate: true);
-                RefreshTurnState();
-
-                if (_state.Phase == TurnPhase.GameOver && _state.Winner.HasValue)
-                {
-                    yield return new WaitForSeconds(0.4f);
-                    HandleMatchFinished(_state.Winner.Value);
-                    yield break;
-                }
-
-                yield return new WaitForSeconds(0.45f);
-            }
-
-            yield return new WaitForSeconds(0.3f);
-            if (_inMatch && _state.Phase != TurnPhase.GameOver)
-            {
-                CompleteLocalTurn();
-            }
-        }
-
-        private IEnumerator AIRespondToDoubleCoroutine()
-        {
-            _hud.ShowToast("Computer is considering your double...", 1.5f);
-            yield return new WaitForSeconds(0.75f);
-
-            bool accept = BackgammonAI.ShouldAcceptDouble(_state, PlayerColor.Black, CurrentDifficulty);
-            BackgammonRules.RespondDouble(_state, accept);
-            _boardView.SyncBoard(_state, animate: true);
-
-            if (!accept && _state.Winner.HasValue)
-            {
-                _hud.ShowToast("Computer dropped the double!", 2.2f);
-                HandleMatchFinished(_state.Winner.Value);
-            }
-            else
-            {
-                _hud.ShowToast($"Computer accepted! Cube is now {_state.DoublingCube}x.", 2.4f);
-                RefreshTurnState();
-            }
-        }
-
-        private IEnumerator AutoPassAfterDelay(float delay)
-        {
-            yield return new WaitForSeconds(delay);
-            if (_inMatch && _state.Phase == TurnPhase.Moving && BackgammonRules.GetLegalMoves(_state).Count == 0)
-            {
-                CompleteLocalTurn();
-            }
+            ShowTitleScreen();
         }
 
         // ------------------------------------------------------------------
@@ -673,8 +326,8 @@ namespace DoubleCube.Presentation
             _audio.PlayUiClick();
             ConnectAndRun(serverUrl, () =>
             {
-                _hud.SetOnlineStatus("Searching for an opponent...");
-                _net.QuickMatch(playerName);
+                _hud.SetOnlineStatus($"Searching for an opponent ({_hud.SelectedMatchLength}-point match)...");
+                _net.QuickMatch(playerName, _hud.SelectedMatchLength);
             });
         }
 
@@ -684,7 +337,7 @@ namespace DoubleCube.Presentation
             ConnectAndRun(serverUrl, () =>
             {
                 _hud.SetOnlineStatus("Creating private room...");
-                _net.CreateRoom(playerName);
+                _net.CreateRoom(playerName, _hud.SelectedMatchLength);
             });
         }
 
@@ -733,14 +386,24 @@ namespace DoubleCube.Presentation
         private void HandleNetDisconnected(string reason)
         {
             _pendingOnlineAction = null;
-            if (_inMatch && CurrentMode == GameMode.OnlineMultiplayer)
-            {
-                _hud.ShowToast($"Disconnected: {reason}", 3.5f);
-            }
-            else
-            {
-                _hud.SetOnlineStatus($"Disconnected: {reason}");
-            }
+            _hud.SetOnlineStatus($"Disconnected: {reason}");
+        }
+
+        // Once a match is on, its session deals with connection problems.
+
+        private void HandleNetConnectionLost()
+        {
+            if (_session == null) _hud.SetOnlineStatus("Connection lost. Reconnecting; your room code still works...");
+        }
+
+        private void HandleNetReconnectFailed(string reason)
+        {
+            if (_session == null) _hud.SetOnlineStatus(reason);
+        }
+
+        private void HandleNetServerError(string code, string message)
+        {
+            if (_session == null) _hud.SetOnlineStatus($"Error ({code}): {message}");
         }
 
         private void HandleNetRoomCreated(string roomCode, PlayerColor color)
@@ -748,103 +411,45 @@ namespace DoubleCube.Presentation
             _hud.SetOnlineStatus($"Room created! Share code: {roomCode}  (Waiting for opponent...)");
         }
 
-        private void HandleNetMatchStarted(string roomCode, PlayerColor localColor, string opponentName, SerializedBoardState serialized)
+        private void HandleNetMatchStarted(string roomCode, PlayerColor localColor, string opponentName, SerializedBoardState serialized, SerializedMatchState match)
         {
-            CurrentMode = GameMode.OnlineMultiplayer;
-            _opponentName = string.IsNullOrEmpty(opponentName) ? "Opponent" : opponentName;
-            _inMatch = true;
-            _totalMovesInMatch = 0;
-            _selectedFrom = null;
-
-            serialized?.ApplyTo(_state);
-            _hud.ShowMatchHUD();
-            _boardView.SyncBoard(_state, animate: false);
-            if (_state.Dice[0] > 0 && _state.Dice[1] > 0)
-            {
-                _boardView.PlayDiceRollAnimation(_state.Dice[0], _state.Dice[1]);
-                _audio.PlayDiceRoll();
-            }
-
-            string youStr = localColor == PlayerColor.White ? "White (Ivory)" : "Black (Ebony)";
-            _hud.ShowToast($"Match vs {_opponentName} started! You are {youStr}.", 3.0f);
-            AnalyticsService.Instance.TrackMatchStart("online", "multiplayer");
-            RefreshTurnState();
+            OpenOnlineSession().StartGame(opponentName, serialized, match);
         }
 
-        private void HandleNetStateUpdated(SerializedBoardState serialized, string lastEvent)
+        private void HandleNetMatchResumed(PlayerColor localColor, string opponentName, SerializedBoardState serialized, SerializedMatchState match)
         {
-            if (!_inMatch || CurrentMode != GameMode.OnlineMultiplayer || serialized == null) return;
-
-            int prevD0 = _state.Dice[0];
-            int prevD1 = _state.Dice[1];
-            serialized.ApplyTo(_state);
-            _selectedFrom = null;
-
-            bool diceChanged = _state.Dice[0] > 0 && (_state.Dice[0] != prevD0 || _state.Dice[1] != prevD1);
-            _boardView.SyncBoard(_state, animate: true);
-
-            if (diceChanged && (lastEvent == "roll_dice" || string.IsNullOrEmpty(lastEvent)))
-            {
-                _boardView.PlayDiceRollAnimation(_state.Dice[0], _state.Dice[1]);
-                _audio.PlayDiceRoll();
-            }
-            else if (lastEvent == "make_move")
-            {
-                _audio.PlayCheckerMove();
-            }
-
-            if (!string.IsNullOrEmpty(lastEvent))
-            {
-                _hud.ShowToast(lastEvent.Replace('_', ' '), 1.6f);
-            }
-
-            RefreshTurnState();
+            OpenOnlineSession().RestoreGame(opponentName, serialized, match);
         }
 
-        private void HandleNetDoubleOffered(PlayerColor by, int newValue)
+        private OnlineSession OpenOnlineSession()
         {
-            if (!_inMatch || CurrentMode != GameMode.OnlineMultiplayer) return;
-            _audio.PlayTurnChime();
-            if (by != _net.LocalColor)
-            {
-                _hud.ShowDoubleOffer(by, newValue);
-            }
-            else
-            {
-                _hud.ShowToast($"Offered double to {newValue}x — waiting for {_opponentName}...", 3.0f);
-            }
+            if (_session is OnlineSession current) return current;
+            var session = new OnlineSession(_net);
+            OpenSession(session);
+            return session;
         }
 
-        private void HandleNetGameOver(PlayerColor winner, string winTypeStr, int points, SerializedBoardState serialized)
+        // ------------------------------------------------------------------
+        // Game History
+        // ------------------------------------------------------------------
+
+        private void HandleOpenHistory()
         {
-            if (serialized != null)
-            {
-                serialized.ApplyTo(_state);
-                _boardView.SyncBoard(_state, animate: true);
-            }
-            WinType wt = NetProtocol.ParseWinType(winTypeStr);
-            if (wt == WinType.None) wt = WinType.Normal;
-            var info = new WinInfo(winner, wt, Mathf.Max(1, points));
-            _state.Winner = info;
-            _state.Phase = TurnPhase.GameOver;
-            HandleMatchFinished(info);
+            _audio.PlayUiClick();
+            _hud.ShowHistory(LocalGameStore.LoadGames());
         }
 
-        private void HandleNetOpponentDisconnected()
+        private void HandleWatchGame(GameRecord record)
         {
-            _hud.ShowToast($"{_opponentName} disconnected from the match.", 4.0f);
-        }
-
-        private void HandleNetServerError(string code, string message)
-        {
-            if (_inMatch && CurrentMode == GameMode.OnlineMultiplayer)
+            _audio.PlayUiClick();
+            ReplaySession replay = ReplaySession.Create(record);
+            if (replay == null)
             {
-                _hud.ShowToast($"Server: {message}", 3.0f);
+                _hud.ShowHistoryMessage("This recording is damaged and can't be played.");
+                return;
             }
-            else
-            {
-                _hud.SetOnlineStatus($"Error ({code}): {message}");
-            }
+            OpenSession(replay);
+            replay.Begin();
         }
 
         // ------------------------------------------------------------------
@@ -854,7 +459,7 @@ namespace DoubleCube.Presentation
         private void HandleOpenSettings()
         {
             _audio.PlayUiClick();
-            _hud.ShowSettingsModal(_audio.SfxVolume, AnalyticsService.Instance.ConsentEnabled, _net.ServerUrl);
+            _hud.ShowSettingsModal(_audio.SfxVolume, AnalyticsService.Instance.ConsentEnabled, _flipBoardForBlack, _net.ServerUrl);
         }
 
         private void HandleSfxVolumeChanged(float v)
@@ -865,6 +470,17 @@ namespace DoubleCube.Presentation
         private void HandleAnalyticsConsentChanged(bool enabled)
         {
             AnalyticsService.Instance.ConsentEnabled = enabled;
+        }
+
+        private void HandleFlipBoardChanged(bool enabled)
+        {
+            _flipBoardForBlack = enabled;
+            PlayerPrefs.SetInt(FlipBoardPrefKey, enabled ? 1 : 0);
+            PlayerPrefs.Save();
+
+            if (_session == null) return;
+            SyncBoard(animate: false);
+            RefreshTurnState();
         }
 
         private void HandleServerUrlChanged(string url)
@@ -903,170 +519,6 @@ namespace DoubleCube.Presentation
         {
             _audio.PlayUiClick();
             _hud.HideSupportModal();
-        }
-
-        // ------------------------------------------------------------------
-        // Helpers
-        // ------------------------------------------------------------------
-
-        private void HandleMatchFinished(WinInfo win)
-        {
-            StopActiveCoroutines();
-            _selectedFrom = null;
-            _legalMoves.Clear();
-            _boardView.SetHighlights(null, null, _state.CurrentTurn);
-            _audio.PlayVictory();
-            _hud.ShowGameOver(win);
-
-            string modeStr = CurrentMode == GameMode.VsAI ? "vs_ai"
-                           : CurrentMode == GameMode.LocalPassAndPlay ? "local"
-                           : "online";
-            AnalyticsService.Instance.TrackMatchEnd(modeStr, win.Winner.ToString(), win.Type.ToString(), _totalMovesInMatch);
-            AdsService.Instance.ShowPostMatchInterstitialIfAllowed();
-        }
-
-        private void RefreshTurnState()
-        {
-            bool localTurn = IsLocalControlActive();
-            _legalMoves = (_state.Phase == TurnPhase.Moving && localTurn)
-                ? BackgammonRules.GetLegalMoves(_state)
-                : new List<Move>();
-
-            _boardView.SetHighlights(_selectedFrom, _legalMoves, _state.CurrentTurn);
-
-            bool canUndo = _state.Phase == TurnPhase.Moving &&
-                           (CurrentMode == GameMode.OnlineMultiplayer ? _state.RemainingDice.Count < (_state.Dice[0] == _state.Dice[1] ? 4 : 2) : _turnHistory.CanUndo);
-            bool canEndTurn = _state.Phase == TurnPhase.Moving && _legalMoves.Count == 0;
-            bool canDouble = BackgammonRules.CanOfferDouble(_state, _state.CurrentTurn);
-
-            string modeLabel = CurrentMode == GameMode.VsAI ? $"vs AI ({CurrentDifficulty})"
-                             : CurrentMode == GameMode.LocalPassAndPlay ? "Local 2P"
-                             : $"Online ({_net.CurrentRoomCode ?? "Match"})";
-
-            _hud.UpdateMatchHUD(_state, localTurn, canUndo, canEndTurn, canDouble, modeLabel);
-        }
-
-        private bool IsLocalControlActive()
-        {
-            if (!_inMatch || _state.Phase == TurnPhase.GameOver || _state.Phase == TurnPhase.DoubleOffered)
-                return false;
-
-            switch (CurrentMode)
-            {
-                case GameMode.VsAI:
-                    return _state.CurrentTurn == PlayerColor.White;
-                case GameMode.LocalPassAndPlay:
-                    return true;
-                case GameMode.OnlineMultiplayer:
-                    return _net.IsConnected && _state.CurrentTurn == _net.LocalColor;
-                default:
-                    return false;
-            }
-        }
-
-        private bool HasMoveFrom(int from)
-        {
-            for (int i = 0; i < _legalMoves.Count; i++)
-            {
-                if (_legalMoves[i].From == from) return true;
-            }
-            return false;
-        }
-
-        private Move? FindMatchingMove(int from, int to)
-        {
-            Move? fallback = null;
-            for (int i = 0; i < _legalMoves.Count; i++)
-            {
-                Move m = _legalMoves[i];
-                if (m.From == from && m.To == to)
-                {
-                    if (!fallback.HasValue || m.DieUsed < fallback.Value.DieUsed)
-                        fallback = m;
-                }
-            }
-            return fallback;
-        }
-
-        private Move? FindHighestDieMoveFrom(int from)
-        {
-            Move? best = null;
-            for (int i = 0; i < _legalMoves.Count; i++)
-            {
-                Move m = _legalMoves[i];
-                if (m.From == from)
-                {
-                    if (!best.HasValue || m.DieUsed > best.Value.DieUsed)
-                        best = m;
-                }
-            }
-            return best;
-        }
-
-        private void PlayMoveSound(Move move)
-        {
-            if (move.IsHit) _audio.PlayHit();
-            else if (move.IsBearOff) _audio.PlayBearOff();
-            else _audio.PlayCheckerMove();
-        }
-
-        private void StopActiveCoroutines()
-        {
-            if (_aiCoroutine != null)
-            {
-                StopCoroutine(_aiCoroutine);
-                _aiCoroutine = null;
-            }
-            if (_autoPassCoroutine != null)
-            {
-                StopCoroutine(_autoPassCoroutine);
-                _autoPassCoroutine = null;
-            }
-        }
-
-        private void HandleKeyboardShortcuts()
-        {
-            Keyboard kb = Keyboard.current;
-            if (kb == null) return;
-
-            if (kb.escapeKey.wasPressedThisFrame && _hud.IsAnyModalOpen())
-            {
-                _hud.CloseNonBlockingModals();
-                return;
-            }
-
-            if (!_inMatch || _hud.IsAnyModalOpen()) return;
-
-            if (kb.spaceKey.wasPressedThisFrame)
-            {
-                HandleRollClicked();
-            }
-            else if (kb.zKey.wasPressedThisFrame)
-            {
-                HandleUndoClicked();
-            }
-            else if (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame)
-            {
-                HandleEndTurnClicked();
-            }
-        }
-
-        private static void CopyState(BoardState src, BoardState dst)
-        {
-            Array.Copy(src.Points, dst.Points, 24);
-            dst.WhiteBar = src.WhiteBar;
-            dst.BlackBar = src.BlackBar;
-            dst.WhiteOff = src.WhiteOff;
-            dst.BlackOff = src.BlackOff;
-            dst.CurrentTurn = src.CurrentTurn;
-            dst.Dice[0] = src.Dice[0];
-            dst.Dice[1] = src.Dice[1];
-            dst.RemainingDice.Clear();
-            dst.RemainingDice.AddRange(src.RemainingDice);
-            dst.DoublingCube = src.DoublingCube;
-            dst.CubeOwner = src.CubeOwner;
-            dst.Phase = src.Phase;
-            dst.Winner = src.Winner;
         }
     }
 }

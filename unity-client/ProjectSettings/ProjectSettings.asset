@@ -182,9 +182,9 @@ PlayerSettings:
   androidMaxAspectRatio: 2.4
   androidMinAspectRatio: 1
   applicationIdentifier:
-    Android: com.UnityTechnologies.URPBlank
-    Standalone: com.Unity-Technologies.URP-Blank
-    iPhone: com.Unity-Technologies.URP-Blank
+    Android: codes.beatty.doublecube
+    Standalone: codes.beatty.doublecube
+    iPhone: codes.beatty.doublecube
   buildNumber:
     Standalone: 0
     VisionOS: 0
@@ -860,7 +860,7 @@ PlayerSettings:
   webGLDebugSymbols: 0
   webGLEmscriptenArgs: 
   webGLModulesDirectory: 
-  webGLTemplate: APPLICATION:Default
+  webGLTemplate: PROJECT:DoubleCube
   webGLAnalyzeBuildSize: 0
   webGLUseEmbeddedResources: 0
   webGLCompressionFormat: 0

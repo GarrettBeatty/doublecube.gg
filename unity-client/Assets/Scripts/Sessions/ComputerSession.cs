@@ -1,0 +1,116 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using DoubleCube.Core;
+using DoubleCube.Engine;
+using DoubleCube.Services;
+
+namespace DoubleCube.Sessions
+{
+    /// <summary>One person, playing White, against one of the computer opponents.</summary>
+    public sealed class ComputerSession : LocalSession
+    {
+        private const PlayerColor Computer = PlayerColor.Black;
+
+        private readonly ComputerPlayer _computer;
+        private readonly int _opponentIndex;
+
+        public Opponent Opponent => _computer.Opponent;
+
+        public override GameMode Mode => GameMode.VsAI;
+        public override PlayerColor NearSide => PlayerColor.White;
+        public override PlayerColor Resigner => PlayerColor.White;
+        protected override int SavedOpponent => _opponentIndex;
+
+        /// <param name="opponentIndex">A place in <see cref="Opponent.All"/>.</param>
+        public ComputerSession(MonoBehaviour host, MatchState match, int opponentIndex, LocalGame game = null)
+            : base(host, match, game)
+        {
+            _opponentIndex = opponentIndex;
+            _computer = new ComputerPlayer(EngineHost.Brain, Opponent.FromIndex(opponentIndex));
+        }
+
+        public override string NameOf(PlayerColor color)
+        {
+            return color == Computer ? Opponent.Name : "You";
+        }
+
+        public override bool IsLocalPlayer(PlayerColor color)
+        {
+            return color != Computer;
+        }
+
+        protected override void ContinuePlay()
+        {
+            bool computersTurn = State.CurrentTurn == Computer;
+            if (State.Phase == TurnPhase.DoubleOffered)
+            {
+                if (!computersTurn) Run(ConsiderDouble());
+            }
+            else if (computersTurn)
+            {
+                Run(TakeTurn());
+            }
+        }
+
+        private IEnumerator TakeTurn()
+        {
+            yield return new WaitForSeconds(0.55f);
+
+            if (State.Phase == TurnPhase.WaitingForRoll)
+            {
+                if (BackgammonRules.CanOfferDouble(State, Computer))
+                {
+                    _computer.StartCube(State, Match);
+                    while (EngineHost.WorkForAFrame(_computer.Step)) yield return null;
+                    if (_computer.OffersDouble)
+                    {
+                        OfferDouble();
+                        yield break;
+                    }
+                }
+
+                Game.Roll();
+                Save();
+                Raise(SessionEventType.Rolled, Computer);
+            }
+
+            // Think while the dice are still rolling.
+            float diceSettled = Time.time + 0.68f;
+            _computer.StartMoves(State, Match);
+            while (EngineHost.WorkForAFrame(_computer.Step) || Time.time < diceSettled) yield return null;
+
+            List<Move> plan = _computer.Moves;
+            if (plan.Count == 0)
+            {
+                Raise(SessionEventType.Updated, Computer, $"{Opponent.Name} rolled {State.Dice[0]}-{State.Dice[1]}: No legal moves.");
+                yield return new WaitForSeconds(0.95f);
+                EndTurn();
+                yield break;
+            }
+
+            foreach (Move move in plan)
+            {
+                Play(new[] { move });
+                if (State.Phase == TurnPhase.GameOver) yield break;
+                yield return new WaitForSeconds(0.45f);
+            }
+
+            yield return new WaitForSeconds(0.3f);
+            EndTurn();
+        }
+
+        private IEnumerator ConsiderDouble()
+        {
+            Raise(SessionEventType.Updated, Computer, $"{Opponent.Name} is considering your double...");
+            float answerTime = Time.time + 0.75f;
+            _computer.StartCube(State, Match);
+            while (EngineHost.WorkForAFrame(_computer.Step) || Time.time < answerTime) yield return null;
+
+            bool accept = _computer.TakesDouble;
+            AnswerDouble(accept, accept
+                ? $"{Opponent.Name} accepted! Cube is now {State.DoublingCube * 2}x."
+                : $"{Opponent.Name} dropped the double!");
+        }
+    }
+}

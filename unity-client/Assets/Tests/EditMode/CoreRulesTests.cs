@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using NUnit.Framework;
-using DoubleCube.AI;
 using DoubleCube.Core;
 
 namespace DoubleCube.Tests
@@ -275,29 +274,98 @@ namespace DoubleCube.Tests
         }
 
         [Test]
-        public void AI_ReturnsValidLegalMoves_AcrossAllDifficulties()
+        public void Match_PlaysExactlyOneCrawfordGame()
         {
-            var rng = new Random(42);
-            foreach (AIDifficulty diff in new[] { AIDifficulty.Easy, AIDifficulty.Medium, AIDifficulty.Hard })
+            var match = new MatchState(5);
+            Assert.IsTrue(match.IsCubeInPlay);
+
+            match.RecordResult(new WinInfo(PlayerColor.White, WinType.Gammon, 4));
+            match.StartNextGame();
+            Assert.IsTrue(match.IsCrawfordGame);
+            Assert.IsFalse(match.IsCubeInPlay);
+
+            match.RecordResult(new WinInfo(PlayerColor.Black, WinType.Normal, 1));
+            match.StartNextGame();
+            Assert.IsFalse(match.IsCrawfordGame);
+            Assert.IsTrue(match.IsCubeInPlay);
+
+            // Black reaching match point later does not trigger a second Crawford game.
+            match.RecordResult(new WinInfo(PlayerColor.Black, WinType.Backgammon, 3));
+            match.StartNextGame();
+            Assert.IsFalse(match.IsCrawfordGame);
+            Assert.AreEqual(4, match.GameNumber);
+        }
+
+        [Test]
+        public void Match_CapsScoreAndEnds()
+        {
+            var match = new MatchState(3);
+            match.RecordResult(new WinInfo(PlayerColor.Black, WinType.Gammon, 8));
+            Assert.AreEqual(3, match.BlackScore);
+            Assert.IsTrue(match.IsOver);
+            Assert.Throws<InvalidOperationException>(() => match.StartNextGame());
+        }
+
+        [Test]
+        public void CubeDisabled_BlocksDoubling()
+        {
+            var state = new BoardState();
+            state.ResetStandard();
+            Assert.IsTrue(BackgammonRules.CanOfferDouble(state, PlayerColor.White));
+
+            state.CubeEnabled = false;
+            Assert.IsFalse(BackgammonRules.CanOfferDouble(state, PlayerColor.White));
+            Assert.IsFalse(BackgammonRules.CanOfferDouble(state.Clone(), PlayerColor.White));
+        }
+
+        [Test]
+        public void CheckerRoutes_CombineDiceAndAvoidNeedlessHits()
+        {
+            var state = new BoardState();
+            state.Points[0] = 2;
+            state.Points[2] = -1; // blot on the 2-pip stop
+            state.Points[20] = -14;
+            BackgammonRules.SetDice(state, 2, 3);
+
+            var routes = BackgammonRules.GetCheckerRoutes(state, 0);
+            CollectionAssert.AreEquivalent(new[] { 2, 3, 5 }, routes.ConvertAll(r => r[r.Count - 1].To));
+
+            var combined = routes.Find(r => r[r.Count - 1].To == 5);
+            Assert.AreEqual(2, combined.Count);
+            Assert.AreEqual(3, combined[0].To, "Should travel via the empty point rather than hitting.");
+
+            // Every step must be legal when played in order.
+            foreach (Move move in combined)
             {
-                var state = new BoardState();
-                state.ResetStandard();
-                BackgammonRules.SetDice(state, 3, 1);
-
-                var chosen = BackgammonAI.ChooseTurnMoves(state, diff, rng);
-                Assert.AreEqual(2, chosen.Count, $"Expected 2 moves for {diff} AI on roll 3-1.");
-
-                // Verify each move in the returned sequence is legal step-by-step
-                var sim = state.Clone();
-                foreach (var move in chosen)
-                {
-                    var legal = BackgammonRules.GetLegalMoves(sim);
-                    Assert.IsTrue(legal.Contains(move), $"AI ({diff}) returned illegal move {move}.");
-                    BackgammonRules.ApplyMove(sim, move);
-                }
-
-                Assert.AreEqual(0, sim.RemainingDice.Count);
+                Assert.IsTrue(BackgammonRules.GetLegalMoves(state).Contains(move));
+                BackgammonRules.ApplyMove(state, move);
             }
+        }
+
+        [Test]
+        public void CheckerRoutes_StopAtBlockedPointsAndUseAllDoubles()
+        {
+            var state = new BoardState();
+            state.Points[0] = 1;
+            state.Points[16] = 1;
+            state.Points[12] = -2;
+            state.Points[20] = -13;
+            BackgammonRules.SetDice(state, 4, 4);
+
+            var routes = BackgammonRules.GetCheckerRoutes(state, 0);
+            CollectionAssert.AreEquivalent(new[] { 4, 8 }, routes.ConvertAll(r => r[r.Count - 1].To));
+        }
+
+        [Test]
+        public void Resign_GivesOpponentTheCubeValue()
+        {
+            var state = new BoardState();
+            state.ResetStandard();
+            state.DoublingCube = 4;
+            BackgammonRules.Resign(state, PlayerColor.White);
+
+            Assert.AreEqual(TurnPhase.GameOver, state.Phase);
+            Assert.AreEqual(new WinInfo(PlayerColor.Black, WinType.Normal, 4), state.Winner.Value);
         }
     }
 }

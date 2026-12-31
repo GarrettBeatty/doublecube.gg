@@ -37,9 +37,22 @@ export interface SerializedBoardState {
   remainingDice: number[];
   doublingCube: number;
   cubeOwner: CubeOwner;
+  /** False when doubling is not allowed this game (Crawford game or 1-point match). */
+  cubeEnabled: boolean;
   pendingDouble: boolean;
   turnPhase: TurnPhase;
   legalMoves: Move[];
+}
+
+export const MATCH_LENGTHS = [1, 3, 5, 7] as const;
+export type MatchLength = (typeof MATCH_LENGTHS)[number];
+
+export interface SerializedMatchState {
+  length: MatchLength;
+  whiteScore: number;
+  blackScore: number;
+  gameNumber: number;
+  isCrawfordGame: boolean;
 }
 
 // ============================================================================
@@ -47,9 +60,13 @@ export interface SerializedBoardState {
 // ============================================================================
 
 export type ClientMessage =
-  | { type: "quick_match"; playerName: string }
-  | { type: "create_room"; playerName: string }
+  | { type: "quick_match"; playerName: string; matchLength: MatchLength }
+  | { type: "create_room"; playerName: string; matchLength: MatchLength }
   | { type: "join_room"; roomCode: string; playerName: string }
+  /** Takes back a seat after losing the connection, using the token that came with it. */
+  | { type: "rejoin_match"; roomCode: string; seatToken: string }
+  /** Leaves on purpose: the match ends at once instead of holding the seat. */
+  | { type: "leave_match" }
   | { type: "roll_dice" }
   | { type: "make_move"; from: number; to: number }
   | { type: "undo_turn" }
@@ -57,6 +74,7 @@ export type ClientMessage =
   | { type: "offer_double" }
   | { type: "respond_double"; accept: boolean }
   | { type: "resign" }
+  | { type: "next_game" }
   | { type: "rematch" }
   | { type: "ping" };
 
@@ -65,15 +83,32 @@ export type ClientMessage =
 // ============================================================================
 
 export type ServerMessage =
-  | { type: "room_created"; roomCode: string; playerColor: PlayerColor }
+  | { type: "room_created"; roomCode: string; seatToken: string; playerColor: PlayerColor }
   | {
       type: "match_started";
       roomCode: string;
+      seatToken: string;
       playerColor: PlayerColor;
       opponentName: string;
       state: SerializedBoardState;
+      match: SerializedMatchState;
     }
-  | { type: "state_update"; state: SerializedBoardState; lastEvent?: string }
+  | {
+      type: "match_resumed";
+      roomCode: string;
+      seatToken: string;
+      playerColor: PlayerColor;
+      opponentName: string;
+      state: SerializedBoardState;
+      match: SerializedMatchState;
+    }
+  | {
+      type: "state_update";
+      state: SerializedBoardState;
+      lastEvent?: string;
+      /** The checker move that caused this update, when there was one. */
+      move?: Move;
+    }
   | { type: "double_offered"; by: PlayerColor; newValue: number }
   | {
       type: "game_over";
@@ -81,7 +116,12 @@ export type ServerMessage =
       winType: WinType;
       pointsAwarded: number;
       state: SerializedBoardState;
+      match: SerializedMatchState;
     }
+  /** The opponent dropped out, and has this long to come back before the match ends. */
+  | { type: "opponent_connection_lost"; secondsLeft: number }
+  | { type: "opponent_reconnected" }
+  /** The opponent left or ran out of time. The match is over and the room is gone. */
   | { type: "opponent_disconnected" }
   | { type: "error"; code: string; message: string }
   | { type: "pong" };
@@ -92,6 +132,12 @@ function isNonEmptyString(value: unknown): value is string {
 
 function isInteger(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value);
+}
+
+/** Defaults to a single-point match when omitted; returns null for unsupported lengths. */
+function parseMatchLength(value: unknown): MatchLength | null {
+  if (value === undefined) return 1;
+  return MATCH_LENGTHS.find((length) => length === value) ?? null;
 }
 
 /**
@@ -117,12 +163,11 @@ export function parseClientMessage(raw: string): ClientMessage | null {
 
   switch (msg.type) {
     case "quick_match":
-      if (!isNonEmptyString(msg.playerName)) return null;
-      return { type: "quick_match", playerName: msg.playerName.trim().slice(0, 32) };
-
-    case "create_room":
-      if (!isNonEmptyString(msg.playerName)) return null;
-      return { type: "create_room", playerName: msg.playerName.trim().slice(0, 32) };
+    case "create_room": {
+      const matchLength = parseMatchLength(msg.matchLength);
+      if (!isNonEmptyString(msg.playerName) || matchLength === null) return null;
+      return { type: msg.type, playerName: msg.playerName.trim().slice(0, 32), matchLength };
+    }
 
     case "join_room":
       if (!isNonEmptyString(msg.roomCode) || !isNonEmptyString(msg.playerName)) {
@@ -133,6 +178,13 @@ export function parseClientMessage(raw: string): ClientMessage | null {
         roomCode: msg.roomCode.trim().toUpperCase(),
         playerName: msg.playerName.trim().slice(0, 32),
       };
+
+    case "rejoin_match":
+      if (!isNonEmptyString(msg.roomCode) || !isNonEmptyString(msg.seatToken)) return null;
+      return { type: "rejoin_match", roomCode: msg.roomCode, seatToken: msg.seatToken };
+
+    case "leave_match":
+      return { type: "leave_match" };
 
     case "roll_dice":
       return { type: "roll_dice" };
@@ -156,6 +208,9 @@ export function parseClientMessage(raw: string): ClientMessage | null {
 
     case "resign":
       return { type: "resign" };
+
+    case "next_game":
+      return { type: "next_game" };
 
     case "rematch":
       return { type: "rematch" };

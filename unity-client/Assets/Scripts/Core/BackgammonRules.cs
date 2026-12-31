@@ -242,6 +242,69 @@ namespace DoubleCube.Core
             return results;
         }
 
+        /// <summary>
+        /// Returns every destination a single checker on <paramref name="from"/> can legally reach this turn,
+        /// as the sequence of moves that gets it there. When several sequences reach the same destination,
+        /// the one with the fewest moves wins, then the one with the fewest hits along the way.
+        /// </summary>
+        public static List<List<Move>> GetCheckerRoutes(BoardState state, int from)
+        {
+            var bestByDestination = new Dictionary<int, List<Move>>();
+            if (state != null)
+                ExploreCheckerRoutes(state, from, new List<Move>(4), bestByDestination);
+            return new List<List<Move>>(bestByDestination.Values);
+        }
+
+        private static void ExploreCheckerRoutes(
+            BoardState state,
+            int from,
+            List<Move> path,
+            Dictionary<int, List<Move>> bestByDestination)
+        {
+            List<Move> legal = GetLegalMoves(state);
+            for (int i = 0; i < legal.Count; i++)
+            {
+                Move move = legal[i];
+                if (move.From != from) continue;
+
+                path.Add(move);
+                if (!bestByDestination.TryGetValue(move.To, out List<Move> best) || IsBetterRoute(path, best))
+                    bestByDestination[move.To] = new List<Move>(path);
+
+                if (!move.IsBearOff)
+                {
+                    BoardState next = state.Clone();
+                    ApplyMove(next, move);
+                    ExploreCheckerRoutes(next, move.To, path, bestByDestination);
+                }
+                path.RemoveAt(path.Count - 1);
+            }
+        }
+
+        private static bool IsBetterRoute(List<Move> candidate, List<Move> current)
+        {
+            if (candidate.Count != current.Count)
+                return candidate.Count < current.Count;
+
+            int candidateHits = CountHits(candidate);
+            int currentHits = CountHits(current);
+            if (candidateHits != currentHits)
+                return candidateHits < currentHits;
+
+            // Same shape: spend the smallest die first so larger dice stay available (matters when bearing off).
+            return candidate[0].DieUsed < current[0].DieUsed;
+        }
+
+        private static int CountHits(List<Move> moves)
+        {
+            int hits = 0;
+            for (int i = 0; i < moves.Count; i++)
+            {
+                if (moves[i].IsHit) hits++;
+            }
+            return hits;
+        }
+
         public static void ApplyMove(BoardState state, Move move)
         {
             if (state == null) throw new ArgumentNullException(nameof(state));
@@ -255,6 +318,17 @@ namespace DoubleCube.Core
                 state.Phase = TurnPhase.GameOver;
                 state.RemainingDice.Clear();
             }
+        }
+
+        /// <summary>Gives up the current game for a single game's worth of the cube.</summary>
+        public static void Resign(BoardState state, PlayerColor player)
+        {
+            if (state == null) throw new ArgumentNullException(nameof(state));
+            if (state.Phase == TurnPhase.GameOver) return;
+
+            state.Winner = new WinInfo(player.Opponent(), WinType.Normal, state.DoublingCube);
+            state.Phase = TurnPhase.GameOver;
+            state.RemainingDice.Clear();
         }
 
         public static void EndTurn(BoardState state)
@@ -273,6 +347,8 @@ namespace DoubleCube.Core
         public static bool CanOfferDouble(BoardState state, PlayerColor player)
         {
             if (state == null)
+                return false;
+            if (!state.CubeEnabled)
                 return false;
             if (state.Phase != TurnPhase.WaitingForRoll)
                 return false;

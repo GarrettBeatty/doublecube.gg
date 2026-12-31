@@ -10,10 +10,36 @@ export interface AppServer {
   roomManager: RoomManager;
 }
 
-export function createAppServer(): AppServer {
+/** A connection that stays silent for a whole interval is treated as lost. */
+const HEARTBEAT_INTERVAL_MS = 10_000;
+
+/** Phones often lose signal without closing the connection, so check that each one still answers. */
+function startHeartbeat(wss: WebSocketServer, intervalMs: number): (ws: WebSocket) => void {
+  const answered = new WeakSet<WebSocket>();
+  const timer = setInterval(() => {
+    for (const ws of wss.clients) {
+      if (!answered.delete(ws)) {
+        ws.terminate();
+        continue;
+      }
+      ws.ping();
+    }
+  }, intervalMs);
+  timer.unref();
+  wss.on("close", () => clearInterval(timer));
+
+  return (ws) => {
+    answered.add(ws);
+    ws.on("pong", () => answered.add(ws));
+    ws.on("message", () => answered.add(ws));
+  };
+}
+
+export function createAppServer(heartbeatIntervalMs = HEARTBEAT_INTERVAL_MS): AppServer {
   const corsOrigin = process.env.CORS_ORIGIN || "*";
   const roomManager = new RoomManager();
   const wss = new WebSocketServer({ noServer: true });
+  const watch = startHeartbeat(wss, heartbeatIntervalMs);
 
   const server = http.createServer((req, res) => {
     res.setHeader("Access-Control-Allow-Origin", corsOrigin);
@@ -57,6 +83,7 @@ export function createAppServer(): AppServer {
   });
 
   wss.on("connection", (ws: WebSocket) => {
+    watch(ws);
     ws.on("message", (data) => {
       const raw = typeof data === "string" ? data : data.toString("utf8");
       const message = parseClientMessage(raw);
@@ -93,7 +120,7 @@ const isEntrypoint =
 
 if (isEntrypoint) {
   const port = Number(process.env.PORT) || 8080;
-  const { server } = createAppServer();
+  const { server, wss } = createAppServer();
 
   server.listen(port, () => {
     console.log(`DoubleCube server listening on http://0.0.0.0:${port} (ws: /ws, /)`);
@@ -101,6 +128,8 @@ if (isEntrypoint) {
 
   const shutdown = () => {
     server.close(() => process.exit(0));
+    // Open connections would otherwise keep the server from ever finishing.
+    for (const ws of wss.clients) ws.terminate();
   };
   process.on("SIGINT", shutdown);
   process.on("SIGTERM", shutdown);

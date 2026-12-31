@@ -1,0 +1,141 @@
+using System;
+using System.Collections.Generic;
+using DoubleCube.Core;
+
+namespace DoubleCube.Sessions
+{
+    /// <summary>The numbers are written to saved matches, so only ever add to the end.</summary>
+    public enum GameMode
+    {
+        VsAI = 0,
+        LocalPassAndPlay = 1,
+        OnlineMultiplayer = 2,
+        Replay = 3
+    }
+
+    public enum SessionEventType
+    {
+        /// <summary>A new game begins, usually with an opening roll already made.</summary>
+        GameStarted,
+
+        /// <summary>A game in progress is back on screen, after a break or a reconnect.</summary>
+        GameRestored,
+
+        Rolled,
+        Moved,
+        Undone,
+        TurnEnded,
+        DoubleOffered,
+        DoubleTaken,
+        GameOver,
+
+        /// <summary>The position was replaced by another one from the same game.</summary>
+        Jumped,
+
+        /// <summary>Something small changed, or there is only a message to show.</summary>
+        Updated,
+
+        /// <summary>The last action was refused, so the board has to go back to how it was.</summary>
+        Refused,
+
+        ConnectionLost,
+
+        /// <summary>The match can't go on. The message says why.</summary>
+        MatchAborted
+    }
+
+    /// <summary>Something that just happened in a session. The session's state already includes it.</summary>
+    public sealed class SessionEvent
+    {
+        public SessionEventType Type;
+
+        /// <summary>Whoever did it.</summary>
+        public PlayerColor Player;
+
+        /// <summary>Moved: the moves made, in order.</summary>
+        public IReadOnlyList<Move> Moves;
+
+        /// <summary>Undone: true when the whole turn was taken back rather than one move.</summary>
+        public bool WholeTurn;
+
+        /// <summary>GameOver: true when this result was already announced once.</summary>
+        public bool Repeated;
+
+        /// <summary>Optional text to show the player.</summary>
+        public string Message;
+    }
+
+    /// <summary>
+    /// A match being played or watched. It accepts player actions and reports what happens as events;
+    /// whoever draws the match doesn't need to know where the other player is.
+    /// Actions that don't apply to a kind of session do nothing.
+    /// </summary>
+    public abstract class MatchSession
+    {
+        public event Action<SessionEvent> Happened;
+
+        public abstract GameMode Mode { get; }
+        public abstract BoardState State { get; }
+        public MatchState Match { get; protected set; }
+
+        /// <summary>Checker moves made since the match began.</summary>
+        public int MoveCount { get; protected set; }
+
+        /// <summary>The recording of the game that just ended, or null when there is none.</summary>
+        public GameRecord LastRecord { get; protected set; }
+
+        public abstract string NameOf(PlayerColor color);
+
+        /// <summary>True when this color is played by someone on this device.</summary>
+        public abstract bool IsLocalPlayer(PlayerColor color);
+
+        /// <summary>True when someone on this device may roll, move or double right now.</summary>
+        public virtual bool CanAct => (State.Phase == TurnPhase.WaitingForRoll || State.Phase == TurnPhase.Moving)
+                                      && IsLocalPlayer(State.CurrentTurn);
+
+        public bool MustAnswerDouble => State.Phase == TurnPhase.DoubleOffered && IsLocalPlayer(State.CurrentTurn.Opponent());
+
+        public virtual bool CanUndo => false;
+
+        /// <summary>The player whose side of the board belongs at the bottom of the screen.</summary>
+        public virtual PlayerColor NearSide => PlayerColor.White;
+
+        /// <summary>Who gives up when the resign button is used.</summary>
+        public virtual PlayerColor Resigner => PlayerColor.White;
+
+        /// <summary>What leaving would cost, when the player should confirm it first. Otherwise null.</summary>
+        public virtual string LeaveWarning => null;
+
+        /// <summary>A message to keep on screen for as long as it applies, or null.</summary>
+        public virtual string Notice => null;
+
+        /// <summary>Set while our own connection is being restored.</summary>
+        public virtual string ReconnectingMessage => null;
+
+        public virtual void Roll() { }
+        public virtual void Play(IReadOnlyList<Move> route) { }
+        public virtual void Undo() { }
+        public virtual void EndTurn() { }
+        public virtual void OfferDouble() { }
+        public virtual void RespondDouble(bool accept) { }
+        public virtual void Resign() { }
+
+        /// <summary>Moves on from a finished game: to the next game, or to a rematch once the match is decided.</summary>
+        public virtual void Continue() { }
+
+        public virtual void Tick(float deltaTime) { }
+
+        /// <summary>Stops everything the session is doing. It can't be used afterwards.</summary>
+        public virtual void Close() { }
+
+        protected void Raise(SessionEvent e)
+        {
+            Happened?.Invoke(e);
+        }
+
+        protected void Raise(SessionEventType type, PlayerColor player, string message = null)
+        {
+            Raise(new SessionEvent { Type = type, Player = player, Message = message });
+        }
+    }
+}

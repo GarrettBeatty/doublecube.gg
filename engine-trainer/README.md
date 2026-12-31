@@ -1,0 +1,63 @@
+# Engine trainer
+
+Teaches DoubleCube's backgammon engine by letting it play itself, and measures how good it has become.
+It compiles the game's own `Core` and `Engine` code, so what's trained and measured here is exactly what ships.
+
+Nothing comes from another backgammon program: no code, weights, or tables. The engine starts out knowing only the rules.
+
+## Running it
+
+`run.sh` uses the .NET 10 SDK if it's installed. On a Mac it otherwise uses the copy that comes with Unity.
+
+```bash
+./run.sh                                  # list every command
+./run.sh verify                           # check the fast move generator against the game's rules
+./run.sh match runs/new.bin hard          # single games against the old hand-written AI
+./run.sh tournament professor hard 400 5  # 5-point matches with the doubling cube, as in the game
+```
+
+Training files go in `runs/`, which Git ignores. To ship a new brain, copy it to `unity-client/Assets/Resources/Engine/brain.bytes`.
+
+## How it learns
+
+The engine is a neural network with one hidden layer. It sees how many checkers each player has on every point,
+and answers with five chances: winning, and winning or losing a gammon or a backgammon. A second, smaller network
+takes over once the players have passed each other.
+
+1. **Self-play.** It plays itself, and after each game it nudges its answer for every position toward what came next.
+   This is the method TD-Gammon proved in the 1990s.
+2. **Looking ahead.** The same, but it learns from the average over all 21 possible next rolls instead of the one that
+   happened. That removes most of the luck, so it can learn finer differences.
+
+```bash
+./run.sh learn runs/new.bin --hidden 256 --race-hidden 64 --minutes 4 --lambda 0.6 --rate 0.02 --end-rate 0.002
+./run.sh learn runs/new.bin --minutes 16 --look-ahead --wander 0.03 --rate 0.008 --end-rate 0.0005
+```
+
+3. **More of the same**, which made the engine a little stronger and then stopped helping.
+
+```bash
+./run.sh learn runs/new.bin --minutes 7 --lambda 0.3 --rate 0.01 --end-rate 0.001
+./run.sh learn runs/new.bin --minutes 14 --look-ahead --wander 0.05 --rate 0.004 --end-rate 0.0002
+```
+
+These settings trained the shipped brain, in about 40 minutes on an Apple M5 Pro. The first two steps used 7 threads
+and the third 11. Runs aren't repeatable down to the last digit, because the threads all teach one network at once.
+
+## Results
+
+The shipped brain, on 2026-12-31. "Hard", "Medium" and "Easy" are the game's old hand-written AI, kept in `Classic/`.
+
+| Match-up | Result |
+|---|---|
+| Engine, not looking ahead, against Hard | wins 78.6%, +0.99 points a game (±0.02, 20,000 games) |
+| The Professor against Hard, first to 5 | wins 90% (±3%) |
+| The Professor against Bastian | wins 58% (±5%) |
+| Bastian against Odette | wins 72% (±4%) |
+| Odette against Marlow | wins 88% (±3%) |
+| Marlow against Pip | wins 90% (±3%) |
+| Odette against Hard | wins 75% (±4%) |
+| Marlow against Medium | wins 38% (±5%) |
+| Pip against Easy | wins 86% (±3%) |
+
+A network half the size was 0.02 points a game weaker, so a much bigger one probably wouldn't gain much.

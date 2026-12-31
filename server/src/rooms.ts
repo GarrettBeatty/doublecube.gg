@@ -1,33 +1,48 @@
+import { randomUUID } from "node:crypto";
 import { WebSocket } from "ws";
-import { ClientMessage, PlayerColor, ServerMessage } from "./protocol.js";
-import { BackgammonGame, RuleError } from "./rules.js";
+import { Match } from "./match.js";
+import { ClientMessage, MatchLength, Move, PlayerColor, ServerMessage } from "./protocol.js";
+import { BackgammonGame, GameOverResult, RuleError } from "./rules.js";
 
 interface PlayerSlot {
-  socket: WebSocket;
+  /** Null while the player is disconnected and their seat is being held. */
+  socket: WebSocket | null;
+  /** Secret that proves a returning connection owns this seat. */
+  token: string;
   name: string;
   color: PlayerColor;
+  /** Set while the seat is being held. */
+  hold: { timer: NodeJS.Timeout; expiresAt: number } | null;
 }
 
 interface WaitingPlayer {
   socket: WebSocket;
   name: string;
+  matchLength: MatchLength;
 }
 
 interface Room {
   code: string;
   white: PlayerSlot;
   black: PlayerSlot | null;
+  match: Match;
   game: BackgammonGame | null;
-  rematchVotes: Set<PlayerColor>;
+  /** How the current game ended, kept for players who were disconnected when it did. */
+  result: GameOverResult | null;
+  /** Players ready to continue: to the next game, or to a new match once this one is over. */
+  continueVotes: Set<PlayerColor>;
 }
 
 const ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const ROOM_CODE_LENGTH = 6;
+const DEFAULT_SEAT_HOLD_MS = 90_000;
 
 export class RoomManager {
   private readonly rooms = new Map<string, Room>();
   private readonly socketToRoom = new Map<WebSocket, string>();
   private readonly waitingQueue: WaitingPlayer[] = [];
+
+  constructor(private readonly seatHoldMs = DEFAULT_SEAT_HOLD_MS) {}
 
   public getRoomCount(): number {
     return this.rooms.size;
@@ -45,15 +60,23 @@ export class RoomManager {
         return;
 
       case "quick_match":
-        this.handleQuickMatch(socket, message.playerName);
+        this.handleQuickMatch(socket, message.playerName, message.matchLength);
         return;
 
       case "create_room":
-        this.handleCreateRoom(socket, message.playerName);
+        this.handleCreateRoom(socket, message.playerName, message.matchLength);
         return;
 
       case "join_room":
         this.handleJoinRoom(socket, message.roomCode, message.playerName);
+        return;
+
+      case "rejoin_match":
+        this.handleRejoin(socket, message.roomCode, message.seatToken);
+        return;
+
+      case "leave_match":
+        this.leaveCurrentRoomOrQueue(socket);
         return;
 
       case "roll_dice":
@@ -63,53 +86,94 @@ export class RoomManager {
       case "offer_double":
       case "respond_double":
       case "resign":
+      case "next_game":
       case "rematch":
         this.handleGameAction(socket, message);
         return;
     }
   }
 
+  /** Called when a connection drops. The player's seat is held for a while so they can come back. */
   public handleDisconnect(socket: WebSocket): void {
-    // Remove from quick-match queue if waiting
-    const queueIdx = this.waitingQueue.findIndex((p) => p.socket === socket);
-    if (queueIdx !== -1) {
-      this.waitingQueue.splice(queueIdx, 1);
-    }
+    this.removeFromQueue(socket);
 
-    const roomCode = this.socketToRoom.get(socket);
-    if (!roomCode) return;
+    const room = this.detachFromRoom(socket);
+    const slot = room && this.findSlot(room, (s) => s.socket === socket);
+    if (!room || !slot) return;
 
-    this.socketToRoom.delete(socket);
-    const room = this.rooms.get(roomCode);
-    if (!room) return;
-
-    const opponent = room.white.socket === socket ? room.black : room.white;
-    if (opponent) {
-      this.socketToRoom.delete(opponent.socket);
-      this.send(opponent.socket, { type: "opponent_disconnected" });
-    }
-
-    this.rooms.delete(roomCode);
+    const timer = setTimeout(() => this.closeRoom(room), this.seatHoldMs);
+    timer.unref();
+    slot.socket = null;
+    slot.hold = { timer, expiresAt: Date.now() + this.seatHoldMs };
+    this.announceHeldSeat(room, slot);
   }
 
-  private handleQuickMatch(socket: WebSocket, playerName: string): void {
-    this.leaveCurrentRoomOrQueue(socket);
-    this.pruneClosedWaitingPlayers();
-
-    const opponent = this.waitingQueue.shift();
-    if (!opponent) {
-      this.waitingQueue.push({ socket, name: playerName });
+  private handleRejoin(socket: WebSocket, roomCode: string, seatToken: string): void {
+    const room = this.rooms.get(roomCode);
+    const slot = room && this.findSlot(room, (s) => s.token === seatToken);
+    if (!room || !slot) {
+      this.sendError(socket, "REJOIN_FAILED", "That match has ended.");
       return;
     }
 
+    if (slot.socket !== socket) {
+      this.leaveCurrentRoomOrQueue(socket);
+
+      // The old connection may still look alive here, or belong to another window.
+      const previous = slot.socket;
+      if (previous) {
+        this.socketToRoom.delete(previous);
+        this.sendError(previous, "SEAT_TAKEN_OVER", "This match was opened somewhere else.");
+        previous.close();
+      }
+      slot.socket = socket;
+      this.socketToRoom.set(socket, room.code);
+    }
+
+    const wasHeld = slot.hold !== null;
+    this.releaseHold(slot);
+
+    const opponent = this.opponentOf(room, slot);
+    if (!opponent || !room.game) {
+      this.sendRoomCreated(room);
+      return;
+    }
+
+    this.send(socket, {
+      type: "match_resumed",
+      roomCode: room.code,
+      seatToken: slot.token,
+      playerColor: slot.color,
+      opponentName: opponent.name,
+      state: room.game.serialize(),
+      match: room.match.serialize(),
+    });
+    if (room.result) this.sendGameOver(room, slot, room.result);
+    this.announceHeldSeat(room, opponent);
+    if (wasHeld) this.send(opponent.socket, { type: "opponent_reconnected" });
+  }
+
+  private handleQuickMatch(socket: WebSocket, playerName: string, matchLength: MatchLength): void {
+    this.leaveCurrentRoomOrQueue(socket);
+    this.pruneClosedWaitingPlayers();
+
+    const opponentIdx = this.waitingQueue.findIndex((p) => p.matchLength === matchLength);
+    if (opponentIdx === -1) {
+      this.waitingQueue.push({ socket, name: playerName, matchLength });
+      return;
+    }
+    const [opponent] = this.waitingQueue.splice(opponentIdx, 1);
+
     const code = this.generateRoomCode();
-    const game = new BackgammonGame();
+    const match = new Match(matchLength);
     const room: Room = {
       code,
-      white: { socket: opponent.socket, name: opponent.name, color: "white" },
-      black: { socket, name: playerName, color: "black" },
-      game,
-      rematchVotes: new Set(),
+      white: this.createSlot(opponent.socket, opponent.name, "white"),
+      black: this.createSlot(socket, playerName, "black"),
+      match,
+      game: this.createGame(match),
+      result: null,
+      continueVotes: new Set(),
     };
 
     this.rooms.set(code, room);
@@ -119,26 +183,24 @@ export class RoomManager {
     this.broadcastMatchStarted(room);
   }
 
-  private handleCreateRoom(socket: WebSocket, playerName: string): void {
+  private handleCreateRoom(socket: WebSocket, playerName: string, matchLength: MatchLength): void {
     this.leaveCurrentRoomOrQueue(socket);
 
     const code = this.generateRoomCode();
     const room: Room = {
       code,
-      white: { socket, name: playerName, color: "white" },
+      white: this.createSlot(socket, playerName, "white"),
       black: null,
+      match: new Match(matchLength),
       game: null,
-      rematchVotes: new Set(),
+      result: null,
+      continueVotes: new Set(),
     };
 
     this.rooms.set(code, room);
     this.socketToRoom.set(socket, code);
 
-    this.send(socket, {
-      type: "room_created",
-      roomCode: code,
-      playerColor: "white",
-    });
+    this.sendRoomCreated(room);
   }
 
   private handleJoinRoom(socket: WebSocket, roomCode: string, playerName: string): void {
@@ -160,9 +222,9 @@ export class RoomManager {
 
     this.leaveCurrentRoomOrQueue(socket);
 
-    room.black = { socket, name: playerName, color: "black" };
-    room.game = new BackgammonGame();
-    room.rematchVotes.clear();
+    room.black = this.createSlot(socket, playerName, "black");
+    room.game = this.createGame(room.match);
+    room.continueVotes.clear();
     this.socketToRoom.set(socket, normalized);
 
     this.broadcastMatchStarted(room);
@@ -181,6 +243,7 @@ export class RoomManager {
           | "offer_double"
           | "respond_double"
           | "resign"
+          | "next_game"
           | "rematch";
       }
     >,
@@ -214,9 +277,9 @@ export class RoomManager {
         case "make_move": {
           const result = game.makeMove(playerColor, message.from, message.to);
           if (result.gameOver) {
-            this.broadcastGameOver(room, result.gameOver.winner, result.gameOver.winType, result.gameOver.pointsAwarded);
+            this.finishGame(room, result.gameOver);
           } else {
-            this.broadcastStateUpdate(room, `${playerColor}_moved`);
+            this.broadcastStateUpdate(room, `${playerColor}_moved`, { from: message.from, to: message.to });
           }
           return;
         }
@@ -247,7 +310,7 @@ export class RoomManager {
         case "respond_double": {
           const result = game.respondDouble(playerColor, message.accept);
           if (result.gameOver) {
-            this.broadcastGameOver(room, result.gameOver.winner, result.gameOver.winType, result.gameOver.pointsAwarded);
+            this.finishGame(room, result.gameOver);
           } else {
             this.broadcastStateUpdate(room, `${playerColor}_accepted_double`);
           }
@@ -256,24 +319,39 @@ export class RoomManager {
 
         case "resign": {
           const result = game.resign(playerColor);
-          this.broadcastGameOver(room, result.winner, result.winType, result.pointsAwarded);
+          this.finishGame(room, result);
+          return;
+        }
+
+        case "next_game": {
+          if (game.turnPhase !== "game_over") {
+            throw new RuleError("GAME_IN_PROGRESS", "Cannot start the next game before this one ends.");
+          }
+          if (room.match.isOver) {
+            throw new RuleError("MATCH_OVER", "The match is over. Request a rematch instead.");
+          }
+          room.continueVotes.add(playerColor);
+          if (room.continueVotes.size === 2) {
+            room.match.startNextGame();
+            this.startGame(room);
+          } else {
+            this.broadcastStateUpdate(room, `${playerColor}_ready_for_next_game`);
+          }
           return;
         }
 
         case "rematch": {
-          if (game.turnPhase !== "game_over") {
-            throw new RuleError("GAME_IN_PROGRESS", "Cannot request a rematch before the game ends.");
+          if (!room.match.isOver) {
+            throw new RuleError("MATCH_IN_PROGRESS", "Cannot request a rematch before the match ends.");
           }
-          room.rematchVotes.add(playerColor);
-          if (room.rematchVotes.size === 2) {
-            // Swap colors for the rematch and start a fresh game
-            const prevWhite = room.white;
-            const prevBlack = room.black;
-            room.white = { socket: prevBlack.socket, name: prevBlack.name, color: "white" };
-            room.black = { socket: prevWhite.socket, name: prevWhite.name, color: "black" };
-            room.game = new BackgammonGame();
-            room.rematchVotes.clear();
-            this.broadcastMatchStarted(room);
+          room.continueVotes.add(playerColor);
+          if (room.continueVotes.size === 2) {
+            // Swap colors for the rematch and start a fresh match
+            [room.white, room.black] = [room.black, room.white];
+            room.white.color = "white";
+            room.black.color = "black";
+            room.match = new Match(room.match.length);
+            this.startGame(room);
           } else {
             this.broadcastStateUpdate(room, `${playerColor}_requested_rematch`);
           }
@@ -289,16 +367,81 @@ export class RoomManager {
     }
   }
 
+  private createGame(match: Match): BackgammonGame {
+    return new BackgammonGame(undefined, false, match.isCubeInPlay);
+  }
+
+  private startGame(room: Room): void {
+    room.game = this.createGame(room.match);
+    room.result = null;
+    room.continueVotes.clear();
+    this.broadcastMatchStarted(room);
+  }
+
+  private finishGame(room: Room, result: GameOverResult): void {
+    room.match.recordResult(result);
+    room.result = result;
+    room.continueVotes.clear();
+    for (const slot of this.slotsOf(room)) this.sendGameOver(room, slot, result);
+  }
+
   private leaveCurrentRoomOrQueue(socket: WebSocket): void {
+    this.removeFromQueue(socket);
+    const room = this.detachFromRoom(socket);
+    if (room) this.closeRoom(room);
+  }
+
+  private removeFromQueue(socket: WebSocket): void {
     const queueIdx = this.waitingQueue.findIndex((p) => p.socket === socket);
     if (queueIdx !== -1) {
       this.waitingQueue.splice(queueIdx, 1);
     }
+  }
 
-    const existingRoomCode = this.socketToRoom.get(socket);
-    if (existingRoomCode) {
-      this.handleDisconnect(socket);
+  private detachFromRoom(socket: WebSocket): Room | undefined {
+    const roomCode = this.socketToRoom.get(socket);
+    this.socketToRoom.delete(socket);
+    return roomCode ? this.rooms.get(roomCode) : undefined;
+  }
+
+  /** Ends the match and tells whoever is still connected that their opponent is gone. */
+  private closeRoom(room: Room): void {
+    this.rooms.delete(room.code);
+    for (const slot of this.slotsOf(room)) {
+      this.releaseHold(slot);
+      if (slot.socket && this.socketToRoom.delete(slot.socket)) {
+        this.send(slot.socket, { type: "opponent_disconnected" });
+      }
     }
+  }
+
+  private createSlot(socket: WebSocket, name: string, color: PlayerColor): PlayerSlot {
+    return { socket, token: randomUUID(), name, color, hold: null };
+  }
+
+  private slotsOf(room: Room): PlayerSlot[] {
+    return room.black ? [room.white, room.black] : [room.white];
+  }
+
+  private findSlot(room: Room, matches: (slot: PlayerSlot) => boolean): PlayerSlot | undefined {
+    return this.slotsOf(room).find(matches);
+  }
+
+  private opponentOf(room: Room, slot: PlayerSlot): PlayerSlot | null {
+    return slot === room.white ? room.black : room.white;
+  }
+
+  private releaseHold(slot: PlayerSlot): void {
+    if (slot.hold) clearTimeout(slot.hold.timer);
+    slot.hold = null;
+  }
+
+  /** Lets the opponent of a disconnected player know how long the seat will be held. */
+  private announceHeldSeat(room: Room, slot: PlayerSlot): void {
+    const opponent = this.opponentOf(room, slot);
+    if (!slot.hold || !opponent) return;
+    const secondsLeft = Math.max(1, Math.ceil((slot.hold.expiresAt - Date.now()) / 1000));
+    this.send(opponent.socket, { type: "opponent_connection_lost", secondsLeft });
   }
 
   private pruneClosedWaitingPlayers(): void {
@@ -323,65 +466,69 @@ export class RoomManager {
     throw new Error("Unable to generate unique room code");
   }
 
-  private broadcastMatchStarted(room: Room): void {
-    if (!room.black || !room.game) return;
-    const state = room.game.serialize();
-
+  private sendRoomCreated(room: Room): void {
     this.send(room.white.socket, {
-      type: "match_started",
+      type: "room_created",
       roomCode: room.code,
+      seatToken: room.white.token,
       playerColor: "white",
-      opponentName: room.black.name,
-      state,
-    });
-
-    this.send(room.black.socket, {
-      type: "match_started",
-      roomCode: room.code,
-      playerColor: "black",
-      opponentName: room.white.name,
-      state,
     });
   }
 
-  private broadcastStateUpdate(room: Room, lastEvent?: string): void {
+  private broadcastMatchStarted(room: Room): void {
+    if (!room.black || !room.game) return;
+    const state = room.game.serialize();
+    const match = room.match.serialize();
+
+    for (const [slot, opponent] of [
+      [room.white, room.black],
+      [room.black, room.white],
+    ]) {
+      this.send(slot.socket, {
+        type: "match_started",
+        roomCode: room.code,
+        seatToken: slot.token,
+        playerColor: slot.color,
+        opponentName: opponent.name,
+        state,
+        match,
+      });
+      this.announceHeldSeat(room, opponent);
+    }
+  }
+
+  private broadcastStateUpdate(room: Room, lastEvent?: string, move?: Move): void {
     if (!room.game) return;
     this.broadcast(room, {
       type: "state_update",
       state: room.game.serialize(),
       ...(lastEvent ? { lastEvent } : {}),
+      ...(move ? { move } : {}),
     });
   }
 
-  private broadcastGameOver(
-    room: Room,
-    winner: PlayerColor,
-    winType: "normal" | "gammon" | "backgammon",
-    pointsAwarded: number,
-  ): void {
+  private sendGameOver(room: Room, slot: PlayerSlot, result: GameOverResult): void {
     if (!room.game) return;
-    this.broadcast(room, {
+    this.send(slot.socket, {
       type: "game_over",
-      winner,
-      winType,
-      pointsAwarded,
+      winner: result.winner,
+      winType: result.winType,
+      pointsAwarded: result.pointsAwarded,
       state: room.game.serialize(),
+      match: room.match.serialize(),
     });
   }
 
   private broadcast(room: Room, message: ServerMessage): void {
-    this.send(room.white.socket, message);
-    if (room.black) {
-      this.send(room.black.socket, message);
-    }
+    for (const slot of this.slotsOf(room)) this.send(slot.socket, message);
   }
 
   private sendError(socket: WebSocket, code: string, message: string): void {
     this.send(socket, { type: "error", code, message });
   }
 
-  private send(socket: WebSocket, message: ServerMessage): void {
-    if (socket.readyState === WebSocket.OPEN) {
+  private send(socket: WebSocket | null, message: ServerMessage): void {
+    if (socket?.readyState === WebSocket.OPEN) {
       socket.send(JSON.stringify(message));
     }
   }

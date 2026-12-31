@@ -1,6 +1,6 @@
 # DoubleCube
 
-An open-source, cross-platform 3D Backgammon game built with **Unity 6 (URP)** and a self-hostable **Node.js + TypeScript** WebSocket multiplayer backend.
+An open-source, cross-platform 2D Backgammon game built with **Unity 6 (URP)** and a self-hostable **Node.js + TypeScript** WebSocket multiplayer backend.
 
 **Website:** [doublecube.beatty.codes](https://doublecube.beatty.codes)
 
@@ -8,11 +8,17 @@ An open-source, cross-platform 3D Backgammon game built with **Unity 6 (URP)** a
 
 - **Play Anywhere**: Designed for **Android**, **iOS**, **WebGL**, and **Desktop (macOS/Windows/Linux)** from a single Unity client.
 - **3 Game Modes**:
-  - **vs Computer (AI)** — Easy, Medium, and Hard difficulty with multi-move turn evaluation (pip count, blot risk, prime building, home-board control, and bear-off efficiency).
+  - **vs Computer** — Five opponents with their own habits, from Pip, who learned the rules last week, to The Professor, who plays the best move it can find. They share one neural network that taught itself by playing, and runs entirely on your device.
   - **Local Pass & Play** — Two players on the same device.
   - **Online Multiplayer** — Quick Match queue and 6-character private room codes over WebSockets with server-authoritative rule validation.
 - **Full Official Backgammon Rules**:
   - 24-point standard layout, opening roll, doubles (4 moves), mandatory bar re-entry, blot hitting, exact/overshoot bearing off, must-use-both-dice & higher-die-only enforcement, per-turn undo, doubling cube (2–64), and Normal / Gammon / Backgammon scoring.
+- **Hints**: In local games, ask for the best play, whether to double, or whether to accept a double, along with your chance of winning.
+- **Match Play**: 1, 3, 5, or 7-point matches in every mode, with the Crawford rule.
+- **Drag & Drop or Click**: Drag a checker straight to any legal destination, including moves that use several dice, with a dotted preview of its path. The board can turn to Black's side for Pass & Play and online games. Tap the dice to swap which one is played first, and see your opponent's last move traced on the board.
+- **Made for Every Screen**: Separate layouts for desktop, phone landscape, and phone portrait.
+- **Pick Up Where You Left Off**: Unfinished local matches are saved automatically and can be resumed from the title screen. Online, a dropped player's seat is held for 90 seconds and the game reconnects by itself, even after the app was closed.
+- **Game History & Replays**: The last 20 finished local games are kept on the device. Play them back, step through them either way, or drag to any point.
 - **Tactile Parlor Aesthetic**: Warm walnut wood, emerald baize felt, ivory & ebony checkers, brushed brass accents, URP post-processing, and procedural wooden audio.
 - **Open-Source Friendly Monetization & Telemetry Hooks**:
   - Voluntary **Support / Donate** modal (GitHub Sponsors, Ko-fi, Buy Me a Coffee) + ready-to-wire Unity IAP tip-jar interface.
@@ -23,8 +29,10 @@ An open-source, cross-platform 3D Backgammon game built with **Unity 6 (URP)** a
 
 ```
 doublecube/
-├── unity-client/     # Unity 6000.7.1f1 URP 3D client (Desktop, WebGL, Android, iOS)
+├── unity-client/     # Unity 6000.7.1f1 URP 2D client (Desktop, WebGL, Android, iOS)
 ├── server/           # Authoritative Node.js + TypeScript WebSocket multiplayer server
+├── engine-trainer/   # Trains and measures the backgammon engine (C#, uses the client's own code)
+├── docs/             # Game design and technical architecture
 ├── LICENSE           # MIT License
 └── README.md
 ```
@@ -54,6 +62,18 @@ docker run -p 8080:8080 doublecube-server
 1. Open `unity-client/` in **Unity 6000.7.1f1** (or run `unity open unity-client`).
 2. Open `Assets/Scenes/Main.unity` (or run **DoubleCube → Build Main Scene** in the Unity menu bar).
 3. Press **Play**!
+
+### 3. Build for the Browser or iPhone
+
+In Unity, use the **DoubleCube → Build** menu. Builds go to `unity-client/Builds/`, which Git ignores.
+
+To play a browser build locally, serve it with the included script, because ordinary file servers don't send the headers Unity's compressed files need:
+
+```bash
+node unity-client/Tools/serve-webgl.mjs
+```
+
+Then open `http://localhost:8090`.
 
 ## Enabling Optional SDKs (Firebase, Crashlytics, AdMob)
 
