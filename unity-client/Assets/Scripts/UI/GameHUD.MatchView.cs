@@ -531,7 +531,10 @@ namespace DoubleCube.UI
         private Text _confirmTitle;
         private Text _confirmBody;
         private Text _confirmButtonLabel;
+        private Button _confirmButton;
+        private Text _cancelButtonLabel;
         private Action _confirmAction;
+        private Action _cancelAction;
 
         public event Action OnResignRequested;
         public event Action OnLeaveMatchRequested;
@@ -565,8 +568,14 @@ namespace DoubleCube.UI
             _confirmBody = CreateText(card, "ConfirmBody", "", 20, FontStyle.Normal, Palette.TextCream,
                 new Vector2(0f, 18f), new Vector2(480f, 90f), TextAnchor.MiddleCenter);
 
-            CreateButton(card, "BtnCancel", "CANCEL", new Vector2(-125f, -86f), new Vector2(230f, 56f),
-                Palette.WalnutMid, Palette.TextCream, 19, HideConfirm, outlineColor: Palette.WalnutLight);
+            Button cancel = CreateButton(card, "BtnCancel", "CANCEL", new Vector2(-125f, -86f), new Vector2(230f, 56f),
+                Palette.WalnutMid, Palette.TextCream, 19, () =>
+                {
+                    Action action = _cancelAction;
+                    HideConfirm();
+                    action?.Invoke();
+                }, outlineColor: Palette.WalnutLight);
+            _cancelButtonLabel = cancel.GetComponentInChildren<Text>();
             Button confirm = CreateButton(card, "BtnConfirm", "", new Vector2(125f, -86f), new Vector2(230f, 56f),
                 Palette.PointDark, Palette.TextCream, 19, () =>
                 {
@@ -575,6 +584,7 @@ namespace DoubleCube.UI
                     action?.Invoke();
                 }, outlineColor: Palette.HighlightDanger);
             _confirmButtonLabel = confirm.GetComponentInChildren<Text>();
+            _confirmButton = confirm;
             _confirmModal.SetActive(false);
         }
 
@@ -632,8 +642,25 @@ namespace DoubleCube.UI
             _pauseModal.SetActive(false);
         }
 
+        /// <summary>Asks before doing something that can't be taken back.</summary>
         public void ShowConfirm(string title, string body, string confirmLabel, Action onConfirm)
         {
+            ShowQuestion(title, body, confirmLabel, onConfirm, "CANCEL", null);
+            StyleConfirmButton(Palette.PointDark, Palette.HighlightDanger);
+        }
+
+        private void StyleConfirmButton(Color face, Color outline)
+        {
+            _confirmButton.GetComponent<Image>().color = face;
+            _confirmButton.GetComponent<Outline>().effectColor = outline;
+        }
+
+        /// <summary>Offers two choices that are both fine.</summary>
+        public void ShowQuestion(string title, string body, string confirmLabel, Action onConfirm, string cancelLabel, Action onCancel)
+        {
+            StyleConfirmButton(Palette.FeltEmerald, Palette.HighlightValid);
+            _cancelButtonLabel.text = cancelLabel;
+            _cancelAction = onCancel;
             _confirmTitle.text = title;
             _confirmBody.text = body;
             _confirmButtonLabel.text = confirmLabel;
@@ -644,6 +671,7 @@ namespace DoubleCube.UI
         public void HideConfirm()
         {
             _confirmAction = null;
+            _cancelAction = null;
             _confirmModal.SetActive(false);
         }
     }

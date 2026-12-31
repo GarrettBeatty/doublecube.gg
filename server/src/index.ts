@@ -1,23 +1,131 @@
 import http from "node:http";
+import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
-import { WebSocketServer, WebSocket } from "ws";
-import { parseClientMessage } from "./protocol.js";
-import { RoomManager } from "./rooms.js";
+import { WebSocket, WebSocketServer } from "ws";
+import { handleApi, MatchDirectory, matchNotFound, parseCode } from "./api.js";
+import { MatchRoom } from "./room.js";
+import { Connection, receive } from "./table.js";
+
+/** A connection that stays silent for a whole interval is treated as lost. */
+const HEARTBEAT_INTERVAL_MS = 10_000;
+const MAX_TIMEOUT_MS = 2 ** 31 - 1;
+
+/** A match with its connections. Matches live in memory, so they end when this server stops. */
+class Table {
+  public readonly connections = new Set<Connection>();
+  public readonly room: MatchRoom;
+  private timer: NodeJS.Timeout | undefined;
+
+  constructor(
+    createRoom: (send: (seat: number, message: object) => void) => MatchRoom,
+    private readonly forget: () => void,
+  ) {
+    this.room = createRoom((seat, message) => {
+      for (const c of this.connections) if (c.seat === seat) c.send(message as never);
+    });
+    this.schedule();
+  }
+
+  /** Wakes up again at the room's next deadline. Call after anything happened. */
+  public schedule(): void {
+    clearTimeout(this.timer);
+    const delay = Math.min(MAX_TIMEOUT_MS, Math.max(0, this.room.nextDeadline - Date.now()));
+    this.timer = setTimeout(() => {
+      if (this.room.tick(Date.now())) this.schedule();
+      else this.forget();
+    }, delay);
+    this.timer.unref();
+  }
+}
 
 export interface AppServer {
   server: http.Server;
   wss: WebSocketServer;
-  roomManager: RoomManager;
 }
 
-/** A connection that stays silent for a whole interval is treated as lost. */
-const HEARTBEAT_INTERVAL_MS = 10_000;
+export function createAppServer(heartbeatIntervalMs = HEARTBEAT_INTERVAL_MS): AppServer {
+  const tables = new Map<string, Table>();
+  const tableOf = (code: string): Table => {
+    const table = tables.get(code);
+    if (!table) throw matchNotFound();
+    return table;
+  };
+  const matches: MatchDirectory = {
+    async create(code, hostName, length) {
+      if (tables.has(code)) return null;
+      const table = new Table(
+        (send) => MatchRoom.create(code, hostName, length, Date.now(), { send }),
+        () => tables.delete(code),
+      );
+      tables.set(code, table);
+      return table.room.hostGrant();
+    },
+    info: async (code) => tableOf(code).room.info(),
+    join: async (code, name) => tableOf(code).room.join(name),
+  };
+
+  const server = http.createServer(async (req, res) => {
+    const response =
+      req.url === "/health" ? Response.json({ status: "ok", matches: tables.size }) : await handleApi(toRequest(req), matches);
+    res.writeHead(response.status, Object.fromEntries(response.headers));
+    res.end(await response.text());
+  });
+
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
+  const watch = startHeartbeat(wss, heartbeatIntervalMs);
+  server.on("upgrade", (request, socket, head) => {
+    const code = parseCode(/^\/ws\/match\/([^/?]+)$/.exec(request.url ?? "")?.[1] ?? "");
+    if (!code) {
+      socket.end("HTTP/1.1 404 Not Found\r\n\r\n");
+      return;
+    }
+    wss.handleUpgrade(request, socket, head, (ws) => {
+      watch(ws);
+      seatAt(tables.get(code), ws);
+    });
+  });
+  return { server, wss };
+}
+
+function seatAt(table: Table | undefined, ws: WebSocket): void {
+  const connection: Connection = {
+    seat: null,
+    send: (message) => {
+      if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(message));
+    },
+    close: () => ws.close(),
+  };
+  table?.connections.add(connection);
+
+  ws.on("message", (data) => {
+    receive(table?.room ?? null, table?.connections ?? [], connection, data.toString(), Date.now());
+    table?.schedule();
+  });
+  // An error is always followed by a close.
+  ws.on("error", () => {});
+  ws.on("close", () => {
+    table?.connections.delete(connection);
+    if (connection.seat === null) return;
+    table?.room.disconnect(connection.seat, Date.now());
+    table?.schedule();
+  });
+}
+
+function toRequest(req: http.IncomingMessage): Request {
+  const hasBody = req.method !== "GET" && req.method !== "HEAD" && req.method !== "OPTIONS";
+  return new Request(new URL(req.url ?? "/", "http://localhost"), {
+    method: req.method,
+    headers: req.headers as Record<string, string>,
+    ...(hasBody ? { body: Readable.toWeb(req) as ReadableStream, duplex: "half" } : {}),
+  } as RequestInit);
+}
 
 /** Phones often lose signal without closing the connection, so check that each one still answers. */
 function startHeartbeat(wss: WebSocketServer, intervalMs: number): (ws: WebSocket) => void {
+  const clients = new Set<WebSocket>();
   const answered = new WeakSet<WebSocket>();
   const timer = setInterval(() => {
-    for (const ws of wss.clients) {
+    for (const ws of clients) {
       if (!answered.delete(ws)) {
         ws.terminate();
         continue;
@@ -29,102 +137,20 @@ function startHeartbeat(wss: WebSocketServer, intervalMs: number): (ws: WebSocke
   wss.on("close", () => clearInterval(timer));
 
   return (ws) => {
+    clients.add(ws);
     answered.add(ws);
     ws.on("pong", () => answered.add(ws));
     ws.on("message", () => answered.add(ws));
+    ws.on("close", () => clients.delete(ws));
   };
 }
 
-export function createAppServer(heartbeatIntervalMs = HEARTBEAT_INTERVAL_MS): AppServer {
-  const corsOrigin = process.env.CORS_ORIGIN || "*";
-  const roomManager = new RoomManager();
-  const wss = new WebSocketServer({ noServer: true });
-  const watch = startHeartbeat(wss, heartbeatIntervalMs);
-
-  const server = http.createServer((req, res) => {
-    res.setHeader("Access-Control-Allow-Origin", corsOrigin);
-    res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type");
-
-    if (req.method === "OPTIONS") {
-      res.writeHead(204);
-      res.end();
-      return;
-    }
-
-    const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
-
-    if (req.method === "GET" && url.pathname === "/health") {
-      const payload = JSON.stringify({
-        status: "ok",
-        rooms: roomManager.getRoomCount(),
-        waitingPlayers: roomManager.getWaitingPlayerCount(),
-      });
-      res.writeHead(200, { "Content-Type": "application/json" });
-      res.end(payload);
-      return;
-    }
-
-    res.writeHead(404, { "Content-Type": "application/json" });
-    res.end(JSON.stringify({ error: "Not found" }));
-  });
-
-  server.on("upgrade", (request, socket, head) => {
-    const url = new URL(request.url || "/", `http://${request.headers.host || "localhost"}`);
-    if (url.pathname !== "/ws" && url.pathname !== "/") {
-      socket.write("HTTP/1.1 404 Not Found\r\n\r\n");
-      socket.destroy();
-      return;
-    }
-
-    wss.handleUpgrade(request, socket, head, (ws) => {
-      wss.emit("connection", ws, request);
-    });
-  });
-
-  wss.on("connection", (ws: WebSocket) => {
-    watch(ws);
-    ws.on("message", (data) => {
-      const raw = typeof data === "string" ? data : data.toString("utf8");
-      const message = parseClientMessage(raw);
-      if (!message) {
-        if (ws.readyState === WebSocket.OPEN) {
-          ws.send(
-            JSON.stringify({
-              type: "error",
-              code: "INVALID_MESSAGE",
-              message: "Malformed or unsupported message payload.",
-            }),
-          );
-        }
-        return;
-      }
-
-      roomManager.handleMessage(ws, message);
-    });
-
-    ws.on("close", () => {
-      roomManager.handleDisconnect(ws);
-    });
-
-    ws.on("error", () => {
-      roomManager.handleDisconnect(ws);
-    });
-  });
-
-  return { server, wss, roomManager };
-}
-
-const isEntrypoint =
-  process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
+const isEntrypoint = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
 
 if (isEntrypoint) {
   const port = Number(process.env.PORT) || 8080;
   const { server, wss } = createAppServer();
-
-  server.listen(port, () => {
-    console.log(`DoubleCube server listening on http://0.0.0.0:${port} (ws: /ws, /)`);
-  });
+  server.listen(port, () => console.log(`DoubleCube server listening on http://localhost:${port}`));
 
   const shutdown = () => {
     server.close(() => process.exit(0));

@@ -55,18 +55,49 @@ export interface SerializedMatchState {
   isCrawfordGame: boolean;
 }
 
+/**
+ * Joining a match happens over HTTP (see api.ts), which hands out a seat token. Playing happens over a
+ * WebSocket at /ws/match/{code}, where the first message has to be a hello with that token.
+ */
+export const PROTOCOL_VERSION = 3;
+
+// ============================================================================
+// HTTP
+// ============================================================================
+
+/** The answer to creating or joining a match. The token proves whose seat it is, so it is never shown to anyone else. */
+export interface SeatGrant {
+  roomCode: string;
+  seatToken: string;
+}
+
+/** What anyone with the code may know about a match. */
+export interface MatchInfo {
+  roomCode: string;
+  hostName: string;
+  matchLength: MatchLength;
+  /** Whether the second seat is free. */
+  isOpen: boolean;
+}
+
+export interface ApiError {
+  code: string;
+  message: string;
+}
+
 // ============================================================================
 // Client -> Server Messages
 // ============================================================================
 
 export type ClientMessage =
-  | { type: "quick_match"; playerName: string; matchLength: MatchLength }
-  | { type: "create_room"; playerName: string; matchLength: MatchLength }
-  | { type: "join_room"; roomCode: string; playerName: string }
-  /** Takes back a seat after losing the connection, using the token that came with it. */
-  | { type: "rejoin_match"; roomCode: string; seatToken: string }
+  /** Takes the seat the token belongs to, for the first time or after losing the connection. */
+  | { type: "hello"; protocol: number; seatToken: string }
   /** Leaves on purpose: the match ends at once instead of holding the seat. */
   | { type: "leave_match" }
+  | GameAction
+  | { type: "ping" };
+
+export type GameAction =
   | { type: "roll_dice" }
   | { type: "make_move"; from: number; to: number }
   | { type: "undo_turn" }
@@ -75,28 +106,24 @@ export type ClientMessage =
   | { type: "respond_double"; accept: boolean }
   | { type: "resign" }
   | { type: "next_game" }
-  | { type: "rematch" }
-  | { type: "ping" };
+  | { type: "rematch" };
 
 // ============================================================================
 // Server -> Client Messages
 // ============================================================================
 
 export type ServerMessage =
-  | { type: "room_created"; roomCode: string; seatToken: string; playerColor: PlayerColor }
+  /** Seated, but the match can't start yet: the other seat is empty, or its player isn't here. */
   | {
-      type: "match_started";
+      type: "waiting";
       roomCode: string;
-      seatToken: string;
-      playerColor: PlayerColor;
+      matchLength: MatchLength;
+      /** Empty while nobody has joined. */
       opponentName: string;
-      state: SerializedBoardState;
-      match: SerializedMatchState;
     }
   | {
-      type: "match_resumed";
+      type: "match_started" | "match_resumed";
       roomCode: string;
-      seatToken: string;
       playerColor: PlayerColor;
       opponentName: string;
       state: SerializedBoardState;
@@ -134,10 +161,15 @@ function isInteger(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value);
 }
 
-/** Defaults to a single-point match when omitted; returns null for unsupported lengths. */
-function parseMatchLength(value: unknown): MatchLength | null {
-  if (value === undefined) return 1;
+/** Returns null for unsupported lengths. */
+export function parseMatchLength(value: unknown): MatchLength | null {
   return MATCH_LENGTHS.find((length) => length === value) ?? null;
+}
+
+/** Cleans up a name for showing to others. */
+export function parsePlayerName(value: unknown): string {
+  if (typeof value !== "string") return "Player";
+  return [...value.replace(/[\p{C}\s]+/gu, " ").trim()].slice(0, 24).join("").trim() || "Player";
 }
 
 /**
@@ -162,26 +194,9 @@ export function parseClientMessage(raw: string): ClientMessage | null {
   }
 
   switch (msg.type) {
-    case "quick_match":
-    case "create_room": {
-      const matchLength = parseMatchLength(msg.matchLength);
-      if (!isNonEmptyString(msg.playerName) || matchLength === null) return null;
-      return { type: msg.type, playerName: msg.playerName.trim().slice(0, 32), matchLength };
-    }
-
-    case "join_room":
-      if (!isNonEmptyString(msg.roomCode) || !isNonEmptyString(msg.playerName)) {
-        return null;
-      }
-      return {
-        type: "join_room",
-        roomCode: msg.roomCode.trim().toUpperCase(),
-        playerName: msg.playerName.trim().slice(0, 32),
-      };
-
-    case "rejoin_match":
-      if (!isNonEmptyString(msg.roomCode) || !isNonEmptyString(msg.seatToken)) return null;
-      return { type: "rejoin_match", roomCode: msg.roomCode, seatToken: msg.seatToken };
+    case "hello":
+      if (!isInteger(msg.protocol) || !isNonEmptyString(msg.seatToken)) return null;
+      return { type: "hello", protocol: msg.protocol, seatToken: msg.seatToken };
 
     case "leave_match":
       return { type: "leave_match" };

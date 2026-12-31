@@ -1,5 +1,9 @@
 import { MatchLength, PlayerColor, SerializedMatchState } from "./protocol.js";
 
+export interface SavedMatch extends SerializedMatchState {
+  crawfordPlayed: boolean;
+}
+
 /**
  * Score of a match played to a fixed number of points, including the Crawford rule:
  * the first game after a player comes within one point of winning is played without the cube.
@@ -43,6 +47,20 @@ export class Match {
     const someoneOneAway =
       this.length - this.whiteScore === 1 || this.length - this.blackScore === 1;
     this.isCrawfordGame = this.length > 1 && someoneOneAway && !this.crawfordPlayed;
+  }
+
+  public save(): SavedMatch {
+    return { ...this.serialize(), crawfordPlayed: this.crawfordPlayed };
+  }
+
+  public static restore(saved: SavedMatch): Match {
+    const match = new Match(saved.length);
+    match.whiteScore = saved.whiteScore;
+    match.blackScore = saved.blackScore;
+    match.gameNumber = saved.gameNumber;
+    match.isCrawfordGame = saved.isCrawfordGame;
+    match.crawfordPlayed = saved.crawfordPlayed;
+    return match;
   }
 
   public serialize(): SerializedMatchState {

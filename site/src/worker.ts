@@ -1,8 +1,95 @@
-// Cloudflare serves the site's files by itself. Only Unity's compressed files come through here:
-// served as plain files, they would be compressed a second time and the game couldn't start.
+import { errorResponse, handleApi, type MatchDirectory, parseCode } from "../../server/src/api.js";
+import type { MatchInfo } from "../../server/src/protocol.js";
+import { RoomError } from "../../server/src/room.js";
+import type { MatchObject, Result } from "./match-object.js";
+
+export { MatchObject } from "./match-object.js";
 
 interface Env {
-  ASSETS: { fetch(request: Request): Promise<Response> };
+  ASSETS: { fetch(request: Request | URL): Promise<Response> };
+  MATCHES: DurableObjectNamespace<MatchObject>;
+  CREATE_LIMIT: RateLimit;
+  LOOKUP_LIMIT: RateLimit;
+}
+
+// Cloudflare serves the site's files by itself. Only these paths come through here (see cloudflare.config.ts).
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const { pathname } = new URL(request.url);
+    if (pathname.startsWith("/api/")) return api(request, env);
+    if (pathname.startsWith("/ws/")) return socket(request, env, pathname);
+    if (pathname.startsWith("/j/")) return invitePage(request, env, pathname);
+    return compressedFile(request, env);
+  },
+};
+
+// ------------------------------------------------------------------
+// Matches
+// ------------------------------------------------------------------
+
+async function api(request: Request, env: Env): Promise<Response> {
+  if (!(await isAllowed(request, env))) {
+    return errorResponse(new RoomError("TOO_MANY_REQUESTS", "Too many tries. Please wait a minute."));
+  }
+  return handleApi(request, directory(env));
+}
+
+/** Creating is limited to stop floods, and looking up codes to stop anyone from guessing open invites. */
+async function isAllowed(request: Request, env: Env): Promise<boolean> {
+  if (request.method === "OPTIONS") return true;
+  const isCreate = request.method === "POST" && new URL(request.url).pathname === "/api/matches";
+  const key = request.headers.get("CF-Connecting-IP") ?? "unknown";
+  return (await (isCreate ? env.CREATE_LIMIT : env.LOOKUP_LIMIT).limit({ key })).success;
+}
+
+function directory(env: Env): MatchDirectory {
+  return {
+    create: (code, hostName, length) => env.MATCHES.getByName(code).create(code, hostName, length),
+    info: async (code) => unwrap(await env.MATCHES.getByName(code).info()),
+    join: async (code, name) => unwrap(await env.MATCHES.getByName(code).join(name)),
+  };
+}
+
+function unwrap<T>(result: Result<T>): T {
+  if ("error" in result) throw new RoomError(result.error.code, result.error.message);
+  return result.value;
+}
+
+async function socket(request: Request, env: Env, pathname: string): Promise<Response> {
+  const code = parseCode(/^\/ws\/match\/([^/]+)$/.exec(pathname)?.[1] ?? "");
+  if (!code) return new Response("Not found", { status: 404 });
+  if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response("Expected a WebSocket", { status: 426 });
+  if (!(await isAllowed(request, env))) return new Response("Too many tries", { status: 429 });
+  return env.MATCHES.getByName(code).fetch(request);
+}
+
+// ------------------------------------------------------------------
+// Pages and files
+// ------------------------------------------------------------------
+
+/** The game's own page, saying who sent the invite while it loads and in link previews. */
+async function invitePage(request: Request, env: Env, pathname: string): Promise<Response> {
+  const page = await env.ASSETS.fetch(new URL("/", request.url));
+  const code = parseCode(pathname.slice("/j/".length));
+  let info: MatchInfo | null = null;
+  if (code && (await isAllowed(request, env))) {
+    info = await directory(env).info(code).catch(() => null);
+  }
+
+  const title = info ? `${info.hostName} invited you to play backgammon` : "Play backgammon on DoubleCube";
+  const details = info ? `A match to ${info.matchLength}. No account or download needed.` : "Free, open-source backgammon in your browser.";
+  const response = new HTMLRewriter()
+    // The page asks for its files by relative path.
+    .on("head", { element: (e) => void e.prepend('<base href="/">', { html: true }) })
+    .on('meta[property="og:title"]', { element: (e) => void e.setAttribute("content", title) })
+    .on('meta[property="og:description"]', { element: (e) => void e.setAttribute("content", details) })
+    .on('meta[property="og:url"]', { element: (e) => void e.setAttribute("content", request.url) })
+    .on('link[rel="canonical"]', { element: (e) => void e.remove() })
+    .on("#message", { element: (e) => void (info && e.setInnerContent(`${title}. ${details}`)) })
+    .transform(new Response(page.body, page));
+  response.headers.set("Cache-Control", "no-store");
+  response.headers.set("X-Robots-Tag", "noindex");
+  return response;
 }
 
 const TYPES: Record<string, string> = {
@@ -11,16 +98,15 @@ const TYPES: Record<string, string> = {
   wasm: "application/wasm",
 };
 
-export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
-    const response = await env.ASSETS.fetch(request);
-    const type = TYPES[/\.(\w+)\.br$/.exec(new URL(request.url).pathname)?.[1] ?? ""];
-    if (!type || !response.ok) return response;
+/** Unity's compressed files. Served as plain files, they would be compressed a second time and the game couldn't start. */
+async function compressedFile(request: Request, env: Env): Promise<Response> {
+  const response = await env.ASSETS.fetch(request);
+  const type = TYPES[/\.(\w+)\.br$/.exec(new URL(request.url).pathname)?.[1] ?? ""];
+  if (!type || !response.ok) return response;
 
-    const headers = new Headers(response.headers);
-    headers.set("Content-Type", type);
-    headers.set("Content-Encoding", "br");
-    headers.set("Cache-Control", "public, max-age=0, must-revalidate, no-transform");
-    return new Response(response.body, { status: response.status, headers, encodeBody: "manual" });
-  },
-};
+  const headers = new Headers(response.headers);
+  headers.set("Content-Type", type);
+  headers.set("Content-Encoding", "br");
+  headers.set("Cache-Control", "public, max-age=0, must-revalidate, no-transform");
+  return new Response(response.body, { status: response.status, headers, encodeBody: "manual" });
+}

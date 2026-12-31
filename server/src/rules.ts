@@ -41,6 +41,13 @@ interface TurnSnapshot extends BoardPosition {
   remainingDice: number[];
 }
 
+/** Everything needed to carry on with a game later. */
+export interface SavedGame {
+  state: Omit<SerializedBoardState, "legalMoves">;
+  turnStart: TurnSnapshot | null;
+  result: GameOverResult | null;
+}
+
 interface MoveOption {
   from: number;
   to: number;
@@ -49,8 +56,12 @@ interface MoveOption {
 
 const MAX_DOUBLING_CUBE = 64;
 
+/** A fair die from the system's secure random numbers, which nobody can predict from earlier rolls. */
 function defaultRollDie(): number {
-  return Math.floor(Math.random() * 6) + 1;
+  const byte = new Uint8Array(1);
+  do crypto.getRandomValues(byte);
+  while (byte[0] >= 252); // The largest multiple of 6, so that every face is equally likely.
+  return (byte[0] % 6) + 1;
 }
 
 export function opponentOf(color: PlayerColor): PlayerColor {
@@ -411,6 +422,19 @@ export class BackgammonGame {
     } else {
       this.turnStartSnapshot = null;
     }
+  }
+
+  public save(): SavedGame {
+    const { legalMoves: _, ...state } = this.serialize();
+    return structuredClone({ state, turnStart: this.turnStartSnapshot, result: this.gameOverResult });
+  }
+
+  public static restore(saved: SavedGame, rollDie?: DieRoller): BackgammonGame {
+    const game = new BackgammonGame(rollDie, true);
+    game.loadState(saved.state);
+    game.turnStartSnapshot = structuredClone(saved.turnStart);
+    game.gameOverResult = structuredClone(saved.result);
+    return game;
   }
 
   public getLegalMoves(): Move[] {
