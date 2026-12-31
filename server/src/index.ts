@@ -77,6 +77,7 @@ export function createAppServer(heartbeatIntervalMs = HEARTBEAT_INTERVAL_MS): Ap
       return grant;
     },
     matchSummary: async ({ roomCode, seatToken }) => tables.get(roomCode)?.room.summary(seatToken) ?? null,
+    playersOnline: async () => presence.count(Date.now()),
     checkIn: async (session) => presence.checkIn(session, Date.now()),
     createPlayer: async (id, secretHash) => void players.set(id, PlayerRecord.create(secretHash, Date.now())),
     seatsOf: async (id, secretHash) => players.get(id)?.seats(secretHash) ?? null,

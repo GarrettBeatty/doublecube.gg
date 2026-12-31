@@ -359,7 +359,6 @@ Why this order:
 - Leaving an online match gives nobody the win.
 - On the self-hosted server, matches and players are lost when it restarts.
 - A player who clears their browser data loses their online matches, because nothing else says who they are until there is a sign-in.
-- Analytics consent starts switched on; it should start off (3.12).
 - The browser build works, and the iPhone build works in the Simulator. Neither a real phone nor Android has been tried.
 - In browsers, the built-in font lacks some characters, so player names in non-Latin scripts may not show. Bundle a font before the beta.
 - Each static file on Cloudflare Workers can be at most 25 MiB, so larger WebGL files must come from R2. The whole browser build is about 11 MB today, so none are needed yet. Files Unity has already compressed go through the small script in `site/src/worker.ts`, because Cloudflare would otherwise compress them again and the game wouldn't start.

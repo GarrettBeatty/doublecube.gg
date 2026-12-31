@@ -19,6 +19,6 @@ mergeInto(LibraryManager.library, {
   },
 
   OB_ShowHomeUrl: function () {
-    if (location.search) history.replaceState(null, "", "/");
+    if (location.search) history.replaceState(null, "", location.pathname);
   }
 });

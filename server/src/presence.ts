@@ -19,6 +19,10 @@ export class PresenceCounter {
     // Moves it to the end
     this.lastSeen.delete(session);
     this.lastSeen.set(session, now);
+    return this.count(now);
+  }
+
+  public count(now: number): number {
     for (const [other, time] of this.lastSeen) {
       if (now - time < PRESENCE_MS) break;
       this.lastSeen.delete(other);

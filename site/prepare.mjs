@@ -1,7 +1,8 @@
-// Gathers the files to publish: Unity's WebGL build plus the headers it needs.
-import { cpSync, existsSync, readdirSync, rmSync, statSync } from "node:fs";
+// Gathers the files to publish: the landing page, and Unity's WebGL build with the headers it needs.
+import { cpSync, existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { landingPage } from "./landing.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const build = path.join(here, "../unity-client/Builds/WebGL");
@@ -15,7 +16,24 @@ if (!existsSync(path.join(build, "index.html"))) {
 
 rmSync(output, { recursive: true, force: true });
 cpSync(build, output, { recursive: true });
+// The game's page is at /play, and the landing page takes its place.
+writeFileSync(path.join(output, "play.html"), withAnalytics(readFileSync(path.join(output, "index.html"), "utf8")));
+cpSync(path.join(here, "landing"), output, { recursive: true });
+const scripts = new URL("../unity-client/Assets/Scripts/", import.meta.url);
+writeFileSync(path.join(output, "index.html"), landingPage(path.join(here, "landing/index.html"), scripts));
 cpSync(path.join(here, "_headers"), path.join(output, "_headers"));
+
+/** Adds analytics to the game's page if they are set up here. A copy of this project shouldn't report to our account. */
+function withAnalytics(page) {
+  const configFile = path.join(here, "firebase.config.json");
+  if (!existsSync(configFile)) {
+    console.log("No firebase.config.json, so this site won't have analytics.");
+    return page;
+  }
+  const config = JSON.stringify(JSON.parse(readFileSync(configFile, "utf8"))).replaceAll("<", "\\u003c");
+  cpSync(path.join(here, "analytics.js"), path.join(output, "analytics.js"));
+  return page.replace("</head>", () => `  <script>window.doubleCubeFirebaseConfig = ${config};</script>\n  <script src="analytics.js"></script>\n</head>`);
+}
 
 const files = readdirSync(output, { recursive: true, withFileTypes: true })
   .filter((entry) => entry.isFile())

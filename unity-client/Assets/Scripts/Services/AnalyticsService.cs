@@ -6,6 +6,9 @@ namespace DoubleCube.Services
 {
     public interface IAnalyticsProvider
     {
+        /// <summary>Whether events go anywhere, so that asking for permission makes sense.</summary>
+        bool IsAvailable { get; }
+
         void Initialize();
         void LogEvent(string name, Dictionary<string, object> parameters = null);
         void SetEnabled(bool enabled);
@@ -27,6 +30,8 @@ namespace DoubleCube.Services
     {
         private bool _enabled = true;
         private readonly bool _verboseLogging;
+
+        public bool IsAvailable => false;
 
         public LocalAnalyticsProvider(bool verboseLogging = false)
         {
@@ -125,7 +130,9 @@ namespace DoubleCube.Services
     /// </summary>
     public sealed class FirebaseAnalyticsProvider : IAnalyticsProvider
     {
-        private bool _enabled = true;
+        private bool _enabled;
+
+        public bool IsAvailable => true;
 
         public void Initialize()
         {
@@ -231,7 +238,7 @@ namespace DoubleCube.Services
 
     /// <summary>
     /// Privacy-respecting analytics and crash reporting facade.
-    /// Respects the user's in-game ConsentEnabled preference (persisted in PlayerPrefs).
+    /// Everything is off until the player agrees. Their answer is kept in PlayerPrefs.
     /// </summary>
     public sealed class AnalyticsService
     {
@@ -244,12 +251,13 @@ namespace DoubleCube.Services
         private ICrashReporter _crashReporter;
         private bool _initialized;
         private bool _consentEnabled;
+        private bool _hasFinishedMatch;
 
         public event Action<bool> OnConsentChanged;
 
         private AnalyticsService()
         {
-            _consentEnabled = PlayerPrefs.GetInt(ConsentPrefKey, 1) == 1;
+            _consentEnabled = PlayerPrefs.GetInt(ConsentPrefKey, 0) == 1;
         }
 
         public bool ConsentEnabled
@@ -257,20 +265,27 @@ namespace DoubleCube.Services
             get => _consentEnabled;
             set
             {
+                // Saved even when nothing changes, because a "no" is an answer too.
+                PlayerPrefs.SetInt(ConsentPrefKey, value ? 1 : 0);
+                PlayerPrefs.Save();
                 if (_consentEnabled == value)
                 {
                     return;
                 }
 
                 _consentEnabled = value;
-                PlayerPrefs.SetInt(ConsentPrefKey, _consentEnabled ? 1 : 0);
-                PlayerPrefs.Save();
 
                 _analyticsProvider?.SetEnabled(_consentEnabled);
                 _crashReporter?.SetEnabled(_consentEnabled);
                 OnConsentChanged?.Invoke(_consentEnabled);
             }
         }
+
+        /// <summary>
+        /// Whether to ask the player now: once ever, and only after a finished match, when they know what they'd be helping.
+        /// </summary>
+        public bool ShouldAskForConsent => _hasFinishedMatch && _analyticsProvider != null && _analyticsProvider.IsAvailable
+                                           && !PlayerPrefs.HasKey(ConsentPrefKey);
 
         public void Initialize(IAnalyticsProvider analyticsProvider = null, ICrashReporter crashReporter = null)
         {
@@ -314,6 +329,7 @@ namespace DoubleCube.Services
 
         public void TrackMatchEnd(string mode, string winner, string winType, int moves)
         {
+            _hasFinishedMatch = true;
             LogEvent("match_end", new Dictionary<string, object>
             {
                 { "mode", mode ?? "unknown" },
@@ -366,6 +382,8 @@ namespace DoubleCube.Services
         {
 #if FIREBASE_ANALYTICS
             return new FirebaseAnalyticsProvider();
+#elif UNITY_WEBGL && !UNITY_EDITOR
+            return new WebAnalyticsProvider();
 #else
             return new LocalAnalyticsProvider(Debug.isDebugBuild);
 #endif

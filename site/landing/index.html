@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>DoubleCube: free backgammon in your browser</title>
+  <meta name="description" content="Play backgammon against five computer opponents, learn the game on a real board, or send a friend a link. Free and open source, with no account or download.">
+  <meta name="theme-color" content="#261A12">
+  <link rel="canonical" href="https://doublecube.gg/">
+  <link rel="icon" href="/icon.png">
+  <link rel="apple-touch-icon" href="/icon.png">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://doublecube.gg/">
+  <meta property="og:title" content="DoubleCube: free backgammon in your browser">
+  <meta property="og:description" content="Five computer opponents, lessons on a real board, and matches with friends by link. No account needed.">
+  <meta property="og:image" content="https://doublecube.gg/emblem.jpg">
+  <style>
+    /* The colors of the themes come from the game; see landing.mjs. */
+    :root { --ink: #FAF4E8; --muted: #CFC5B6; /* THEME */ }
+    * { box-sizing: border-box; }
+    html { background: var(--page); -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0; color: var(--ink); background: var(--page); font: 400 1.0625rem/1.6 system-ui, sans-serif;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+      transition: background-color .4s;
+    }
+    h1, h2, h3, .name { font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; font-weight: 700; line-height: 1.12; text-wrap: balance; }
+    h1 { font-size: clamp(2.5rem, 5.4vw, 4.25rem); letter-spacing: -.02em; margin: 0; }
+    h2 { font-size: clamp(1.75rem, 3.2vw, 2.5rem); letter-spacing: -.01em; margin: 0 0 .75rem; }
+    h3 { font-size: 1.25rem; margin: 0; }
+    p { margin: 0; max-width: 60ch; }
+    a { color: var(--accent); text-underline-offset: .2em; }
+    :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+    .wrap { max-width: 1200px; margin-inline: auto; padding-inline: clamp(20px, 4vw, 48px); }
+    .muted { color: var(--muted); }
+
+    header { display: flex; justify-content: space-between; align-items: center; padding-block: 20px; }
+    .name { font-size: 1.375rem; color: var(--ink); text-decoration: none; }
+    .button {
+      display: inline-flex; align-items: center; justify-content: center; min-height: 56px; padding: 0 36px; border: 0; border-radius: 10px;
+      background: var(--accent); color: #1B120B; font: 700 1.125rem/1 system-ui, sans-serif; text-decoration: none; cursor: pointer;
+    }
+    .button:hover { filter: brightness(1.1); }
+    .button.small { min-height: 44px; padding: 0 20px; font-size: 1rem; }
+
+    .hero { display: grid; gap: 40px; align-items: center; padding-block: clamp(20px, 5vh, 64px) clamp(56px, 9vw, 112px); }
+    .hero > div { display: grid; gap: 24px; justify-items: start; min-width: 0; }
+    .board { display: block; width: 100%; height: auto; border-radius: 14px; box-shadow: 0 24px 60px rgb(0 0 0 / .45); }
+    @media (min-width: 960px) { .hero { grid-template-columns: 5fr 7fr; gap: 56px; } }
+
+    form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    label { width: 100%; color: var(--muted); }
+    input {
+      width: 10.5rem; min-height: 44px; padding: 0 14px; border: 1px solid var(--muted); border-radius: 10px; background: transparent;
+      color: var(--ink); font: 600 1.0625rem/1 ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase;
+    }
+    form button { min-height: 44px; padding: 0 18px; border: 1px solid var(--accent); border-radius: 10px; background: transparent; color: var(--accent); font: 700 1rem/1 system-ui, sans-serif; cursor: pointer; }
+    #code-problem { width: 100%; }
+    #code-problem:empty { display: none; }
+
+    section { padding-block: clamp(48px, 7vw, 88px); border-top: 1px solid rgb(255 255 255 / .12); }
+    .split { display: grid; gap: 32px; }
+    @media (min-width: 860px) { .split { grid-template-columns: 4fr 7fr; gap: 72px; } }
+    dl, ol { margin: 0; padding: 0; list-style: none; }
+    .rows > * { display: grid; gap: 2px 24px; padding: 16px 0; border-top: 1px solid rgb(255 255 255 / .12); }
+    .rows > :first-child { border-top: 0; padding-top: 0; }
+    .rows dd { margin: 0; color: var(--muted); }
+    .rows dt { font: 700 1.25rem/1.3 "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; }
+    @media (min-width: 560px) { .rows > * { grid-template-columns: 13rem 1fr; align-items: baseline; } }
+
+    @media (min-width: 860px) { .themed { grid-template-columns: 1fr 1fr; align-items: center; } }
+    .themes { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+    .theme { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 16px 6px 8px; border: 2px solid rgb(255 255 255 / .18); border-radius: 12px; background: rgb(0 0 0 / .22); color: var(--ink); font: 600 1rem/1 system-ui, sans-serif; cursor: pointer; }
+    .theme[aria-pressed="true"] { border-color: var(--accent); }
+    .theme svg { width: 44px; height: 32px; border-radius: 6px; }
+
+    footer { padding-block: 32px 48px; border-top: 1px solid rgb(255 255 255 / .12); color: var(--muted); display: flex; flex-wrap: wrap; gap: 8px 28px; justify-content: space-between; }
+
+    .board * { transition: fill .4s, stroke .4s; }
+    @media (prefers-reduced-motion: no-preference) {
+      .board .play { animation: play .7s cubic-bezier(.3, .7, .2, 1) backwards; }
+      .board .play.second { animation-delay: 1.5s; }
+      .board .play.first { animation-delay: .7s; }
+      @keyframes play { from { transform: translate(var(--from-x), var(--from-y)); } }
+    }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  </style>
+</head>
+<body>
+  <header class="wrap">
+    <a class="name" href="/">DoubleCube</a>
+    <a class="button small" href="/play">Play</a>
+  </header>
+
+  <main>
+    <div class="wrap hero">
+      <div>
+        <h1>Play backgammon. Get better at it.</h1>
+        <p>Take on the computer, share one screen, or send a friend a link. It's free and runs in your browser, with no account or download.</p>
+        <a class="button" href="/play">Play now</a>
+        <p id="online" class="muted" hidden></p>
+        <form id="join">
+          <label for="code">Did a friend give you a code?</label>
+          <input id="code" name="code" placeholder="ABC234" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="code-problem">
+          <button>Join</button>
+          <p id="code-problem" role="alert"></p>
+        </form>
+      </div>
+      <!-- BOARD -->
+    </div>
+
+    <section>
+      <div class="wrap split">
+        <div>
+          <h2>New to the game?</h2>
+          <p class="muted">Six short lessons on the real board. You make the moves, and a wrong one gets an explanation instead of a buzzer.</p>
+        </div>
+        <dl class="rows"><!-- LESSONS --></dl>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap split">
+        <div>
+          <h2>Five opponents, from hopeful to merciless</h2>
+          <p class="muted">Ask for a hint when you're stuck. After the game, a review shows which decisions were good and which cost you the most.</p>
+        </div>
+        <dl class="rows"><!-- OPPONENTS --></dl>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap split">
+        <h2>Play a friend, at any pace</h2>
+        <dl class="rows">
+          <div><dt>Send a link</dt><dd>They tap it, type a name and you're playing. A six-letter code works too.</dd></div>
+          <div><dt>Take your time</dt><dd>Matches stay open while you're away, and end after three days without a move.</dd></div>
+          <div><dt>Keep several going</dt><dd>Up to 20 at once, with the ones waiting for you on top.</dd></div>
+          <div><dt>Fair dice</dt><dd>The server rolls for both of you and checks every move.</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap split themed">
+        <div>
+          <h2>Make the board yours</h2>
+          <p class="muted">Try one here. In the game you'll find them under Settings, along with an editor for making your own.</p>
+          <div class="themes" role="group" aria-label="Themes"><!-- THEMES --></div>
+        </div>
+        <!-- BOARD AGAIN -->
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    <span>DoubleCube is free and open source.</span>
+    <a href="https://github.com/GarrettBeatty/doublecube.gg">Code on GitHub</a>
+  </footer>
+
+  <script>
+    for (const button of document.querySelectorAll(".theme")) {
+      button.addEventListener("click", () => {
+        document.querySelector('.theme[aria-pressed="true"]').setAttribute("aria-pressed", "false");
+        button.setAttribute("aria-pressed", "true");
+        document.documentElement.style.cssText = button.dataset.colors;
+      });
+    }
+
+    document.getElementById("join").addEventListener("submit", (event) => {
+      event.preventDefault();
+      // People paste whole links too.
+      const typed = document.getElementById("code").value.trim().replace(/^.*\/j\//, "").replace(/[\s-]/g, "").toUpperCase();
+      if (/^[A-HJKMNP-Z2-9]{6}$/.test(typed)) location.href = "/j/" + typed;
+      else document.getElementById("code-problem").textContent = "Codes have six letters and digits, such as ABC234.";
+    });
+
+    // An almost empty room isn't an invitation, so small numbers stay out of sight, as in the game.
+    fetch("/api/presence").then((response) => response.json()).then(({ playersOnline }) => {
+      if (!(playersOnline >= 5)) return;
+      const online = document.getElementById("online");
+      online.textContent = `${playersOnline} players online now`;
+      online.hidden = false;
+    }).catch(() => {});
+  </script>
+</body>
+</html>

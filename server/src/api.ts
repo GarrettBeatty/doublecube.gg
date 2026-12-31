@@ -37,6 +37,8 @@ export interface Directory {
   /** Returns null when the match has nothing more to tell this player. */
   matchSummary(seat: SeatGrant): Promise<MatchSummary | null>;
 
+  /** How many games are open. */
+  playersOnline(): Promise<number>;
   /** Notes that a game is open, and returns how many are. */
   checkIn(session: string): Promise<number>;
 
@@ -60,6 +62,7 @@ export function parseCode(text: string): string | null {
 /**
  * The API for finding matches, the same on every host. Those marked * need a player (see PlayerCredentials):
  *
+ *     GET  /api/presence                                             ->  PresenceInfo
  *     POST /api/presence                { session }                  ->  PresenceInfo
  *     POST /api/players                                              ->  PlayerCredentials
  *     GET  /api/matches              *                               ->  MatchList, the player's own
@@ -89,6 +92,9 @@ async function route(request: Request, directory: Directory): Promise<PresenceIn
   if (api !== "api" || rest.length > 0) throw new RoomError("NOT_FOUND", "Not found.");
 
   switch (endpoint) {
+    case "GET presence":
+      return { playersOnline: await directory.playersOnline() };
+
     case "POST presence": {
       const { session } = await readBody(request);
       if (typeof session !== "string" || !ID_PATTERN.test(session)) throw new RoomError("INVALID_REQUEST", "The request couldn't be read.");

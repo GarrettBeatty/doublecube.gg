@@ -57,6 +57,7 @@ function limitFor(request: Request, env: Env): RateLimit {
     case "POST /api/players":
       return env.CREATE_LIMIT;
     case "GET /api/matches":
+    case "GET /api/presence":
     case "POST /api/presence":
       return env.ROUTINE_LIMIT;
     default:
@@ -70,6 +71,7 @@ function directory(env: Env): Directory {
     matchInfo: async (code) => unwrap(await env.MATCHES.getByName(code).info()),
     joinMatch: async (code, name) => unwrap(await env.MATCHES.getByName(code).join(name)),
     matchSummary: ({ roomCode, seatToken }) => env.MATCHES.getByName(roomCode).summary(seatToken),
+    playersOnline: () => env.LOBBY.getByName("everyone").count(),
     checkIn: (session) => env.LOBBY.getByName("everyone").checkIn(session),
     createPlayer: (id, secretHash) => env.PLAYERS.getByName(id).create(secretHash),
     seatsOf: (id, secretHash) => env.PLAYERS.getByName(id).seats(secretHash),
@@ -97,7 +99,7 @@ async function socket(request: Request, env: Env, pathname: string): Promise<Res
 
 /** The game's own page, saying who sent the invite while it loads and in link previews. */
 async function invitePage(request: Request, env: Env, pathname: string): Promise<Response> {
-  const page = await env.ASSETS.fetch(new URL("/", request.url));
+  const page = await env.ASSETS.fetch(new URL("/play", request.url));
   const code = parseCode(pathname.slice("/j/".length));
   let info: MatchInfo | null = null;
   if (code && (await isAllowed(request, env))) {

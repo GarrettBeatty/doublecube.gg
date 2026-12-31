@@ -232,6 +232,15 @@ namespace DoubleCube.Presentation
             _hud.ShowTitleScreen(summary);
             ShowTutorialEntry(hasSavedMatch: saved != null);
             RefreshOnlineMatches();
+            if (AnalyticsService.Instance.ShouldAskForConsent) AskForConsent();
+        }
+
+        private void AskForConsent()
+        {
+            _hud.ShowQuestion("HELP IMPROVE DOUBLECUBE?",
+                "Share what you play, how matches end, and your type of device and country, using Google Analytics. You can change this in Settings.",
+                "SHARE", () => AnalyticsService.Instance.ConsentEnabled = true,
+                "NO THANKS", () => AnalyticsService.Instance.ConsentEnabled = false);
         }
 
         private void HandlePlayVsAI(int opponentIndex)

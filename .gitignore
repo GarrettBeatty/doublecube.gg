@@ -43,6 +43,7 @@ unity-client/crashlytics-build.properties
 # Firebase / AdMob secrets (keep out of open-source repo)
 **/google-services.json
 **/GoogleService-Info.plist
+site/firebase.config.json
 
 # Node / TypeScript server
 server/node_modules/

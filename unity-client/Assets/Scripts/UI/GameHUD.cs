@@ -522,8 +522,8 @@ namespace DoubleCube.UI
                 if (!_suppressCallbacks) OnSfxVolumeChanged?.Invoke(v);
             });
 
-            // Analytics opt-in Toggle
-            _analyticsToggle = CreateToggle(card, "AnalyticsToggle", "Analytics & Crash Reporting (Privacy-Friendly Opt-In)",
+            // Off until the player agrees
+            _analyticsToggle = CreateToggle(card, "AnalyticsToggle", "Share Usage Statistics to Help Improve the Game",
                 new Vector2(0f, 11f), new Vector2(540f, 44f), on =>
                 {
                     if (!_suppressCallbacks) OnAnalyticsConsentChanged?.Invoke(on);

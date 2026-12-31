@@ -25,7 +25,7 @@ An open-source, cross-platform 2D Backgammon game built with **Unity 6 (URP)** a
 - **Tactile Parlor Aesthetic**: Warm walnut wood, emerald baize felt, ivory & ebony checkers, brushed brass accents, URP post-processing, and procedural wooden audio.
 - **Open-Source Friendly Monetization & Telemetry Hooks**:
   - Voluntary **Support / Donate** modal (links to GitHub; add your own tip pages in `DonationService.cs`) + ready-to-wire Unity IAP tip-jar interface.
-  - Privacy-respecting **Firebase Analytics & Crashlytics** adapters (`#if FIREBASE_ANALYTICS`, `#if FIREBASE_CRASHLYTICS`) with an in-game opt-out toggle.
+  - Privacy-respecting **Firebase Analytics & Crashlytics** adapters (`#if FIREBASE_ANALYTICS`, `#if FIREBASE_CRASHLYTICS`) off until the player agrees.
   - Optional **AdMob** adapter (`#if ADMOB_ENABLED`) automatically disabled for supporters.
 
 ## Repository Layout
@@ -87,7 +87,7 @@ Then open `http://localhost:8090`.
 
 ### 4. Publish to doublecube.gg
 
-The site is static files plus one small script, served by Cloudflare. Make a WebGL build first, then:
+The landing page (`site/landing/`) is at the home address and the game at `/play`. The site is static files plus one small script, served by Cloudflare. Make a WebGL build first, then:
 
 ```bash
 cd site
@@ -108,6 +108,10 @@ To keep the open-source repository lightweight and free of proprietary binaries,
 | Google Analytics (Firebase) | Firebase Analytics Unity SDK + `google-services.json` / `GoogleService-Info.plist` | `FIREBASE_ANALYTICS` |
 | Crash Reporting | Firebase Crashlytics Unity SDK | `FIREBASE_CRASHLYTICS` |
 | Optional Ads | Google Mobile Ads (AdMob) Unity Plugin | `ADMOB_ENABLED` |
+
+The iPhone and Android SDKs start collecting by themselves. Turn that off in the app's own settings (`FIREBASE_ANALYTICS_COLLECTION_ENABLED` = `NO` in `Info.plist`, `firebase_analytics_collection_enabled` = `false` in `AndroidManifest.xml`), so that nothing is sent before the player agrees.
+
+The browser version needs no define symbol. Save the web app's configuration from the Firebase console as `site/firebase.config.json`, which Git ignores, and `npm run deploy` adds analytics to the game's page. Without that file there are none.
 
 ## License
 

@@ -14,6 +14,10 @@ export class LobbyObject extends DurableObject {
     this.presence = new PresenceCounter(ctx.storage.kv.get<[string, number][]>(PRESENCE_KEY));
   }
 
+  count(): number {
+    return this.presence.count(Date.now());
+  }
+
   checkIn(session: string): number {
     this.saveSoon();
     return this.presence.checkIn(session, Date.now());
