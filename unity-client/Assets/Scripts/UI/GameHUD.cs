@@ -4,13 +4,15 @@ using UnityEngine;
 using UnityEngine.UI;
 using DoubleCube.AI;
 using DoubleCube.Core;
+using DoubleCube.Presentation;
 using DoubleCube.Services;
 
 namespace DoubleCube.UI
 {
     /// <summary>
-    /// Responsive uGUI Canvas (ScreenSpaceCamera) styled strictly with DoubleCube.Core.Palette
-    /// and LegacyRuntime.ttf so text renders crisply without requiring TMP Essentials.
+    /// Modern rounded uGUI Canvas (ScreenSpaceCamera) styled strictly with DoubleCube.Core.Palette,
+    /// SpriteFactory2D rounded-rect & circle sprites, and LegacyRuntime.ttf so text renders crisply
+    /// without overlapping the 2D tabletop board.
     /// </summary>
     public class GameHUD : MonoBehaviour
     {
@@ -47,7 +49,8 @@ namespace DoubleCube.UI
         private Canvas _canvas;
         private Font _font;
         private Sprite _emblemSprite;
-        private Sprite _panelBgSprite;
+        private Sprite _roundedSprite;
+        private Sprite _circleSprite;
         private readonly List<Sprite> _runtimeSprites = new List<Sprite>();
 
         // Root panels
@@ -72,11 +75,14 @@ namespace DoubleCube.UI
         private Text _onlineStatusText;
 
         // Match HUD widgets
+        private Outline _whiteCardOutline;
+        private Outline _blackCardOutline;
         private Text _whiteStatsText;
-        private Text _turnBannerText;
         private Text _blackStatsText;
+        private Text _turnBannerText;
         private Text _diceReadoutText;
         private Button _rollButton;
+        private Text _rollButtonLabel;
         private Button _undoButton;
         private Button _endTurnButton;
         private Button _doubleButton;
@@ -143,8 +149,9 @@ namespace DoubleCube.UI
                 _font = Font.CreateDynamicFontFromOSFont("Arial", 24);
             }
 
+            _roundedSprite = SpriteFactory2D.GetRoundedRectSprite();
+            _circleSprite = SpriteFactory2D.GetCircleSprite();
             _emblemSprite = LoadArtSprite("Art/title_emblem");
-            _panelBgSprite = LoadArtSprite("Art/ui_panel_bg");
 
             BuildCanvas();
             BuildTitlePanel();
@@ -217,31 +224,47 @@ namespace DoubleCube.UI
             int wPips = state.GetPipCount(PlayerColor.White);
             int bPips = state.GetPipCount(PlayerColor.Black);
 
-            _whiteStatsText.text = $"WHITE (Ivory)   Pips: {wPips}   Off: {state.WhiteOff}/15" +
-                                   (state.WhiteBar > 0 ? $"   Bar: {state.WhiteBar}" : "");
-            _blackStatsText.text = $"BLACK (Ebony)   Pips: {bPips}   Off: {state.BlackOff}/15" +
-                                   (state.BlackBar > 0 ? $"   Bar: {state.BlackBar}" : "");
+            _whiteStatsText.text = $"Pips: {wPips}  ·  Off: {state.WhiteOff}/15" +
+                                   (state.WhiteBar > 0 ? $"  ·  Bar: {state.WhiteBar}" : "");
+            _blackStatsText.text = $"Pips: {bPips}  ·  Off: {state.BlackOff}/15" +
+                                   (state.BlackBar > 0 ? $"  ·  Bar: {state.BlackBar}" : "");
 
-            string turnWho = state.CurrentTurn == PlayerColor.White ? "WHITE'S TURN" : "BLACK'S TURN";
-            string cubeStr = $"CUBE {state.DoublingCube}x";
+            // Active turn glowing gold border on player cards
+            bool whiteTurn = state.CurrentTurn == PlayerColor.White;
+            if (_whiteCardOutline != null)
+            {
+                _whiteCardOutline.effectColor = whiteTurn ? Palette.HighlightSelect : Palette.Hex("#5D3820", 0.65f);
+                _whiteCardOutline.effectDistance = whiteTurn ? new Vector2(2.5f, -2.5f) : new Vector2(1.2f, -1.2f);
+            }
+            if (_blackCardOutline != null)
+            {
+                _blackCardOutline.effectColor = !whiteTurn ? Palette.HighlightSelect : Palette.Hex("#5D3820", 0.65f);
+                _blackCardOutline.effectDistance = !whiteTurn ? new Vector2(2.5f, -2.5f) : new Vector2(1.2f, -1.2f);
+            }
+
+            string turnWho = whiteTurn ? "WHITE'S TURN" : "BLACK'S TURN";
+            string cubeStr = $"CUBE {state.DoublingCube}×";
             if (state.CubeOwner.HasValue)
                 cubeStr += state.CubeOwner.Value == PlayerColor.White ? " (W)" : " (B)";
-            _turnBannerText.text = $"{turnWho}   •   {cubeStr}   •   {modeLabel}";
+            _turnBannerText.text = $"{turnWho}  ·  {cubeStr}  ·  {modeLabel}";
 
             if (state.Dice[0] > 0 && state.Dice[1] > 0)
             {
                 string rem = state.RemainingDice.Count > 0
-                    ? $"  [Left: {string.Join(", ", state.RemainingDice)}]"
-                    : "  [Done]";
+                    ? $"  ·  Left: {string.Join(", ", state.RemainingDice)}"
+                    : "  ·  Done";
                 _diceReadoutText.text = $"Dice: {state.Dice[0]} - {state.Dice[1]}{rem}";
             }
             else
             {
-                _diceReadoutText.text = state.Phase == TurnPhase.WaitingForRoll ? "Dice: Ready to Roll" : "Dice: —";
+                _diceReadoutText.text = state.Phase == TurnPhase.WaitingForRoll ? "Ready to Roll" : "Dice: —";
             }
 
             bool canRoll = isLocalTurn && state.Phase == TurnPhase.WaitingForRoll;
             SetButtonInteractable(_rollButton, canRoll);
+            if (_rollButtonLabel != null)
+                _rollButtonLabel.text = canRoll ? "ROLL DICE (Space)" : "ROLL DICE";
+
             SetButtonInteractable(_undoButton, isLocalTurn && canUndo);
             SetButtonInteractable(_endTurnButton, isLocalTurn && canEndTurn);
             SetButtonInteractable(_doubleButton, isLocalTurn && canDouble);
@@ -260,7 +283,7 @@ namespace DoubleCube.UI
         {
             BuildUIIfNeeded();
             string who = offerer == PlayerColor.White ? "White" : "Black";
-            _doubleOfferBody.text = $"{who} offers to double the stakes to {newCubeValue}x.\nDo you accept the cube or drop the game?";
+            _doubleOfferBody.text = $"{who} offers to double the stakes to {newCubeValue}×.\nDo you accept the cube or drop the game?";
             _doubleModal.SetActive(true);
         }
 
@@ -306,10 +329,10 @@ namespace DoubleCube.UI
             BuildUIIfNeeded();
             string winnerName = win.Winner == PlayerColor.White ? "WHITE (IVORY) WINS!" : "BLACK (EBONY) WINS!";
             _gameOverTitle.text = winnerName;
-            string typeLabel = win.Type == WinType.Backgammon ? "Backgammon (3x)"
-                             : win.Type == WinType.Gammon ? "Gammon (2x)"
-                             : "Standard Win (1x)";
-            _gameOverSubtitle.text = $"{typeLabel}   •   {win.Points} Point{(win.Points == 1 ? "" : "s")} Awarded";
+            string typeLabel = win.Type == WinType.Backgammon ? "Backgammon (3×)"
+                             : win.Type == WinType.Gammon ? "Gammon (2×)"
+                             : "Standard Win (1×)";
+            _gameOverSubtitle.text = $"{typeLabel}  ·  {win.Points} Point{(win.Points == 1 ? "" : "s")} Awarded";
             _gameOverModal.SetActive(true);
         }
 
@@ -344,8 +367,8 @@ namespace DoubleCube.UI
             _canvas = canvasGo.AddComponent<Canvas>();
             _canvas.renderMode = RenderMode.ScreenSpaceCamera;
             _canvas.worldCamera = Camera.main;
-            _canvas.planeDistance = 2f;
-            _canvas.sortingOrder = 10;
+            _canvas.planeDistance = 5f;
+            _canvas.sortingOrder = 100;
 
             var scaler = canvasGo.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
@@ -358,113 +381,141 @@ namespace DoubleCube.UI
 
         private void BuildTitlePanel()
         {
-            _titlePanel = CreateFullscreenDimmer("TitlePanel", Palette.Hex("#0F1915", 0.72f));
+            _titlePanel = CreateFullscreenDimmer("TitlePanel", Palette.ScrimDark);
 
-            RectTransform card = CreateCard(_titlePanel.transform, "TitleCard", new Vector2(720f, 820f), Palette.PanelCard, true);
+            RectTransform card = CreateRoundedCard(_titlePanel.transform, "TitleCard", new Vector2(560f, 660f), Palette.PanelCard, Palette.BrassAccent, 2.2f);
 
-            // Emblem image
+            // Emblem medallion at top
+            var badgeGo = new GameObject("EmblemBadge");
+            badgeGo.transform.SetParent(card, false);
+            var badgeRt = badgeGo.AddComponent<RectTransform>();
+            badgeRt.anchorMin = badgeRt.anchorMax = new Vector2(0.5f, 0.5f);
+            badgeRt.anchoredPosition = new Vector2(0f, 236f);
+            badgeRt.sizeDelta = new Vector2(118f, 118f);
+            var badgeImg = badgeGo.AddComponent<Image>();
+            ApplyCircleSprite(badgeImg, Palette.WalnutDark);
+            AddOutline(badgeGo, Palette.BrassAccent, 2f);
+            AddShadow(badgeGo, new Vector2(0f, -4f));
+
             if (_emblemSprite != null)
             {
                 var emblemGo = new GameObject("TitleEmblem");
-                emblemGo.transform.SetParent(card, false);
+                emblemGo.transform.SetParent(badgeRt, false);
                 var rt = emblemGo.AddComponent<RectTransform>();
-                rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1f);
-                rt.anchoredPosition = new Vector2(0f, -108f);
-                rt.sizeDelta = new Vector2(150f, 150f);
+                rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
+                rt.anchoredPosition = Vector2.zero;
+                rt.sizeDelta = new Vector2(96f, 96f);
                 var img = emblemGo.AddComponent<Image>();
                 img.sprite = _emblemSprite;
                 img.preserveAspect = true;
-                var outline = emblemGo.AddComponent<Outline>();
-                outline.effectColor = Palette.BrassAccent;
-                outline.effectDistance = new Vector2(2f, -2f);
+                img.raycastTarget = false;
             }
 
-            CreateText(card, "TitleHeading", "DOUBLECUBE", 48, FontStyle.Bold, Palette.BrassBright,
-                new Vector2(0f, 185f), new Vector2(640f, 64f), TextAnchor.MiddleCenter);
+            CreateText(card, "TitleHeading", "DOUBLECUBE", 42, FontStyle.Bold, Palette.BrassBright,
+                new Vector2(0f, 146f), new Vector2(490f, 54f), TextAnchor.MiddleCenter);
 
-            CreateText(card, "TitleSubtitle", "Open-Source 3D Backgammon  ·  doublecube.beatty.codes", 20, FontStyle.Italic, Palette.TextMuted,
-                new Vector2(0f, 132f), new Vector2(640f, 36f), TextAnchor.MiddleCenter);
+            CreateText(card, "TitleSubtitle", "Open-Source 2D Parlor Backgammon  ·  doublecube.beatty.codes", 15, FontStyle.Italic, Palette.TextMuted,
+                new Vector2(0f, 106f), new Vector2(500f, 28f), TextAnchor.MiddleCenter);
 
-            // Difficulty segmented selector
-            CreateText(card, "DiffLabel", "COMPUTER DIFFICULTY", 16, FontStyle.Bold, Palette.TextMuted,
-                new Vector2(0f, 78f), new Vector2(540f, 26f), TextAnchor.MiddleCenter);
+            CreateDivider(card, "TitleDividerTop", new Vector2(0f, 78f), 440f);
 
-            _diffEasyBg = CreateButton(card, "BtnDiffEasy", "Easy", new Vector2(-175f, 34f), new Vector2(165f, 48f),
-                Palette.WalnutMid, Palette.TextCream, 20, () => { _selectedDifficulty = AIDifficulty.Easy; RefreshDifficultyVisuals(); }).GetComponent<Image>();
-            _diffMediumBg = CreateButton(card, "BtnDiffMed", "Medium", new Vector2(0f, 34f), new Vector2(165f, 48f),
-                Palette.BrassAccent, Palette.PanelCard, 20, () => { _selectedDifficulty = AIDifficulty.Medium; RefreshDifficultyVisuals(); }).GetComponent<Image>();
-            _diffHardBg = CreateButton(card, "BtnDiffHard", "Hard", new Vector2(175f, 34f), new Vector2(165f, 48f),
-                Palette.WalnutMid, Palette.TextCream, 20, () => { _selectedDifficulty = AIDifficulty.Hard; RefreshDifficultyVisuals(); }).GetComponent<Image>();
+            // Segmented difficulty selector inside a recessed rounded pill track
+            CreateText(card, "DiffLabel", "COMPUTER DIFFICULTY", 13, FontStyle.Bold, Palette.TextMuted,
+                new Vector2(0f, 52f), new Vector2(440f, 22f), TextAnchor.MiddleCenter);
 
-            // Mode buttons
-            CreateButton(card, "BtnPlayAI", "PLAY VS COMPUTER", new Vector2(0f, -48f), new Vector2(520f, 66f),
-                Palette.BrassAccent, Palette.PanelCard, 24, () => OnPlayVsAIClicked?.Invoke(_selectedDifficulty));
+            RectTransform diffTrack = CreateRoundedBox(card, "DiffTrack", new Vector2(0f, 14f), new Vector2(446f, 44f), Palette.PanelBg, Palette.WalnutMid, 1.2f, false);
 
-            CreateButton(card, "BtnPlayLocal", "LOCAL PASS & PLAY (2 PLAYERS)", new Vector2(0f, -130f), new Vector2(520f, 62f),
-                Palette.FeltEmerald, Palette.TextCream, 22, () => OnPlayLocalClicked?.Invoke());
+            _diffEasyBg = CreateButton(diffTrack, "BtnDiffEasy", "Easy", new Vector2(-144f, 0f), new Vector2(142f, 36f),
+                Palette.WalnutMid, Palette.TextCream, 17, () => { _selectedDifficulty = AIDifficulty.Easy; RefreshDifficultyVisuals(); },
+                outlineColor: Color.clear, addShadow: false).GetComponent<Image>();
+            _diffMediumBg = CreateButton(diffTrack, "BtnDiffMed", "Medium", new Vector2(0f, 0f), new Vector2(142f, 36f),
+                Palette.BrassAccent, Palette.PanelCard, 17, () => { _selectedDifficulty = AIDifficulty.Medium; RefreshDifficultyVisuals(); },
+                outlineColor: Color.clear, addShadow: false).GetComponent<Image>();
+            _diffHardBg = CreateButton(diffTrack, "BtnDiffHard", "Hard", new Vector2(144f, 0f), new Vector2(142f, 36f),
+                Palette.WalnutMid, Palette.TextCream, 17, () => { _selectedDifficulty = AIDifficulty.Hard; RefreshDifficultyVisuals(); },
+                outlineColor: Color.clear, addShadow: false).GetComponent<Image>();
 
-            CreateButton(card, "BtnPlayOnline", "ONLINE MULTIPLAYER", new Vector2(0f, -210f), new Vector2(520f, 62f),
-                Palette.WalnutLight, Palette.TextCream, 22, () => OnOpenOnlineLobbyClicked?.Invoke());
+            // Primary / Secondary / Tertiary CTAs
+            CreateButton(card, "BtnPlayAI", "PLAY VS COMPUTER", new Vector2(0f, -56f), new Vector2(446f, 56f),
+                Palette.BrassAccent, Palette.PanelCard, 21, () => OnPlayVsAIClicked?.Invoke(_selectedDifficulty),
+                outlineColor: Palette.BrassBright);
 
-            // Bottom utility row
-            CreateButton(card, "BtnSettings", "Settings", new Vector2(-132f, -312f), new Vector2(246f, 52f),
-                Palette.WalnutDark, Palette.TextCream, 20, () => OnOpenSettingsClicked?.Invoke());
+            CreateButton(card, "BtnPlayLocal", "LOCAL PASS & PLAY", new Vector2(0f, -124f), new Vector2(446f, 52f),
+                Palette.FeltEmerald, Palette.TextCream, 19, () => OnPlayLocalClicked?.Invoke(),
+                outlineColor: Palette.HighlightValid);
 
-            CreateButton(card, "BtnSupport", "Support / Donate", new Vector2(132f, -312f), new Vector2(246f, 52f),
-                Palette.WalnutDark, Palette.BrassBright, 20, () => OnOpenSupportClicked?.Invoke());
+            CreateButton(card, "BtnPlayOnline", "ONLINE MULTIPLAYER", new Vector2(0f, -188f), new Vector2(446f, 52f),
+                Palette.WalnutLight, Palette.TextCream, 19, () => OnOpenOnlineLobbyClicked?.Invoke(),
+                outlineColor: Palette.BrassAccent);
+
+            CreateDivider(card, "TitleDividerBottom", new Vector2(0f, -234f), 440f);
+
+            // Compact bottom utility pills
+            CreateButton(card, "BtnSettings", "Settings", new Vector2(-115f, -276f), new Vector2(216f, 44f),
+                Palette.WalnutDark, Palette.TextCream, 17, () => OnOpenSettingsClicked?.Invoke(),
+                outlineColor: Palette.WalnutLight);
+
+            CreateButton(card, "BtnSupport", "Support / Donate", new Vector2(115f, -276f), new Vector2(216f, 44f),
+                Palette.WalnutDark, Palette.BrassBright, 17, () => OnOpenSupportClicked?.Invoke(),
+                outlineColor: Palette.BrassAccent);
         }
 
         private void BuildOnlineLobbyPanel()
         {
-            _onlinePanel = CreateFullscreenDimmer("OnlineLobbyPanel", Palette.Hex("#0F1915", 0.78f));
-            RectTransform card = CreateCard(_onlinePanel.transform, "OnlineCard", new Vector2(760f, 760f), Palette.PanelCard, true);
+            _onlinePanel = CreateFullscreenDimmer("OnlineLobbyPanel", Palette.ScrimDark);
+            RectTransform card = CreateRoundedCard(_onlinePanel.transform, "OnlineCard", new Vector2(700f, 700f), Palette.PanelCard, Palette.BrassAccent, 2.2f);
 
-            CreateText(card, "OnlineHeading", "ONLINE MULTIPLAYER", 40, FontStyle.Bold, Palette.BrassBright,
-                new Vector2(0f, 308f), new Vector2(680f, 56f), TextAnchor.MiddleCenter);
+            CreateText(card, "OnlineHeading", "ONLINE MULTIPLAYER", 34, FontStyle.Bold, Palette.BrassBright,
+                new Vector2(0f, 294f), new Vector2(620f, 48f), TextAnchor.MiddleCenter);
 
-            CreateText(card, "LblName", "Player Name", 18, FontStyle.Bold, Palette.TextMuted,
-                new Vector2(-210f, 232f), new Vector2(240f, 28f), TextAnchor.MiddleLeft);
+            CreateDivider(card, "OnlineDividerTop", new Vector2(0f, 258f), 600f);
+
+            CreateText(card, "LblName", "PLAYER NAME", 14, FontStyle.Bold, Palette.TextMuted,
+                new Vector2(-170f, 224f), new Vector2(260f, 24f), TextAnchor.MiddleLeft);
             _onlineNameInput = CreateInputField(card, "InputPlayerName", PlayerPrefs.GetString("obg_player_name", "Player"),
-                "Enter display name...", new Vector2(0f, 190f), new Vector2(660f, 48f));
+                "Enter display name...", new Vector2(0f, 184f), new Vector2(600f, 46f));
 
-            CreateText(card, "LblServer", "Server WebSocket URL", 18, FontStyle.Bold, Palette.TextMuted,
-                new Vector2(-210f, 132f), new Vector2(260f, 28f), TextAnchor.MiddleLeft);
+            CreateText(card, "LblServer", "SERVER WEBSOCKET URL", 14, FontStyle.Bold, Palette.TextMuted,
+                new Vector2(-170f, 132f), new Vector2(260f, 24f), TextAnchor.MiddleLeft);
             _onlineServerInput = CreateInputField(card, "InputServerUrl", "ws://localhost:8080/ws",
-                "ws://localhost:8080/ws", new Vector2(0f, 90f), new Vector2(660f, 48f));
+                "ws://localhost:8080/ws", new Vector2(0f, 92f), new Vector2(600f, 46f));
 
-            CreateButton(card, "BtnQuickMatch", "QUICK MATCH", new Vector2(-168f, 6f), new Vector2(320f, 62f),
-                Palette.BrassAccent, Palette.PanelCard, 22, () =>
+            CreateButton(card, "BtnQuickMatch", "QUICK MATCH", new Vector2(-154f, 14f), new Vector2(292f, 56f),
+                Palette.BrassAccent, Palette.PanelCard, 20, () =>
                 {
                     SavePlayerName();
                     OnQuickMatchClicked?.Invoke(_onlineNameInput.text, _onlineServerInput.text);
-                });
+                }, outlineColor: Palette.BrassBright);
 
-            CreateButton(card, "BtnCreateRoom", "CREATE PRIVATE ROOM", new Vector2(168f, 6f), new Vector2(320f, 62f),
-                Palette.FeltEmerald, Palette.TextCream, 21, () =>
+            CreateButton(card, "BtnCreateRoom", "CREATE PRIVATE ROOM", new Vector2(154f, 14f), new Vector2(292f, 56f),
+                Palette.FeltEmerald, Palette.TextCream, 19, () =>
                 {
                     SavePlayerName();
                     OnCreateRoomClicked?.Invoke(_onlineNameInput.text, _onlineServerInput.text);
-                });
+                }, outlineColor: Palette.HighlightValid);
 
-            CreateText(card, "LblRoomCode", "Join by Room Code", 18, FontStyle.Bold, Palette.TextMuted,
-                new Vector2(-210f, -66f), new Vector2(260f, 28f), TextAnchor.MiddleLeft);
+            CreateText(card, "LblRoomCode", "JOIN BY ROOM CODE", 14, FontStyle.Bold, Palette.TextMuted,
+                new Vector2(-170f, -52f), new Vector2(260f, 24f), TextAnchor.MiddleLeft);
             _onlineRoomCodeInput = CreateInputField(card, "InputRoomCode", "",
-                "6-character room code (e.g. ABC123)", new Vector2(-115f, -110f), new Vector2(430f, 50f));
+                "6-character code (e.g. ABC123)", new Vector2(-104f, -92f), new Vector2(392f, 48f));
 
-            CreateButton(card, "BtnJoinRoom", "JOIN ROOM", new Vector2(220f, -110f), new Vector2(220f, 50f),
-                Palette.WalnutLight, Palette.TextCream, 20, () =>
+            CreateButton(card, "BtnJoinRoom", "JOIN ROOM", new Vector2(200f, -92f), new Vector2(200f, 48f),
+                Palette.WalnutLight, Palette.TextCream, 19, () =>
                 {
                     SavePlayerName();
                     OnJoinRoomClicked?.Invoke(_onlineRoomCodeInput.text, _onlineNameInput.text, _onlineServerInput.text);
-                });
+                }, outlineColor: Palette.BrassAccent);
 
-            // Status readout box
-            var statusBox = CreatePanelBox(card, "StatusBox", new Vector2(0f, -206f), new Vector2(660f, 84f), Palette.PanelBg);
-            _onlineStatusText = CreateText(statusBox, "StatusText", "Ready to connect.", 20, FontStyle.Normal, Palette.TextCream,
-                Vector2.zero, new Vector2(620f, 70f), TextAnchor.MiddleCenter);
+            // Status readout pill
+            RectTransform statusBox = CreateRoundedBox(card, "StatusBox", new Vector2(0f, -184f), new Vector2(600f, 76f), Palette.PanelBg, Palette.WalnutLight, 1.2f, false);
+            _onlineStatusText = CreateText(statusBox, "StatusText", "Ready to connect.", 18, FontStyle.Normal, Palette.TextCream,
+                Vector2.zero, new Vector2(560f, 64f), TextAnchor.MiddleCenter);
 
-            CreateButton(card, "BtnOnlineBack", "BACK TO MENU", new Vector2(0f, -310f), new Vector2(280f, 54f),
-                Palette.WalnutDark, Palette.TextCream, 20, () => OnOnlineBackClicked?.Invoke());
+            CreateDivider(card, "OnlineDividerBottom", new Vector2(0f, -246f), 600f);
+
+            CreateButton(card, "BtnOnlineBack", "BACK TO MENU", new Vector2(0f, -292f), new Vector2(260f, 48f),
+                Palette.WalnutDark, Palette.TextCream, 18, () => OnOnlineBackClicked?.Invoke(),
+                outlineColor: Palette.WalnutLight);
         }
 
         private void BuildMatchHUD()
@@ -474,83 +525,132 @@ namespace DoubleCube.UI
             var rootRt = _matchHudRoot.AddComponent<RectTransform>();
             StretchFull(rootRt);
 
-            // Compact Top Bar (68px tall)
-            var topBar = CreateAnchoredBar(_matchHudRoot.transform, "TopBar", true, 68f, Palette.PanelBg);
-            _whiteStatsText = CreateText(topBar, "WhiteStats", "WHITE  Pips: 167  Off: 0/15", 20, FontStyle.Bold, Palette.CheckerIvory,
-                new Vector2(-620f, 0f), new Vector2(560f, 44f), TextAnchor.MiddleLeft);
+            // 1. Top-Left Rounded Player Card (WHITE)
+            RectTransform whiteCard = CreateAnchoredRoundedCard(
+                _matchHudRoot.transform, "WhitePlayerCard",
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(22f, -12f), new Vector2(376f, 56f),
+                Palette.PanelBg, Palette.HighlightSelect, 2.2f, out _whiteCardOutline);
 
-            _turnBannerText = CreateText(topBar, "TurnBanner", "WHITE'S TURN   •   CUBE 1x", 22, FontStyle.Bold, Palette.BrassBright,
-                new Vector2(0f, 0f), new Vector2(640f, 44f), TextAnchor.MiddleCenter);
+            CreatePlayerBadgeCircle(whiteCard, "WhiteIcon", Palette.CheckerIvory, Palette.WalnutDark, new Vector2(28f, 0f));
+            CreateTextAnchored(whiteCard, "WhiteLabel", "WHITE", 14, FontStyle.Bold, Palette.CheckerIvory,
+                new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                new Vector2(54f, 11f), new Vector2(300f, 22f), TextAnchor.MiddleLeft);
+            _whiteStatsText = CreateTextAnchored(whiteCard, "WhiteStats", "Pips: 167  ·  Off: 0/15", 16, FontStyle.Bold, Palette.TextCream,
+                new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                new Vector2(54f, -10f), new Vector2(310f, 24f), TextAnchor.MiddleLeft);
 
-            _blackStatsText = CreateText(topBar, "BlackStats", "BLACK  Pips: 167  Off: 0/15", 20, FontStyle.Bold, Palette.TextMuted,
-                new Vector2(465f, 0f), new Vector2(460f, 44f), TextAnchor.MiddleRight);
+            // 2. Top-Center Compact Turn & Cube Pill
+            RectTransform centerPill = CreateAnchoredRoundedCard(
+                _matchHudRoot.transform, "TurnCenterPill",
+                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+                new Vector2(0f, -14f), new Vector2(510f, 50f),
+                Palette.PanelCard, Palette.BrassAccent, 1.8f, out _);
 
-            CreateButton(topBar, "BtnHudSettings", "Settings", new Vector2(765f, 0f), new Vector2(115f, 42f),
-                Palette.WalnutDark, Palette.TextCream, 17, () => OnOpenSettingsClicked?.Invoke());
-            CreateButton(topBar, "BtnHudMenu", "Menu", new Vector2(888f, 0f), new Vector2(96f, 42f),
-                Palette.WalnutDark, Palette.TextCream, 17, () => OnMenuClicked?.Invoke());
+            _turnBannerText = CreateText(centerPill, "TurnBanner", "WHITE'S TURN  ·  CUBE 1×  ·  vs AI (Medium)", 18, FontStyle.Bold, Palette.BrassBright,
+                Vector2.zero, new Vector2(484f, 40f), TextAnchor.MiddleCenter);
 
-            // Toast notification pill right above bottom bar
-            var toastPanel = CreatePanelBox(_matchHudRoot.transform, "ToastBanner", new Vector2(0f, -432f), new Vector2(680f, 44f), Palette.PanelCard);
-            _toastText = CreateText(toastPanel, "ToastText", "", 20, FontStyle.Bold, Palette.HighlightSelect,
-                Vector2.zero, new Vector2(650f, 38f), TextAnchor.MiddleCenter);
+            // 3. Top-Right Rounded Player Card (BLACK)
+            RectTransform blackCard = CreateAnchoredRoundedCard(
+                _matchHudRoot.transform, "BlackPlayerCard",
+                new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),
+                new Vector2(-236f, -12f), new Vector2(376f, 56f),
+                Palette.PanelBg, Palette.WalnutMid, 1.2f, out _blackCardOutline);
+
+            CreatePlayerBadgeCircle(blackCard, "BlackIcon", Palette.CheckerEbony, Palette.TextMuted, new Vector2(28f, 0f));
+            CreateTextAnchored(blackCard, "BlackLabel", "BLACK", 14, FontStyle.Bold, Palette.TextCream,
+                new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                new Vector2(54f, 11f), new Vector2(300f, 22f), TextAnchor.MiddleLeft);
+            _blackStatsText = CreateTextAnchored(blackCard, "BlackStats", "Pips: 167  ·  Off: 0/15", 16, FontStyle.Bold, Palette.TextMuted,
+                new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                new Vector2(54f, -10f), new Vector2(310f, 24f), TextAnchor.MiddleLeft);
+
+            // 4. Top-Far-Right Compact Utility Pills
+            CreateAnchoredButton(_matchHudRoot.transform, "BtnHudSettings", "Settings",
+                new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),
+                new Vector2(-120f, -16f), new Vector2(104f, 46f),
+                Palette.WalnutDark, Palette.TextCream, 16, () => OnOpenSettingsClicked?.Invoke(), Palette.WalnutLight);
+
+            CreateAnchoredButton(_matchHudRoot.transform, "BtnHudMenu", "Menu",
+                new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),
+                new Vector2(-22f, -16f), new Vector2(88f, 46f),
+                Palette.WalnutDark, Palette.TextCream, 16, () => OnMenuClicked?.Invoke(), Palette.WalnutLight);
+
+            // 5. Non-blocking Toast Pill cleanly below the top-center pill (zero overlap with board!)
+            RectTransform toastPanel = CreateAnchoredRoundedCard(
+                _matchHudRoot.transform, "ToastBanner",
+                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+                new Vector2(0f, -82f), new Vector2(560f, 40f),
+                Palette.PanelCard, Palette.BrassAccent, 1.5f, out _);
+
+            _toastText = CreateText(toastPanel, "ToastText", "", 17, FontStyle.Bold, Palette.HighlightSelect,
+                Vector2.zero, new Vector2(530f, 34f), TextAnchor.MiddleCenter);
             _toastContainer = toastPanel.gameObject;
             _toastContainer.SetActive(false);
 
-            // Compact Bottom Action Bar (74px tall)
-            var bottomBar = CreateAnchoredBar(_matchHudRoot.transform, "BottomBar", false, 74f, Palette.PanelBg);
+            // 6. Floating Bottom Action Dock (compact 62px height, 14px from bottom)
+            RectTransform bottomDock = CreateAnchoredRoundedCard(
+                _matchHudRoot.transform, "BottomActionDock",
+                new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+                new Vector2(0f, 14f), new Vector2(1080f, 62f),
+                Palette.PanelBg, Palette.BrassAccent, 1.6f, out _);
 
-            var dicePill = CreatePanelBox(bottomBar, "DicePill", new Vector2(-590f, 0f), new Vector2(420f, 48f), Palette.PanelCard);
-            _diceReadoutText = CreateText(dicePill, "DiceReadout", "Dice: Ready to Roll", 20, FontStyle.Bold, Palette.TextCream,
-                Vector2.zero, new Vector2(396f, 40f), TextAnchor.MiddleCenter);
+            RectTransform dicePill = CreateRoundedBox(bottomDock, "DicePill", new Vector2(-368f, 0f), new Vector2(316f, 44f), Palette.PanelCard, Palette.WalnutLight, 1.2f, false);
+            _diceReadoutText = CreateText(dicePill, "DiceReadout", "Ready to Roll", 17, FontStyle.Bold, Palette.TextCream,
+                Vector2.zero, new Vector2(296f, 36f), TextAnchor.MiddleCenter);
 
-            _rollButton = CreateButton(bottomBar, "BtnRoll", "ROLL DICE", new Vector2(-150f, 0f), new Vector2(210f, 52f),
-                Palette.BrassAccent, Palette.PanelCard, 21, () => OnRollClicked?.Invoke());
+            _rollButton = CreateButton(bottomDock, "BtnRoll", "ROLL DICE (Space)", new Vector2(-78f, 0f), new Vector2(238f, 46f),
+                Palette.BrassAccent, Palette.PanelCard, 18, () => OnRollClicked?.Invoke(), outlineColor: Palette.BrassBright);
+            _rollButtonLabel = _rollButton.GetComponentInChildren<Text>();
 
-            _undoButton = CreateButton(bottomBar, "BtnUndo", "UNDO", new Vector2(75f, 0f), new Vector2(165f, 52f),
-                Palette.WalnutMid, Palette.TextCream, 20, () => OnUndoClicked?.Invoke());
+            _undoButton = CreateButton(bottomDock, "BtnUndo", "UNDO", new Vector2(120f, 0f), new Vector2(136f, 46f),
+                Palette.WalnutMid, Palette.TextCream, 18, () => OnUndoClicked?.Invoke(), outlineColor: Palette.WalnutLight);
 
-            _endTurnButton = CreateButton(bottomBar, "BtnEndTurn", "END TURN", new Vector2(275f, 0f), new Vector2(195f, 52f),
-                Palette.FeltEmerald, Palette.TextCream, 20, () => OnEndTurnClicked?.Invoke());
+            _endTurnButton = CreateButton(bottomDock, "BtnEndTurn", "END TURN", new Vector2(280f, 0f), new Vector2(162f, 46f),
+                Palette.FeltEmerald, Palette.TextCream, 18, () => OnEndTurnClicked?.Invoke(), outlineColor: Palette.HighlightValid);
 
-            _doubleButton = CreateButton(bottomBar, "BtnDouble", "DOUBLE", new Vector2(485f, 0f), new Vector2(175f, 52f),
-                Palette.WalnutLight, Palette.BrassBright, 20, () => OnDoubleClicked?.Invoke());
+            _doubleButton = CreateButton(bottomDock, "BtnDouble", "DOUBLE", new Vector2(444f, 0f), new Vector2(144f, 46f),
+                Palette.WalnutLight, Palette.BrassBright, 18, () => OnDoubleClicked?.Invoke(), outlineColor: Palette.BrassAccent);
         }
 
         private void BuildDoubleOfferModal()
         {
-            _doubleModal = CreateFullscreenDimmer("DoubleOfferModal", Palette.Hex("#0B1210", 0.78f));
-            RectTransform card = CreateCard(_doubleModal.transform, "DoubleCard", new Vector2(600f, 340f), Palette.PanelCard, false);
+            _doubleModal = CreateFullscreenDimmer("DoubleOfferModal", Palette.ScrimDark);
+            RectTransform card = CreateRoundedCard(_doubleModal.transform, "DoubleCard", new Vector2(560f, 320f), Palette.PanelCard, Palette.BrassAccent, 2.2f);
 
-            CreateText(card, "DoubleTitle", "DOUBLING CUBE OFFERED", 32, FontStyle.Bold, Palette.BrassBright,
-                new Vector2(0f, 102f), new Vector2(540f, 46f), TextAnchor.MiddleCenter);
+            CreateText(card, "DoubleTitle", "DOUBLING CUBE OFFERED", 28, FontStyle.Bold, Palette.BrassBright,
+                new Vector2(0f, 104f), new Vector2(500f, 42f), TextAnchor.MiddleCenter);
 
-            _doubleOfferBody = CreateText(card, "DoubleBody", "Opponent offers to double to 2x.", 22, FontStyle.Normal, Palette.TextCream,
-                new Vector2(0f, 16f), new Vector2(520f, 92f), TextAnchor.MiddleCenter);
+            CreateDivider(card, "DoubleDivider", new Vector2(0f, 70f), 460f);
 
-            CreateButton(card, "BtnAcceptDouble", "ACCEPT", new Vector2(-130f, -96f), new Vector2(220f, 58f),
-                Palette.FeltEmerald, Palette.TextCream, 22, () => OnDoubleResponseClicked?.Invoke(true));
+            _doubleOfferBody = CreateText(card, "DoubleBody", "Opponent offers to double to 2×.", 20, FontStyle.Normal, Palette.TextCream,
+                new Vector2(0f, 8f), new Vector2(480f, 84f), TextAnchor.MiddleCenter);
 
-            CreateButton(card, "BtnDropDouble", "DROP", new Vector2(130f, -96f), new Vector2(220f, 58f),
-                Palette.PointDark, Palette.TextCream, 22, () => OnDoubleResponseClicked?.Invoke(false));
+            CreateButton(card, "BtnAcceptDouble", "ACCEPT", new Vector2(-120f, -92f), new Vector2(210f, 52f),
+                Palette.FeltEmerald, Palette.TextCream, 20, () => OnDoubleResponseClicked?.Invoke(true), outlineColor: Palette.HighlightValid);
+
+            CreateButton(card, "BtnDropDouble", "DROP", new Vector2(120f, -92f), new Vector2(210f, 52f),
+                Palette.PointDark, Palette.TextCream, 20, () => OnDoubleResponseClicked?.Invoke(false), outlineColor: Palette.HighlightDanger);
 
             _doubleModal.SetActive(false);
         }
 
         private void BuildSettingsModal()
         {
-            _settingsModal = CreateFullscreenDimmer("SettingsModal", Palette.Hex("#0B1210", 0.80f));
-            RectTransform card = CreateCard(_settingsModal.transform, "SettingsCard", new Vector2(680f, 560f), Palette.PanelCard, false);
+            _settingsModal = CreateFullscreenDimmer("SettingsModal", Palette.ScrimDark);
+            RectTransform card = CreateRoundedCard(_settingsModal.transform, "SettingsCard", new Vector2(640f, 540f), Palette.PanelCard, Palette.BrassAccent, 2.2f);
 
-            CreateText(card, "SettingsTitle", "SETTINGS", 36, FontStyle.Bold, Palette.BrassBright,
-                new Vector2(0f, 215f), new Vector2(600f, 50f), TextAnchor.MiddleCenter);
+            CreateText(card, "SettingsTitle", "SETTINGS", 32, FontStyle.Bold, Palette.BrassBright,
+                new Vector2(0f, 212f), new Vector2(560f, 46f), TextAnchor.MiddleCenter);
+
+            CreateDivider(card, "SettingsDividerTop", new Vector2(0f, 176f), 540f);
 
             // SFX Volume Slider
-            CreateText(card, "SfxLabel", "Sound Effects Volume", 20, FontStyle.Bold, Palette.TextCream,
-                new Vector2(-130f, 130f), new Vector2(340f, 34f), TextAnchor.MiddleLeft);
-            _sfxValueText = CreateText(card, "SfxValue", "85%", 20, FontStyle.Bold, Palette.BrassBright,
-                new Vector2(245f, 130f), new Vector2(100f, 34f), TextAnchor.MiddleRight);
-            _sfxSlider = CreateSlider(card, "SfxSlider", new Vector2(0f, 82f), new Vector2(580f, 32f), v =>
+            CreateText(card, "SfxLabel", "Sound Effects Volume", 18, FontStyle.Bold, Palette.TextCream,
+                new Vector2(-115f, 130f), new Vector2(310f, 30f), TextAnchor.MiddleLeft);
+            _sfxValueText = CreateText(card, "SfxValue", "85%", 18, FontStyle.Bold, Palette.BrassBright,
+                new Vector2(220f, 130f), new Vector2(100f, 30f), TextAnchor.MiddleRight);
+            _sfxSlider = CreateSlider(card, "SfxSlider", new Vector2(0f, 84f), new Vector2(540f, 32f), v =>
             {
                 if (_sfxValueText != null) _sfxValueText.text = $"{Mathf.RoundToInt(v * 100f)}%";
                 if (!_suppressCallbacks) OnSfxVolumeChanged?.Invoke(v);
@@ -558,56 +658,62 @@ namespace DoubleCube.UI
 
             // Analytics opt-in Toggle
             _analyticsToggle = CreateToggle(card, "AnalyticsToggle", "Analytics & Crash Reporting (Privacy-Friendly Opt-In)",
-                new Vector2(0f, 6f), new Vector2(580f, 44f), on =>
+                new Vector2(0f, 12f), new Vector2(540f, 44f), on =>
                 {
                     if (!_suppressCallbacks) OnAnalyticsConsentChanged?.Invoke(on);
                 });
 
             // Online Server URL
-            CreateText(card, "SettingsServerLabel", "Online Multiplayer Server URL", 19, FontStyle.Bold, Palette.TextMuted,
-                new Vector2(-130f, -68f), new Vector2(360f, 30f), TextAnchor.MiddleLeft);
+            CreateText(card, "SettingsServerLabel", "ONLINE MULTIPLAYER SERVER URL", 14, FontStyle.Bold, Palette.TextMuted,
+                new Vector2(-115f, -56f), new Vector2(320f, 26f), TextAnchor.MiddleLeft);
             _settingsServerInput = CreateInputField(card, "SettingsServerInput", "ws://localhost:8080/ws",
-                "ws://localhost:8080/ws", new Vector2(0f, -112f), new Vector2(580f, 48f));
+                "ws://localhost:8080/ws", new Vector2(0f, -98f), new Vector2(540f, 48f));
             _settingsServerInput.onEndEdit.AddListener(val =>
             {
                 if (!_suppressCallbacks) OnServerUrlChanged?.Invoke(val);
             });
 
-            CreateButton(card, "BtnCloseSettings", "CLOSE", new Vector2(0f, -214f), new Vector2(240f, 54f),
-                Palette.BrassAccent, Palette.PanelCard, 22, () => OnCloseSettingsClicked?.Invoke());
+            CreateDivider(card, "SettingsDividerBottom", new Vector2(0f, -156f), 540f);
+
+            CreateButton(card, "BtnCloseSettings", "CLOSE", new Vector2(0f, -206f), new Vector2(220f, 50f),
+                Palette.BrassAccent, Palette.PanelCard, 20, () => OnCloseSettingsClicked?.Invoke(), outlineColor: Palette.BrassBright);
 
             _settingsModal.SetActive(false);
         }
 
         private void BuildSupportModal()
         {
-            _supportModal = CreateFullscreenDimmer("SupportModal", Palette.Hex("#0B1210", 0.80f));
-            RectTransform card = CreateCard(_supportModal.transform, "SupportCard", new Vector2(700f, 660f), Palette.PanelCard, false);
+            _supportModal = CreateFullscreenDimmer("SupportModal", Palette.ScrimDark);
+            RectTransform card = CreateRoundedCard(_supportModal.transform, "SupportCard", new Vector2(660f, 620f), Palette.PanelCard, Palette.BrassAccent, 2.2f);
 
-            CreateText(card, "SupportTitle", "SUPPORT DOUBLECUBE", 34, FontStyle.Bold, Palette.BrassBright,
-                new Vector2(0f, 268f), new Vector2(640f, 48f), TextAnchor.MiddleCenter);
+            CreateText(card, "SupportTitle", "SUPPORT DOUBLECUBE", 30, FontStyle.Bold, Palette.BrassBright,
+                new Vector2(0f, 252f), new Vector2(600f, 44f), TextAnchor.MiddleCenter);
+
+            CreateDivider(card, "SupportDividerTop", new Vector2(0f, 218f), 560f);
 
             CreateText(card, "SupportBody",
                 "DoubleCube is 100% free, open-source (MIT), and built for classic parlor play.\n" +
                 "Voluntary tips help fund community multiplayer servers and ongoing updates!",
-                20, FontStyle.Normal, Palette.TextCream,
-                new Vector2(0f, 192f), new Vector2(620f, 82f), TextAnchor.MiddleCenter);
+                18, FontStyle.Normal, Palette.TextCream,
+                new Vector2(0f, 162f), new Vector2(580f, 76f), TextAnchor.MiddleCenter);
 
             var listGo = new GameObject("DonationButtons");
             listGo.transform.SetParent(card, false);
             var listRt = listGo.AddComponent<RectTransform>();
-            listRt.anchoredPosition = new Vector2(0f, 18f);
-            listRt.sizeDelta = new Vector2(580f, 230f);
+            listRt.anchoredPosition = new Vector2(0f, 8f);
+            listRt.sizeDelta = new Vector2(560f, 216f);
             _donationButtonsContainer = listRt;
 
             _supporterToggle = CreateToggle(card, "SupporterToggle", "Mark as Supporter (Disables Optional Ads)",
-                new Vector2(0f, -158f), new Vector2(580f, 46f), on =>
+                new Vector2(0f, -144f), new Vector2(560f, 44f), on =>
                 {
                     if (!_suppressCallbacks) OnSupporterToggleChanged?.Invoke(on);
                 });
 
-            CreateButton(card, "BtnCloseSupport", "CLOSE", new Vector2(0f, -256f), new Vector2(240f, 54f),
-                Palette.BrassAccent, Palette.PanelCard, 22, () => OnCloseSupportClicked?.Invoke());
+            CreateDivider(card, "SupportDividerBottom", new Vector2(0f, -190f), 560f);
+
+            CreateButton(card, "BtnCloseSupport", "CLOSE", new Vector2(0f, -240f), new Vector2(220f, 50f),
+                Palette.BrassAccent, Palette.PanelCard, 20, () => OnCloseSupportClicked?.Invoke(), outlineColor: Palette.BrassBright);
 
             _supportModal.SetActive(false);
         }
@@ -622,7 +728,7 @@ namespace DoubleCube.UI
 
             if (options == null || options.Count == 0) return;
 
-            float spacing = 74f;
+            float spacing = 68f;
             float startY = (options.Count - 1) * spacing * 0.5f;
             for (int i = 0; i < options.Count; i++)
             {
@@ -630,30 +736,33 @@ namespace DoubleCube.UI
                 string id = opt.Id;
                 string caption = $"{opt.Label}  —  {opt.Subtitle}";
                 CreateButton(_donationButtonsContainer, $"BtnDonate_{id}", caption,
-                    new Vector2(0f, startY - i * spacing), new Vector2(580f, 60f),
-                    Palette.FeltEmerald, Palette.TextCream, 19, () => OnDonationOptionClicked?.Invoke(id));
+                    new Vector2(0f, startY - i * spacing), new Vector2(560f, 54f),
+                    Palette.FeltEmerald, Palette.TextCream, 18, () => OnDonationOptionClicked?.Invoke(id),
+                    outlineColor: Palette.HighlightValid);
             }
         }
 
         private void BuildGameOverModal()
         {
-            _gameOverModal = CreateFullscreenDimmer("GameOverModal", Palette.Hex("#0B1210", 0.80f));
-            RectTransform card = CreateCard(_gameOverModal.transform, "GameOverCard", new Vector2(640f, 460f), Palette.PanelCard, false);
+            _gameOverModal = CreateFullscreenDimmer("GameOverModal", Palette.ScrimDark);
+            RectTransform card = CreateRoundedCard(_gameOverModal.transform, "GameOverCard", new Vector2(580f, 440f), Palette.PanelCard, Palette.BrassAccent, 2.5f);
 
-            _gameOverTitle = CreateText(card, "GameOverTitle", "WHITE WINS!", 42, FontStyle.Bold, Palette.BrassBright,
-                new Vector2(0f, 140f), new Vector2(580f, 60f), TextAnchor.MiddleCenter);
+            _gameOverTitle = CreateText(card, "GameOverTitle", "WHITE WINS!", 36, FontStyle.Bold, Palette.BrassBright,
+                new Vector2(0f, 146f), new Vector2(520f, 52f), TextAnchor.MiddleCenter);
 
-            _gameOverSubtitle = CreateText(card, "GameOverSubtitle", "Standard Win • 1 Point", 24, FontStyle.Normal, Palette.TextCream,
-                new Vector2(0f, 72f), new Vector2(560f, 44f), TextAnchor.MiddleCenter);
+            _gameOverSubtitle = CreateText(card, "GameOverSubtitle", "Standard Win  ·  1 Point", 21, FontStyle.Normal, Palette.TextCream,
+                new Vector2(0f, 94f), new Vector2(500f, 38f), TextAnchor.MiddleCenter);
 
-            CreateButton(card, "BtnRematch", "REMATCH", new Vector2(0f, -14f), new Vector2(440f, 60f),
-                Palette.BrassAccent, Palette.PanelCard, 23, () => OnRematchClicked?.Invoke());
+            CreateDivider(card, "GameOverDivider", new Vector2(0f, 56f), 460f);
 
-            CreateButton(card, "BtnGameOverMenu", "MAIN MENU", new Vector2(0f, -92f), new Vector2(440f, 56f),
-                Palette.WalnutMid, Palette.TextCream, 21, () => OnMainMenuFromGameOverClicked?.Invoke());
+            CreateButton(card, "BtnRematch", "REMATCH", new Vector2(0f, -6f), new Vector2(420f, 56f),
+                Palette.BrassAccent, Palette.PanelCard, 21, () => OnRematchClicked?.Invoke(), outlineColor: Palette.BrassBright);
 
-            CreateButton(card, "BtnGameOverSupport", "SUPPORT DOUBLECUBE", new Vector2(0f, -166f), new Vector2(440f, 50f),
-                Palette.WalnutDark, Palette.BrassBright, 19, () => OnOpenSupportClicked?.Invoke());
+            CreateButton(card, "BtnGameOverMenu", "MAIN MENU", new Vector2(0f, -80f), new Vector2(420f, 52f),
+                Palette.WalnutMid, Palette.TextCream, 19, () => OnMainMenuFromGameOverClicked?.Invoke(), outlineColor: Palette.WalnutLight);
+
+            CreateButton(card, "BtnGameOverSupport", "SUPPORT DOUBLECUBE", new Vector2(0f, -150f), new Vector2(420f, 46f),
+                Palette.WalnutDark, Palette.BrassBright, 17, () => OnOpenSupportClicked?.Invoke(), outlineColor: Palette.BrassAccent);
 
             _gameOverModal.SetActive(false);
         }
@@ -668,10 +777,10 @@ namespace DoubleCube.UI
         private static void StyleDiffButton(Image bg, bool active)
         {
             if (bg == null) return;
-            bg.color = active ? Palette.BrassAccent : Palette.WalnutMid;
+            bg.color = active ? Palette.BrassAccent : new Color(0f, 0f, 0f, 0f);
             var txt = bg.GetComponentInChildren<Text>();
             if (txt != null)
-                txt.color = active ? Palette.PanelCard : Palette.TextCream;
+                txt.color = active ? Palette.PanelCard : Palette.TextMuted;
         }
 
         private void SavePlayerName()
@@ -684,7 +793,7 @@ namespace DoubleCube.UI
         }
 
         // ------------------------------------------------------------------
-        // uGUI Primitive Helpers
+        // uGUI Rounded Primitive Helpers
         // ------------------------------------------------------------------
 
         private Sprite LoadArtSprite(string resourcePath)
@@ -700,6 +809,37 @@ namespace DoubleCube.UI
             return spr;
         }
 
+        private void ApplyRoundedSprite(Image img, Color color)
+        {
+            img.sprite = _roundedSprite;
+            img.type = Image.Type.Sliced;
+            img.color = color;
+        }
+
+        private void ApplyCircleSprite(Image img, Color color)
+        {
+            img.sprite = _circleSprite;
+            img.type = Image.Type.Simple;
+            img.preserveAspect = true;
+            img.color = color;
+        }
+
+        private static Outline AddOutline(GameObject go, Color color, float thickness)
+        {
+            var outline = go.AddComponent<Outline>();
+            outline.effectColor = color;
+            outline.effectDistance = new Vector2(thickness, -thickness);
+            return outline;
+        }
+
+        private static Shadow AddShadow(GameObject go, Vector2 offset)
+        {
+            var shadow = go.AddComponent<Shadow>();
+            shadow.effectColor = Palette.ShadowSoft;
+            shadow.effectDistance = offset;
+            return shadow;
+        }
+
         private GameObject CreateFullscreenDimmer(string name, Color color)
         {
             var go = new GameObject(name);
@@ -711,7 +851,7 @@ namespace DoubleCube.UI
             return go;
         }
 
-        private RectTransform CreateCard(Transform parent, string name, Vector2 size, Color bgColor, bool usePanelArt)
+        private RectTransform CreateRoundedCard(Transform parent, string name, Vector2 size, Color bgColor, Color borderColor, float borderThickness)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
@@ -721,22 +861,54 @@ namespace DoubleCube.UI
             rt.anchoredPosition = Vector2.zero;
 
             var img = go.AddComponent<Image>();
-            img.color = bgColor;
-            if (usePanelArt && _panelBgSprite != null)
-            {
-                img.sprite = _panelBgSprite;
-                img.type = Image.Type.Simple;
-                img.color = new Color(bgColor.r * 1.45f, bgColor.g * 1.45f, bgColor.b * 1.45f, 0.96f);
-            }
+            ApplyRoundedSprite(img, bgColor);
 
-            var outline = go.AddComponent<Outline>();
-            outline.effectColor = Palette.BrassAccent;
-            outline.effectDistance = new Vector2(3f, -3f);
+            AddShadow(go, new Vector2(0f, -6f));
+            if (borderColor.a > 0f)
+                AddOutline(go, borderColor, borderThickness);
 
             return rt;
         }
 
-        private RectTransform CreatePanelBox(Transform parent, string name, Vector2 pos, Vector2 size, Color color)
+        private RectTransform CreateAnchoredRoundedCard(
+            Transform parent,
+            string name,
+            Vector2 anchorMin,
+            Vector2 anchorMax,
+            Vector2 pivot,
+            Vector2 anchoredPos,
+            Vector2 size,
+            Color bgColor,
+            Color borderColor,
+            float borderThickness,
+            out Outline outline)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = anchorMin;
+            rt.anchorMax = anchorMax;
+            rt.pivot = pivot;
+            rt.anchoredPosition = anchoredPos;
+            rt.sizeDelta = size;
+
+            var img = go.AddComponent<Image>();
+            ApplyRoundedSprite(img, bgColor);
+
+            AddShadow(go, new Vector2(0f, -4f));
+            outline = borderColor.a > 0f ? AddOutline(go, borderColor, borderThickness) : null;
+            return rt;
+        }
+
+        private RectTransform CreateRoundedBox(
+            Transform parent,
+            string name,
+            Vector2 pos,
+            Vector2 size,
+            Color color,
+            Color borderColor,
+            float borderThickness,
+            bool addShadow)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
@@ -746,47 +918,44 @@ namespace DoubleCube.UI
             rt.sizeDelta = size;
 
             var img = go.AddComponent<Image>();
-            img.color = color;
+            ApplyRoundedSprite(img, color);
 
-            var outline = go.AddComponent<Outline>();
-            outline.effectColor = Palette.WalnutLight;
-            outline.effectDistance = new Vector2(1.5f, -1.5f);
+            if (addShadow)
+                AddShadow(go, new Vector2(0f, -3f));
+            if (borderColor.a > 0f)
+                AddOutline(go, borderColor, borderThickness);
+
             return rt;
         }
 
-        private RectTransform CreateAnchoredBar(Transform parent, string name, bool isTop, float height, Color color)
+        private void CreateDivider(Transform parent, string name, Vector2 pos, float width)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
             var rt = go.AddComponent<RectTransform>();
-            if (isTop)
-            {
-                rt.anchorMin = new Vector2(0f, 1f);
-                rt.anchorMax = new Vector2(1f, 1f);
-                rt.pivot = new Vector2(0.5f, 1f);
-            }
-            else
-            {
-                rt.anchorMin = new Vector2(0f, 0f);
-                rt.anchorMax = new Vector2(1f, 0f);
-                rt.pivot = new Vector2(0.5f, 0f);
-            }
-            rt.anchoredPosition = Vector2.zero;
-            rt.sizeDelta = new Vector2(0f, height);
+            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = new Vector2(width, 2f);
 
             var img = go.AddComponent<Image>();
-            img.color = color;
+            ApplyRoundedSprite(img, new Color(Palette.BrassAccent.r, Palette.BrassAccent.g, Palette.BrassAccent.b, 0.42f));
+            img.raycastTarget = false;
+        }
 
-            var border = new GameObject("BrassBorder");
-            border.transform.SetParent(rt, false);
-            var brt = border.AddComponent<RectTransform>();
-            brt.anchorMin = isTop ? new Vector2(0f, 0f) : new Vector2(0f, 1f);
-            brt.anchorMax = isTop ? new Vector2(1f, 0f) : new Vector2(1f, 1f);
-            brt.anchoredPosition = Vector2.zero;
-            brt.sizeDelta = new Vector2(0f, 2f);
-            border.AddComponent<Image>().color = Palette.BrassAccent;
+        private void CreatePlayerBadgeCircle(Transform parent, string name, Color fillColor, Color rimColor, Vector2 posFromLeft)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = rt.anchorMax = new Vector2(0f, 0.5f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = posFromLeft;
+            rt.sizeDelta = new Vector2(28f, 28f);
 
-            return rt;
+            var img = go.AddComponent<Image>();
+            ApplyCircleSprite(img, fillColor);
+            img.raycastTarget = false;
+            AddOutline(go, rimColor, 1.5f);
         }
 
         private Text CreateText(
@@ -800,10 +969,31 @@ namespace DoubleCube.UI
             Vector2 size,
             TextAnchor align)
         {
+            return CreateTextAnchored(parent, name, content, fontSize, style, color,
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                pos, size, align);
+        }
+
+        private Text CreateTextAnchored(
+            Transform parent,
+            string name,
+            string content,
+            int fontSize,
+            FontStyle style,
+            Color color,
+            Vector2 anchorMin,
+            Vector2 anchorMax,
+            Vector2 pivot,
+            Vector2 pos,
+            Vector2 size,
+            TextAnchor align)
+        {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
             var rt = go.AddComponent<RectTransform>();
-            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.anchorMin = anchorMin;
+            rt.anchorMax = anchorMax;
+            rt.pivot = pivot;
             rt.anchoredPosition = pos;
             rt.sizeDelta = size;
 
@@ -829,28 +1019,58 @@ namespace DoubleCube.UI
             Color bgColor,
             Color textColor,
             int fontSize,
-            Action onClick)
+            Action onClick,
+            Color? outlineColor = null,
+            bool addShadow = true)
+        {
+            return CreateAnchoredButton(
+                parent, name, label,
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                pos, size, bgColor, textColor, fontSize, onClick, outlineColor, addShadow);
+        }
+
+        private Button CreateAnchoredButton(
+            Transform parent,
+            string name,
+            string label,
+            Vector2 anchorMin,
+            Vector2 anchorMax,
+            Vector2 pivot,
+            Vector2 pos,
+            Vector2 size,
+            Color bgColor,
+            Color textColor,
+            int fontSize,
+            Action onClick,
+            Color? outlineColor = null,
+            bool addShadow = true)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
             var rt = go.AddComponent<RectTransform>();
-            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.anchorMin = anchorMin;
+            rt.anchorMax = anchorMax;
+            rt.pivot = pivot;
             rt.anchoredPosition = pos;
             rt.sizeDelta = size;
 
             var img = go.AddComponent<Image>();
-            img.color = bgColor;
+            ApplyRoundedSprite(img, bgColor);
 
-            var outline = go.AddComponent<Outline>();
-            outline.effectColor = Palette.BrassAccent;
-            outline.effectDistance = new Vector2(1.5f, -1.5f);
+            if (addShadow)
+                AddShadow(go, new Vector2(0f, -3f));
+
+            Color border = outlineColor ?? Palette.BrassAccent;
+            if (border.a > 0f)
+                AddOutline(go, border, 1.4f);
 
             var btn = go.AddComponent<Button>();
             var colors = btn.colors;
-            colors.normalColor = Palette.TextCream;
-            colors.highlightedColor = Palette.BrassBright;
-            colors.pressedColor = Palette.TextMuted;
-            colors.disabledColor = Palette.Hex("#666666", 0.55f);
+            colors.normalColor = Palette.WhiteTint;
+            colors.highlightedColor = Palette.Hex("#FFF7E4");
+            colors.pressedColor = Palette.Hex("#CFC4B2");
+            colors.selectedColor = Palette.WhiteTint;
+            colors.disabledColor = Palette.Hex("#7A756E", 0.42f);
             btn.colors = colors;
             btn.targetGraphic = img;
 
@@ -859,7 +1079,7 @@ namespace DoubleCube.UI
                 btn.onClick.AddListener(() => onClick());
             }
 
-            CreateText(rt, "Label", label, fontSize, FontStyle.Bold, textColor, Vector2.zero, size - new Vector2(16f, 8f), TextAnchor.MiddleCenter);
+            CreateText(rt, "Label", label, fontSize, FontStyle.Bold, textColor, Vector2.zero, size - new Vector2(18f, 6f), TextAnchor.MiddleCenter);
             return btn;
         }
 
@@ -879,18 +1099,16 @@ namespace DoubleCube.UI
             rt.sizeDelta = size;
 
             var bg = go.AddComponent<Image>();
-            bg.color = Palette.PanelBg;
-            var outline = go.AddComponent<Outline>();
-            outline.effectColor = Palette.WalnutLight;
-            outline.effectDistance = new Vector2(1.5f, -1.5f);
+            ApplyRoundedSprite(bg, Palette.PanelBg);
+            AddOutline(go, Palette.WalnutLight, 1.4f);
 
             var input = go.AddComponent<InputField>();
             input.targetGraphic = bg;
 
-            var ph = CreateText(rt, "Placeholder", placeholder, 19, FontStyle.Italic, Palette.TextMuted,
-                Vector2.zero, size - new Vector2(24f, 8f), TextAnchor.MiddleLeft);
-            var txt = CreateText(rt, "Text", initialValue ?? "", 20, FontStyle.Normal, Palette.TextCream,
-                Vector2.zero, size - new Vector2(24f, 8f), TextAnchor.MiddleLeft);
+            var ph = CreateText(rt, "Placeholder", placeholder, 17, FontStyle.Italic, Palette.TextMuted,
+                Vector2.zero, size - new Vector2(28f, 8f), TextAnchor.MiddleLeft);
+            var txt = CreateText(rt, "Text", initialValue ?? "", 18, FontStyle.Normal, Palette.TextCream,
+                Vector2.zero, size - new Vector2(28f, 8f), TextAnchor.MiddleLeft);
             txt.supportRichText = false;
 
             input.placeholder = ph;
@@ -915,16 +1133,16 @@ namespace DoubleCube.UI
             var bgGo = new GameObject("Background");
             bgGo.transform.SetParent(rt, false);
             var bgRt = bgGo.AddComponent<RectTransform>();
-            bgRt.anchorMin = new Vector2(0f, 0.35f);
-            bgRt.anchorMax = new Vector2(1f, 0.65f);
+            bgRt.anchorMin = new Vector2(0f, 0.34f);
+            bgRt.anchorMax = new Vector2(1f, 0.66f);
             bgRt.offsetMin = bgRt.offsetMax = Vector2.zero;
-            bgGo.AddComponent<Image>().color = Palette.WalnutDark;
+            ApplyRoundedSprite(bgGo.AddComponent<Image>(), Palette.WalnutDark);
 
             var fillArea = new GameObject("FillArea");
             fillArea.transform.SetParent(rt, false);
             var faRt = fillArea.AddComponent<RectTransform>();
-            faRt.anchorMin = new Vector2(0f, 0.35f);
-            faRt.anchorMax = new Vector2(1f, 0.65f);
+            faRt.anchorMin = new Vector2(0f, 0.34f);
+            faRt.anchorMax = new Vector2(1f, 0.66f);
             faRt.offsetMin = faRt.offsetMax = Vector2.zero;
 
             var fillGo = new GameObject("Fill");
@@ -933,7 +1151,7 @@ namespace DoubleCube.UI
             fillRt.anchorMin = Vector2.zero;
             fillRt.anchorMax = Vector2.one;
             fillRt.offsetMin = fillRt.offsetMax = Vector2.zero;
-            fillGo.AddComponent<Image>().color = Palette.BrassAccent;
+            ApplyRoundedSprite(fillGo.AddComponent<Image>(), Palette.BrassAccent);
 
             var handleArea = new GameObject("HandleArea");
             handleArea.transform.SetParent(rt, false);
@@ -945,7 +1163,9 @@ namespace DoubleCube.UI
             var handleRt = handleGo.AddComponent<RectTransform>();
             handleRt.sizeDelta = new Vector2(26f, 26f);
             var handleImg = handleGo.AddComponent<Image>();
-            handleImg.color = Palette.BrassBright;
+            ApplyCircleSprite(handleImg, Palette.BrassBright);
+            AddShadow(handleGo, new Vector2(0f, -2f));
+            AddOutline(handleGo, Palette.WalnutDark, 1.2f);
 
             slider.fillRect = fillRt;
             slider.handleRect = handleRt;
@@ -973,23 +1193,21 @@ namespace DoubleCube.UI
             var boxRt = boxGo.AddComponent<RectTransform>();
             boxRt.anchorMin = boxRt.anchorMax = new Vector2(0f, 0.5f);
             boxRt.anchoredPosition = new Vector2(18f, 0f);
-            boxRt.sizeDelta = new Vector2(30f, 30f);
+            boxRt.sizeDelta = new Vector2(28f, 28f);
             var boxImg = boxGo.AddComponent<Image>();
-            boxImg.color = Palette.PanelBg;
-            var outline = boxGo.AddComponent<Outline>();
-            outline.effectColor = Palette.BrassAccent;
-            outline.effectDistance = new Vector2(1.5f, -1.5f);
+            ApplyRoundedSprite(boxImg, Palette.PanelBg);
+            AddOutline(boxGo, Palette.BrassAccent, 1.4f);
 
             var checkGo = new GameObject("Checkmark");
             checkGo.transform.SetParent(boxRt, false);
             var checkRt = checkGo.AddComponent<RectTransform>();
-            checkRt.anchorMin = new Vector2(0.18f, 0.18f);
-            checkRt.anchorMax = new Vector2(0.82f, 0.82f);
+            checkRt.anchorMin = new Vector2(0.2f, 0.2f);
+            checkRt.anchorMax = new Vector2(0.8f, 0.8f);
             checkRt.offsetMin = checkRt.offsetMax = Vector2.zero;
             var checkImg = checkGo.AddComponent<Image>();
-            checkImg.color = Palette.HighlightValid;
+            ApplyCircleSprite(checkImg, Palette.HighlightValid);
 
-            CreateText(rt, "Label", label, 19, FontStyle.Normal, Palette.TextCream,
+            CreateText(rt, "Label", label, 18, FontStyle.Normal, Palette.TextCream,
                 new Vector2(22f, 0f), new Vector2(size.x - 56f, size.y), TextAnchor.MiddleLeft);
 
             toggle.targetGraphic = boxImg;
@@ -1003,7 +1221,15 @@ namespace DoubleCube.UI
 
         private static void SetButtonInteractable(Button btn, bool interactable)
         {
-            if (btn != null) btn.interactable = interactable;
+            if (btn == null) return;
+            btn.interactable = interactable;
+            var lbl = btn.GetComponentInChildren<Text>();
+            if (lbl != null)
+            {
+                Color c = lbl.color;
+                c.a = interactable ? 1f : 0.48f;
+                lbl.color = c;
+            }
         }
 
         private static void StretchFull(RectTransform rt)

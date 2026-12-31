@@ -20,7 +20,7 @@ namespace DoubleCube.Presentation
 
     /// <summary>
     /// Orchestrates the full DoubleCube game loop across VsAI, Local Pass & Play,
-    /// and Online Multiplayer modes, coordinating BoardView3D, GameHUD, ProceduralAudio,
+    /// and Online Multiplayer modes, coordinating BoardView2D, GameHUD, ProceduralAudio,
     /// BackgammonAI, BackgammonNetClient, and Services.
     /// </summary>
     public class GameController : MonoBehaviour
@@ -29,7 +29,7 @@ namespace DoubleCube.Presentation
         public AIDifficulty CurrentDifficulty { get; private set; } = AIDifficulty.Medium;
         public BoardState State => _state;
 
-        private BoardView3D _boardView;
+        private BoardView2D _boardView;
         private GameHUD _hud;
         private ProceduralAudio _audio;
         private BackgammonNetClient _net;
@@ -54,7 +54,7 @@ namespace DoubleCube.Presentation
             AdsService.Instance.Initialize();
 
             _audio = GetComponent<ProceduralAudio>() ?? FindFirstObjectByType<ProceduralAudio>() ?? gameObject.AddComponent<ProceduralAudio>();
-            _boardView = GetComponent<BoardView3D>() ?? FindFirstObjectByType<BoardView3D>() ?? gameObject.AddComponent<BoardView3D>();
+            _boardView = GetComponent<BoardView2D>() ?? FindFirstObjectByType<BoardView2D>() ?? gameObject.AddComponent<BoardView2D>();
             _hud = GetComponent<GameHUD>() ?? FindFirstObjectByType<GameHUD>() ?? gameObject.AddComponent<GameHUD>();
             _net = GetComponent<BackgammonNetClient>() ?? FindFirstObjectByType<BackgammonNetClient>() ?? gameObject.AddComponent<BackgammonNetClient>();
 
@@ -121,8 +121,16 @@ namespace DoubleCube.Presentation
         {
             if (_boardView != null)
             {
-                if (subscribe) _boardView.OnLocationClicked += HandleBoardLocationClicked;
-                else _boardView.OnLocationClicked -= HandleBoardLocationClicked;
+                if (subscribe)
+                {
+                    _boardView.OnLocationClicked += HandleBoardLocationClicked;
+                    _boardView.OnDiceClicked += HandleRollClicked;
+                }
+                else
+                {
+                    _boardView.OnLocationClicked -= HandleBoardLocationClicked;
+                    _boardView.OnDiceClicked -= HandleRollClicked;
+                }
             }
 
             if (_hud != null)
@@ -362,9 +370,16 @@ namespace DoubleCube.Presentation
             if (!_inMatch || !IsLocalControlActive() || _state.Phase != TurnPhase.Moving) return;
             if (_hud.IsAnyModalOpen()) return;
 
-            // Clicking an already-selected source deselects it
+            // Smart Quick-Move UX: clicking an already-selected source executes the highest-die legal move from it
             if (_selectedFrom.HasValue && _selectedFrom.Value == location)
             {
+                Move? quickMove = FindHighestDieMoveFrom(location);
+                if (quickMove.HasValue)
+                {
+                    DispatchPlayerMove(quickMove.Value);
+                    return;
+                }
+
                 _selectedFrom = null;
                 _audio.PlayUiClick();
                 _boardView.SetHighlights(null, _legalMoves, _state.CurrentTurn);
@@ -377,15 +392,7 @@ namespace DoubleCube.Presentation
                 Move? chosen = FindMatchingMove(_selectedFrom.Value, location);
                 if (chosen.HasValue)
                 {
-                    if (CurrentMode == GameMode.OnlineMultiplayer)
-                    {
-                        _selectedFrom = null;
-                        _net.SendMove(chosen.Value.From, chosen.Value.To);
-                    }
-                    else
-                    {
-                        ExecuteLocalMove(chosen.Value);
-                    }
+                    DispatchPlayerMove(chosen.Value);
                     return;
                 }
             }
@@ -401,6 +408,19 @@ namespace DoubleCube.Presentation
             {
                 _selectedFrom = null;
                 _boardView.SetHighlights(null, _legalMoves, _state.CurrentTurn);
+            }
+        }
+
+        private void DispatchPlayerMove(Move move)
+        {
+            if (CurrentMode == GameMode.OnlineMultiplayer)
+            {
+                _selectedFrom = null;
+                _net.SendMove(move.From, move.To);
+            }
+            else
+            {
+                ExecuteLocalMove(move);
             }
         }
 
@@ -966,6 +986,21 @@ namespace DoubleCube.Presentation
                 }
             }
             return fallback;
+        }
+
+        private Move? FindHighestDieMoveFrom(int from)
+        {
+            Move? best = null;
+            for (int i = 0; i < _legalMoves.Count; i++)
+            {
+                Move m = _legalMoves[i];
+                if (m.From == from)
+                {
+                    if (!best.HasValue || m.DieUsed > best.Value.DieUsed)
+                        best = m;
+                }
+            }
+            return best;
         }
 
         private void PlayMoveSound(Move move)

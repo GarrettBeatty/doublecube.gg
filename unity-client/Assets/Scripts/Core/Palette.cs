@@ -3,43 +3,46 @@ using UnityEngine;
 namespace DoubleCube.Core
 {
     /// <summary>
-    /// Single-source color palette for the warm walnut-and-brass parlor visual style.
+    /// Single-source color palette for the warm walnut-and-brass 2D parlor visual style.
     /// </summary>
     public static class Palette
     {
-        public static readonly Color WalnutDark = Hex("#3B2416");
-        public static readonly Color WalnutMid = Hex("#5C3A21");
-        public static readonly Color WalnutLight = Hex("#7A5033");
+        public static readonly Color WalnutDark = Hex("#3A2214");
+        public static readonly Color WalnutMid = Hex("#5D3820");
+        public static readonly Color WalnutLight = Hex("#825334");
 
-        public static readonly Color FeltEmerald = Hex("#234232");
-        public static readonly Color FeltDark = Hex("#172C21");
+        public static readonly Color FeltEmerald = Hex("#1F5A3E");
+        public static readonly Color FeltDark = Hex("#143E2A");
 
-        public static readonly Color PointLight = Hex("#C9A978");
-        public static readonly Color PointDark = Hex("#7A3B2E");
+        public static readonly Color PointLight = Hex("#E2CAA0");
+        public static readonly Color PointDark = Hex("#923D30");
 
-        public static readonly Color CheckerIvory = Hex("#F3E9D2");
-        public static readonly Color CheckerEbony = Hex("#1F1D1B");
+        public static readonly Color CheckerIvory = Hex("#F7F0E0");
+        public static readonly Color CheckerEbony = Hex("#28272A");
 
-        public static readonly Color BrassAccent = Hex("#C89B3C");
-        public static readonly Color BrassBright = Hex("#E6C068");
+        public static readonly Color BrassAccent = Hex("#D4A543");
+        public static readonly Color BrassBright = Hex("#F0CA72");
 
-        public static readonly Color HighlightValid = Hex("#5ED68A");
-        public static readonly Color HighlightSelect = Hex("#F4C95D");
-        public static readonly Color HighlightDanger = Hex("#D95B43");
+        public static readonly Color HighlightValid = Hex("#5AE08E");
+        public static readonly Color HighlightSelect = Hex("#F7CF63");
+        public static readonly Color HighlightDanger = Hex("#E65C47");
 
-        public static readonly Color TextCream = Hex("#F7EFE0");
-        public static readonly Color TextMuted = Hex("#B8AD9B");
+        public static readonly Color TextCream = Hex("#FAF4E8");
+        public static readonly Color TextMuted = Hex("#C2B7A6");
 
-        public static readonly Color PanelBg = Hex("#16261E", 0.94f);
-        public static readonly Color PanelCard = Hex("#231710", 0.96f);
+        public static readonly Color PanelBg = Hex("#12261C", 0.92f);
+        public static readonly Color PanelCard = Hex("#1D140E", 0.95f);
+        public static readonly Color ScrimDark = Hex("#0B110E", 0.62f);
 
-        public static readonly Color ShadowSlate = Hex("#1E262C");
-        public static readonly Color SkyTop = Hex("#1A272E");
-        public static readonly Color SkyHorizon = Hex("#2B3B3A");
-        public static readonly Color GroundWarm = Hex("#2E1E14");
+        public static readonly Color ShadowSlate = Hex("#131D1A");
+        public static readonly Color SkyTop = Hex("#14221C");
+        public static readonly Color SkyHorizon = Hex("#1F332B");
+        public static readonly Color GroundWarm = Hex("#261A12");
 
         public static readonly Color KeyLightWarm = Hex("#FFE8C8");
         public static readonly Color RimLightCool = Hex("#B8D4E8");
+        public static readonly Color WhiteTint = Hex("#FFFFFF");
+        public static readonly Color ShadowSoft = Hex("#000000", 0.42f);
 
         /// <summary>
         /// Parses a 6-digit hex color string (with or without leading '#') into a UnityEngine.Color.
