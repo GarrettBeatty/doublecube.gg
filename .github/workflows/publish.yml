@@ -80,7 +80,8 @@ jobs:
     env:
       UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
       UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-      GAME_CI: v0.1.86
+      # Not to be called GAME_CI_something: the tool reads those as options.
+      BUILD_TOOL: v0.1.86
       IMAGE: unityci/editor:ubuntu-6000.7.1f1-webgl-4.0.0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -101,10 +102,12 @@ jobs:
         with:
           projectPath: unity-client
           testMode: editmode
-          coverageEnabled: false
           customImage: ${{ env.IMAGE }}
-          cliVersion: ${{ env.GAME_CI }}
+          cliVersion: ${{ env.BUILD_TOOL }}
           githubToken: ""
+        env:
+          # The action's own setting for this is broken (game-ci/unity-test-runner#347).
+          GAME_CI_COVERAGE_ENABLED: "false"
       - name: Build
         uses: game-ci/unity-builder@0f5bb589bc44895b88a5ce023182e4271420cf54 # v6.0.1
         with:
@@ -114,7 +117,7 @@ jobs:
           versioning: None
           allowDirtyBuild: true
           customImage: ${{ env.IMAGE }}
-          cliVersion: ${{ env.GAME_CI }}
+          cliVersion: ${{ env.BUILD_TOOL }}
       - name: Take the files back from the container's user
         if: always()
         run: sudo chown -R "$(id -u):$(id -g)" unity-client
