@@ -1,0 +1,56 @@
+# Unity generated folders
+unity-client/[Ll]ibrary/
+unity-client/[Tt]emp/
+unity-client/[Oo]bj/
+unity-client/[Bb]uild/
+unity-client/[Bb]uilds/
+unity-client/[Ll]ogs/
+unity-client/[Uu]ser[Ss]ettings/
+unity-client/[Mm]emoryCaptures/
+unity-client/[Rr]ecordings/
+unity-client/Assets/Captures/
+unity-client/Assets/Captures.meta
+unity-client/Assets/AssetStoreTools*
+unity-client/Assets/Plugins/Editor/JetBrains*
+unity-client/.vs/
+unity-client/.gradle/
+unity-client/ExportedObj/
+unity-client/.consulo/
+unity-client/*.csproj
+unity-client/*.unityproj
+unity-client/*.sln
+unity-client/*.suo
+unity-client/*.tmp
+unity-client/*.user
+unity-client/*.userprefs
+unity-client/*.pidb
+unity-client/*.booproj
+unity-client/*.svd
+unity-client/*.pdb
+unity-client/*.mdb
+unity-client/*.opendb
+unity-client/*.VC.db
+unity-client/*.pidb.meta
+unity-client/*.pdb.meta
+unity-client/*.mdb.meta
+unity-client/sysinfo.txt
+unity-client/*.apk
+unity-client/*.aab
+unity-client/*.unitypackage
+unity-client/*.app
+unity-client/crashlytics-build.properties
+
+# Firebase / AdMob secrets (keep out of open-source repo)
+**/google-services.json
+**/GoogleService-Info.plist
+
+# Node / TypeScript server
+server/node_modules/
+server/dist/
+server/.env
+server/coverage/
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+*.swp

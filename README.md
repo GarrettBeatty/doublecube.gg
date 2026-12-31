@@ -1,0 +1,68 @@
+# OpenBackgammon
+
+An open-source, cross-platform 3D Backgammon game built with **Unity 6 (URP)** and a self-hostable **Node.js + TypeScript** WebSocket multiplayer backend.
+
+## Features
+
+- **Play Anywhere**: Designed for **Android**, **iOS**, **WebGL**, and **Desktop (macOS/Windows/Linux)** from a single Unity client.
+- **3 Game Modes**:
+  - **vs Computer (AI)** — Easy, Medium, and Hard difficulty with multi-move turn evaluation (pip count, blot risk, prime building, home-board control, and bear-off efficiency).
+  - **Local Pass & Play** — Two players on the same device.
+  - **Online Multiplayer** — Quick Match queue and 6-character private room codes over WebSockets with server-authoritative rule validation.
+- **Full Official Backgammon Rules**:
+  - 24-point standard layout, opening roll, doubles (4 moves), mandatory bar re-entry, blot hitting, exact/overshoot bearing off, must-use-both-dice & higher-die-only enforcement, per-turn undo, doubling cube (2–64), and Normal / Gammon / Backgammon scoring.
+- **Tactile Parlor Aesthetic**: Warm walnut wood, emerald baize felt, ivory & ebony checkers, brushed brass accents, URP post-processing, and procedural wooden audio.
+- **Open-Source Friendly Monetization & Telemetry Hooks**:
+  - Voluntary **Support / Donate** modal (GitHub Sponsors, Ko-fi, Buy Me a Coffee) + ready-to-wire Unity IAP tip-jar interface.
+  - Privacy-respecting **Firebase Analytics & Crashlytics** adapters (`#if FIREBASE_ANALYTICS`, `#if FIREBASE_CRASHLYTICS`) with an in-game opt-out toggle.
+  - Optional **AdMob** adapter (`#if ADMOB_ENABLED`) automatically disabled for supporters.
+
+## Repository Layout
+
+```
+open-backgammon/
+├── unity-client/     # Unity 6000.7.1f1 URP 3D client (Desktop, WebGL, Android, iOS)
+├── server/           # Authoritative Node.js + TypeScript WebSocket multiplayer server
+├── LICENSE           # MIT License
+└── README.md
+```
+
+## Quick Start
+
+### 1. Run the Multiplayer Server
+
+```bash
+cd server
+npm install
+npm test
+npm run dev
+```
+
+The server listens on `ws://localhost:8080/ws` and serves `GET /health` on `http://localhost:8080/health`.
+To self-host with Docker:
+
+```bash
+cd server
+docker build -t open-backgammon-server .
+docker run -p 8080:8080 open-backgammon-server
+```
+
+### 2. Open & Play the Unity Client
+
+1. Open `unity-client/` in **Unity 6000.7.1f1** (or run `unity open unity-client`).
+2. Open `Assets/Scenes/Main.unity` (or run **OpenBackgammon → Build Main Scene** in the Unity menu bar).
+3. Press **Play**!
+
+## Enabling Optional SDKs (Firebase, Crashlytics, AdMob)
+
+To keep the open-source repository lightweight and free of proprietary binaries, third-party SDK integrations are gated behind Scripting Define Symbols in **Project Settings → Player → Scripting Define Symbols**:
+
+| Feature | SDK to Import | Define Symbol |
+|---|---|---|
+| Google Analytics (Firebase) | Firebase Analytics Unity SDK + `google-services.json` / `GoogleService-Info.plist` | `FIREBASE_ANALYTICS` |
+| Crash Reporting | Firebase Crashlytics Unity SDK | `FIREBASE_CRASHLYTICS` |
+| Optional Ads | Google Mobile Ads (AdMob) Unity Plugin | `ADMOB_ENABLED` |
+
+## License
+
+MIT — see [LICENSE](LICENSE).

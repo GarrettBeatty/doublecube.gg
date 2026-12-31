@@ -1,0 +1,266 @@
+using System;
+using OpenBackgammon.Core;
+
+namespace OpenBackgammon.Network
+{
+    public static class NetProtocol
+    {
+        public static PlayerColor ParsePlayerColor(string value, PlayerColor fallback = PlayerColor.White)
+        {
+            if (string.Equals(value, "black", StringComparison.OrdinalIgnoreCase))
+            {
+                return PlayerColor.Black;
+            }
+            if (string.Equals(value, "white", StringComparison.OrdinalIgnoreCase))
+            {
+                return PlayerColor.White;
+            }
+            return fallback;
+        }
+
+        public static PlayerColor? ParseCubeOwner(string value)
+        {
+            if (string.Equals(value, "white", StringComparison.OrdinalIgnoreCase))
+            {
+                return PlayerColor.White;
+            }
+            if (string.Equals(value, "black", StringComparison.OrdinalIgnoreCase))
+            {
+                return PlayerColor.Black;
+            }
+            return null;
+        }
+
+        public static TurnPhase ParseTurnPhase(string value)
+        {
+            if (string.IsNullOrEmpty(value))
+            {
+                return TurnPhase.WaitingForRoll;
+            }
+
+            switch (value.ToLowerInvariant())
+            {
+                case "roll":
+                    return TurnPhase.WaitingForRoll;
+                case "move":
+                    return TurnPhase.Moving;
+                case "double_response":
+                    return TurnPhase.DoubleOffered;
+                case "game_over":
+                    return TurnPhase.GameOver;
+                default:
+                    return TurnPhase.WaitingForRoll;
+            }
+        }
+
+        public static WinType ParseWinType(string value)
+        {
+            if (string.IsNullOrEmpty(value))
+            {
+                return WinType.Normal;
+            }
+
+            switch (value.ToLowerInvariant())
+            {
+                case "gammon":
+                    return WinType.Gammon;
+                case "backgammon":
+                    return WinType.Backgammon;
+                case "normal":
+                    return WinType.Normal;
+                default:
+                    return WinType.None;
+            }
+        }
+    }
+
+    [Serializable]
+    public class SerializedMove
+    {
+        public int from;
+        public int to;
+    }
+
+    [Serializable]
+    public class SerializedBoardState
+    {
+        public int[] points;
+        public int whiteBar;
+        public int blackBar;
+        public int whiteOff;
+        public int blackOff;
+        public string turn;
+        public int[] dice;
+        public int[] remainingDice;
+        public int doublingCube;
+        public string cubeOwner;
+        public bool pendingDouble;
+        public string turnPhase;
+        public SerializedMove[] legalMoves;
+
+        /// <summary>
+        /// Hydrates an OpenBackgammon.Core.BoardState instance from this serialized snapshot.
+        /// </summary>
+        public void ApplyTo(BoardState target)
+        {
+            if (target == null)
+            {
+                throw new ArgumentNullException(nameof(target));
+            }
+
+            if (target.Points == null || target.Points.Length != 24)
+            {
+                target.Points = new int[24];
+            }
+            else
+            {
+                Array.Clear(target.Points, 0, 24);
+            }
+
+            if (points != null)
+            {
+                int count = Math.Min(points.Length, 24);
+                Array.Copy(points, target.Points, count);
+            }
+
+            target.WhiteBar = whiteBar;
+            target.BlackBar = blackBar;
+            target.WhiteOff = whiteOff;
+            target.BlackOff = blackOff;
+
+            target.CurrentTurn = NetProtocol.ParsePlayerColor(turn);
+
+            if (target.Dice == null || target.Dice.Length != 2)
+            {
+                target.Dice = new int[2];
+            }
+            target.Dice[0] = (dice != null && dice.Length > 0) ? dice[0] : 0;
+            target.Dice[1] = (dice != null && dice.Length > 1) ? dice[1] : 0;
+
+            target.RemainingDice.Clear();
+            if (remainingDice != null)
+            {
+                for (int i = 0; i < remainingDice.Length; i++)
+                {
+                    target.RemainingDice.Add(remainingDice[i]);
+                }
+            }
+
+            target.DoublingCube = doublingCube > 0 ? doublingCube : 1;
+            target.CubeOwner = NetProtocol.ParseCubeOwner(cubeOwner);
+
+            TurnPhase parsedPhase = NetProtocol.ParseTurnPhase(turnPhase);
+            if (pendingDouble && parsedPhase != TurnPhase.GameOver)
+            {
+                parsedPhase = TurnPhase.DoubleOffered;
+            }
+            target.Phase = parsedPhase;
+            target.Winner = target.Phase == TurnPhase.GameOver ? target.CheckWin() : null;
+        }
+    }
+
+    // =========================================================================
+    // Server -> Client Envelope
+    // =========================================================================
+
+    [Serializable]
+    public class ServerEnvelope
+    {
+        public string type;
+        public string roomCode;
+        public string playerColor;
+        public string opponentName;
+        public SerializedBoardState state;
+        public string lastEvent;
+        public string by;
+        public int newValue;
+        public string winner;
+        public string winType;
+        public int pointsAwarded;
+        public string code;
+        public string message;
+    }
+
+    // =========================================================================
+    // Client -> Server Requests
+    // =========================================================================
+
+    [Serializable]
+    public class QuickMatchRequest
+    {
+        public string type = "quick_match";
+        public string playerName;
+    }
+
+    [Serializable]
+    public class CreateRoomRequest
+    {
+        public string type = "create_room";
+        public string playerName;
+    }
+
+    [Serializable]
+    public class JoinRoomRequest
+    {
+        public string type = "join_room";
+        public string roomCode;
+        public string playerName;
+    }
+
+    [Serializable]
+    public class RollDiceRequest
+    {
+        public string type = "roll_dice";
+    }
+
+    [Serializable]
+    public class MakeMoveRequest
+    {
+        public string type = "make_move";
+        public int from;
+        public int to;
+    }
+
+    [Serializable]
+    public class UndoTurnRequest
+    {
+        public string type = "undo_turn";
+    }
+
+    [Serializable]
+    public class EndTurnRequest
+    {
+        public string type = "end_turn";
+    }
+
+    [Serializable]
+    public class OfferDoubleRequest
+    {
+        public string type = "offer_double";
+    }
+
+    [Serializable]
+    public class RespondDoubleRequest
+    {
+        public string type = "respond_double";
+        public bool accept;
+    }
+
+    [Serializable]
+    public class ResignRequest
+    {
+        public string type = "resign";
+    }
+
+    [Serializable]
+    public class RematchRequest
+    {
+        public string type = "rematch";
+    }
+
+    [Serializable]
+    public class PingRequest
+    {
+        public string type = "ping";
+    }
+}
