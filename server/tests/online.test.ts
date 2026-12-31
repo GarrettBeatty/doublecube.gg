@@ -59,9 +59,13 @@ class Player {
   private wake: () => void = () => {};
   public readonly closed: Promise<void>;
 
-  constructor(grant: SeatGrant) {
+  /** Without a token, this only watches. */
+  constructor(grant: { roomCode: string; seatToken?: string }) {
+    const { seatToken } = grant;
     this.ws = new WebSocket(`${baseUrl.replace(/^http/, "ws")}/ws/match/${grant.roomCode}`);
-    this.ws.on("open", () => this.send({ type: "hello", protocol: PROTOCOL_VERSION, seatToken: grant.seatToken }));
+    this.ws.on("open", () =>
+      this.send(seatToken ? { type: "hello", protocol: PROTOCOL_VERSION, seatToken } : { type: "watch", protocol: PROTOCOL_VERSION }),
+    );
     this.ws.on("message", (data) => {
       this.received.push(JSON.parse(data.toString()));
       this.wake();
@@ -107,7 +111,7 @@ describe("playing online", () => {
     await ann.next("pong");
 
     const info = await call("GET", `/matches/${host.roomCode.toLowerCase()}`);
-    expect(info.body).toEqual({ roomCode: host.roomCode, hostName: "Ann", matchLength: 3, isOpen: true });
+    expect(info.body).toEqual({ roomCode: host.roomCode, hostName: "Ann", matchLength: 3, isOpen: true, guestName: "" });
     expect((await call("POST", `${path}/join`, { playerName: "Ann" }, annId)).body).toEqual(host);
     const { body: guest } = await call<SeatGrant>("POST", `${path}/join`, { playerName: "Bob" }, bobId);
     expect((await ann.next("match_started")).opponentName).toBe("Bob");
@@ -184,10 +188,14 @@ describe("playing online", () => {
   });
 
   it("plays a whole game", async () => {
-    const [ann, bob] = (await startMatch(1)).map((grant) => new Player(grant));
+    const [annSeat, bobSeat] = await startMatch(1);
+    const [ann, bob] = [new Player(annSeat), new Player(bobSeat)];
     const players = { white: ann, black: bob };
     let { state } = await ann.next("match_started");
     await bob.next("match_started"); // Either of them may have the first turn.
+    const cy = new Player({ roomCode: annSeat.roomCode });
+    expect(await cy.next("watching")).toMatchObject({ whiteName: "Ann", blackName: "Bob", state });
+    expect((await ann.next("watchers")).count).toBe(1);
     for (;;) {
       const mover = players[state.turn];
       if (state.turnPhase === "roll") mover.send({ type: "roll_dice" });
@@ -199,8 +207,12 @@ describe("playing online", () => {
         break;
       }
       state = update.state;
+      expect((await cy.next("state_update")).state).toEqual(state);
     }
     await bob.next("game_over");
+    await cy.next("game_over");
+    cy.drop();
+    expect((await ann.next("watchers")).count).toBe(0);
     ann.drop();
     bob.drop();
   });

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using DoubleCube.Core;
+using DoubleCube.Network;
 using DoubleCube.Services;
 using DoubleCube.Sessions;
 using DoubleCube.UI;
@@ -44,7 +45,7 @@ namespace DoubleCube.Presentation
         private void OpenSession(MatchSession session)
         {
             CloseSession();
-            if (!(session is OnlineSession)) _net.Disconnect();
+            if (!(session is ServerSession)) _net.Disconnect();
             _session = session;
             _session.Happened += HandleSessionEvent;
         }
@@ -82,6 +83,7 @@ namespace DoubleCube.Presentation
             bool wasLesson = _session is TutorialSession;
             if (_session is OnlineSession online && online.Match.IsOver) _givenUp.Add(online.RoomCode);
             CloseSession();
+            WebPage.ShowHomeUrl(); // The link to a match stays while watching, so that reloading returns to it.
             _net.Disconnect(); // Also stops opening a match that hasn't answered yet.
             _hud.SetNotice(null);
             _hud.HideConnectionDialog();
@@ -134,6 +136,13 @@ namespace DoubleCube.Presentation
 
         private void HandleSessionEvent(SessionEvent e)
         {
+            // Nothing about the game changed, so leave whatever the player is doing alone.
+            if (e.Type == SessionEventType.WatchersChanged)
+            {
+                _hud.SetWatcherCount(((ServerSession)_session).OtherWatchers);
+                return;
+            }
+
             _selectedFrom = null;
             ClearHint();
             float messageTime = 2.4f;
@@ -143,7 +152,7 @@ namespace DoubleCube.Presentation
                 case SessionEventType.GameStarted:
                     ShowGame();
                     if (State.Dice[0] > 0) AnimateRoll();
-                    if (_session.Match.GameNumber == 1) TrackMatchStart();
+                    if (_session.Match.GameNumber == 1 && !(_session is WatchSession)) TrackMatchStart();
                     messageTime = 3f;
                     break;
 
@@ -276,7 +285,7 @@ namespace DoubleCube.Presentation
             yield return new WaitForSeconds(GameOverDelay);
             ShowGameResult();
 
-            if (!_session.Match.IsOver) yield break;
+            if (!_session.Match.IsOver || _session is WatchSession) yield break;
 
             WinInfo win = State.Winner.Value;
             AnalyticsService.Instance.TrackMatchEnd(AnalyticsMode, win.Winner.ToString(), win.Type.ToString(), _session.MoveCount);
@@ -287,7 +296,7 @@ namespace DoubleCube.Presentation
         {
             WinInfo win = State.Winner.Value;
             _hud.ShowGameOver(win, _session.Match, _session.NameOf(win.Winner),
-                _session.NameOf(PlayerColor.White), _session.NameOf(PlayerColor.Black), canReplay: _session.LastRecord != null);
+                _session.NameOf(PlayerColor.White), _session.NameOf(PlayerColor.Black), canReplay: _session.LastRecord != null, isWatching: _session is WatchSession);
         }
 
         private void StopGameOverDelay()
@@ -349,7 +358,7 @@ namespace DoubleCube.Presentation
 
         private void HandleResignRequested()
         {
-            if (_session == null || _session is ReplaySession || State.Phase == TurnPhase.GameOver) return;
+            if (_session == null || _session is ReplaySession || _session is WatchSession || State.Phase == TurnPhase.GameOver) return;
 
             string winner = _session.NameOf(_session.Resigner.Opponent());
             int points = State.DoublingCube;
@@ -626,7 +635,9 @@ namespace DoubleCube.Presentation
                     CanReview = _reviewCoroutine == null
                 },
                 Lesson = DescribeLesson(),
-                IsOnline = _session is OnlineSession
+                IsOnline = _session is OnlineSession,
+                IsWatching = _session is WatchSession,
+                WatcherCount = _session is ServerSession served ? served.OtherWatchers : 0
             });
             ShowLessonOnBoard();
         }

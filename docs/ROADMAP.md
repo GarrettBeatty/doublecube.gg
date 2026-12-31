@@ -13,6 +13,7 @@ What could come next, as of 2026-12-31. [DESIGN.md](DESIGN.md) and [MATCHMAKING.
 - Playing a friend by link or code, with rematches and reconnecting
 - Several online matches at once, kept open while you are away
 - A player ID made automatically, with no sign-up
+- Watching a match live, by the same link that invited the players
 - A live count of players online
 - Save and resume, a history of the last 20 local games, replays and game review
 - Nine color themes, and a theme editor for making your own
@@ -50,7 +51,6 @@ What could come next, as of 2026-12-31. [DESIGN.md](DESIGN.md) and [MATCHMAKING.
 | ☐ Ratings | A visible number for rated matches | M |
 | ☐ Friends list | Challenge someone again without a new link | M |
 | ☐ Your-turn notifications | Matches already wait for days; this tells you when it's your move while the game is closed | M |
-| ☐ Watching games | Watch a match by link, without a seat. By default only people with the link can | M |
 | ☐ Clubs and tournaments | Brackets and leagues for groups | L |
 
 ## Learning

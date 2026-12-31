@@ -106,7 +106,11 @@ async function invitePage(request: Request, env: Env, pathname: string): Promise
     info = await directory(env).matchInfo(code).catch(() => null);
   }
 
-  const title = info ? `${info.hostName} invited you to play backgammon` : "Play backgammon on DoubleCube";
+  const title = !info
+    ? "Play backgammon on DoubleCube"
+    : info.isOpen
+      ? `${info.hostName} invited you to play backgammon`
+      : `Watch ${info.hostName} play ${info.guestName} at backgammon`;
   const details = info ? `A match to ${info.matchLength}. No account or download needed.` : "Free, open-source backgammon in your browser.";
   const response = new HTMLRewriter()
     // The page asks for its files by relative path.

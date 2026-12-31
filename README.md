@@ -11,6 +11,7 @@ An open-source, cross-platform 2D Backgammon game built with **Unity 6 (URP)** a
   - **vs Computer** — Five opponents with their own habits, from Pip, who learned the rules last week, to The Professor, who plays the best move it can find. They share one neural network that taught itself by playing, and runs entirely on your device.
   - **Local Pass & Play** — Two players on the same device.
   - **Play a Friend Online** — Send a link such as `doublecube.gg/j/ABC234`, or read out its 6-character code. No account needed. The invite stays open for a day, and you can play the computer while you wait. Have as many as 20 matches going at once: **Online Matches** lists them, with your turns on top. The server rolls the dice and checks every move.
+  - **Watch a Match** — Once both players have joined, the same link lets anyone who has it watch live. Players can share it again from the match menu, and see how many are watching.
 - **Full Official Backgammon Rules**:
   - 24-point standard layout, opening roll, doubles (4 moves), mandatory bar re-entry, blot hitting, exact/overshoot bearing off, must-use-both-dice & higher-die-only enforcement, per-turn undo, doubling cube (2–64), and Normal / Gammon / Backgammon scoring.
 - **Learn to Play**: Six short lessons on the real board, from the first move to the doubling cube. You make the moves, wrong ones get a friendly explanation, and your progress is saved. New players are asked if they'd like to start there.

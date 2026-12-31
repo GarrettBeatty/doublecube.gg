@@ -246,7 +246,10 @@ namespace DoubleCube.Network
         public string roomCode;
         public string hostName;
         public int matchLength;
+        /// <summary>Whether the second seat is free. Once it's taken, the same code lets others watch.</summary>
         public bool isOpen;
+        /// <summary>Empty while the second seat is free.</summary>
+        public string guestName;
     }
 
     [Serializable]
@@ -275,6 +278,10 @@ namespace DoubleCube.Network
         public bool opponentIsHere;
         public bool isHere;
         public bool opponentLeft;
+        public string whiteName;
+        public string blackName;
+        public bool isNewGame;
+        public int count;
         public string by;
         public int newValue;
         public string winner;
@@ -294,6 +301,13 @@ namespace DoubleCube.Network
         public string type = "hello";
         public int protocol = NetProtocol.Version;
         public string seatToken;
+    }
+
+    [Serializable]
+    public class WatchRequest
+    {
+        public string type = "watch";
+        public int protocol = NetProtocol.Version;
     }
 
     [Serializable]

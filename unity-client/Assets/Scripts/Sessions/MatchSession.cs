@@ -11,7 +11,8 @@ namespace DoubleCube.Sessions
         LocalPassAndPlay = 1,
         OnlineMultiplayer = 2,
         Replay = 3,
-        Tutorial = 4
+        Tutorial = 4,
+        Watching = 5
     }
 
     public enum SessionEventType
@@ -40,6 +41,9 @@ namespace DoubleCube.Sessions
         Refused,
 
         ConnectionLost,
+
+        /// <summary>Somebody started or stopped watching.</summary>
+        WatchersChanged,
 
         /// <summary>The match can't go on. The message says why.</summary>
         MatchAborted

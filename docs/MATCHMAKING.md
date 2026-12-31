@@ -108,7 +108,7 @@ The turn clock and forfeits (phase 5 in DESIGN.md) should come before *Find an o
 | How long an invite lasts | 24 hours |
 | Show how many people are online? | **Built:** shown from five players up |
 
-## Watching a match (planned)
+## Watching a match
 
 The invite link also becomes the watch link: once both seats are taken, opening it offers to watch instead of join. Only people who were given the link can watch. Players can copy it again from the match menu, and everyone sees how many are watching.
 

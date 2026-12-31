@@ -10,7 +10,7 @@ using DoubleCube.Sessions;
 namespace DoubleCube.Presentation
 {
     /// <summary>
-    /// Playing online: inviting a friend, joining from a link or code, and going back and forth between matches. One
+    /// Playing and watching online: inviting a friend, joining from a link or code, and going back and forth between matches. One
     /// match is open at a time. The server keeps the others, and is asked now and then whether anything happened there.
     /// </summary>
     public partial class GameController
@@ -49,11 +49,14 @@ namespace DoubleCube.Presentation
                 _hud.OnMatchClicked += HandleMatchClicked;
                 _hud.OnNewOnlineMatchClicked += HandleNewOnlineMatch;
                 _hud.OnEndMatchRequested += HandleEndMatchRequested;
+                _hud.OnWatchMatchClicked += HandleWatchMatch;
+                _hud.OnShareWatchLinkClicked += HandleShareWatchLink;
 
                 _net.OnInviteChanged += HandleInviteChanged;
                 _net.OnMatchStarted += HandleNetMatchStarted;
                 _net.OnMatchResumed += HandleNetMatchResumed;
                 _net.OnReconnectFailed += HandleNetReconnectFailed;
+                _net.OnWatching += HandleNetWatching;
             }
             else
             {
@@ -68,11 +71,14 @@ namespace DoubleCube.Presentation
                 _hud.OnMatchClicked -= HandleMatchClicked;
                 _hud.OnNewOnlineMatchClicked -= HandleNewOnlineMatch;
                 _hud.OnEndMatchRequested -= HandleEndMatchRequested;
+                _hud.OnWatchMatchClicked -= HandleWatchMatch;
+                _hud.OnShareWatchLinkClicked -= HandleShareWatchLink;
 
                 _net.OnInviteChanged -= HandleInviteChanged;
                 _net.OnMatchStarted -= HandleNetMatchStarted;
                 _net.OnMatchResumed -= HandleNetMatchResumed;
                 _net.OnReconnectFailed -= HandleNetReconnectFailed;
+                _net.OnWatching -= HandleNetWatching;
             }
         }
 
@@ -140,7 +146,7 @@ namespace DoubleCube.Presentation
             {
                 OnlineMatch match = news.Joined[0];
                 // Don't interrupt a match against someone else, or whatever is being answered right now.
-                if (_session is OnlineSession || _hud.IsAnyModalOpen()) _hud.ShowToast($"{match.opponentName} joined your match.", 4f);
+                if (_session is ServerSession || _hud.IsAnyModalOpen()) _hud.ShowToast($"{match.opponentName} joined your match.", 4f);
                 else AskToOpenMatch(match);
                 return;
             }
@@ -253,7 +259,7 @@ namespace DoubleCube.Presentation
             {
                 FinishOnlineRequest();
                 if (info.isOpen) _hud.ShowInvitation(info.roomCode, info.hostName, info.matchLength);
-                else _hud.ShowOnlineMenu("That match already has two players.");
+                else _hud.ShowWatchOffer(info.roomCode, info.hostName, info.guestName, info.matchLength);
             }, HandleRequestFailed);
         }
 
@@ -262,6 +268,26 @@ namespace DoubleCube.Presentation
             _audio.PlayUiClick();
             RunOnlineRequest("Joining...", MatchApi.Join(_net.ServerUrl, code, playerName,
                 grant => TakeSeat(grant, hasStarted: true), HandleRequestFailed));
+        }
+
+        private void HandleWatchMatch(string code)
+        {
+            _audio.PlayUiClick();
+            CloseSession();
+            _net.Watch(code);
+            _hud.ShowConnectionDialog("OPENING THE MATCH", "Connecting...", "MAIN MENU");
+        }
+
+        /// <summary>The link that invited the friend lets everyone else watch, now that both seats are taken.</summary>
+        private void HandleShareWatchLink()
+        {
+            if (WebPage.CanShare)
+            {
+                WebPage.Share("Watch this backgammon match on DoubleCube!", _net.InviteLink);
+                return;
+            }
+            WebPage.Copy(_net.InviteLink);
+            _hud.ShowToast("Link copied. Anyone who has it can watch.", 3f);
         }
 
         private void TakeSeat(SeatGrant grant, bool hasStarted)
@@ -356,7 +382,7 @@ namespace DoubleCube.Presentation
         private void HandleNetReconnectFailed(string reason)
         {
             // Once a match is on, its session deals with this.
-            if (_session is OnlineSession) return;
+            if (_session is ServerSession) return;
             _hud.HideConnectionDialog();
             if (_hud.IsShowingOpenInvite)
             {
@@ -375,6 +401,17 @@ namespace DoubleCube.Presentation
         private void HandleNetMatchResumed(string opponentName, SerializedBoardState serialized, SerializedMatchState match)
         {
             OpenOnlineSession().RestoreGame(opponentName, serialized, match);
+        }
+
+        private void HandleNetWatching(string whiteName, string blackName, bool isNewGame, SerializedBoardState serialized, SerializedMatchState match)
+        {
+            var session = _session as WatchSession;
+            if (session == null)
+            {
+                session = new WatchSession(_net);
+                OpenSession(session);
+            }
+            session.ShowGame(whiteName, blackName, isNewGame, serialized, match);
         }
 
         private OnlineSession OpenOnlineSession()

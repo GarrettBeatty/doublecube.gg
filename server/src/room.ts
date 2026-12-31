@@ -14,6 +14,9 @@ export const CLOSED_MEMORY_MS = 3 * DAY;
 /** The person who made the match, or the one who joined it. Colors can swap between matches; seats never do. */
 export type SeatIndex = 0 | 1;
 
+/** Where someone is in a match: in a seat, or among everyone who only watches. */
+export type Place = SeatIndex | "watchers";
+
 interface Seat {
   name: string;
   token: string;
@@ -51,7 +54,7 @@ export class RoomError extends Error {
 }
 
 export interface RoomOptions {
-  send: (seat: SeatIndex, message: ServerMessage) => void;
+  send: (to: Place, message: ServerMessage) => void;
   rollDie?: DieRoller;
 }
 
@@ -111,6 +114,7 @@ export class MatchRoom {
       hostName: this.data.seats[0].name,
       matchLength: this.match.length,
       isOpen: this.data.seats[1] === null,
+      guestName: this.data.seats[1]?.name ?? "",
     };
   }
 
@@ -144,6 +148,12 @@ export class MatchRoom {
     this.describeMatch(index);
     this.sendResult(index);
     this.announcePresence(index);
+  }
+
+  /** Everything that someone who starts watching needs to see. */
+  public describeToWatcher(): ServerMessage[] {
+    const result = this.describeResult();
+    return [this.describeGame(false), ...(result ? [result] : [])];
   }
 
   /** The player closed the match or lost the connection. The seat stays theirs. */
@@ -311,6 +321,7 @@ export class MatchRoom {
       this.seat(index).sawStart = false;
       if (this.seat(index).connected) this.describeMatch(index);
     }
+    this.options.send("watchers", this.describeGame(true));
   }
 
   private finishGame(result: GameOverResult): void {
@@ -318,6 +329,7 @@ export class MatchRoom {
     this.data.votes = [];
     this.sendResult(0);
     this.sendResult(1);
+    this.sendResult("watchers");
   }
 
   /** Ends the match and tells everyone except the player who left. */
@@ -331,6 +343,7 @@ export class MatchRoom {
       if (index !== leaver && seat.connected) this.options.send(index as SeatIndex, { type: "match_closed", opponentLeft: leaver !== null });
       seat.connected = false;
     });
+    this.options.send("watchers", { type: "match_closed", opponentLeft: leaver !== null });
   }
 
   // ------------------------------------------------------------------
@@ -361,15 +374,30 @@ export class MatchRoom {
   }
 
   /** Repeats how the current game ended, if it has. */
-  private sendResult(index: SeatIndex): void {
+  private sendResult(to: Place): void {
+    const result = this.describeResult();
+    if (result) this.options.send(to, result);
+  }
+
+  private describeResult(): ServerMessage | null {
     const result = this.game?.getGameOverResult();
-    if (!this.game || !result) return;
-    this.options.send(index, {
-      type: "game_over",
-      ...result,
+    if (!this.game || !result) return null;
+    return { type: "game_over", ...result, state: this.game.serialize(), match: this.match.serialize() };
+  }
+
+  /** The current game from no one's side. */
+  private describeGame(isNewGame: boolean): ServerMessage {
+    if (!this.game) throw new Error("The match hasn't started.");
+    const nameOf = (color: PlayerColor) => this.data.seats.find((seat) => seat?.color === color)?.name ?? "";
+    return {
+      type: "watching",
+      roomCode: this.data.code,
+      whiteName: nameOf("white"),
+      blackName: nameOf("black"),
+      isNewGame,
       state: this.game.serialize(),
       match: this.match.serialize(),
-    });
+    };
   }
 
   /** Lets the opponent know that a player came or went. */
@@ -386,6 +414,7 @@ export class MatchRoom {
   private broadcast(message: ServerMessage): void {
     this.options.send(0, message);
     this.options.send(1, message);
+    this.options.send("watchers", message);
   }
 }
 

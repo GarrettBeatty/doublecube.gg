@@ -20,6 +20,8 @@ namespace DoubleCube.UI
         public event Action<string> OnCodeEntered;
         /// <summary>Passes the code of the invitation on screen, and the player's name.</summary>
         public event Action<string, string> OnJoinInviteClicked;
+        /// <summary>Passes the code of the match to watch.</summary>
+        public event Action<string> OnWatchMatchClicked;
         public event Action OnCopyInviteClicked;
         public event Action OnShareInviteClicked;
         public event Action OnCloseInviteClicked;
@@ -37,7 +39,9 @@ namespace DoubleCube.UI
 
         private GameObject _invitation;
         private Text _invitationText;
+        private Text _invitationButtonLabel;
         private string _invitationCode;
+        private bool _isWatchOffer;
 
         private GameObject _openInvite;
         private Text _openInviteCode;
@@ -111,9 +115,15 @@ namespace DoubleCube.UI
             _invitation = group.gameObject;
             _invitationText = CreateText(group, "InvitationText", "", 24, FontStyle.Normal, Palette.TextCream,
                 new Vector2(0f, 186f), new Vector2(540f, 90f), TextAnchor.MiddleCenter);
-            CreateButton(group, "BtnJoinInvite", "JOIN THE MATCH", new Vector2(0f, -30f), new Vector2(540f, 66f),
+            _invitationButtonLabel = CreateButton(group, "BtnJoinInvite", "", new Vector2(0f, -30f), new Vector2(540f, 66f),
                 Palette.Accent, Palette.PanelCard, 23,
-                () => OnJoinInviteClicked?.Invoke(_invitationCode, SavePlayerName()), outlineColor: Palette.AccentBright);
+                HandleInvitationAccepted, outlineColor: Palette.AccentBright).GetComponentInChildren<Text>();
+        }
+
+        private void HandleInvitationAccepted()
+        {
+            if (_isWatchOffer) OnWatchMatchClicked?.Invoke(_invitationCode);
+            else OnJoinInviteClicked?.Invoke(_invitationCode, SavePlayerName());
         }
 
         private void BuildOpenInvite(RectTransform parent)
@@ -152,9 +162,21 @@ namespace DoubleCube.UI
 
         public void ShowInvitation(string code, string hostName, int matchLength)
         {
+            _isWatchOffer = false;
+            _invitationButtonLabel.text = "JOIN THE MATCH";
             _invitationCode = code;
             _invitationText.text = $"{hostName} invited you to a match\nto {matchLength} point{(matchLength == 1 ? "" : "s")}.";
             ShowOnlineView(_invitation, "YOU'RE INVITED", "");
+        }
+
+        /// <summary>For a match that both players have joined, which leaves watching.</summary>
+        public void ShowWatchOffer(string code, string hostName, string guestName, int matchLength)
+        {
+            _isWatchOffer = true;
+            _invitationButtonLabel.text = "WATCH";
+            _invitationCode = code;
+            _invitationText.text = $"{hostName} is playing {guestName}\nin a match to {matchLength} point{(matchLength == 1 ? "" : "s")}.";
+            ShowOnlineView(_invitation, "WATCH A MATCH", "Both seats are taken, but you can watch.");
         }
 
         public void ShowOpenInvite(string code, string link, bool canShare)
@@ -175,7 +197,7 @@ namespace DoubleCube.UI
             _onlineMenu.SetActive(view == _onlineMenu);
             _invitation.SetActive(view == _invitation);
             _openInvite.SetActive(view == _openInvite);
-            _onlineNameGroup.SetActive(view == _onlineMenu || view == _invitation);
+            _onlineNameGroup.SetActive(view == _onlineMenu || (view == _invitation && !_isWatchOffer));
             // An invitation leads with who it's from.
             ((RectTransform)_onlineNameGroup.transform).anchoredPosition = new Vector2(0f, view == _invitation ? -122f : 0f);
             _onlineHeading.text = heading;

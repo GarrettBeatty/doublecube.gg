@@ -1,12 +1,15 @@
 import { parseClientMessage, PROTOCOL_VERSION, ServerMessage } from "./protocol.js";
-import { MatchRoom, RoomError, SeatIndex } from "./room.js";
+import { MatchRoom, Place, RoomError } from "./room.js";
 
 const MAX_MESSAGE_LENGTH = 1024;
 
-/** One player's connection, whatever kind of socket the host uses. */
+/** Every move goes out to everyone watching, so there has to be some limit. */
+export const MAX_WATCHERS = 50;
+
+/** One player's or watcher's connection, whatever kind of socket the host uses. */
 export interface Connection {
-  /** Null until the player has shown the token of a seat. */
-  seat: SeatIndex | null;
+  /** Null until the player has shown the token of a seat, or someone has asked to watch. */
+  place: Place | null;
   send(message: ServerMessage): void;
   close(): void;
 }
@@ -20,15 +23,17 @@ export function receive(room: MatchRoom | null, all: Iterable<Connection>, from:
       from.send({ type: "pong" });
     } else if (message.type === "hello") {
       takeSeat(room, all, from, message);
-    } else if (from.seat === null || !room || room.isClosed) {
-      throw new RoomError("NOT_SEATED", "You are not in this match.");
+    } else if (message.type === "watch") {
+      startWatching(room, all, from, message.protocol);
+    } else if (from.place === null || from.place === "watchers" || !room || room.isClosed) {
+      throw new RoomError("NOT_SEATED", "You are not playing in this match.");
     } else if (message.type === "leave_match") {
-      const seat = from.seat;
-      from.seat = null;
+      const seat = from.place;
+      from.place = null;
       room.leave(seat, now);
       from.close();
     } else {
-      room.act(from.seat, message, now);
+      room.act(from.place, message, now);
     }
   } catch (error) {
     const known = error instanceof RoomError;
@@ -41,29 +46,63 @@ export function receive(room: MatchRoom | null, all: Iterable<Connection>, from:
   }
 }
 
+/** Frees the place of a connection that is gone. The host saves the room afterwards. */
+export function release(room: MatchRoom | null, all: Iterable<Connection>, connection: Connection): void {
+  const { place } = connection;
+  if (place === null) return;
+  connection.place = null;
+  if (place === "watchers") announceWatchers(all);
+  else room?.disconnect(place);
+}
+
 function takeSeat(
   room: MatchRoom | null,
   all: Iterable<Connection>,
   from: Connection,
   hello: { protocol: number; seatToken: string },
 ): void {
-  if (from.seat !== null) return;
-  const refuse = (code: string, message: string) => {
-    from.send({ type: "error", code, message });
-    from.close();
-  };
-
-  if (hello.protocol !== PROTOCOL_VERSION) return refuse("UPDATE_REQUIRED", "Please update DoubleCube to play online.");
+  if (from.place !== null) return;
+  if (hello.protocol !== PROTOCOL_VERSION) return refuseOldVersion(from);
   const seat = room?.seatOf(hello.seatToken) ?? null;
-  if (!room || seat === null) return refuse("REJOIN_FAILED", "That match has ended.");
+  if (!room || seat === null) return refuse(from, "REJOIN_FAILED", "That match has ended.");
 
   // The old connection may still look alive, or belong to another window.
   for (const connection of all) {
-    if (connection.seat !== seat) continue;
-    connection.seat = null;
-    connection.send({ type: "error", code: "SEAT_TAKEN_OVER", message: "This match was opened somewhere else." });
-    connection.close();
+    if (connection.place !== seat) continue;
+    connection.place = null;
+    refuse(connection, "SEAT_TAKEN_OVER", "This match was opened somewhere else.");
   }
-  from.seat = seat;
+  from.place = seat;
   room.connect(seat);
+  const count = countWatchers(all);
+  if (count > 0) from.send({ type: "watchers", count });
+}
+
+function startWatching(room: MatchRoom | null, all: Iterable<Connection>, from: Connection, protocol: number): void {
+  if (from.place !== null) return;
+  if (protocol !== PROTOCOL_VERSION) return refuseOldVersion(from);
+  if (!room || room.isClosed) return refuse(from, "REJOIN_FAILED", "That match has ended.");
+  if (!room.hasStarted) return refuse(from, "REJOIN_FAILED", "That match hasn't started yet.");
+  if (countWatchers(all) >= MAX_WATCHERS) return refuse(from, "REJOIN_FAILED", "Too many people are watching that match already.");
+  from.place = "watchers";
+  for (const message of room.describeToWatcher()) from.send(message);
+  announceWatchers(all);
+}
+
+function countWatchers(all: Iterable<Connection>): number {
+  return [...all].filter((connection) => connection.place === "watchers").length;
+}
+
+function announceWatchers(all: Iterable<Connection>): void {
+  const count = countWatchers(all);
+  for (const connection of all) if (connection.place !== null) connection.send({ type: "watchers", count });
+}
+
+function refuse(connection: Connection, code: string, message: string): void {
+  connection.send({ type: "error", code, message });
+  connection.close();
+}
+
+function refuseOldVersion(connection: Connection): void {
+  refuse(connection, "UPDATE_REQUIRED", "Please update DoubleCube to play online.");
 }

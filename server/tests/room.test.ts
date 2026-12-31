@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { ClientMessage, MatchLength, parseClientMessage, parseMatchLength, parsePlayerName, PROTOCOL_VERSION, ServerMessage } from "../src/protocol.js";
-import { CLOSED_MEMORY_MS, IDLE_LIMIT_MS, INVITE_LIMIT_MS, MatchRoom } from "../src/room.js";
-import { Connection, receive } from "../src/table.js";
+import { CLOSED_MEMORY_MS, IDLE_LIMIT_MS, INVITE_LIMIT_MS, MatchRoom, Place } from "../src/room.js";
+import { Connection, MAX_WATCHERS, receive, release } from "../src/table.js";
 
 class Client implements Connection {
-  public seat: Connection["seat"] = null;
+  public place: Connection["place"] = null;
   public isClosed = false;
   public readonly messages: ServerMessage[] = [];
 
@@ -25,7 +25,7 @@ class Client implements Connection {
 
   public drop(): void {
     this.host.clients.delete(this);
-    if (this.seat !== null) this.host.room.disconnect(this.seat);
+    release(this.host.room, this.host.clients, this);
     this.host.reload();
   }
 
@@ -52,8 +52,8 @@ class TestHost {
 
   private get options() {
     return {
-      send: (seat: number, message: ServerMessage) => {
-        for (const client of this.clients) if (client.seat === seat) client.send(message);
+      send: (to: Place, message: ServerMessage) => {
+        for (const client of this.clients) if (client.place === to) client.send(message);
       },
     };
   }
@@ -67,9 +67,17 @@ class TestHost {
   }
 
   public connect(seatToken: string): Client {
+    return this.open({ type: "hello", protocol: PROTOCOL_VERSION, seatToken });
+  }
+
+  public watch(): Client {
+    return this.open({ type: "watch", protocol: PROTOCOL_VERSION });
+  }
+
+  private open(greeting: ClientMessage): Client {
     const client = new Client(this);
     this.clients.add(client);
-    client.say({ type: "hello", protocol: PROTOCOL_VERSION, seatToken });
+    client.say(greeting);
     return client;
   }
 
@@ -90,7 +98,7 @@ describe("an invite", () => {
     const host = new TestHost(5);
     const ann = host.connect(host.room.hostGrant().seatToken);
     expect(ann.last("waiting")).toEqual({ type: "waiting", roomCode: "ABC234", matchLength: 5 });
-    expect(host.room.info()).toEqual({ roomCode: "ABC234", hostName: "Ann", matchLength: 5, isOpen: true });
+    expect(host.room.info()).toEqual({ roomCode: "ABC234", hostName: "Ann", matchLength: 5, isOpen: true, guestName: "" });
 
     const bob = host.connect(host.join("Bob"));
     expect(ann.last("match_started")).toMatchObject({ playerColor: "white", opponentName: "Bob", match: { length: 5 } });
@@ -349,5 +357,82 @@ describe("reading what clients send", () => {
   it("ignores messages it doesn't know", () => {
     expect(parseClientMessage('{"type":"quick_match"}')).toBeNull();
     expect(parseClientMessage('{"type":"hello","protocol":3}')).toBeNull();
+  });
+});
+
+describe("watching", () => {
+  const start = (length: MatchLength = 3) => {
+    const host = new TestHost(length);
+    const ann = host.connect(host.room.hostGrant().seatToken);
+    const bob = host.connect(host.join("Bob"));
+    return { host, ann, bob };
+  };
+
+  it("shows the match to anyone with the code, and tells everyone how many there are", () => {
+    const { host, ann, bob } = start();
+    expect(host.room.info()).toMatchObject({ isOpen: false, hostName: "Ann", guestName: "Bob" });
+    const cy = host.watch();
+    expect(cy.last("watching")).toMatchObject({ whiteName: "Ann", blackName: "Bob", isNewGame: false, match: { length: 3 } });
+    for (const client of [ann, bob, cy]) expect(client.last("watchers").count).toBe(1);
+    const di = host.watch();
+    expect(ann.last("watchers").count).toBe(2);
+
+    // Someone who comes back is told too, and only if there's something to tell.
+    bob.drop();
+    expect(host.connect(host.room.save().seats[1]!.token).last("watchers").count).toBe(2);
+    cy.drop();
+    di.drop();
+    expect(ann.last("watchers").count).toBe(0);
+  });
+
+  it("passes on what happens, but nothing that shows whose seat is whose", () => {
+    const { host, ann, bob } = start();
+    const cy = host.watch();
+    const mover = ann.last("match_started").state.turn === "white" ? ann : bob;
+    const { state } = mover.last("match_started");
+    mover.say(state.legalMoves.length > 0 ? { type: "make_move", ...state.legalMoves[0] } : { type: "end_turn" });
+    expect(cy.last("state_update")).toEqual(mover.last("state_update"));
+
+    const tokens = host.room.save().seats.map((seat) => seat!.token);
+    for (const token of tokens) expect(JSON.stringify(cy.messages)).not.toContain(token);
+  });
+
+  it("follows on to the next game and a rematch, with the colors swapped", () => {
+    const { host, ann, bob } = start(1);
+    const cy = host.watch();
+    bob.say({ type: "resign" });
+    expect(cy.last("game_over")).toMatchObject({ winner: "white" });
+    expect(host.watch().types()).toEqual(["watching", "game_over", "watchers"]);
+    ann.say({ type: "rematch" });
+    bob.say({ type: "rematch" });
+    expect(cy.last("watching")).toMatchObject({ whiteName: "Bob", blackName: "Ann", isNewGame: true });
+    ann.say({ type: "leave_match" });
+    expect(cy.last("match_closed").opponentLeft).toBe(true);
+    expect(host.watch()).toMatchObject({ isClosed: true, place: null });
+  });
+
+  it("never lets a watcher do anything", () => {
+    const { host, ann, bob } = start();
+    const cy = host.watch();
+    const before = JSON.stringify(host.room.save());
+    for (const message of [
+      { type: "roll_dice" }, { type: "resign" }, { type: "leave_match" }, { type: "end_turn" },
+      { type: "hello", protocol: PROTOCOL_VERSION, seatToken: "x" },
+    ] as ClientMessage[]) cy.say(message);
+    expect(JSON.stringify(host.room.save())).toBe(before);
+    expect(cy.types().filter((type) => type === "error")).toHaveLength(4);
+    expect([ann.isClosed, bob.isClosed]).toEqual([false, false]);
+  });
+
+  it("needs a match that is on, a current version, and room", () => {
+    const early = new TestHost();
+    expect(early.watch().last("error").message).toMatch(/hasn't started/);
+
+    const { host } = start();
+    const old = new Client(host);
+    old.say({ type: "watch", protocol: PROTOCOL_VERSION - 1 });
+    expect(old.last("error").code).toBe("UPDATE_REQUIRED");
+    for (let i = 0; i < MAX_WATCHERS; i++) host.watch();
+    expect(host.watch()).toMatchObject({ isClosed: true, place: null });
   });
 });

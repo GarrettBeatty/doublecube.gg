@@ -32,6 +32,12 @@ namespace DoubleCube.UI
 
         /// <summary>An online match can also be ended early, which takes both players out of it.</summary>
         public bool IsOnline;
+
+        /// <summary>Set while watching a match between two others, which leaves nothing to press.</summary>
+        public bool IsWatching;
+
+        /// <summary>How many others are watching this match.</summary>
+        public int WatcherCount;
     }
 
     /// <summary>
@@ -121,6 +127,10 @@ namespace DoubleCube.UI
 
             _turnPill = CreateRoundedBox(_safeRoot, "TurnPill", Vector2.zero, Vector2.one, Palette.PanelCard, Palette.Accent, 1.8f, true);
             _turnBannerText = CreateStretchedText(_turnPill, "TurnBanner", 18, Palette.AccentBright);
+            // Long names have to fit too.
+            _turnBannerText.resizeTextForBestFit = true;
+            _turnBannerText.resizeTextMinSize = 11;
+            _turnBannerText.resizeTextMaxSize = 18;
 
             _toastPanel = CreateRoundedBox(_safeRoot, "Toast", Vector2.zero, Vector2.one, Palette.PanelCard, Palette.Accent, 1.5f, true);
             _toastText = CreateStretchedText(_toastPanel, "ToastText", 17, Palette.HighlightSelect);
@@ -371,16 +381,21 @@ namespace DoubleCube.UI
             _doubleButtonLabel.text = isReplay ? "NEXT" : "DOUBLE";
             if (isReplay)
             {
+                _undoButton.gameObject.SetActive(true);
+                _doubleButton.gameObject.SetActive(true);
                 UpdateReplayControls(model.Replay);
                 return;
             }
 
+            _undoButton.gameObject.SetActive(!model.IsWatching);
+            _doubleButton.gameObject.SetActive(!model.IsWatching);
             bool canRoll = model.IsLocalTurn && state.Phase == TurnPhase.WaitingForRoll;
             _primaryEndsTurn = model.IsLocalTurn && model.CanEndTurn;
             _primaryReady = canRoll || _primaryEndsTurn;
             _primaryButtonLabel.text = canRoll ? "ROLL DICE"
                                      : _primaryEndsTurn ? "END TURN"
                                      : state.Phase == TurnPhase.GameOver ? "GAME OVER"
+                                     : model.IsWatching ? "WATCHING"
                                      : model.IsLocalTurn ? "YOUR MOVE"
                                      : "WAITING...";
             _primaryButton.interactable = _primaryReady;
@@ -452,8 +467,17 @@ namespace DoubleCube.UI
                      : !state.CubeEnabled ? "NO CUBE"
                      : $"CUBE {state.DoublingCube}×";
 
+            if (model.WatcherCount > 0) details += $"  ·  {model.WatcherCount}{(model.IsWatching ? " MORE" : "")} WATCHING";
+
             string separator = _layout == ScreenLayout.Wide ? "\n" : "  ·  ";
             _turnBannerText.text = turn + separator + details;
+        }
+
+        public void SetWatcherCount(int count)
+        {
+            if (_lastModel == null) return;
+            _lastModel.WatcherCount = count;
+            UpdateTurnBanner(_lastModel);
         }
 
         private void HandlePrimaryClicked()
@@ -532,6 +556,9 @@ namespace DoubleCube.UI
         private const float PauseRowHeight = 72f;
 
         private GameObject _pauseModal;
+        private Button _backToGameButton;
+        private Button _pauseSettingsButton;
+        private Button _shareWatchButton;
         private Button _resignButton;
         private Button _leaveButton;
         private Button _endMatchButton;
@@ -549,6 +576,7 @@ namespace DoubleCube.UI
         public event Action OnResignRequested;
         public event Action OnLeaveMatchRequested;
         public event Action OnEndMatchRequested;
+        public event Action OnShareWatchLinkClicked;
 
         private void BuildPauseMenu()
         {
@@ -560,10 +588,12 @@ namespace DoubleCube.UI
             CreateDivider(card, "PauseDivider", new Vector2(0f, 138f), 380f);
 
             var size = new Vector2(380f, 58f);
-            CreateButton(card, "BtnResume", "RESUME", new Vector2(0f, 86f), size,
+            _backToGameButton = CreateButton(card, "BtnResume", "RESUME", new Vector2(0f, 86f), size,
                 Palette.Accent, Palette.PanelCard, 20, HidePauseMenu, outlineColor: Palette.AccentBright);
-            CreateButton(card, "BtnPauseSettings", "SETTINGS", new Vector2(0f, 14f), size,
+            _pauseSettingsButton = CreateButton(card, "BtnPauseSettings", "SETTINGS", new Vector2(0f, 14f), size,
                 Palette.ButtonLight, Palette.TextCream, 19, () => { HidePauseMenu(); OnOpenSettingsClicked?.Invoke(); }, outlineColor: Palette.Accent);
+            _shareWatchButton = CreateButton(card, "BtnShareWatch", "SHARE WATCH LINK", Vector2.zero, size,
+                Palette.ButtonGo, Palette.TextCream, 19, () => { HidePauseMenu(); OnShareWatchLinkClicked?.Invoke(); }, outlineColor: Palette.ButtonGoEdge);
             _resignButton = CreateButton(card, "BtnResign", "RESIGN GAME", new Vector2(0f, -58f), size,
                 Palette.ButtonDanger, Palette.TextCream, 19, () => { HidePauseMenu(); OnResignRequested?.Invoke(); }, outlineColor: Palette.HighlightDanger);
             _leaveButton = CreateButton(card, "BtnLeaveMatch", "MAIN MENU", new Vector2(0f, -130f), size,
@@ -633,6 +663,8 @@ namespace DoubleCube.UI
             _connectionTitle.text = title;
             _connectionBody.text = body;
             _connectionButtonLabel.text = buttonLabel;
+            // It matters more than anything else that may be open, such as the result of a game.
+            _connectionModal.transform.SetAsLastSibling();
             _connectionModal.SetActive(true);
         }
 
@@ -643,17 +675,26 @@ namespace DoubleCube.UI
 
         public void ShowPauseMenu()
         {
-            // There's nothing to resign in a replay or a lesson, so its button's place goes to the one for leaving.
-            bool canResign = !_isReplay && !_isLesson;
-            _resignButton.gameObject.SetActive(canResign);
-            _leaveButton.GetComponentInChildren<Text>().text = _isReplay ? "LEAVE REPLAY" : _isLesson ? "LEAVE LESSON" : "MAIN MENU";
-            ((RectTransform)_leaveButton.transform).anchoredPosition = new Vector2(0f, canResign ? -130f : -58f);
+            // There's nothing to resign in a replay or a lesson, or while watching others.
+            bool isWatching = _lastModel.IsWatching;
+            _shareWatchButton.gameObject.SetActive(_lastModel.IsOnline || isWatching);
+            _resignButton.gameObject.SetActive(!_isReplay && !_isLesson && !isWatching);
+            _endMatchButton.gameObject.SetActive(_lastModel.IsOnline);
+            _leaveButton.GetComponentInChildren<Text>().text = _isReplay ? "LEAVE REPLAY"
+                : _isLesson ? "LEAVE LESSON"
+                : isWatching ? "STOP WATCHING"
+                : "MAIN MENU";
 
-            // One more row, with the card still in the middle
-            bool canEnd = _lastModel.IsOnline;
-            _endMatchButton.gameObject.SetActive(canEnd);
-            _pauseCard.sizeDelta = PauseCardSize + new Vector2(0f, canEnd ? PauseRowHeight : 0f);
-            _pauseRows.anchoredPosition = new Vector2(0f, canEnd ? PauseRowHeight * 0.5f : 0f);
+            int row = 0;
+            foreach (Button button in new[] { _backToGameButton, _pauseSettingsButton, _shareWatchButton, _resignButton, _leaveButton, _endMatchButton })
+            {
+                if (button.gameObject.activeSelf) ((RectTransform)button.transform).anchoredPosition = new Vector2(0f, 86f - PauseRowHeight * row++);
+            }
+
+            // The card grows with its rows, and stays in the middle.
+            float extra = PauseRowHeight * Mathf.Max(0, row - 4);
+            _pauseCard.sizeDelta = PauseCardSize + new Vector2(0f, extra);
+            _pauseRows.anchoredPosition = new Vector2(0f, extra * 0.5f);
             _pauseModal.SetActive(true);
         }
 

@@ -5,8 +5,8 @@ import { WebSocket, WebSocketServer } from "ws";
 import { Directory, handleApi, matchNotFound, parseCode } from "./api.js";
 import { PlayerRecord, unknownPlayer } from "./players.js";
 import { PresenceCounter } from "./presence.js";
-import { MatchRoom } from "./room.js";
-import { Connection, receive } from "./table.js";
+import { MatchRoom, Place } from "./room.js";
+import { Connection, receive, release } from "./table.js";
 
 /** A connection that stays silent for a whole interval is treated as lost. */
 const HEARTBEAT_INTERVAL_MS = 10_000;
@@ -19,11 +19,11 @@ class Table {
   private timer: NodeJS.Timeout | undefined;
 
   constructor(
-    createRoom: (send: (seat: number, message: object) => void) => MatchRoom,
+    createRoom: (send: (to: Place, message: object) => void) => MatchRoom,
     private readonly forget: () => void,
   ) {
-    this.room = createRoom((seat, message) => {
-      for (const c of this.connections) if (c.seat === seat) c.send(message as never);
+    this.room = createRoom((to, message) => {
+      for (const c of this.connections) if (c.place === to) c.send(message as never);
     });
     this.schedule();
   }
@@ -110,7 +110,7 @@ export function createAppServer(heartbeatIntervalMs = HEARTBEAT_INTERVAL_MS): Ap
 
 function seatAt(table: Table | undefined, ws: WebSocket): void {
   const connection: Connection = {
-    seat: null,
+    place: null,
     send: (message) => {
       if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(message));
     },
@@ -125,10 +125,10 @@ function seatAt(table: Table | undefined, ws: WebSocket): void {
   // An error is always followed by a close.
   ws.on("error", () => {});
   ws.on("close", () => {
-    table?.connections.delete(connection);
-    if (connection.seat === null) return;
-    table?.room.disconnect(connection.seat);
-    table?.schedule();
+    if (!table) return;
+    table.connections.delete(connection);
+    release(table.room, table.connections, connection);
+    table.schedule();
   });
 }
 

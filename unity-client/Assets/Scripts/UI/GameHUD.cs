@@ -270,7 +270,7 @@ namespace DoubleCube.UI
             if (_supportModal != null) _supportModal.SetActive(false);
         }
 
-        public void ShowGameOver(WinInfo win, MatchState match, string winnerName, string whiteName, string blackName, bool canReplay)
+        public void ShowGameOver(WinInfo win, MatchState match, string winnerName, string whiteName, string blackName, bool canReplay, bool isWatching)
         {
             BuildUIIfNeeded();
             string verb = winnerName == "You" ? "WIN" : "WINS";
@@ -279,7 +279,7 @@ namespace DoubleCube.UI
             _gameOverScore.text = match.Length > 1
                 ? $"{whiteName} {match.WhiteScore}  -  {match.BlackScore} {blackName}   (match to {match.Length})"
                 : "";
-            _continueButtonLabel.text = match.IsOver ? "REMATCH" : "NEXT GAME";
+            _continueButtonLabel.text = isWatching ? "KEEP WATCHING" : match.IsOver ? "REMATCH" : "NEXT GAME";
             string typeLabel = win.Type == WinType.Backgammon ? "Backgammon (3×)"
                              : win.Type == WinType.Gammon ? "Gammon (2×)"
                              : "Single game";

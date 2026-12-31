@@ -1,8 +1,8 @@
 import { DurableObject } from "cloudflare:workers";
 import { matchNotFound } from "../../server/src/api.js";
 import type { MatchInfo, MatchLength, MatchSummary, SeatGrant } from "../../server/src/protocol.js";
-import { MatchRoom, RoomError, type RoomOptions, type SavedRoom, type SeatIndex } from "../../server/src/room.js";
-import { type Connection, receive } from "../../server/src/table.js";
+import { MatchRoom, RoomError, type Place, type RoomOptions, type SavedRoom } from "../../server/src/room.js";
+import { type Connection, receive, release } from "../../server/src/table.js";
 
 const ROOM_KEY = "room";
 
@@ -15,7 +15,8 @@ export type Result<T> = { value: T } | { error: { code: string; message: string 
 
 /** Kept with each socket, because this object forgets everything else while it sleeps. */
 interface Attachment {
-  seat: SeatIndex | null;
+  /** Called this since before there were watchers, and sockets stay open across releases. */
+  seat: Place | null;
   openedAt: number;
 }
 
@@ -28,8 +29,8 @@ export class MatchObject extends DurableObject {
   /** What is in storage now, to skip writes that change nothing. */
   private stored = "";
   private readonly options: RoomOptions = {
-    send: (seat, message) => {
-      for (const connection of this.connections()) if (connection.seat === seat) connection.send(message);
+    send: (to, message) => {
+      for (const connection of this.connections()) if (connection.place === to) connection.send(message);
     },
   };
 
@@ -43,7 +44,7 @@ export class MatchObject extends DurableObject {
     this.room = MatchRoom.restore(saved, this.options);
 
     // Connections can disappear without a word when the object is restarted.
-    const present = new Set(this.connections().map((connection) => connection.seat));
+    const present = new Set(this.connections().map((connection) => connection.place));
     for (const seat of [0, 1] as const) if (!present.has(seat)) this.room.disconnect(seat);
   }
 
@@ -115,10 +116,10 @@ export class MatchObject extends DurableObject {
     for (const ws of this.ctx.getWebSockets()) {
       const { seat, openedAt } = ws.deserializeAttachment() as Attachment;
       const lastHeard = Math.max(openedAt, this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0);
-      // Someone who never took a seat has no reason to stay, however alive they are.
+      // Someone who neither took a seat nor watches has no reason to stay, however alive they are.
       const silence = now - (seat === null ? openedAt : lastHeard);
       if (silence < SILENCE_LIMIT_MS) continue;
-      this.release(ws);
+      release(this.room, this.connections(), new SocketConnection(ws));
       ws.close(1001, "No longer responding");
     }
 
@@ -136,17 +137,8 @@ export class MatchObject extends DurableObject {
   }
 
   private async drop(ws: WebSocket): Promise<void> {
-    this.release(ws);
+    release(this.room, this.connections(), new SocketConnection(ws));
     await this.settle();
-  }
-
-  /** Frees the seat of a connection that is gone. */
-  private release(ws: WebSocket): void {
-    const connection = new SocketConnection(ws);
-    const seat = connection.seat;
-    if (seat === null) return;
-    connection.seat = null;
-    this.room?.disconnect(seat);
   }
 
   /** Stores the match and makes sure to wake up in time for whatever is next. */
@@ -159,7 +151,7 @@ export class MatchObject extends DurableObject {
     }
 
     let next = this.room?.nextDeadline ?? Infinity;
-    const needsCheck = this.connections().some((connection) => connection.seat === null || this.room?.hasStarted);
+    const needsCheck = this.connections().some((connection) => connection.place === null || this.room?.hasStarted);
     if (needsCheck) next = Math.min(next, Date.now() + CHECK_INTERVAL_MS);
     // Waking up too early is harmless, and saves moving the alarm after every message.
     const current = await this.ctx.storage.getAlarm();
@@ -170,12 +162,12 @@ export class MatchObject extends DurableObject {
 class SocketConnection implements Connection {
   constructor(private readonly ws: WebSocket) {}
 
-  get seat(): SeatIndex | null {
+  get place(): Place | null {
     return (this.ws.deserializeAttachment() as Attachment | null)?.seat ?? null;
   }
 
-  set seat(seat: SeatIndex | null) {
-    this.ws.serializeAttachment({ ...(this.ws.deserializeAttachment() as Attachment), seat });
+  set place(place: Place | null) {
+    this.ws.serializeAttachment({ ...(this.ws.deserializeAttachment() as Attachment), seat: place });
   }
 
   send(message: object): void {

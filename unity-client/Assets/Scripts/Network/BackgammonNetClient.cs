@@ -43,6 +43,8 @@ namespace DoubleCube.Network
             public string roomCode;
             public string seatToken;
             public bool hasStarted;
+            /// <summary>Only watching, so there is no token, and nothing to save.</summary>
+            [NonSerialized] public bool isWatching;
         }
 
         private float _pingTimer;
@@ -99,6 +101,9 @@ namespace DoubleCube.Network
         /// <summary>Whether the opponent has the match open right now.</summary>
         public bool OpponentIsHere { get; private set; }
 
+        /// <summary>How many people are watching this match, including this one if it is.</summary>
+        public int WatcherCount { get; private set; }
+
         /// <summary>The connection to an open invite came or went.</summary>
         public event Action OnInviteChanged;
         public event Action<string, SerializedBoardState, SerializedMatchState> OnMatchStarted;
@@ -110,6 +115,10 @@ namespace DoubleCube.Network
         /// <summary>The connection to a running match dropped and is being retried.</summary>
         public event Action OnConnectionLost;
         public event Action<string, SerializedBoardState, SerializedMatchState> OnMatchResumed;
+        /// <summary>A match to watch: when getting to it, and for every new game. Passes who plays White and Black, and whether the game is new.</summary>
+        public event Action<string, string, bool, SerializedBoardState, SerializedMatchState> OnWatching;
+        /// <summary><see cref="WatcherCount"/> changed.</summary>
+        public event Action OnWatchersChanged;
         /// <summary>The seat is gone. Carries the reason, to show to the player.</summary>
         public event Action<string> OnReconnectFailed;
         public event Action<string, string> OnServerError;
@@ -204,6 +213,14 @@ namespace DoubleCube.Network
             BeginReconnect();
         }
 
+        /// <summary>Follows a match between two others, putting aside the match that was open.</summary>
+        public void Watch(string roomCode)
+        {
+            Disconnect();
+            _seat = new Seat { serverUrl = ServerUrl, roomCode = roomCode, hasStarted = true, isWatching = true };
+            BeginReconnect();
+        }
+
         /// <summary>Gives the match up. It ends right away for both players, and an invite is taken back.</summary>
         public void Leave()
         {
@@ -240,6 +257,7 @@ namespace DoubleCube.Network
         {
             IsReconnecting = false;
             _isQuiet = false;
+            if (_seat.isWatching) return;
             _seat.hasStarted = envelope.type != "waiting";
             if (!_seat.hasStarted) return;
             LocalColor = NetProtocol.ParsePlayerColor(envelope.playerColor);
@@ -269,8 +287,10 @@ namespace DoubleCube.Network
             _isOpen = true;
             _pingTimer = 0f;
             _silence = 0f;
+            WatcherCount = 0; // The server says so if there are any.
 
-            SendRaw(new HelloRequest { seatToken = _seat.seatToken });
+            if (_seat.isWatching) SendRaw(new WatchRequest());
+            else SendRaw(new HelloRequest { seatToken = _seat.seatToken });
         }
 
         private void HandleTransportLost()
@@ -478,6 +498,16 @@ namespace DoubleCube.Network
                 case "match_resumed":
                     ConfirmSeat(envelope);
                     OnMatchResumed?.Invoke(envelope.opponentName, envelope.state, envelope.match);
+                    break;
+
+                case "watching":
+                    ConfirmSeat(envelope);
+                    OnWatching?.Invoke(envelope.whiteName, envelope.blackName, envelope.isNewGame, envelope.state, envelope.match);
+                    break;
+
+                case "watchers":
+                    WatcherCount = envelope.count;
+                    OnWatchersChanged?.Invoke();
                     break;
 
                 case "state_update":

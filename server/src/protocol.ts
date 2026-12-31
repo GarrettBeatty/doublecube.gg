@@ -111,8 +111,10 @@ export interface MatchInfo {
   roomCode: string;
   hostName: string;
   matchLength: MatchLength;
-  /** Whether the second seat is free. */
+  /** Whether the second seat is free. Once it's taken, the same code lets others watch. */
   isOpen: boolean;
+  /** Empty while the second seat is free. */
+  guestName: string;
 }
 
 export interface ApiError {
@@ -127,6 +129,8 @@ export interface ApiError {
 export type ClientMessage =
   /** Takes the seat the token belongs to, for the first time or after losing the connection. */
   | { type: "hello"; protocol: number; seatToken: string }
+  /** Follows the match without a seat. Sent instead of a hello. */
+  | { type: "watch"; protocol: number }
   /** Gives the match up, which ends it. Just closing the connection keeps the seat. */
   | { type: "leave_match" }
   | GameAction
@@ -175,9 +179,21 @@ export type ServerMessage =
       state: SerializedBoardState;
       match: SerializedMatchState;
     }
+  /** What someone watching gets instead of match_started and match_resumed: when they come, and for every new game. */
+  | {
+      type: "watching";
+      roomCode: string;
+      whiteName: string;
+      blackName: string;
+      isNewGame: boolean;
+      state: SerializedBoardState;
+      match: SerializedMatchState;
+    }
+  /** How many people are watching, sent to everyone in the match. */
+  | { type: "watchers"; count: number }
   /** The opponent opened the match, or closed it or lost the connection. Their seat stays theirs either way. */
   | { type: "opponent_presence"; isHere: boolean }
-  /** The match is gone: the opponent left it, or it stood still for too long. */
+  /** The match is gone: the opponent (or for someone watching, a player) left it, or it stood still for too long. */
   | { type: "match_closed"; opponentLeft: boolean }
   | { type: "error"; code: string; message: string }
   | { type: "pong" };
@@ -226,6 +242,10 @@ export function parseClientMessage(raw: string): ClientMessage | null {
     case "hello":
       if (!isInteger(msg.protocol) || !isNonEmptyString(msg.seatToken)) return null;
       return { type: "hello", protocol: msg.protocol, seatToken: msg.seatToken };
+
+    case "watch":
+      if (!isInteger(msg.protocol)) return null;
+      return { type: "watch", protocol: msg.protocol };
 
     case "leave_match":
       return { type: "leave_match" };
