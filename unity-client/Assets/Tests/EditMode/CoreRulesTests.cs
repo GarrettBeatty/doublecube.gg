@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 using NUnit.Framework;
-using OpenBackgammon.AI;
-using OpenBackgammon.Core;
+using DoubleCube.AI;
+using DoubleCube.Core;
 
-namespace OpenBackgammon.Tests
+namespace DoubleCube.Tests
 {
     public class CoreRulesTests
     {

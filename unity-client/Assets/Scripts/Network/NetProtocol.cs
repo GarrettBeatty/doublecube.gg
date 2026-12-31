@@ -1,7 +1,7 @@
 using System;
-using OpenBackgammon.Core;
+using DoubleCube.Core;
 
-namespace OpenBackgammon.Network
+namespace DoubleCube.Network
 {
     public static class NetProtocol
     {
@@ -99,7 +99,7 @@ namespace OpenBackgammon.Network
         public SerializedMove[] legalMoves;
 
         /// <summary>
-        /// Hydrates an OpenBackgammon.Core.BoardState instance from this serialized snapshot.
+        /// Hydrates an DoubleCube.Core.BoardState instance from this serialized snapshot.
         /// </summary>
         public void ApplyTo(BoardState target)
         {

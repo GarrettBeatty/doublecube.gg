@@ -1,13 +1,13 @@
 using System;
 using UnityEngine;
 using UnityEngine.Rendering;
-using OpenBackgammon.Core;
+using DoubleCube.Core;
 
-namespace OpenBackgammon.Presentation
+namespace DoubleCube.Presentation
 {
     /// <summary>
     /// Creates and owns all URP Lit materials and procedural fallback textures
-    /// strictly sourced from OpenBackgammon.Core.Palette.
+    /// strictly sourced from DoubleCube.Core.Palette.
     /// </summary>
     public sealed class BoardThemeMaterials : IDisposable
     {

@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace OpenBackgammon.Core
+namespace DoubleCube.Core
 {
     /// <summary>
     /// Official Backgammon rules engine: dice rolls, legal move generation

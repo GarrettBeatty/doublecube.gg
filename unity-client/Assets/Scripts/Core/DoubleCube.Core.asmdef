@@ -1,9 +1,7 @@
 {
-    "name": "OpenBackgammon.AI",
-    "rootNamespace": "OpenBackgammon.AI",
-    "references": [
-        "OpenBackgammon.Core"
-    ],
+    "name": "DoubleCube.Core",
+    "rootNamespace": "DoubleCube.Core",
+    "references": [],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

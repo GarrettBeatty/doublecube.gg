@@ -7,24 +7,24 @@ using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
-using OpenBackgammon.Core;
-using OpenBackgammon.Network;
-using OpenBackgammon.Presentation;
-using OpenBackgammon.UI;
+using DoubleCube.Core;
+using DoubleCube.Network;
+using DoubleCube.Presentation;
+using DoubleCube.UI;
 
-namespace OpenBackgammon.Editor
+namespace DoubleCube.Editor
 {
     /// <summary>
     /// Editor bootstrapper that builds Assets/Scenes/Main.unity with URP lighting,
     /// ACES post-processing volume profile, angled parlor camera, EventSystem with
-    /// InputSystemUIInputModule, and OpenBackgammon game components.
+    /// InputSystemUIInputModule, and DoubleCube game components.
     /// </summary>
     public static class SceneBootstrapper
     {
         private const string MainScenePath = "Assets/Scenes/Main.unity";
         private const string VolumeProfilePath = "Assets/Settings/BackgammonVolumeProfile.asset";
 
-        [MenuItem("OpenBackgammon/Build Main Scene")]
+        [MenuItem("DoubleCube/Build Main Scene")]
         public static void BuildMainScene()
         {
             EnsureDirectory("Assets/Scenes");
@@ -94,8 +94,8 @@ namespace OpenBackgammon.Editor
             volume.priority = 1f;
             volume.sharedProfile = volumeProfile;
 
-            // OpenBackgammon Root GameObject with core gameplay & presentation components
-            var appGo = new GameObject("OpenBackgammonApp");
+            // DoubleCube Root GameObject with core gameplay & presentation components
+            var appGo = new GameObject("DoubleCubeApp");
             appGo.AddComponent<ProceduralAudio>();
             appGo.AddComponent<BoardView3D>();
             appGo.AddComponent<BackgammonNetClient>();
@@ -116,7 +116,7 @@ namespace OpenBackgammon.Editor
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            Debug.Log($"[OpenBackgammon] Built and saved {MainScenePath} successfully.");
+            Debug.Log($"[DoubleCube] Built and saved {MainScenePath} successfully.");
         }
 
         private static VolumeProfile CreateOrUpdateVolumeProfile()

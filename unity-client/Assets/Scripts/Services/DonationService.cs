@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace OpenBackgammon.Services
+namespace DoubleCube.Services
 {
     public readonly struct DonationOption
     {
@@ -37,28 +37,30 @@ namespace OpenBackgammon.Services
     /// </summary>
     public sealed class DonationService
     {
-        private const string SupporterPrefKey = "OpenBackgammon.IsSupporter";
+        private const string SupporterPrefKey = "DoubleCube.IsSupporter";
 
         // Edit these URLs in one place when deploying your own fork/release.
+        public const string WebsiteUrl = "https://doublecube.beatty.codes";
+
         private static readonly DonationOption[] DefaultOptions =
         {
+            new DonationOption(
+                "website_donate",
+                "DoubleCube Website",
+                "Visit doublecube.beatty.codes to support & learn more",
+                "https://doublecube.beatty.codes"
+            ),
             new DonationOption(
                 "github_sponsors",
                 "GitHub Sponsors",
                 "Monthly or one-time open-source sponsorship",
-                "https://github.com/sponsors/open-backgammon"
+                "https://github.com/sponsors/doublecube"
             ),
             new DonationOption(
                 "kofi",
                 "Ko-fi",
                 "Drop a quick tip with zero platform fee",
-                "https://ko-fi.com/openbackgammon"
-            ),
-            new DonationOption(
-                "buymeacoffee",
-                "Buy Me a Coffee",
-                "Support server hosting & ongoing updates",
-                "https://buymeacoffee.com/openbackgammon"
+                "https://ko-fi.com/doublecube"
             )
         };
 

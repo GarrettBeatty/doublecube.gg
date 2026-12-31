@@ -3,7 +3,7 @@ using System.Collections.Concurrent;
 using System.IO;
 using System.Text;
 using UnityEngine;
-using OpenBackgammon.Core;
+using DoubleCube.Core;
 
 #if UNITY_WEBGL && !UNITY_EDITOR
 using System.Runtime.InteropServices;
@@ -13,16 +13,16 @@ using System.Threading;
 using System.Threading.Tasks;
 #endif
 
-namespace OpenBackgammon.Network
+namespace DoubleCube.Network
 {
     /// <summary>
-    /// Cross-platform WebSocket client for OpenBackgammon online multiplayer.
+    /// Cross-platform WebSocket client for DoubleCube online multiplayer.
     /// Uses WebSocketBridge.jslib on WebGL and System.Net.WebSockets.ClientWebSocket on Desktop/Mobile/Editor.
     /// All callbacks and events are dispatched on the Unity main thread.
     /// </summary>
     public class BackgammonNetClient : MonoBehaviour
     {
-        private const string ServerUrlPrefKey = "OpenBackgammon.ServerUrl";
+        private const string ServerUrlPrefKey = "DoubleCube.ServerUrl";
         private const string DefaultServerUrl = "ws://localhost:8080/ws";
         private const float PingIntervalSeconds = 25f;
 

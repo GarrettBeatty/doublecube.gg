@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace OpenBackgammon.Core
+namespace DoubleCube.Core
 {
     /// <summary>
     /// Single-source color palette for the warm walnut-and-brass parlor visual style.

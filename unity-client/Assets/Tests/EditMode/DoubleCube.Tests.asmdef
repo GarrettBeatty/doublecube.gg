@@ -1,9 +1,9 @@
 {
-    "name": "OpenBackgammon.Tests",
-    "rootNamespace": "OpenBackgammon.Tests",
+    "name": "DoubleCube.Tests",
+    "rootNamespace": "DoubleCube.Tests",
     "references": [
-        "OpenBackgammon.Core",
-        "OpenBackgammon.AI"
+        "DoubleCube.Core",
+        "DoubleCube.AI"
     ],
     "includePlatforms": [
         "Editor"

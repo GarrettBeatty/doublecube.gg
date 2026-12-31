@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using OpenBackgammon.Core;
+using DoubleCube.Core;
 
-namespace OpenBackgammon.AI
+namespace DoubleCube.AI
 {
     public enum AIDifficulty
     {

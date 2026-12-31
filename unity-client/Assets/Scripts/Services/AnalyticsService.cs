@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace OpenBackgammon.Services
+namespace DoubleCube.Services
 {
     public interface IAnalyticsProvider
     {
@@ -37,7 +37,7 @@ namespace OpenBackgammon.Services
         {
             if (_verboseLogging)
             {
-                Debug.Log("[OpenBackgammon][Analytics] LocalAnalyticsProvider initialized (no network telemetry).");
+                Debug.Log("[DoubleCube][Analytics] LocalAnalyticsProvider initialized (no network telemetry).");
             }
         }
 
@@ -50,7 +50,7 @@ namespace OpenBackgammon.Services
 
             if (parameters == null || parameters.Count == 0)
             {
-                Debug.Log($"[OpenBackgammon][Analytics] Event: {name}");
+                Debug.Log($"[DoubleCube][Analytics] Event: {name}");
                 return;
             }
 
@@ -59,7 +59,7 @@ namespace OpenBackgammon.Services
             {
                 parts.Add($"{kvp.Key}={kvp.Value}");
             }
-            Debug.Log($"[OpenBackgammon][Analytics] Event: {name} ({string.Join(", ", parts)})");
+            Debug.Log($"[DoubleCube][Analytics] Event: {name} ({string.Join(", ", parts)})");
         }
 
         public void SetEnabled(bool enabled)
@@ -85,7 +85,7 @@ namespace OpenBackgammon.Services
         {
             if (_verboseLogging)
             {
-                Debug.Log("[OpenBackgammon][CrashReporter] LocalCrashReporter initialized.");
+                Debug.Log("[DoubleCube][CrashReporter] LocalCrashReporter initialized.");
             }
         }
 
@@ -109,7 +109,7 @@ namespace OpenBackgammon.Services
                 return;
             }
 
-            Debug.Log($"[OpenBackgammon][Breadcrumb] {msg}");
+            Debug.Log($"[DoubleCube][Breadcrumb] {msg}");
         }
 
         public void SetEnabled(bool enabled)
@@ -235,7 +235,7 @@ namespace OpenBackgammon.Services
     /// </summary>
     public sealed class AnalyticsService
     {
-        private const string ConsentPrefKey = "OpenBackgammon.AnalyticsConsent";
+        private const string ConsentPrefKey = "DoubleCube.AnalyticsConsent";
 
         private static AnalyticsService _instance;
         public static AnalyticsService Instance => _instance ??= new AnalyticsService();

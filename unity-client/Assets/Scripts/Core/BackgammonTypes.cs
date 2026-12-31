@@ -1,6 +1,6 @@
 using System;
 
-namespace OpenBackgammon.Core
+namespace DoubleCube.Core
 {
     public enum PlayerColor
     {

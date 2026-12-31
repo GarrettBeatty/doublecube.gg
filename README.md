@@ -1,6 +1,8 @@
-# OpenBackgammon
+# DoubleCube
 
 An open-source, cross-platform 3D Backgammon game built with **Unity 6 (URP)** and a self-hostable **Node.js + TypeScript** WebSocket multiplayer backend.
+
+**Website:** [doublecube.beatty.codes](https://doublecube.beatty.codes)
 
 ## Features
 
@@ -20,7 +22,7 @@ An open-source, cross-platform 3D Backgammon game built with **Unity 6 (URP)** a
 ## Repository Layout
 
 ```
-open-backgammon/
+doublecube/
 ├── unity-client/     # Unity 6000.7.1f1 URP 3D client (Desktop, WebGL, Android, iOS)
 ├── server/           # Authoritative Node.js + TypeScript WebSocket multiplayer server
 ├── LICENSE           # MIT License
@@ -43,14 +45,14 @@ To self-host with Docker:
 
 ```bash
 cd server
-docker build -t open-backgammon-server .
-docker run -p 8080:8080 open-backgammon-server
+docker build -t doublecube-server .
+docker run -p 8080:8080 doublecube-server
 ```
 
 ### 2. Open & Play the Unity Client
 
 1. Open `unity-client/` in **Unity 6000.7.1f1** (or run `unity open unity-client`).
-2. Open `Assets/Scenes/Main.unity` (or run **OpenBackgammon → Build Main Scene** in the Unity menu bar).
+2. Open `Assets/Scenes/Main.unity` (or run **DoubleCube → Build Main Scene** in the Unity menu bar).
 3. Press **Play**!
 
 ## Enabling Optional SDKs (Firebase, Crashlytics, AdMob)

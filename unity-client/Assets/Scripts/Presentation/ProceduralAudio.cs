@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-namespace OpenBackgammon.Presentation
+namespace DoubleCube.Presentation
 {
     /// <summary>
     /// Generates and plays warm procedural parlor audio clips (wooden checker clack,

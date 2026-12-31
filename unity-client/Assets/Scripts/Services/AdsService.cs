@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-namespace OpenBackgammon.Services
+namespace DoubleCube.Services
 {
     public interface IAdsProvider
     {
@@ -32,7 +32,7 @@ namespace OpenBackgammon.Services
         {
             if (_verboseLogging)
             {
-                Debug.Log("[OpenBackgammon][Ads] NoOpAdsProvider initialized (ads disabled in open-source build).");
+                Debug.Log("[DoubleCube][Ads] NoOpAdsProvider initialized (ads disabled in open-source build).");
             }
         }
 
@@ -40,7 +40,7 @@ namespace OpenBackgammon.Services
         {
             if (_verboseLogging)
             {
-                Debug.Log("[OpenBackgammon][Ads] ShowBanner (no-op).");
+                Debug.Log("[DoubleCube][Ads] ShowBanner (no-op).");
             }
         }
 
@@ -48,7 +48,7 @@ namespace OpenBackgammon.Services
         {
             if (_verboseLogging)
             {
-                Debug.Log("[OpenBackgammon][Ads] HideBanner (no-op).");
+                Debug.Log("[DoubleCube][Ads] HideBanner (no-op).");
             }
         }
 
@@ -56,7 +56,7 @@ namespace OpenBackgammon.Services
         {
             if (_verboseLogging)
             {
-                Debug.Log("[OpenBackgammon][Ads] ShowInterstitial (no-op).");
+                Debug.Log("[DoubleCube][Ads] ShowInterstitial (no-op).");
             }
         }
 
@@ -64,7 +64,7 @@ namespace OpenBackgammon.Services
         {
             if (_verboseLogging)
             {
-                Debug.Log("[OpenBackgammon][Ads] ShowRewarded (no-op).");
+                Debug.Log("[DoubleCube][Ads] ShowRewarded (no-op).");
             }
             onCompleted?.Invoke(false);
         }
@@ -228,7 +228,7 @@ namespace OpenBackgammon.Services
     /// </summary>
     public sealed class AdsService
     {
-        private const string AdsEnabledPrefKey = "OpenBackgammon.AdsEnabled";
+        private const string AdsEnabledPrefKey = "DoubleCube.AdsEnabled";
 
         private static AdsService _instance;
         public static AdsService Instance => _instance ??= new AdsService();

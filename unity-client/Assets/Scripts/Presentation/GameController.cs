@@ -3,13 +3,13 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using OpenBackgammon.AI;
-using OpenBackgammon.Core;
-using OpenBackgammon.Network;
-using OpenBackgammon.Services;
-using OpenBackgammon.UI;
+using DoubleCube.AI;
+using DoubleCube.Core;
+using DoubleCube.Network;
+using DoubleCube.Services;
+using DoubleCube.UI;
 
-namespace OpenBackgammon.Presentation
+namespace DoubleCube.Presentation
 {
     public enum GameMode
     {
@@ -19,7 +19,7 @@ namespace OpenBackgammon.Presentation
     }
 
     /// <summary>
-    /// Orchestrates the full OpenBackgammon game loop across VsAI, Local Pass & Play,
+    /// Orchestrates the full DoubleCube game loop across VsAI, Local Pass & Play,
     /// and Online Multiplayer modes, coordinating BoardView3D, GameHUD, ProceduralAudio,
     /// BackgammonAI, BackgammonNetClient, and Services.
     /// </summary>
@@ -871,7 +871,7 @@ namespace OpenBackgammon.Presentation
         {
             _audio.PlayUiClick();
             DonationService.Instance.OpenDonationLink(optionId);
-            _hud.ShowToast("Thank you for supporting OpenBackgammon!", 2.5f);
+            _hud.ShowToast("Thank you for supporting DoubleCube!", 2.5f);
         }
 
         private void HandleSupporterToggleChanged(bool isSupporter)

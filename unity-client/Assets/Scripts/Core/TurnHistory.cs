@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace OpenBackgammon.Core
+namespace DoubleCube.Core
 {
     /// <summary>
     /// Tracks BoardState snapshots within the current turn so players can undo

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 
-namespace OpenBackgammon.Core
+namespace DoubleCube.Core
 {
     /// <summary>
     /// Complete mutable state of a Backgammon game.

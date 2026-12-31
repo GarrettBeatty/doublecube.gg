@@ -96,7 +96,7 @@ if (isEntrypoint) {
   const { server } = createAppServer();
 
   server.listen(port, () => {
-    console.log(`OpenBackgammon server listening on http://0.0.0.0:${port} (ws: /ws, /)`);
+    console.log(`DoubleCube server listening on http://0.0.0.0:${port} (ws: /ws, /)`);
   });
 
   const shutdown = () => {

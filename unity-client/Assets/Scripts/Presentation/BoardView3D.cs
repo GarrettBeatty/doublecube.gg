@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
-using OpenBackgammon.Core;
+using DoubleCube.Core;
 
-namespace OpenBackgammon.Presentation
+namespace DoubleCube.Presentation
 {
     /// <summary>
     /// Procedural 3D walnut-and-emerald-baize Backgammon board, beveled checkers,

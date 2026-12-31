@@ -2,14 +2,14 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
-using OpenBackgammon.AI;
-using OpenBackgammon.Core;
-using OpenBackgammon.Services;
+using DoubleCube.AI;
+using DoubleCube.Core;
+using DoubleCube.Services;
 
-namespace OpenBackgammon.UI
+namespace DoubleCube.UI
 {
     /// <summary>
-    /// Responsive uGUI Canvas (ScreenSpaceCamera) styled strictly with OpenBackgammon.Core.Palette
+    /// Responsive uGUI Canvas (ScreenSpaceCamera) styled strictly with DoubleCube.Core.Palette
     /// and LegacyRuntime.ttf so text renders crisply without requiring TMP Essentials.
     /// </summary>
     public class GameHUD : MonoBehaviour
@@ -338,7 +338,7 @@ namespace OpenBackgammon.UI
 
         private void BuildCanvas()
         {
-            var canvasGo = new GameObject("OpenBackgammonCanvas");
+            var canvasGo = new GameObject("DoubleCubeCanvas");
             canvasGo.transform.SetParent(transform, false);
 
             _canvas = canvasGo.AddComponent<Canvas>();
@@ -379,11 +379,11 @@ namespace OpenBackgammon.UI
                 outline.effectDistance = new Vector2(2f, -2f);
             }
 
-            CreateText(card, "TitleHeading", "OPEN BACKGAMMON", 48, FontStyle.Bold, Palette.BrassBright,
+            CreateText(card, "TitleHeading", "DOUBLECUBE", 48, FontStyle.Bold, Palette.BrassBright,
                 new Vector2(0f, 185f), new Vector2(640f, 64f), TextAnchor.MiddleCenter);
 
-            CreateText(card, "TitleSubtitle", "Open-Source 3D Parlor Backgammon", 22, FontStyle.Italic, Palette.TextMuted,
-                new Vector2(0f, 132f), new Vector2(620f, 36f), TextAnchor.MiddleCenter);
+            CreateText(card, "TitleSubtitle", "Open-Source 3D Backgammon  ·  doublecube.beatty.codes", 20, FontStyle.Italic, Palette.TextMuted,
+                new Vector2(0f, 132f), new Vector2(640f, 36f), TextAnchor.MiddleCenter);
 
             // Difficulty segmented selector
             CreateText(card, "DiffLabel", "COMPUTER DIFFICULTY", 16, FontStyle.Bold, Palette.TextMuted,
@@ -584,11 +584,11 @@ namespace OpenBackgammon.UI
             _supportModal = CreateFullscreenDimmer("SupportModal", Palette.Hex("#0B1210", 0.80f));
             RectTransform card = CreateCard(_supportModal.transform, "SupportCard", new Vector2(700f, 660f), Palette.PanelCard, false);
 
-            CreateText(card, "SupportTitle", "SUPPORT OPEN BACKGAMMON", 34, FontStyle.Bold, Palette.BrassBright,
+            CreateText(card, "SupportTitle", "SUPPORT DOUBLECUBE", 34, FontStyle.Bold, Palette.BrassBright,
                 new Vector2(0f, 268f), new Vector2(640f, 48f), TextAnchor.MiddleCenter);
 
             CreateText(card, "SupportBody",
-                "OpenBackgammon is 100% free, open-source (MIT), and built for classic parlor play.\n" +
+                "DoubleCube is 100% free, open-source (MIT), and built for classic parlor play.\n" +
                 "Voluntary tips help fund community multiplayer servers and ongoing updates!",
                 20, FontStyle.Normal, Palette.TextCream,
                 new Vector2(0f, 192f), new Vector2(620f, 82f), TextAnchor.MiddleCenter);
@@ -652,7 +652,7 @@ namespace OpenBackgammon.UI
             CreateButton(card, "BtnGameOverMenu", "MAIN MENU", new Vector2(0f, -92f), new Vector2(440f, 56f),
                 Palette.WalnutMid, Palette.TextCream, 21, () => OnMainMenuFromGameOverClicked?.Invoke());
 
-            CreateButton(card, "BtnGameOverSupport", "SUPPORT OPEN BACKGAMMON", new Vector2(0f, -166f), new Vector2(440f, 50f),
+            CreateButton(card, "BtnGameOverSupport", "SUPPORT DOUBLECUBE", new Vector2(0f, -166f), new Vector2(440f, 50f),
                 Palette.WalnutDark, Palette.BrassBright, 19, () => OnOpenSupportClicked?.Invoke());
 
             _gameOverModal.SetActive(false);

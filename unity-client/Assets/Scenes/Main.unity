@@ -328,7 +328,7 @@ GameObject:
   - component: {fileID: 596518834}
   - component: {fileID: 596518833}
   m_Layer: 0
-  m_Name: OpenBackgammonApp
+  m_Name: DoubleCubeApp
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -345,7 +345,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 971ef8d13728c4ed18b07b1f5accfc76, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::OpenBackgammon.Presentation.GameController
+  m_EditorClassIdentifier: Assembly-CSharp::DoubleCube.Presentation.GameController
 --- !u!114 &596518834
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -357,7 +357,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 9a1007b68048a4dfd937330ca369434d, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::OpenBackgammon.UI.GameHUD
+  m_EditorClassIdentifier: Assembly-CSharp::DoubleCube.UI.GameHUD
 --- !u!114 &596518835
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -369,7 +369,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a964e863fcca04633ac4595dade86e53, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::OpenBackgammon.Network.BackgammonNetClient
+  m_EditorClassIdentifier: Assembly-CSharp::DoubleCube.Network.BackgammonNetClient
   serverUrl: ws://localhost:8080/ws
 --- !u!114 &596518836
 MonoBehaviour:
@@ -382,7 +382,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: f9affe945c222488ba9c606b7eb4f21b, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::OpenBackgammon.Presentation.BoardView3D
+  m_EditorClassIdentifier: Assembly-CSharp::DoubleCube.Presentation.BoardView3D
 --- !u!114 &596518837
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -394,7 +394,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: cd796383159584512bcb1a5208428217, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::OpenBackgammon.Presentation.ProceduralAudio
+  m_EditorClassIdentifier: Assembly-CSharp::DoubleCube.Presentation.ProceduralAudio
 --- !u!4 &596518838
 Transform:
   m_ObjectHideFlags: 0
