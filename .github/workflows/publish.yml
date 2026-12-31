@@ -87,7 +87,8 @@ jobs:
         with:
           persist-credentials: false
       - name: Check that the Unity version is the project's
-        run: grep -qF "m_EditorVersion: $(echo "$IMAGE" | cut -d- -f2)" unity-client/ProjectSettings/ProjectVersion.txt
+        run: |
+          grep -qF "m_EditorVersion: $(echo "$IMAGE" | cut -d- -f2)" unity-client/ProjectSettings/ProjectVersion.txt
       - name: Make room for Unity
         run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
