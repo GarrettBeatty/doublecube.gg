@@ -107,3 +107,12 @@ The turn clock and forfeits (phase 5 in DESIGN.md) should come before *Find an o
 | Play the computer while waiting? | Yes. It's what makes a quiet server bearable |
 | How long an invite lasts | 24 hours |
 | Show how many people are online? | **Built:** shown from five players up |
+
+## Watching a match (planned)
+
+The invite link also becomes the watch link: once both seats are taken, opening it offers to watch instead of join. Only people who were given the link can watch. Players can copy it again from the match menu, and everyone sees how many are watching.
+
+- **Server:** a new client message `watch` (with the protocol version) instead of `hello`. Connections get a third place, `"watchers"`, beside the two seats. The room answers with `watching` (both names, state, match), sends it again for each new game, and passes on `state_update`, `double_offered`, `game_over` and `match_closed`. `watchers` carries the count. At most 50 per match, and they can never act.
+- **Compatibility:** only additions, so the protocol version and stored matches stay as they are.
+- **HTTP:** `MatchInfo` gains `guestName`, empty while the seat is free.
+- **Game:** a `WatchSession` that shares its message handling with `OnlineSession` through a common base class. Nobody is local, so all actions are off. The invite stays in the address bar while watching, so reloading returns to the match.
