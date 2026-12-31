@@ -148,6 +148,13 @@ jobs:
           path: unity-client/Builds/WebGL
       - run: npm ci
         working-directory: site
+      # Not a secret: every visitor's browser gets these settings. Without them the site has no analytics.
+      - name: Add the analytics settings
+        if: vars.FIREBASE_CONFIG != ''
+        working-directory: site
+        env:
+          FIREBASE_CONFIG: ${{ vars.FIREBASE_CONFIG }}
+        run: printf '%s' "$FIREBASE_CONFIG" > firebase.config.json
       - run: npm run deploy
         working-directory: site
         env:

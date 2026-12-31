@@ -123,7 +123,7 @@ To keep the open-source repository lightweight and free of proprietary binaries,
 
 The iPhone and Android SDKs start collecting by themselves. Turn that off in the app's own settings (`FIREBASE_ANALYTICS_COLLECTION_ENABLED` = `NO` in `Info.plist`, `firebase_analytics_collection_enabled` = `false` in `AndroidManifest.xml`), so that nothing is sent before the player agrees.
 
-The browser version needs no define symbol. Save the web app's configuration from the Firebase console as `site/firebase.config.json`, which Git ignores, and `npm run deploy` adds analytics to the game's page. Without that file there are none.
+The browser version needs no define symbol. Save the web app's configuration from the Firebase console as `site/firebase.config.json`, which Git ignores, and `npm run deploy` adds analytics to the game's page. Without that file there are none. For automatic publishing, put the same JSON in a GitHub repository variable named `FIREBASE_CONFIG`.
 
 ## License
 
