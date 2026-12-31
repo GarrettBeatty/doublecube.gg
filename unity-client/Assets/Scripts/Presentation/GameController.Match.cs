@@ -59,6 +59,7 @@ namespace DoubleCube.Presentation
         private MatchSession DetachSession()
         {
             ClearHint();
+            StopReviewing();
             MatchSession session = _session;
             if (session != null) session.Happened -= HandleSessionEvent;
             _session = null;
@@ -95,6 +96,17 @@ namespace DoubleCube.Presentation
 
         private void HandleWatchLastGame()
         {
+            OpenLastGame(playing: true);
+        }
+
+        private void HandleReviewLastGame()
+        {
+            OpenLastGame(playing: false);
+            HandleReviewClicked();
+        }
+
+        private void OpenLastGame(bool playing)
+        {
             ReplaySession replay = _session?.LastRecord != null ? ReplaySession.Create(_session.LastRecord) : null;
             if (replay == null) return;
 
@@ -102,7 +114,7 @@ namespace DoubleCube.Presentation
             _sessionBehindReplay = DetachSession();
             _session = replay;
             _session.Happened += HandleSessionEvent;
-            replay.Begin();
+            replay.Begin(playing);
         }
 
         private void ReturnToFinishedGame()
@@ -207,6 +219,7 @@ namespace DoubleCube.Presentation
             }
 
             RefreshTurnState();
+            ShowDecisionOnScreen();
             if (!string.IsNullOrEmpty(e.Message))
             {
                 _hud.ShowToast(e.Message, messageTime);
@@ -561,7 +574,7 @@ namespace DoubleCube.Presentation
             // A replay waits while something covers the board; a live match can't.
             if (!(_session is ReplaySession) || !_hud.IsAnyModalOpen()) _session.Tick(Time.unscaledDeltaTime);
 
-            _hud.SetNotice(_session.Notice);
+            _hud.SetNotice(_reviewNotice ?? _session.Notice);
             string reconnecting = _session.ReconnectingMessage;
             if (reconnecting != null) _hud.ShowConnectionDialog("CONNECTION LOST", reconnecting, "LEAVE MATCH");
         }
@@ -596,14 +609,15 @@ namespace DoubleCube.Presentation
                 IsLocalTurn = canAct,
                 CanUndo = isMoving && _session.CanUndo,
                 CanEndTurn = isMoving && _legalMoves.Count == 0,
-                OffersHints = HintsAllowed,
+                OffersHints = HintsAllowed || replay != null,
                 CanHint = canAct && (!isMoving || _legalMoves.Count > 0),
                 CanDouble = BackgammonRules.CanOfferDouble(State, State.CurrentTurn),
                 Replay = replay == null ? null : new ReplayHudModel
                 {
                     Stop = replay.Stop,
                     LastStop = replay.LastStop,
-                    IsPlaying = replay.IsPlaying
+                    IsPlaying = replay.IsPlaying,
+                    CanReview = _reviewCoroutine == null
                 }
             });
         }

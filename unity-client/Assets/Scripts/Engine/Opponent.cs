@@ -3,7 +3,7 @@ using System;
 namespace DoubleCube.Engine
 {
     /// <summary>
-    /// A computer opponent's strength and character. All of them see the same position as the full engine.
+    /// A computer opponent's strength and character. All of them hear the same opinion from the engine.
     /// The weaker ones misjudge it a little, each in their own way, so close decisions go wrong often and
     /// obvious ones rarely: much like people.
     /// </summary>
@@ -12,8 +12,8 @@ namespace DoubleCube.Engine
         public string Name { get; private set; }
         public string Description { get; private set; }
 
-        /// <summary>How many rolls ahead they look.</summary>
-        public int Depth { get; private set; }
+        /// <summary>How long they think.</summary>
+        public Effort Effort { get; private set; }
 
         /// <summary>The typical size of their misjudgements, in points.</summary>
         public float Blur { get; private set; }
@@ -38,7 +38,7 @@ namespace DoubleCube.Engine
         {
             Name = "The Professor",
             Description = "Plays the best move it can find. Every time.",
-            Depth = 2
+            Effort = Effort.Full
         };
 
         /// <summary>From weakest to strongest. Saved matches store the position in this list.</summary>
@@ -62,7 +62,7 @@ namespace DoubleCube.Engine
             new Opponent
             {
                 Name = "Bastian", Description = "Hits, blocks and doubles at every chance.",
-                Depth = 1, Blur = 0.012f, WorstMistake = 0.2f, _hitting = 0.04f, _blocking = 0.02f, Hope = 0.03f, CubeBlur = 0.01f
+                Effort = Effort.Quick, Blur = 0.012f, WorstMistake = 0.2f, _hitting = 0.04f, _blocking = 0.02f, Hope = 0.03f, CubeBlur = 0.01f
             },
             Professor
         };

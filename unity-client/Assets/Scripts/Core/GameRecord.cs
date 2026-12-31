@@ -42,7 +42,10 @@ namespace DoubleCube.Core
 
         public MatchState ToMatchState()
         {
-            return MatchState.FromSnapshot(matchLength, whiteScore, blackScore, gameNumber, isCrawfordGame);
+            // Someone one point from winning means that this is the Crawford game, or that it has been played.
+            bool someoneOneAway = matchLength > 1 && Math.Max(whiteScore, blackScore) == matchLength - 1;
+            return MatchState.FromSnapshot(matchLength, whiteScore, blackScore, gameNumber, isCrawfordGame,
+                crawfordPlayed: someoneOneAway && !isCrawfordGame);
         }
 
         /// <param name="match">The match before this game's points are added.</param>

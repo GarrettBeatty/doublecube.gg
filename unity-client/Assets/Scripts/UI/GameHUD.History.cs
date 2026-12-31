@@ -13,6 +13,7 @@ namespace DoubleCube.UI
         public int Stop;
         public int LastStop;
         public bool IsPlaying;
+        public bool CanReview;
     }
 
     /// <summary>The list of finished games.</summary>

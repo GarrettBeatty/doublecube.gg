@@ -40,6 +40,27 @@ namespace DoubleCube.Core
             return new GameTimeline(events, states);
         }
 
+        /// <summary>How many events there are, leaving out the moves that were taken back.</summary>
+        public int EventCount => _events.Count;
+
+        public GameEvent EventAt(int index)
+        {
+            return _events[index];
+        }
+
+        /// <summary>The position an event happened in, or the final one for the event after the last. Treat it as read-only.</summary>
+        public BoardState StateBefore(int index)
+        {
+            return _states[index];
+        }
+
+        /// <summary>The first stop that shows what an event led to.</summary>
+        public int StopAfter(int index)
+        {
+            int stop = _stops.BinarySearch(index + 1);
+            return stop >= 0 ? stop : ~stop;
+        }
+
         /// <summary>The position at a stop. Treat it as read-only.</summary>
         public BoardState StateAt(int stop)
         {

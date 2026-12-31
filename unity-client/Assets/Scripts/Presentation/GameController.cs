@@ -167,6 +167,8 @@ namespace DoubleCube.Presentation
                     _hud.OnOpenHistoryClicked += HandleOpenHistory;
                     _hud.OnHistoryGameClicked += HandleWatchGame;
                     _hud.OnWatchLastGameClicked += HandleWatchLastGame;
+                    _hud.OnReviewLastGameClicked += HandleReviewLastGame;
+                    _hud.OnReviewRowClicked += HandleReviewRowClicked;
                     _hud.OnReplayStep += HandleReplayStep;
                     _hud.OnReplayPlayPause += HandleReplayPlayPause;
                     _hud.OnReplaySeek += HandleReplaySeek;
@@ -210,6 +212,8 @@ namespace DoubleCube.Presentation
                     _hud.OnOpenHistoryClicked -= HandleOpenHistory;
                     _hud.OnHistoryGameClicked -= HandleWatchGame;
                     _hud.OnWatchLastGameClicked -= HandleWatchLastGame;
+                    _hud.OnReviewLastGameClicked -= HandleReviewLastGame;
+                    _hud.OnReviewRowClicked -= HandleReviewRowClicked;
                     _hud.OnReplayStep -= HandleReplayStep;
                     _hud.OnReplayPlayPause -= HandleReplayPlayPause;
                     _hud.OnReplaySeek -= HandleReplaySeek;

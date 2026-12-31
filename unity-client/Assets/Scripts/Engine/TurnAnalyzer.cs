@@ -4,26 +4,17 @@ using DoubleCube.Core;
 
 namespace DoubleCube.Engine
 {
-    /// <summary>One way to play a roll, and what it leads to.</summary>
-    public sealed class RankedPlay
-    {
-        public List<Move> Moves;
-        public Chances Chances;
-
-        /// <summary>How good it is in points at the current match score. Differences between plays are what matters.</summary>
-        public float Score;
-
-        internal int Result;
-        internal float Misjudgement;
-    }
-
     /// <summary>
-    /// Works out how good each play is, or how a position stands before the roll. The work comes in small
-    /// steps, so a game can spread it over several frames: start something, then call <see cref="Step"/>
-    /// until it returns false.
+    /// The neural engine at work: judges every play at first sight, then looks further ahead with the best ones.
     /// </summary>
-    public sealed class TurnAnalyzer
+    public sealed class TurnAnalyzer : IAnalyst
     {
+        private sealed class Play : RankedPlay
+        {
+            /// <summary>Which of the generated positions it leads to.</summary>
+            public int Result;
+        }
+
         private const int RollCount = 21;
 
         // Looking ahead rarely rescues a play that seems much worse than the best at first sight.
@@ -35,11 +26,14 @@ namespace DoubleCube.Engine
         private readonly Evaluator _evaluator;
         private readonly PlayGenerator _plays = new PlayGenerator();
         private readonly PlayGenerator _replies = new PlayGenerator();
-        private readonly Random _rng;
+        private readonly List<Play> _ranking = new List<Play>();
         private readonly sbyte[] _start = new sbyte[Cells.Length];
         private readonly sbyte[] _position = new sbyte[Cells.Length];
 
         private BoardState _board;
+        private MatchState _match;
+        private bool _isRanking;
+        private Play _mustKeep;
         private ResultValues _values;
         private int _depth;
         private int _level;
@@ -48,70 +42,70 @@ namespace DoubleCube.Engine
         private int _roll;
         private Chances _sum;
 
-        /// <summary>Every different play, best first once the work is done.</summary>
-        public List<RankedPlay> Plays { get; } = new List<RankedPlay>();
-
-        /// <summary>The chances of the player about to roll, after <see cref="StartPosition"/>.</summary>
+        public IReadOnlyList<RankedPlay> Plays => _ranking;
         public Chances Position { get; private set; }
+        public CubeAdvice Advice => CubeAdvice.For(_board, _match, Position);
 
-        public TurnAnalyzer(Brain brain, Random rng = null)
+        public TurnAnalyzer(Brain brain)
         {
             _evaluator = new Evaluator(brain);
-            _rng = rng ?? new Random();
         }
 
-        /// <summary>Ranks the ways to play the dice that are left.</summary>
-        /// <param name="opponent">Whose judgement to use. The Professor's is the engine's own.</param>
-        /// <param name="depth">How many rolls to look ahead: 0, 1 or 2.</param>
-        public void StartPlays(BoardState board, MatchState match, Opponent opponent, int depth)
+        public void StartPlays(BoardState board, MatchState match, Effort effort, IReadOnlyList<Move> alsoJudge = null)
         {
-            _board = board.Clone();
-            _values = CubeAdvice.ValuesFor(board, match, board.CurrentTurn);
-            _depth = depth;
+            Begin(board, match, effort, isRanking: true);
             _level = 0;
-            Cells.Write(board, board.CurrentTurn, _start);
             _plays.Generate(_start, 0, board.RemainingDice);
+            int mustKeep = alsoJudge == null ? -1 : FindResult(alsoJudge);
 
-            Plays.Clear();
-            float best = float.NegativeInfinity;
+            _ranking.Clear();
+            _mustKeep = null;
             for (int i = 0; i < _plays.Count; i++)
             {
                 Chances chances = _evaluator.Judge(_plays.Results, i * Cells.Length, rollerIsSecond: true).ForOpponent();
-                float score = _values.Score(chances);
-                best = Math.Max(best, score);
-                Plays.Add(new RankedPlay { Result = i, Chances = chances, Score = score });
-            }
-
-            Plays.RemoveAll(play => play.Score < best - opponent.WorstMistake);
-            foreach (RankedPlay play in Plays)
-            {
-                play.Misjudgement = opponent.Misjudge(_plays.Results, play.Result * Cells.Length, _rng);
-                play.Score += play.Misjudgement;
+                var play = new Play { Result = i, Chances = chances, Score = _values.Score(chances) };
+                if (i == mustKeep) _mustKeep = play;
+                _ranking.Add(play);
             }
             FinishLevel();
         }
 
-        /// <summary>Works out how the player about to roll stands.</summary>
-        public void StartPosition(BoardState board, MatchState match, int depth)
+        public void StartPosition(BoardState board, MatchState match, Effort effort)
         {
-            _board = null;
-            _values = CubeAdvice.ValuesFor(board, match, board.CurrentTurn);
-            _depth = depth;
-            _roll = 0;
-            _sum = default;
-            Cells.Write(board, board.CurrentTurn, _start);
+            Begin(board, match, effort, isRanking: false);
             Position = _evaluator.Judge(_start, 0, false);
         }
 
-        /// <summary>Does a little more work: a few thousandths of a second. Returns false when there's none left.</summary>
         public bool Step()
         {
-            return _board == null ? StepPosition() : StepPlays();
+            return _isRanking ? StepPlays() : StepPosition();
         }
 
-        public void Finish()
+        private void Begin(BoardState board, MatchState match, Effort effort, bool isRanking)
         {
-            while (Step()) { }
+            _board = board.Clone();
+            _match = match;
+            _isRanking = isRanking;
+            _values = CubeAdvice.ValuesFor(board, match, board.CurrentTurn);
+            _depth = (int)effort; // rolls to look ahead
+            _roll = 0;
+            _sum = default;
+            Cells.Write(board, board.CurrentTurn, _start);
+        }
+
+        /// <summary>Which generated position a list of moves leads to, or -1.</summary>
+        private int FindResult(IReadOnlyList<Move> moves)
+        {
+            BoardState board = _board.Clone();
+            foreach (Move move in moves) BackgammonRules.ApplyMove(board, move);
+            Cells.Write(board, _board.CurrentTurn, _position);
+            for (int i = 0; i < _plays.Count; i++)
+            {
+                int cell = 0;
+                while (cell < Cells.Length && _plays.Results[i * Cells.Length + cell] == _position[cell]) cell++;
+                if (cell == Cells.Length) return i;
+            }
+            return -1;
         }
 
         private bool StepPosition()
@@ -133,9 +127,9 @@ namespace DoubleCube.Engine
 
         private bool StepPlays()
         {
-            if (_level == _depth || Plays.Count < 2) return Complete();
+            if (_level == _depth || _ranking.Count < 2) return Complete();
 
-            RankedPlay play = Plays[_next];
+            Play play = _ranking[_next];
             int start = play.Result * Cells.Length;
             if (_level == 0)
             {
@@ -150,11 +144,11 @@ namespace DoubleCube.Engine
                 _sum = default;
             }
 
-            play.Score = _values.Score(play.Chances) + play.Misjudgement;
+            play.Score = _values.Score(play.Chances);
             if (++_next < _candidates) return true;
 
             // Scores from different depths can't be compared, so only the plays just examined stay in the running.
-            Plays.RemoveRange(_candidates, Plays.Count - _candidates);
+            _ranking.RemoveRange(_candidates, _ranking.Count - _candidates);
             _level++;
             FinishLevel();
             return _level < _depth || Complete();
@@ -163,7 +157,7 @@ namespace DoubleCube.Engine
         private bool Complete()
         {
             _level = _depth;
-            foreach (RankedPlay play in Plays)
+            foreach (Play play in _ranking)
             {
                 if (play.Moves == null) play.Moves = ToMoves(play.Result);
             }
@@ -172,11 +166,18 @@ namespace DoubleCube.Engine
 
         private void FinishLevel()
         {
-            Plays.Sort((a, b) => b.Score.CompareTo(a.Score));
+            _ranking.Sort((a, b) => b.Score.CompareTo(a.Score));
             int most = _level == 0 ? FirstCut : SecondCut;
             float margin = _level == 0 ? FirstMargin : SecondMargin;
             _candidates = 0;
-            while (_candidates < Plays.Count && _candidates < most && Plays[_candidates].Score >= Plays[0].Score - margin) _candidates++;
+            while (_candidates < _ranking.Count && _candidates < most && _ranking[_candidates].Score >= _ranking[0].Score - margin) _candidates++;
+
+            int kept = _mustKeep == null || _level == _depth ? -1 : _ranking.IndexOf(_mustKeep);
+            if (kept >= _candidates)
+            {
+                _ranking.RemoveAt(kept);
+                _ranking.Insert(_candidates++, _mustKeep);
+            }
             _next = 0;
             _roll = 0;
             _sum = default;

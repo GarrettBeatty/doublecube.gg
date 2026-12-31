@@ -74,6 +74,7 @@ namespace DoubleCube.UI
         private Text _primaryButtonLabel;
         private Button _undoButton;
         private Text _undoButtonLabel;
+        private Text _hintButtonLabel;
         private Button _doubleButton;
         private Button _hintButton;
         private Text _doubleButtonLabel;
@@ -130,6 +131,7 @@ namespace DoubleCube.UI
             _hintButton = CreateButton(_actionDock, "BtnHint", "HINT", Vector2.zero, Vector2.one,
                 Palette.WalnutMid, Palette.HighlightValid, 18, () => OnHintClicked?.Invoke(), outlineColor: Palette.WalnutLight);
 
+            _hintButtonLabel = _hintButton.GetComponentInChildren<Text>();
             _undoButtonLabel = _undoButton.GetComponentInChildren<Text>();
             _doubleButtonLabel = _doubleButton.GetComponentInChildren<Text>();
 
@@ -243,7 +245,7 @@ namespace DoubleCube.UI
             float dockWidth = _offersHints ? 800f : 660f;
             Place(_actionDock, 0.5f, 0f, 0f, 12f, dockWidth, 72f);
             LayoutDockAsRow(dockWidth, 52f, 290f);
-            Place(_replaySlider, 1f, 0f, -34f, 28f, 540f, 40f);
+            Place(_replaySlider, 1f, 0f, -34f, 28f, 490f, 40f);
             SetInsets(_boardArea, left: 12f, right: 12f, top: 132f, bottom: 94f);
         }
 
@@ -353,6 +355,7 @@ namespace DoubleCube.UI
 
             _replaySlider.gameObject.SetActive(isReplay);
             _hintButton.gameObject.SetActive(model.OffersHints);
+            _hintButtonLabel.text = isReplay ? "REVIEW" : "HINT";
             _undoButtonLabel.text = isReplay ? "BACK" : "UNDO";
             _doubleButtonLabel.text = isReplay ? "NEXT" : "DOUBLE";
             if (isReplay)
@@ -392,6 +395,7 @@ namespace DoubleCube.UI
             _primaryButtonLabel.color = Palette.PanelCard;
             _primaryButton.interactable = true;
             _primaryButton.image.color = Palette.BrassAccent;
+            SetButtonInteractable(_hintButton, replay.CanReview);
             SetButtonInteractable(_undoButton, replay.Stop > 0);
             SetButtonInteractable(_doubleButton, replay.Stop < replay.LastStop);
         }

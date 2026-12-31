@@ -66,11 +66,11 @@ namespace DoubleCube.Tests
             for (int i = 0; i < Opponent.All.Length; i++)
             {
                 var rng = new Random(i);
-                var player = new ComputerPlayer(_brain, Opponent.All[i], rng);
+                var player = new ComputerPlayer(new NeuralEngine(_brain), Opponent.All[i], rng);
                 var match = new MatchState(5);
                 var game = new LocalGame(true);
                 game.RollOpening(rng);
-                for (int turn = 0; turn < (Opponent.All[i].Depth == 2 ? 12 : 400) && !game.State.Winner.HasValue; turn++)
+                for (int turn = 0; turn < (Opponent.All[i].Effort == Effort.Full ? 12 : 400) && !game.State.Winner.HasValue; turn++)
                 {
                     if (game.State.Phase == TurnPhase.WaitingForRoll) game.Roll(rng);
                     player.StartMoves(game.State, match);
@@ -120,7 +120,7 @@ namespace DoubleCube.Tests
             board.Points[18] = 1;
             board.Points[0] = -1;
             var analyzer = new TurnAnalyzer(_brain);
-            analyzer.StartPosition(board, SinglePoint, 2);
+            analyzer.StartPosition(board, SinglePoint, Effort.Full);
             analyzer.Finish();
             Assert.AreEqual(27f / 36f, analyzer.Position.Win, 0.0001f);
         }
@@ -193,10 +193,10 @@ namespace DoubleCube.Tests
             return board;
         }
 
-        private List<RankedPlay> Rank(BoardState board, MatchState match)
+        private IReadOnlyList<RankedPlay> Rank(BoardState board, MatchState match)
         {
             var analyzer = new TurnAnalyzer(_brain);
-            analyzer.StartPlays(board, match, Opponent.Professor, 1);
+            analyzer.StartPlays(board, match, Effort.Quick);
             analyzer.Finish();
             return analyzer.Plays;
         }

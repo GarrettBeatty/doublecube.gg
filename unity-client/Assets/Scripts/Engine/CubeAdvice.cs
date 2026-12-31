@@ -12,6 +12,9 @@ namespace DoubleCube.Engine
         public float DoubleTake;
         public float DoubleDrop;
 
+        /// <summary>The match chance that a difference of 1 in a play's score is worth, to compare the two kinds of decisions.</summary>
+        public float ScoreUnit;
+
         /// <summary>The position itself, for the player who may double.</summary>
         public Chances Chances;
 
@@ -37,7 +40,8 @@ namespace DoubleCube.Engine
                 Chances = chances,
                 NoDouble = math.Value(stake, holder, liveliness),
                 DoubleTake = math.Value(2 * stake, CubeHolder.Them, liveliness),
-                DoubleDrop = math.After(stake)
+                DoubleDrop = math.After(stake),
+                ScoreUnit = (math.After(stake) - math.After(-stake)) * 0.5f
             };
         }
 

@@ -11,10 +11,9 @@ namespace DoubleCube.Presentation
     /// <summary>Hints: what the engine would do in the player's place, and how the player stands.</summary>
     public partial class GameController
     {
-        private const int HintDepth = 2;
         private const float HintTime = 9f;
 
-        private TurnAnalyzer _hintAnalyzer;
+        private IAnalyst _hintAnalyst;
         private Coroutine _hintCoroutine;
         private bool _hintShown;
 
@@ -23,12 +22,17 @@ namespace DoubleCube.Presentation
 
         private void HandleHintClicked()
         {
+            if (_session is ReplaySession)
+            {
+                HandleReviewClicked();
+                return;
+            }
             if (!HintsAllowed || _hintCoroutine != null || !(CanAct || _session.MustAnswerDouble)) return;
             if (State.Phase == TurnPhase.Moving && _legalMoves.Count == 0) return;
 
             _audio.PlayUiClick();
             _hintShown = true;
-            _hintAnalyzer = _hintAnalyzer ?? new TurnAnalyzer(EngineHost.Brain);
+            _hintAnalyst = _hintAnalyst ?? EngineHost.ForAdvice.CreateAnalyst();
             _hintCoroutine = StartCoroutine(State.Phase == TurnPhase.Moving ? ShowBestPlay() : ShowCubeAdvice());
         }
 
@@ -48,11 +52,11 @@ namespace DoubleCube.Presentation
             _hud.ShowToast("Thinking...", HintTime);
             yield return null;
 
-            _hintAnalyzer.StartPlays(State, _session.Match, Opponent.Professor, HintDepth);
-            while (EngineHost.WorkForAFrame(_hintAnalyzer.Step)) yield return null;
+            _hintAnalyst.StartPlays(State, _session.Match, Effort.Full);
+            while (EngineHost.WorkForAFrame(_hintAnalyst.Step)) yield return null;
             _hintCoroutine = null;
 
-            RankedPlay best = _hintAnalyzer.Plays[0];
+            RankedPlay best = _hintAnalyst.Plays[0];
             _boardView.ShowHint(best.Moves, State.CurrentTurn);
             _hud.ShowToast($"Best: {PlayNotation.Describe(best.Moves, State.CurrentTurn)}  ·  {Percent(best.Chances.Win)} to win", HintTime);
         }
@@ -69,12 +73,12 @@ namespace DoubleCube.Presentation
             show("Thinking...");
             yield return null;
 
-            _hintAnalyzer.StartPosition(State, _session.Match, HintDepth);
-            while (EngineHost.WorkForAFrame(_hintAnalyzer.Step)) yield return null;
+            _hintAnalyst.StartPosition(State, _session.Match, Effort.Full);
+            while (EngineHost.WorkForAFrame(_hintAnalyst.Step)) yield return null;
             _hintCoroutine = null;
 
-            Chances chances = _hintAnalyzer.Position;
-            CubeAdvice advice = CubeAdvice.For(State, _session.Match, chances);
+            Chances chances = _hintAnalyst.Position;
+            CubeAdvice advice = _hintAnalyst.Advice;
             if (isAnswer)
             {
                 show($"{(advice.ShouldTake ? "Accept" : "Drop")}: you'd win {Percent(1f - chances.Win)} of games from here.");

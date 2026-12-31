@@ -123,6 +123,7 @@ namespace DoubleCube.UI
         private Text _gameOverScore;
         private Text _continueButtonLabel;
         private Button _watchReplayButton;
+        private Button _reviewGameButton;
         private RectTransform _gameOverLowerGroup;
 
         private void Awake()
@@ -181,6 +182,7 @@ namespace DoubleCube.UI
             BuildSupportModal();
             BuildGameOverModal();
             BuildHistoryModal();
+            BuildReviewModal();
             RefreshMatchLengthVisuals();
             ApplyLayout();
 
@@ -238,6 +240,7 @@ namespace DoubleCube.UI
             _onlinePanel.SetActive(false);
             _matchHudRoot.SetActive(true);
             _historyModal.SetActive(false);
+            _reviewModal.SetActive(false);
             _doubleModal.SetActive(false);
             _gameOverModal.SetActive(false);
         }
@@ -315,6 +318,7 @@ namespace DoubleCube.UI
             string cubeLabel = cube > 1 ? $"  ·  Cube {cube}×" : "";
             _gameOverSubtitle.text = $"{typeLabel}{cubeLabel}  ·  {win.Points} point{(win.Points == 1 ? "" : "s")}";
             _watchReplayButton.gameObject.SetActive(canReplay);
+            _reviewGameButton.gameObject.SetActive(canReplay);
             _gameOverLowerGroup.anchoredPosition = new Vector2(0f, canReplay ? 0f : 72f);
             _gameOverModal.SetActive(true);
         }
@@ -332,6 +336,7 @@ namespace DoubleCube.UI
                 || (_connectionModal != null && _connectionModal.activeSelf)
                 || (_supportModal != null && _supportModal.activeSelf)
                 || (_historyModal != null && _historyModal.activeSelf)
+                || (_reviewModal != null && _reviewModal.activeSelf)
                 || (_doubleModal != null && _doubleModal.activeSelf)
                 || (_gameOverModal != null && _gameOverModal.activeSelf);
         }
@@ -341,6 +346,7 @@ namespace DoubleCube.UI
             HideSettingsModal();
             HideSupportModal();
             HideHistory();
+            HideReview();
             HidePauseMenu();
             HideConfirm();
         }
@@ -707,7 +713,9 @@ namespace DoubleCube.UI
                 Palette.BrassAccent, Palette.PanelCard, 21, () => OnContinueClicked?.Invoke(), outlineColor: Palette.BrassBright);
             _continueButtonLabel = continueButton.GetComponentInChildren<Text>();
 
-            _watchReplayButton = CreateButton(card, "BtnWatchReplay", "WATCH REPLAY", new Vector2(0f, -48f), new Vector2(420f, 52f),
+            _reviewGameButton = CreateButton(card, "BtnReviewGame", "REVIEW GAME", new Vector2(-108f, -48f), new Vector2(204f, 52f),
+                Palette.FeltEmerald, Palette.TextCream, 19, () => OnReviewLastGameClicked?.Invoke(), outlineColor: Palette.BrassAccent);
+            _watchReplayButton = CreateButton(card, "BtnWatchReplay", "WATCH REPLAY", new Vector2(108f, -48f), new Vector2(204f, 52f),
                 Palette.WalnutLight, Palette.TextCream, 19, () => OnWatchLastGameClicked?.Invoke(), outlineColor: Palette.BrassAccent);
 
             // Moves up when there is no replay to offer

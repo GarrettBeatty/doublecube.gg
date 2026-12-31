@@ -27,7 +27,7 @@ namespace DoubleCube.Sessions
             : base(host, match, game)
         {
             _opponentIndex = opponentIndex;
-            _computer = new ComputerPlayer(EngineHost.Brain, Opponent.FromIndex(opponentIndex));
+            _computer = new ComputerPlayer(EngineHost.ForOpponents, Opponent.FromIndex(opponentIndex));
         }
 
         public override string NameOf(PlayerColor color)

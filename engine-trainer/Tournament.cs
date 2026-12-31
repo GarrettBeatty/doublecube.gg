@@ -39,7 +39,7 @@ namespace DoubleCube.Trainer
 
         public OpponentPlayer(Brain brain, Opponent opponent, Random rng)
         {
-            _player = new ComputerPlayer(brain, opponent, rng);
+            _player = new ComputerPlayer(new NeuralEngine(brain), opponent, rng);
         }
 
         public List<Move> ChooseMoves(BoardState board, MatchState match)

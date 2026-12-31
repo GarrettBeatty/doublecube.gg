@@ -550,9 +550,23 @@ namespace DoubleCube.Presentation
             DrawMoves(_hintPath, moves, mover, Palette.HighlightValid, Palette.HighlightValid);
         }
 
+        // While set, the last move's path belongs to the comparison
+        private bool _isComparing;
+
+        /// <summary>Draws the best play, and under it what was played instead when that is given.</summary>
+        public void ShowComparison(List<Move> best, List<Move> played, PlayerColor mover)
+        {
+            ShowHint(best, mover);
+            if (played == null) return;
+            DrawMoves(_lastMovePath, played, mover, Palette.HighlightDanger, Palette.HighlightDanger);
+            _isComparing = true;
+        }
+
         public void ClearHint()
         {
             _hintPath?.Clear();
+            if (_isComparing) _lastMovePath.Clear();
+            _isComparing = false;
         }
 
         private void DrawMoves(MovePathRenderer path, List<Move> moves, PlayerColor mover, Color moveColor, Color hitColor)

@@ -47,6 +47,8 @@ namespace DoubleCube.Services
             PlayerPrefs.Save();
         }
 
+        public static int GameCount => LoadIds().Count;
+
         /// <summary>The stored games, newest first.</summary>
         public static List<GameRecord> LoadGames()
         {

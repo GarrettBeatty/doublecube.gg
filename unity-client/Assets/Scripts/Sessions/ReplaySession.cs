@@ -22,6 +22,9 @@ namespace DoubleCube.Sessions
         public int LastStop => _timeline.StopCount - 1;
         public bool IsPlaying { get; private set; }
 
+        public GameRecord Record => _record;
+        public GameTimeline Timeline => _timeline;
+
         public override string Notice => Stop == LastStop ? DescribeResult() : null;
 
         private ReplaySession(GameRecord record, GameTimeline timeline)
@@ -40,9 +43,9 @@ namespace DoubleCube.Sessions
         }
 
         /// <summary>Call once, after subscribing to the session's events.</summary>
-        public void Begin()
+        public void Begin(bool playing = true)
         {
-            IsPlaying = true;
+            IsPlaying = playing;
             _pause = MovePause;
             Raise(SessionEventType.GameRestored, State.CurrentTurn);
         }
