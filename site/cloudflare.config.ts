@@ -7,6 +7,8 @@ export default defineConfig({
     entrypoint,
     compatibilityDate: "2026-12-17",
     domains: ["doublecube.gg"],
+    // Also at doublecube.<account>.workers.dev, for when the domain has trouble. Off unless asked for.
+    workersDev: true,
     assets: { runWorkerFirst: ["/Build/*.br", "/api/*", "/ws/*", "/j/*"] },
     exports: { MatchObject: exports.durableObject({ storage: "sqlite" }) },
     env: {
