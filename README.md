@@ -35,7 +35,7 @@ doublecube/
 ├── server/           # The match server: rules, seats and API, plus the self-hosted Node.js version
 ├── engine-trainer/   # Trains and measures the backgammon engine (C#, uses the client's own code)
 ├── site/             # doublecube.gg on Cloudflare: the browser build and the same match server
-├── docs/             # Game design and technical architecture
+├── docs/             # Game design, technical architecture and feature list
 ├── LICENSE           # MIT License
 └── README.md
 ```

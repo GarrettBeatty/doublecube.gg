@@ -306,6 +306,8 @@ The free plan allows 100,000 Durable Object rows written per day. Assuming about
 
 ## 4. Build order
 
+For a checklist of everything that could come next, see [ROADMAP.md](ROADMAP.md).
+
 Each phase ends with something playable. Sizes are relative to each other, not calendar estimates.
 
 | # | Phase | Contains | Size | Done when |
