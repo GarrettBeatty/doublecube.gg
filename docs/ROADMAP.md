@@ -95,7 +95,7 @@ What could come next, as of 2026-12-31. [DESIGN.md](DESIGN.md) and [MATCHMAKING.
 |---|---|---|
 | ☐ Real iPhone and Android tests | Neither has been tried, including the engine's speed | M |
 | ☐ Invite links that open the app | Today they always open the browser | M |
-| ☐ Set up Firebase analytics | The game is ready and asks first. It needs a Firebase project, and the phone apps need its SDK | S |
+| ☐ Analytics in the phone apps | The browser version has it, and asks first. The phone apps still need the Firebase SDK | S |
 | ☐ Privacy policy and account deletion | Stores require a policy, and deletion once there are accounts | S |
 | ☐ Tips through in-app purchase on iOS | Apple may reject the current outside donation links | M |
 | ☐ Name and trademark check | Confirm "DoubleCube" is free to use | S |
