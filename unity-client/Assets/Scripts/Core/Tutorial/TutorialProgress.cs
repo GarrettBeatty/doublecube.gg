@@ -84,10 +84,11 @@ namespace DoubleCube.Core
         }
 
         /// <summary>The next lesson worth doing after this one: later ones first, then any left out. Null when all are done.</summary>
+        /// <param name="lesson">The lesson just done, or null to look from the first one.</param>
         public Lesson NextAfter(Lesson lesson)
         {
-            int current = 0;
-            while (current < _lessons.Count && _lessons[current] != lesson) current++;
+            int current = _lessons.Count - 1;
+            while (current >= 0 && _lessons[current] != lesson) current--;
             for (int i = 1; i <= _lessons.Count; i++)
             {
                 Lesson next = _lessons[(current + i) % _lessons.Count];

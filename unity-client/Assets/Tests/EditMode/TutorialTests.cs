@@ -449,6 +449,17 @@ namespace DoubleCube.Tests
         }
 
         [Test]
+        public void Progress_SuggestsTheFirstLessonUntilItIsDone()
+        {
+            var progress = new TutorialProgress(Lessons.All);
+            Assert.AreSame(Lessons.All[0], progress.NextAfter(null));
+            progress.Reach(Lessons.All[0], 3);
+            Assert.AreSame(Lessons.All[0], progress.NextAfter(null));
+            progress.Finish(Lessons.All[0]);
+            Assert.AreSame(Lessons.All[1], progress.NextAfter(null));
+        }
+
+        [Test]
         public void Progress_SuggestsLaterLessonsBeforeSkippedOnes()
         {
             var progress = new TutorialProgress(Lessons.All);
