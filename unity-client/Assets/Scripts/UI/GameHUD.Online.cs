@@ -54,9 +54,9 @@ namespace DoubleCube.UI
         private void BuildOnlinePanel()
         {
             _onlinePanel = CreateFullscreenDimmer("OnlinePanel", Palette.ScrimDark);
-            RectTransform card = CreateRoundedCard(_onlinePanel.transform, "OnlineCard", new Vector2(620f, 700f), Palette.PanelCard, Palette.BrassAccent, 2.2f);
+            RectTransform card = CreateRoundedCard(_onlinePanel.transform, "OnlineCard", new Vector2(620f, 700f), Palette.PanelCard, Palette.Accent, 2.2f);
 
-            _onlineHeading = CreateText(card, "OnlineHeading", "", 32, FontStyle.Bold, Palette.BrassBright,
+            _onlineHeading = CreateText(card, "OnlineHeading", "", 32, FontStyle.Bold, Palette.AccentBright,
                 new Vector2(0f, 296f), new Vector2(560f, 48f), TextAnchor.MiddleCenter);
             CreateDivider(card, "OnlineDividerTop", new Vector2(0f, 260f), 540f);
 
@@ -71,7 +71,7 @@ namespace DoubleCube.UI
                 new Vector2(0f, -218f), new Vector2(540f, 54f), TextAnchor.MiddleCenter);
             CreateDivider(card, "OnlineDividerBottom", new Vector2(0f, -254f), 540f);
             CreateButton(card, "BtnOnlineBack", "BACK TO MENU", new Vector2(0f, -302f), new Vector2(260f, 50f),
-                Palette.WalnutDark, Palette.TextCream, 18, () => OnOnlineBackClicked?.Invoke(), outlineColor: Palette.WalnutLight);
+                Palette.ButtonDark, Palette.TextCream, 18, () => OnOnlineBackClicked?.Invoke(), outlineColor: Palette.ButtonLight);
         }
 
         private void BuildOnlineName(RectTransform parent)
@@ -96,7 +96,7 @@ namespace DoubleCube.UI
             BuildMatchLengthSelector(group, new Vector2(0f, 102f), 540f);
 
             CreateButton(group, "BtnInviteFriend", "INVITE A FRIEND", new Vector2(0f, 30f), new Vector2(540f, 62f),
-                Palette.BrassAccent, Palette.PanelCard, 22, () => OnInviteClicked?.Invoke(SavePlayerName()), outlineColor: Palette.BrassBright);
+                Palette.Accent, Palette.PanelCard, 22, () => OnInviteClicked?.Invoke(SavePlayerName()), outlineColor: Palette.AccentBright);
             CreateText(group, "InviteHelp", "You get a link to send. No account needed.", 16, FontStyle.Italic, Palette.TextMuted,
                 new Vector2(0f, -18f), new Vector2(540f, 24f), TextAnchor.MiddleCenter);
 
@@ -105,7 +105,7 @@ namespace DoubleCube.UI
                 new Vector2(0f, -84f), new Vector2(540f, 24f), TextAnchor.MiddleLeft);
             _onlineCode = CreateInputField(group, "InputCode", "", "Like ABC234", new Vector2(-95f, -126f), new Vector2(350f, 54f));
             CreateButton(group, "BtnOpenCode", "OPEN", new Vector2(180f, -126f), new Vector2(180f, 54f),
-                Palette.FeltEmerald, Palette.TextCream, 20, () => OnCodeEntered?.Invoke(_onlineCode.text), outlineColor: Palette.HighlightValid);
+                Palette.ButtonGo, Palette.TextCream, 20, () => OnCodeEntered?.Invoke(_onlineCode.text), outlineColor: Palette.ButtonGoEdge);
         }
 
         private void BuildInvitation(RectTransform parent)
@@ -115,8 +115,8 @@ namespace DoubleCube.UI
             _invitationText = CreateText(group, "InvitationText", "", 24, FontStyle.Normal, Palette.TextCream,
                 new Vector2(0f, 186f), new Vector2(540f, 90f), TextAnchor.MiddleCenter);
             CreateButton(group, "BtnJoinInvite", "JOIN THE MATCH", new Vector2(0f, -30f), new Vector2(540f, 66f),
-                Palette.BrassAccent, Palette.PanelCard, 23,
-                () => OnJoinInviteClicked?.Invoke(_invitationCode, _invitationLength, SavePlayerName()), outlineColor: Palette.BrassBright);
+                Palette.Accent, Palette.PanelCard, 23,
+                () => OnJoinInviteClicked?.Invoke(_invitationCode, _invitationLength, SavePlayerName()), outlineColor: Palette.AccentBright);
         }
 
         private void BuildOpenInvite(RectTransform parent)
@@ -128,21 +128,21 @@ namespace DoubleCube.UI
 
             RectTransform host = CreateGroup(group, "HostGroup");
             _openInviteHostGroup = host.gameObject;
-            RectTransform box = CreateRoundedBox(host, "CodeBox", new Vector2(0f, 98f), new Vector2(540f, 128f), Palette.PanelBg, Palette.WalnutLight, 1.2f, false);
-            _openInviteCode = CreateText(box, "InviteCode", "", 54, FontStyle.Bold, Palette.BrassBright,
+            RectTransform box = CreateRoundedBox(host, "CodeBox", new Vector2(0f, 98f), new Vector2(540f, 128f), Palette.PanelBg, Palette.ButtonLight, 1.2f, false);
+            _openInviteCode = CreateText(box, "InviteCode", "", 54, FontStyle.Bold, Palette.AccentBright,
                 new Vector2(0f, 18f), new Vector2(520f, 70f), TextAnchor.MiddleCenter);
             _openInviteLink = CreateText(box, "InviteLink", "", 18, FontStyle.Normal, Palette.TextMuted,
                 new Vector2(0f, -40f), new Vector2(520f, 28f), TextAnchor.MiddleCenter);
 
             _copyInviteButton = CreateButton(host, "BtnCopyInvite", "COPY LINK", Vector2.zero, new Vector2(262f, 60f),
-                Palette.BrassAccent, Palette.PanelCard, 20, () => OnCopyInviteClicked?.Invoke(), outlineColor: Palette.BrassBright).GetComponent<RectTransform>();
+                Palette.Accent, Palette.PanelCard, 20, () => OnCopyInviteClicked?.Invoke(), outlineColor: Palette.AccentBright).GetComponent<RectTransform>();
             _shareInviteButton = CreateButton(host, "BtnShareInvite", "SHARE", new Vector2(139f, -12f), new Vector2(262f, 60f),
-                Palette.FeltEmerald, Palette.TextCream, 20, () => OnShareInviteClicked?.Invoke(), outlineColor: Palette.HighlightValid).gameObject;
+                Palette.ButtonGo, Palette.TextCream, 20, () => OnShareInviteClicked?.Invoke(), outlineColor: Palette.ButtonGoEdge).gameObject;
 
             CreateText(group, "InviteHelp", "Feel free to go back and play the computer meanwhile.\nWe'll tell you when your friend is here.",
                 16, FontStyle.Italic, Palette.TextMuted, new Vector2(0f, -82f), new Vector2(540f, 48f), TextAnchor.MiddleCenter);
             _closeInviteLabel = CreateButton(group, "BtnCloseInvite", "", new Vector2(0f, -146f), new Vector2(262f, 46f),
-                Palette.WalnutMid, Palette.TextCream, 17, () => OnCloseInviteClicked?.Invoke(), outlineColor: Palette.WalnutLight)
+                Palette.ButtonMid, Palette.TextCream, 17, () => OnCloseInviteClicked?.Invoke(), outlineColor: Palette.ButtonLight)
                 .GetComponentInChildren<Text>();
         }
 

@@ -51,8 +51,8 @@ namespace DoubleCube.UI
         private void BuildHistoryModal()
         {
             _historyModal = CreateFullscreenDimmer("HistoryModal", Palette.ScrimDark);
-            RectTransform card = CreateRoundedCard(_historyModal.transform, "HistoryCard", new Vector2(680f, 740f), Palette.PanelCard, Palette.BrassAccent, 2.2f);
-            CreateText(card, "HistoryTitle", "GAME HISTORY", 32, FontStyle.Bold, Palette.BrassBright,
+            RectTransform card = CreateRoundedCard(_historyModal.transform, "HistoryCard", new Vector2(680f, 740f), Palette.PanelCard, Palette.Accent, 2.2f);
+            CreateText(card, "HistoryTitle", "GAME HISTORY", 32, FontStyle.Bold, Palette.AccentBright,
                 new Vector2(0f, 322f), new Vector2(600f, 46f), TextAnchor.MiddleCenter);
             CreateDivider(card, "HistoryDivider", new Vector2(0f, 286f), 600f);
 
@@ -60,8 +60,8 @@ namespace DoubleCube.UI
             {
                 int row = i;
                 Button button = CreateButton(card, $"BtnHistoryGame{i}", "", new Vector2(0f, 232f - i * 92f), new Vector2(620f, 82f),
-                    Palette.WalnutDark, Palette.TextCream, 19, () => OnHistoryGameClicked?.Invoke(_historyGames[_historyPage * HistoryRowsPerPage + row]),
-                    outlineColor: Palette.WalnutLight);
+                    Palette.ButtonDark, Palette.TextCream, 19, () => OnHistoryGameClicked?.Invoke(_historyGames[_historyPage * HistoryRowsPerPage + row]),
+                    outlineColor: Palette.ButtonLight);
                 _historyRows.Add(new HistoryRow
                 {
                     Button = button,
@@ -76,14 +76,14 @@ namespace DoubleCube.UI
                 new Vector2(0f, 40f), new Vector2(560f, 90f), TextAnchor.MiddleCenter);
 
             _historyNewerButton = CreateButton(card, "BtnHistoryNewer", "NEWER", new Vector2(-225f, -232f), new Vector2(170f, 48f),
-                Palette.WalnutMid, Palette.TextCream, 17, () => ShowHistoryPage(_historyPage - 1), outlineColor: Palette.WalnutLight);
+                Palette.ButtonMid, Palette.TextCream, 17, () => ShowHistoryPage(_historyPage - 1), outlineColor: Palette.ButtonLight);
             _historyPageText = CreateText(card, "HistoryPage", "", 17, FontStyle.Normal, Palette.TextMuted,
                 new Vector2(0f, -232f), new Vector2(200f, 30f), TextAnchor.MiddleCenter);
             _historyOlderButton = CreateButton(card, "BtnHistoryOlder", "OLDER", new Vector2(225f, -232f), new Vector2(170f, 48f),
-                Palette.WalnutMid, Palette.TextCream, 17, () => ShowHistoryPage(_historyPage + 1), outlineColor: Palette.WalnutLight);
+                Palette.ButtonMid, Palette.TextCream, 17, () => ShowHistoryPage(_historyPage + 1), outlineColor: Palette.ButtonLight);
 
             CreateButton(card, "BtnCloseHistory", "CLOSE", new Vector2(0f, -312f), new Vector2(260f, 54f),
-                Palette.BrassAccent, Palette.PanelCard, 20, HideHistory, outlineColor: Palette.BrassBright);
+                Palette.Accent, Palette.PanelCard, 20, HideHistory, outlineColor: Palette.AccentBright);
             _historyModal.SetActive(false);
         }
 

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using DoubleCube.Core;
@@ -12,7 +13,20 @@ namespace DoubleCube.Presentation
     public static class SpriteFactory2D
     {
         private static readonly Dictionary<string, Sprite> SpriteCache = new Dictionary<string, Sprite>();
+        private static readonly Dictionary<string, Action> ThemedDrawings = new Dictionary<string, Action>();
         private static Material _defaultSpriteMaterial;
+
+        /// <summary>Draws the sprites that have theme colors in them again. Whatever shows them updates by itself.</summary>
+        public static void RepaintThemed()
+        {
+            foreach (Action draw in ThemedDrawings.Values) draw();
+        }
+
+        private static void DrawThemed(string key, Action draw)
+        {
+            draw();
+            ThemedDrawings[key] = draw;
+        }
 
         /// <summary>
         /// Returns a shared Sprites/Default material so 2D SpriteRenderers always render
@@ -229,8 +243,8 @@ namespace DoubleCube.Presentation
 
         /// <summary>
         /// Luxury turned 2D backgammon checker with outer bevel rim, top-left directional
-        /// sheen, concave inner finger-dish, concentric lathe ridges, and antique-brass
-        /// inner accent ring on Ebony checkers.
+        /// sheen, concave inner finger-dish, concentric lathe ridges, and an inner
+        /// accent ring on the dark checkers.
         /// </summary>
         public static Sprite GetCheckerSprite(bool isWhite, int size = 256)
         {
@@ -240,6 +254,16 @@ namespace DoubleCube.Presentation
                 return cached;
 
             var tex = CreateTexture(size, size, key);
+            DrawThemed(key, () => DrawChecker(tex, isWhite, size));
+
+            Sprite sprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size, 0, SpriteMeshType.FullRect);
+            sprite.name = key;
+            SpriteCache[key] = sprite;
+            return sprite;
+        }
+
+        private static void DrawChecker(Texture2D tex, bool isWhite, int size)
+        {
             var pixels = new Color32[size * size];
 
             float half = size * 0.5f;
@@ -249,12 +273,15 @@ namespace DoubleCube.Presentation
             const float lightX = -0.7071f;
             const float lightY = 0.7071f;
 
-            Color baseCol = isWhite ? Palette.CheckerIvory : Palette.CheckerEbony;
-            Color shadeCol = isWhite ? Palette.PointLight : Palette.ShadowSlate;
-            Color deepCol = isWhite ? Palette.WalnutLight : Palette.ScrimDark;
+            Color baseCol = isWhite ? Palette.CheckerLight : Palette.CheckerDark;
+            Color shadeCol = isWhite ? Palette.CheckerLightShade : Palette.CheckerDarkShade;
+            Color deepCol = isWhite ? Palette.CheckerLightDeep : Palette.CheckerDarkDeep;
             Color sheenCol = isWhite ? Palette.WhiteTint : Palette.RimLightCool;
-            Color brassRingCol = Palette.BrassAccent;
-            Color brassBrightCol = Palette.BrassBright;
+            Color rimCol = isWhite ? Palette.CheckerLightRim : Palette.CheckerDarkShade;
+            Color keyLightCol = Palette.KeyLightWarm;
+            Color crestCol = isWhite ? Palette.WhiteTint : Palette.Trim;
+            Color ringCol = Palette.Trim;
+            Color ringBrightCol = Palette.TrimBright;
 
             for (int y = 0; y < size; y++)
             {
@@ -312,14 +339,14 @@ namespace DoubleCube.Presentation
                         float ridgeFactor = t * t * (3f - 2f * t);
                         if (isWhite)
                         {
-                            Color grooveCol = Color.Lerp(Palette.WalnutLight, Palette.KeyLightWarm, topLeftSheen);
+                            Color grooveCol = Color.Lerp(deepCol, keyLightCol, topLeftSheen);
                             c = Color.Lerp(c, grooveCol, 0.22f * ridgeFactor);
                         }
                         else
                         {
-                            // Antique-brass inner accent ring on Ebony checkers so they pop on emerald felt
-                            Color ringBrass = Color.Lerp(brassRingCol, brassBrightCol, topLeftSheen * 0.75f);
-                            c = Color.Lerp(c, ringBrass, 0.78f * ridgeFactor);
+                            // Accent ring on the dark checkers, so they stand out on the felt
+                            Color ring = Color.Lerp(ringCol, ringBrightCol, topLeftSheen * 0.75f);
+                            c = Color.Lerp(c, ring, 0.78f * ridgeFactor);
                         }
                     }
 
@@ -339,7 +366,7 @@ namespace DoubleCube.Presentation
                         float crest = Mathf.Sin(bevelT * Mathf.PI);
                         if (dirLight > 0f)
                         {
-                            c = Color.Lerp(c, isWhite ? Palette.WhiteTint : Palette.BrassAccent, (isWhite ? 0.35f : 0.24f) * crest * dirLight);
+                            c = Color.Lerp(c, crestCol, (isWhite ? 0.35f : 0.24f) * crest * dirLight);
                         }
                         else
                         {
@@ -348,7 +375,7 @@ namespace DoubleCube.Presentation
 
                         // Crisp outer rim definition
                         float rimDark = Mathf.SmoothStep(0.92f, 1.0f, rn);
-                        c = Color.Lerp(c, isWhite ? Palette.WalnutMid : Palette.ShadowSlate, (isWhite ? 0.42f : 0.55f) * rimDark);
+                        c = Color.Lerp(c, rimCol, (isWhite ? 0.42f : 0.55f) * rimDark);
                     }
 
                     pixels[y * size + x] = ToColor32(WithAlpha(c, alpha));
@@ -357,11 +384,6 @@ namespace DoubleCube.Presentation
 
             tex.SetPixels32(pixels);
             tex.Apply(false, false);
-
-            Sprite sprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size, 0, SpriteMeshType.FullRect);
-            sprite.name = key;
-            SpriteCache[key] = sprite;
-            return sprite;
         }
 
         /// <summary>
@@ -475,7 +497,7 @@ namespace DoubleCube.Presentation
         }
 
         /// <summary>
-        /// Rich woven emerald baize texture (Palette.FeltEmerald / Palette.FeltDark,
+        /// Woven baize texture (Palette.Felt / Palette.FeltDark,
         /// subtle diagonal cloth weave + warm parlor vignette).
         /// </summary>
         public static Sprite GetFeltSprite()
@@ -486,11 +508,21 @@ namespace DoubleCube.Presentation
 
             const int size = 512;
             var tex = CreateTexture(size, size, key);
+            DrawThemed(key, () => DrawFelt(tex, size));
+
+            Sprite sprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size, 0, SpriteMeshType.FullRect);
+            sprite.name = key;
+            SpriteCache[key] = sprite;
+            return sprite;
+        }
+
+        private static void DrawFelt(Texture2D tex, int size)
+        {
             var pixels = new Color32[size * size];
 
-            Color lightFelt = Palette.FeltEmerald;
+            Color lightFelt = Palette.Felt;
             Color darkFelt = Palette.FeltDark;
-            Color deepShadow = Palette.ShadowSlate;
+            Color deepShadow = Palette.FeltShadow;
 
             for (int y = 0; y < size; y++)
             {
@@ -520,64 +552,19 @@ namespace DoubleCube.Presentation
 
             tex.SetPixels32(pixels);
             tex.Apply(false, false);
-
-            Sprite sprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size, 0, SpriteMeshType.FullRect);
-            sprite.name = key;
-            SpriteCache[key] = sprite;
-            return sprite;
         }
 
         /// <summary>
-        /// Loads Resources/Art/walnut_wood_tile (or generates a warm procedural walnut
-        /// grain fallback) wrapped as a Sprite.
+        /// Wood grain for the frame and dividers. The texture is neutral, so its tint decides the kind of wood.
         /// </summary>
-        public static Sprite GetWalnutSprite()
+        public static Sprite GetWoodSprite()
         {
-            const string key = "WalnutWood";
+            const string key = "WoodGrain";
             if (SpriteCache.TryGetValue(key, out Sprite cached) && cached != null)
                 return cached;
 
-            Texture2D loaded = Resources.Load<Texture2D>("Art/walnut_wood_tile");
-            if (loaded != null)
-            {
-                Sprite loadedSprite = Sprite.Create(
-                    loaded,
-                    new Rect(0, 0, loaded.width, loaded.height),
-                    new Vector2(0.5f, 0.5f),
-                    100f,
-                    0,
-                    SpriteMeshType.FullRect);
-                loadedSprite.name = key;
-                SpriteCache[key] = loadedSprite;
-                return loadedSprite;
-            }
-
-            // Procedural warm walnut grain fallback
-            const int size = 256;
-            var tex = CreateTexture(size, size, key);
-            var pixels = new Color32[size * size];
-
-            for (int y = 0; y < size; y++)
-            {
-                float v = (float)y / size;
-                for (int x = 0; x < size; x++)
-                {
-                    float u = (float)x / size;
-                    float warp = Mathf.Sin(u * 14f + Mathf.Sin(v * 6f) * 1.4f) * 0.5f
-                               + Mathf.Sin(u * 29f + v * 4f) * 0.25f;
-                    float ring = Mathf.Sin((v * 22f + warp * 1.6f) * Mathf.PI) * 0.5f + 0.5f;
-                    float pore = Hash01(x, y) * 0.10f;
-
-                    Color c = Color.Lerp(Palette.WalnutDark, Palette.WalnutMid, Mathf.Clamp01(ring * 0.85f + pore));
-                    c = Color.Lerp(c, Palette.WalnutLight, Mathf.Pow(ring, 4f) * 0.35f);
-                    pixels[y * size + x] = ToColor32(WithAlpha(c, 1f));
-                }
-            }
-
-            tex.SetPixels32(pixels);
-            tex.Apply(false, false);
-
-            Sprite sprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+            Texture2D grain = Resources.Load<Texture2D>("Art/wood_grain");
+            Sprite sprite = Sprite.Create(grain, new Rect(0, 0, grain.width, grain.height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
             sprite.name = key;
             SpriteCache[key] = sprite;
             return sprite;
@@ -606,12 +593,12 @@ namespace DoubleCube.Presentation
 
             Vector2[] pips = GetDiePipOffsets(value);
 
-            Color ivory = Palette.CheckerIvory;
+            Color ivory = Palette.Die;
             Color bright = Palette.WhiteTint;
-            Color warmShade = Palette.PointLight;
-            Color rimDark = Palette.WalnutMid;
-            Color pipCol = Palette.CheckerEbony;
-            Color pipDeep = Palette.ShadowSlate;
+            Color warmShade = Palette.DieShade;
+            Color rimDark = Palette.DieRim;
+            Color pipCol = Palette.DiePip;
+            Color pipDeep = Palette.DiePipDeep;
 
             for (int y = 0; y < size; y++)
             {
@@ -692,16 +679,26 @@ namespace DoubleCube.Presentation
                 return cached;
 
             var tex = CreateTexture(size, size, key);
+            DrawThemed(key, () => DrawDoublingCube(tex, size));
+
+            Sprite sprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size, 0, SpriteMeshType.FullRect);
+            sprite.name = key;
+            SpriteCache[key] = sprite;
+            return sprite;
+        }
+
+        private static void DrawDoublingCube(Texture2D tex, int size)
+        {
             var pixels = new Color32[size * size];
 
             float half = size * 0.5f;
             float cornerR = size * 0.18f;
             float boxHalf = half - cornerR - 2.0f;
 
-            Color brassMid = Palette.BrassAccent;
-            Color brassBright = Palette.BrassBright;
-            Color engraved = Palette.WalnutDark;
-            Color warmDeep = Palette.WalnutMid;
+            Color brassMid = Palette.Accent;
+            Color brassBright = Palette.AccentBright;
+            Color engraved = Palette.ButtonDark;
+            Color warmDeep = Palette.ButtonMid;
 
             for (int y = 0; y < size; y++)
             {
@@ -755,11 +752,6 @@ namespace DoubleCube.Presentation
 
             tex.SetPixels32(pixels);
             tex.Apply(false, false);
-
-            Sprite sprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size, 0, SpriteMeshType.FullRect);
-            sprite.name = key;
-            SpriteCache[key] = sprite;
-            return sprite;
         }
 
         // ------------------------------------------------------------------

@@ -532,7 +532,7 @@ namespace DoubleCube.Presentation
 
             if (kb.escapeKey.wasPressedThisFrame && _hud.IsAnyModalOpen())
             {
-                _hud.CloseNonBlockingModals();
+                _hud.GoBack();
                 return;
             }
 

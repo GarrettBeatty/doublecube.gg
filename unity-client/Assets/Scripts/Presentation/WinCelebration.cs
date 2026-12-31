@@ -26,12 +26,14 @@ namespace DoubleCube.Presentation
         {
             BuildIfNeeded();
             _timeLeft = Lifetime;
+            Color[] colors = { Palette.AccentBright, Palette.CheckerLight, Palette.HighlightValid, Palette.HighlightDanger, Palette.Accent };
             for (int i = 0; i < _pieces.Count; i++)
             {
                 // Two fountains, from the bottom corners toward the middle.
                 float side = i % 2 == 0 ? -1f : 1f;
                 Piece piece = _pieces[i];
                 piece.Renderer.transform.localPosition = new Vector3(side * 6.2f, -3.8f, 0f);
+                piece.Renderer.color = colors[i % colors.Length];
                 piece.Velocity = new Vector3(-side * Random.Range(1f, 6.5f), Random.Range(6f, 11f), 0f);
                 piece.Spin = Random.Range(-540f, 540f);
                 piece.Renderer.gameObject.SetActive(true);
@@ -63,7 +65,6 @@ namespace DoubleCube.Presentation
         {
             if (_pieces.Count > 0) return;
 
-            Color[] colors = { Palette.BrassBright, Palette.CheckerIvory, Palette.HighlightValid, Palette.HighlightDanger, Palette.BrassAccent };
             Sprite sprite = SpriteFactory2D.GetRoundedRectSprite(128, 24);
             Vector3 spriteSize = sprite.bounds.size;
             for (int i = 0; i < PieceCount; i++)
@@ -75,7 +76,6 @@ namespace DoubleCube.Presentation
                 renderer.sprite = sprite;
                 renderer.sharedMaterial = SpriteFactory2D.GetDefaultSpriteMaterial();
                 renderer.sortingOrder = SortingOrder;
-                renderer.color = colors[i % colors.Length];
                 go.SetActive(false);
                 _pieces.Add(new Piece { Renderer = renderer });
             }

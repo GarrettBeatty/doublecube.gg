@@ -117,7 +117,7 @@ namespace DoubleCube.Sessions
             if (Match.GameNumber == 1)
             {
                 MoveCount = 0;
-                string color = _net.LocalColor == PlayerColor.White ? "White (Ivory)" : "Black (Ebony)";
+                string color = _net.LocalColor == PlayerColor.White ? "White (light checkers)" : "Black (dark checkers)";
                 message = $"{Match.Length}-point match vs {_opponentName} started! You are {color}.";
             }
             else

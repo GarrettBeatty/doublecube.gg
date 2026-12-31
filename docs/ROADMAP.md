@@ -12,6 +12,7 @@ What could come next, as of 2026-12-31. [DESIGN.md](DESIGN.md) and [MATCHMAKING.
 - Pass and play on one device
 - Playing a friend by link or code, with rematches and reconnecting
 - Save and resume, a history of the last 20 local games, replays and game review
+- Nine color themes, and a theme editor for making your own
 - Layouts for desktop, phone portrait and phone landscape
 - Browser version on Cloudflare
 
@@ -71,7 +72,6 @@ What could come next, as of 2026-12-31. [DESIGN.md](DESIGN.md) and [MATCHMAKING.
 | ☐ Finish decided races | Offers to skip to the end when the result can't change | S |
 | ☐ Haptics | A small tap when checkers land, on phones | S |
 | ☐ Richer sounds and dice cup | Checker weight, landings and a shake before rolling | M |
-| ☐ Board and checker themes | Also what a supporter pack would contain | M |
 | ☐ Longer matches (**idea**) | 9, 11 or 15 points | S |
 | ☐ Money play (**idea**) | Single games with the Jacoby rule and beavers, played for points only | M |
 

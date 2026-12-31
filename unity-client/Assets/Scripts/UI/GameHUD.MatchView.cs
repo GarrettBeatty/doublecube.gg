@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using DoubleCube.Core;
+using DoubleCube.Presentation;
 
 namespace DoubleCube.UI
 {
@@ -112,27 +113,27 @@ namespace DoubleCube.UI
             _safeRoot = CreateRect(_matchHudRoot.transform, "SafeArea");
             _boardArea = CreateRect(_safeRoot, "BoardArea");
 
-            _whiteCard = BuildPlayerCard("WhitePlayerCard", Palette.CheckerIvory, Palette.WalnutDark);
-            _blackCard = BuildPlayerCard("BlackPlayerCard", Palette.CheckerEbony, Palette.TextMuted);
+            _whiteCard = BuildPlayerCard("WhitePlayerCard", Palette.CheckerLight, Palette.ButtonDark);
+            _blackCard = BuildPlayerCard("BlackPlayerCard", Palette.CheckerDark, Palette.TextMuted);
 
-            _turnPill = CreateRoundedBox(_safeRoot, "TurnPill", Vector2.zero, Vector2.one, Palette.PanelCard, Palette.BrassAccent, 1.8f, true);
-            _turnBannerText = CreateStretchedText(_turnPill, "TurnBanner", 18, Palette.BrassBright);
+            _turnPill = CreateRoundedBox(_safeRoot, "TurnPill", Vector2.zero, Vector2.one, Palette.PanelCard, Palette.Accent, 1.8f, true);
+            _turnBannerText = CreateStretchedText(_turnPill, "TurnBanner", 18, Palette.AccentBright);
 
-            _toastPanel = CreateRoundedBox(_safeRoot, "Toast", Vector2.zero, Vector2.one, Palette.PanelCard, Palette.BrassAccent, 1.5f, true);
+            _toastPanel = CreateRoundedBox(_safeRoot, "Toast", Vector2.zero, Vector2.one, Palette.PanelCard, Palette.Accent, 1.5f, true);
             _toastText = CreateStretchedText(_toastPanel, "ToastText", 17, Palette.HighlightSelect);
             _toastPanel.gameObject.SetActive(false);
 
-            _actionDock = CreateRoundedBox(_safeRoot, "ActionDock", Vector2.zero, Vector2.one, Palette.PanelBg, Palette.BrassAccent, 1.6f, true);
+            _actionDock = CreateRoundedBox(_safeRoot, "ActionDock", Vector2.zero, Vector2.one, Palette.PanelBg, Palette.Accent, 1.6f, true);
             _undoButton = CreateButton(_actionDock, "BtnUndo", "", Vector2.zero, Vector2.one,
-                Palette.WalnutMid, Palette.TextCream, 18, HandleLeftClicked, outlineColor: Palette.WalnutLight);
+                Palette.ButtonMid, Palette.TextCream, 18, HandleLeftClicked, outlineColor: Palette.ButtonLight);
             _primaryButton = CreateButton(_actionDock, "BtnPrimary", "ROLL DICE", Vector2.zero, Vector2.one,
-                Palette.BrassAccent, Palette.PanelCard, 20, HandlePrimaryClicked, outlineColor: Palette.BrassBright);
+                Palette.Accent, Palette.PanelCard, 20, HandlePrimaryClicked, outlineColor: Palette.AccentBright);
             _primaryButtonLabel = _primaryButton.GetComponentInChildren<Text>();
             _doubleButton = CreateButton(_actionDock, "BtnDouble", "", Vector2.zero, Vector2.one,
-                Palette.WalnutLight, Palette.BrassBright, 18, HandleRightClicked, outlineColor: Palette.BrassAccent);
+                Palette.ButtonLight, Palette.AccentBright, 18, HandleRightClicked, outlineColor: Palette.Accent);
 
             _hintButton = CreateButton(_actionDock, "BtnHint", "HINT", Vector2.zero, Vector2.one,
-                Palette.WalnutMid, Palette.HighlightValid, 18, () => OnHintClicked?.Invoke(), outlineColor: Palette.WalnutLight);
+                Palette.ButtonMid, Palette.HighlightValid, 18, () => OnHintClicked?.Invoke(), outlineColor: Palette.ButtonLight);
 
             _hintButtonLabel = _hintButton.GetComponentInChildren<Text>();
             _undoButtonLabel = _undoButton.GetComponentInChildren<Text>();
@@ -145,12 +146,12 @@ namespace DoubleCube.UI
             _replaySlider.gameObject.SetActive(false);
 
             _menuButton = CreateButton(_safeRoot, "BtnHudMenu", "MENU", Vector2.zero, Vector2.one,
-                Palette.WalnutDark, Palette.TextCream, 17, ShowPauseMenu, outlineColor: Palette.WalnutLight);
+                Palette.ButtonDark, Palette.TextCream, 17, ShowPauseMenu, outlineColor: Palette.ButtonLight);
         }
 
-        private PlayerCard BuildPlayerCard(string name, Color checkerColor, Color rimColor)
+        private PlayerCard BuildPlayerCard(string name, PaletteColor checkerColor, PaletteColor rimColor)
         {
-            RectTransform rect = CreateRoundedBox(_safeRoot, name, Vector2.zero, Vector2.one, Palette.PanelBg, Palette.WalnutMid, 1.2f, true);
+            RectTransform rect = CreateRoundedBox(_safeRoot, name, Vector2.zero, Vector2.one, Palette.PanelBg, Palette.ButtonMid, 1.2f, true);
             var left = new Vector2(0f, 0.5f);
             var right = new Vector2(1f, 0.5f);
 
@@ -163,7 +164,7 @@ namespace DoubleCube.UI
                     left, left, left, new Vector2(60f, 13f), new Vector2(200f, 24f), TextAnchor.MiddleLeft),
                 Stats = CreateTextAnchored(rect, "Stats", "", 15, FontStyle.Normal, Palette.TextMuted,
                     left, left, left, new Vector2(60f, -12f), new Vector2(230f, 22f), TextAnchor.MiddleLeft),
-                Score = CreateTextAnchored(rect, "Score", "", 25, FontStyle.Bold, Palette.BrassBright,
+                Score = CreateTextAnchored(rect, "Score", "", 25, FontStyle.Bold, Palette.AccentBright,
                     right, right, right, new Vector2(-20f, 0f), new Vector2(90f, 40f), TextAnchor.MiddleRight)
             };
         }
@@ -177,7 +178,7 @@ namespace DoubleCube.UI
             return rt;
         }
 
-        private Text CreateStretchedText(RectTransform parent, string name, int fontSize, Color color)
+        private Text CreateStretchedText(RectTransform parent, string name, int fontSize, PaletteColor color)
         {
             Text text = CreateText(parent, name, "", fontSize, FontStyle.Bold, color, Vector2.zero, Vector2.zero, TextAnchor.MiddleCenter);
             StretchFull(text.rectTransform);
@@ -380,11 +381,11 @@ namespace DoubleCube.UI
                                      : model.IsLocalTurn ? "YOUR MOVE"
                                      : "WAITING...";
             _primaryButton.interactable = _primaryReady;
-            _primaryButton.image.color = _primaryEndsTurn ? Palette.FeltEmerald
-                                       : _primaryReady ? Palette.BrassAccent
-                                       : Palette.WalnutDark;
+            _primaryButton.image.Paint(_primaryEndsTurn ? Palette.ButtonGo
+                                       : _primaryReady ? Palette.Accent
+                                       : Palette.ButtonDark);
             // When idle this button is a status line, so its text has to stay readable.
-            _primaryButtonLabel.color = canRoll ? Palette.PanelCard : Palette.TextCream;
+            _primaryButtonLabel.Paint(canRoll ? Palette.PanelCard : Palette.TextCream);
             SetButtonInteractable(_undoButton, model.IsLocalTurn && model.CanUndo);
             SetButtonInteractable(_doubleButton, model.IsLocalTurn && model.CanDouble);
             SetButtonInteractable(_hintButton, model.CanHint);
@@ -399,9 +400,9 @@ namespace DoubleCube.UI
 
             _primaryReady = false; // Nothing here needs to ask for attention.
             _primaryButtonLabel.text = replay.IsPlaying ? "PAUSE" : replay.Stop == replay.LastStop ? "PLAY AGAIN" : "PLAY";
-            _primaryButtonLabel.color = Palette.PanelCard;
+            _primaryButtonLabel.Paint(Palette.PanelCard);
             _primaryButton.interactable = true;
-            _primaryButton.image.color = Palette.BrassAccent;
+            _primaryButton.image.Paint(Palette.Accent);
             SetButtonInteractable(_hintButton, replay.CanReview);
             SetButtonInteractable(_undoButton, replay.Stop > 0);
             SetButtonInteractable(_doubleButton, replay.Stop < replay.LastStop);
@@ -424,7 +425,7 @@ namespace DoubleCube.UI
             card.Score.text = model.Match.Length > 1 ? $"{model.Match.GetScore(color)} / {model.Match.Length}" : "";
 
             bool active = state.CurrentTurn == color && state.Phase != TurnPhase.GameOver;
-            card.Outline.effectColor = active ? Palette.HighlightSelect : Palette.WalnutMid;
+            card.Outline.Paint(active ? Palette.HighlightSelect : Palette.ButtonMid);
             card.Outline.effectDistance = active ? new Vector2(3f, -3f) : new Vector2(1.2f, -1.2f);
         }
 
@@ -542,42 +543,42 @@ namespace DoubleCube.UI
         private void BuildPauseMenu()
         {
             _pauseModal = CreateFullscreenDimmer("PauseModal", Palette.ScrimDark);
-            RectTransform card = CreateRoundedCard(_pauseModal.transform, "PauseCard", new Vector2(480f, 410f), Palette.PanelCard, Palette.BrassAccent, 2.2f);
-            CreateText(card, "PauseTitle", "MENU", 30, FontStyle.Bold, Palette.BrassBright,
+            RectTransform card = CreateRoundedCard(_pauseModal.transform, "PauseCard", new Vector2(480f, 410f), Palette.PanelCard, Palette.Accent, 2.2f);
+            CreateText(card, "PauseTitle", "MENU", 30, FontStyle.Bold, Palette.AccentBright,
                 new Vector2(0f, 172f), new Vector2(420f, 44f), TextAnchor.MiddleCenter);
             CreateDivider(card, "PauseDivider", new Vector2(0f, 138f), 380f);
 
             var size = new Vector2(380f, 58f);
             CreateButton(card, "BtnResume", "RESUME", new Vector2(0f, 86f), size,
-                Palette.BrassAccent, Palette.PanelCard, 20, HidePauseMenu, outlineColor: Palette.BrassBright);
+                Palette.Accent, Palette.PanelCard, 20, HidePauseMenu, outlineColor: Palette.AccentBright);
             CreateButton(card, "BtnPauseSettings", "SETTINGS", new Vector2(0f, 14f), size,
-                Palette.WalnutLight, Palette.TextCream, 19, () => { HidePauseMenu(); OnOpenSettingsClicked?.Invoke(); }, outlineColor: Palette.BrassAccent);
+                Palette.ButtonLight, Palette.TextCream, 19, () => { HidePauseMenu(); OnOpenSettingsClicked?.Invoke(); }, outlineColor: Palette.Accent);
             _resignButton = CreateButton(card, "BtnResign", "RESIGN GAME", new Vector2(0f, -58f), size,
-                Palette.PointDark, Palette.TextCream, 19, () => { HidePauseMenu(); OnResignRequested?.Invoke(); }, outlineColor: Palette.HighlightDanger);
+                Palette.ButtonDanger, Palette.TextCream, 19, () => { HidePauseMenu(); OnResignRequested?.Invoke(); }, outlineColor: Palette.HighlightDanger);
             _leaveButton = CreateButton(card, "BtnLeaveMatch", "MAIN MENU", new Vector2(0f, -130f), size,
-                Palette.WalnutDark, Palette.TextCream, 19, () => { HidePauseMenu(); OnLeaveMatchRequested?.Invoke(); }, outlineColor: Palette.WalnutLight);
+                Palette.ButtonDark, Palette.TextCream, 19, () => { HidePauseMenu(); OnLeaveMatchRequested?.Invoke(); }, outlineColor: Palette.ButtonLight);
             _pauseModal.SetActive(false);
         }
 
         private void BuildConfirmModal()
         {
             _confirmModal = CreateFullscreenDimmer("ConfirmModal", Palette.ScrimDark);
-            RectTransform card = CreateRoundedCard(_confirmModal.transform, "ConfirmCard", new Vector2(560f, 300f), Palette.PanelCard, Palette.BrassAccent, 2.2f);
-            _confirmTitle = CreateText(card, "ConfirmTitle", "", 28, FontStyle.Bold, Palette.BrassBright,
+            RectTransform card = CreateRoundedCard(_confirmModal.transform, "ConfirmCard", new Vector2(560f, 300f), Palette.PanelCard, Palette.Accent, 2.2f);
+            _confirmTitle = CreateText(card, "ConfirmTitle", "", 28, FontStyle.Bold, Palette.AccentBright,
                 new Vector2(0f, 98f), new Vector2(500f, 42f), TextAnchor.MiddleCenter);
             _confirmBody = CreateText(card, "ConfirmBody", "", 20, FontStyle.Normal, Palette.TextCream,
                 new Vector2(0f, 18f), new Vector2(480f, 90f), TextAnchor.MiddleCenter);
 
             Button cancel = CreateButton(card, "BtnCancel", "CANCEL", new Vector2(-125f, -86f), new Vector2(230f, 56f),
-                Palette.WalnutMid, Palette.TextCream, 19, () =>
+                Palette.ButtonMid, Palette.TextCream, 19, () =>
                 {
                     Action action = _cancelAction;
                     HideConfirm();
                     action?.Invoke();
-                }, outlineColor: Palette.WalnutLight);
+                }, outlineColor: Palette.ButtonLight);
             _cancelButtonLabel = cancel.GetComponentInChildren<Text>();
             Button confirm = CreateButton(card, "BtnConfirm", "", new Vector2(125f, -86f), new Vector2(230f, 56f),
-                Palette.PointDark, Palette.TextCream, 19, () =>
+                Palette.ButtonDanger, Palette.TextCream, 19, () =>
                 {
                     Action action = _confirmAction;
                     HideConfirm();
@@ -603,13 +604,13 @@ namespace DoubleCube.UI
         private void BuildConnectionModal()
         {
             _connectionModal = CreateFullscreenDimmer("ConnectionModal", Palette.ScrimDark);
-            RectTransform card = CreateRoundedCard(_connectionModal.transform, "ConnectionCard", new Vector2(560f, 300f), Palette.PanelCard, Palette.BrassAccent, 2.2f);
-            _connectionTitle = CreateText(card, "ConnectionTitle", "", 28, FontStyle.Bold, Palette.BrassBright,
+            RectTransform card = CreateRoundedCard(_connectionModal.transform, "ConnectionCard", new Vector2(560f, 300f), Palette.PanelCard, Palette.Accent, 2.2f);
+            _connectionTitle = CreateText(card, "ConnectionTitle", "", 28, FontStyle.Bold, Palette.AccentBright,
                 new Vector2(0f, 98f), new Vector2(500f, 42f), TextAnchor.MiddleCenter);
             _connectionBody = CreateText(card, "ConnectionBody", "", 20, FontStyle.Normal, Palette.TextCream,
                 new Vector2(0f, 18f), new Vector2(480f, 90f), TextAnchor.MiddleCenter);
             Button button = CreateButton(card, "BtnConnection", "", new Vector2(0f, -86f), new Vector2(300f, 56f),
-                Palette.WalnutLight, Palette.TextCream, 19, () => OnConnectionDialogDismissed?.Invoke(), outlineColor: Palette.BrassAccent);
+                Palette.ButtonLight, Palette.TextCream, 19, () => OnConnectionDialogDismissed?.Invoke(), outlineColor: Palette.Accent);
             _connectionButtonLabel = button.GetComponentInChildren<Text>();
             _connectionModal.SetActive(false);
         }
@@ -646,25 +647,26 @@ namespace DoubleCube.UI
         public void ShowConfirm(string title, string body, string confirmLabel, Action onConfirm)
         {
             ShowQuestion(title, body, confirmLabel, onConfirm, "CANCEL", null);
-            StyleConfirmButton(Palette.PointDark, Palette.HighlightDanger);
+            StyleConfirmButton(Palette.ButtonDanger, Palette.HighlightDanger);
         }
 
-        private void StyleConfirmButton(Color face, Color outline)
+        private void StyleConfirmButton(PaletteColor face, PaletteColor outline)
         {
-            _confirmButton.GetComponent<Image>().color = face;
-            _confirmButton.GetComponent<Outline>().effectColor = outline;
+            _confirmButton.GetComponent<Image>().Paint(face);
+            _confirmButton.GetComponent<Outline>().Paint(outline);
         }
 
         /// <summary>Offers two choices that are both fine.</summary>
         public void ShowQuestion(string title, string body, string confirmLabel, Action onConfirm, string cancelLabel, Action onCancel)
         {
-            StyleConfirmButton(Palette.FeltEmerald, Palette.HighlightValid);
+            StyleConfirmButton(Palette.ButtonGo, Palette.ButtonGoEdge);
             _cancelButtonLabel.text = cancelLabel;
             _cancelAction = onCancel;
             _confirmTitle.text = title;
             _confirmBody.text = body;
             _confirmButtonLabel.text = confirmLabel;
             _confirmAction = onConfirm;
+            _confirmModal.transform.SetAsLastSibling();
             _confirmModal.SetActive(true);
         }
 

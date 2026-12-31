@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using DoubleCube.Core;
+using DoubleCube.Presentation;
 using DoubleCube.Engine;
 
 namespace DoubleCube.UI
@@ -40,12 +41,12 @@ namespace DoubleCube.UI
         private void BuildReviewModal()
         {
             _reviewModal = CreateFullscreenDimmer("ReviewModal", Palette.ScrimDark);
-            _reviewCard = CreateRoundedCard(_reviewModal.transform, "ReviewCard", new Vector2(720f, ReviewCardHeight), Palette.PanelCard, Palette.BrassAccent, 2.2f);
+            _reviewCard = CreateRoundedCard(_reviewModal.transform, "ReviewCard", new Vector2(720f, ReviewCardHeight), Palette.PanelCard, Palette.Accent, 2.2f);
             // These move together when there are fewer rows
             _reviewTopGroup = CreateGroup(_reviewCard, "TopGroup");
             _reviewBottomGroup = CreateGroup(_reviewCard, "BottomGroup");
             RectTransform card = _reviewTopGroup;
-            CreateText(card, "ReviewTitle", "GAME REVIEW", 32, FontStyle.Bold, Palette.BrassBright,
+            CreateText(card, "ReviewTitle", "GAME REVIEW", 32, FontStyle.Bold, Palette.AccentBright,
                 new Vector2(0f, 302f), new Vector2(640f, 46f), TextAnchor.MiddleCenter);
             _reviewSummary = CreateText(card, "ReviewSummary", "", 19, FontStyle.Normal, Palette.TextCream,
                 new Vector2(0f, 256f), new Vector2(660f, 32f), TextAnchor.MiddleCenter);
@@ -55,8 +56,8 @@ namespace DoubleCube.UI
             {
                 int row = i;
                 Button button = CreateButton(card, $"BtnReviewRow{i}", "", new Vector2(0f, 168f - i * ReviewRowHeight), new Vector2(660f, 88f),
-                    Palette.WalnutDark, Palette.TextCream, 19, () => OnReviewRowClicked?.Invoke(_reviewModels[row].Stop),
-                    outlineColor: Palette.WalnutLight);
+                    Palette.ButtonDark, Palette.TextCream, 19, () => OnReviewRowClicked?.Invoke(_reviewModels[row].Stop),
+                    outlineColor: Palette.ButtonLight);
                 _reviewRows.Add(new HistoryRow
                 {
                     Button = button,
@@ -70,7 +71,7 @@ namespace DoubleCube.UI
             _reviewHelp = CreateText(_reviewBottomGroup, "ReviewHelp", "", 16, FontStyle.Normal, Palette.TextMuted,
                 new Vector2(0f, -226f), new Vector2(640f, 28f), TextAnchor.MiddleCenter);
             CreateButton(_reviewBottomGroup, "BtnCloseReview", "CLOSE", new Vector2(0f, -292f), new Vector2(260f, 54f),
-                Palette.BrassAccent, Palette.PanelCard, 20, HideReview, outlineColor: Palette.BrassBright);
+                Palette.Accent, Palette.PanelCard, 20, HideReview, outlineColor: Palette.AccentBright);
             _reviewModal.SetActive(false);
         }
 
@@ -87,7 +88,7 @@ namespace DoubleCube.UI
                 _reviewRows[i].Button.gameObject.SetActive(used);
                 if (!used) continue;
                 _reviewRows[i].Title.text = rows[i].Title;
-                _reviewRows[i].Title.color = ColorOf(rows[i].Verdict);
+                _reviewRows[i].Title.Paint(ColorOf(rows[i].Verdict));
                 _reviewRows[i].Details.text = rows[i].Details;
             }
 
@@ -103,7 +104,7 @@ namespace DoubleCube.UI
             _reviewModal.SetActive(false);
         }
 
-        private static Color ColorOf(Verdict verdict)
+        private static PaletteColor ColorOf(Verdict verdict)
         {
             return verdict == Verdict.Blunder ? Palette.HighlightDanger
                  : verdict == Verdict.Mistake ? Palette.HighlightSelect

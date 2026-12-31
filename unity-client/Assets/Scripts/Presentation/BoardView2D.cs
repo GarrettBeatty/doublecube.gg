@@ -230,6 +230,8 @@ namespace DoubleCube.Presentation
             public int Index;
         }
 
+        private static readonly PaletteColor HoverColor = Palette.AccentBright.WithAlpha(0.55f);
+
         private void Awake()
         {
             // Runs as each input event is processed, so a trackpad tap or quick flick that
@@ -263,7 +265,7 @@ namespace DoubleCube.Presentation
             Camera cam = Camera.main;
             if (cam != null)
             {
-                cam.backgroundColor = Palette.GroundWarm;
+                cam.Paint(Palette.Table);
             }
 
             var rootGo = new GameObject("BackgammonBoard2D");
@@ -453,8 +455,8 @@ namespace DoubleCube.Presentation
                 _interactiveLocations.Add(last.To);
 
                 // Destinations that need more than one die are shown fainter than single-die moves.
-                Color col = last.IsHit ? Palette.HighlightDanger : Palette.HighlightValid;
-                ShowHighlight(last.To, WithAlpha(col, route.Count > 1 ? 0.5f : 1f));
+                PaletteColor col = last.IsHit ? Palette.HighlightDanger : Palette.HighlightValid;
+                ShowHighlight(last.To, col.WithAlpha(route.Count > 1 ? 0.5f : 1f));
             }
         }
 
@@ -544,7 +546,7 @@ namespace DoubleCube.Presentation
         public void ShowLastMoves(List<Move> moves, PlayerColor mover)
         {
             BuildBoardIfNeeded();
-            DrawMoves(_lastMovePath, moves, mover, WithAlpha(Palette.BrassBright, 0.7f), WithAlpha(Palette.HighlightDanger, 0.7f));
+            DrawMoves(_lastMovePath, moves, mover, Palette.AccentBright.WithAlpha(0.7f), Palette.HighlightDanger.WithAlpha(0.7f));
         }
 
         /// <summary>Draws a suggested play.</summary>
@@ -575,13 +577,13 @@ namespace DoubleCube.Presentation
             _isComparing = false;
         }
 
-        private void DrawMoves(MovePathRenderer path, List<Move> moves, PlayerColor mover, Color moveColor, Color hitColor)
+        private void DrawMoves(MovePathRenderer path, List<Move> moves, PlayerColor mover, PaletteColor moveColor, PaletteColor hitColor)
         {
             path.Clear();
             for (int i = 0; i < moves.Count; i++)
             {
                 Move move = moves[i];
-                Color color = move.IsHit ? hitColor : moveColor;
+                PaletteColor color = move.IsHit ? hitColor : moveColor;
                 Vector3 end = GetRestingPosition(move.To, mover);
                 bool continues = i + 1 < moves.Count && moves[i + 1].From == move.To;
                 path.AddLeg(GetRestingPosition(move.From, mover), end, color, withArrow: !continues);
@@ -1056,7 +1058,7 @@ namespace DoubleCube.Presentation
             }
 
             _hoverHighlight.Root.transform.localPosition = GetHighlightPosition(location.Value);
-            _hoverHighlight.Renderer.color = WithAlpha(Palette.BrassBright, 0.55f);
+            _hoverHighlight.Renderer.Paint(HoverColor);
             _hoverHighlight.Root.SetActive(true);
         }
 
@@ -1092,7 +1094,7 @@ namespace DoubleCube.Presentation
             {
                 Move move = route[i];
                 Vector3 end = GetLandingPosition(move);
-                Color color = move.IsHit ? Palette.HighlightDanger : Palette.HighlightValid;
+                PaletteColor color = move.IsHit ? Palette.HighlightDanger : Palette.HighlightValid;
                 bool isLastLeg = i == route.Count - 1;
 
                 _pathPreview.AddLeg(start, end, color, isLastLeg);
@@ -1115,39 +1117,38 @@ namespace DoubleCube.Presentation
         {
             Sprite roundedRect = SpriteFactory2D.GetRoundedRectSprite(128, 24);
             Sprite roundedOutline = SpriteFactory2D.GetRoundedOutlineSprite(128, 24, 5);
-            Sprite walnut = SpriteFactory2D.GetWalnutSprite();
+            Sprite wood = SpriteFactory2D.GetWoodSprite();
             Sprite felt = SpriteFactory2D.GetFeltSprite();
 
             // 1. Parlor tabletop backdrop
             CreateSpriteStretched("TabletopBackdrop", roundedRect, new Vector3(0f, 0f, 0f),
-                new Vector2(60f, 60f), Palette.GroundWarm, SortTabletop);
+                new Vector2(60f, 60f), Palette.Table, SortTabletop);
 
             // 2. Soft drop shadow beneath the walnut case
             CreateSlicedSprite("BoardCaseShadow", roundedRect, new Vector3(0.10f, BoardCenterY - 0.14f, 0f),
                 new Vector2(FrameWidth + 0.36f, FrameHeight + 0.36f), Palette.ShadowSoft, SortFrameShadow);
 
             // 3. Warm walnut outer frame (bright warm tint so walnut_wood_tile grain shines!)
-            Color walnutWarmTint = Color.Lerp(Palette.WalnutLight, Palette.KeyLightWarm, 0.32f);
-            CreateSpriteStretched("WalnutOuterFrame", walnut, new Vector3(0f, BoardCenterY, 0f),
-                new Vector2(FrameWidth, FrameHeight), walnutWarmTint, SortBoardFrame);
+            CreateSpriteStretched("WalnutOuterFrame", wood, new Vector3(0f, BoardCenterY, 0f),
+                new Vector2(FrameWidth, FrameHeight), Palette.FrameTint, SortBoardFrame);
 
             // Subtle dark outer frame bevel outline
             CreateSlicedSprite("WalnutOuterRim", roundedOutline, new Vector3(0f, BoardCenterY, 0f),
-                new Vector2(FrameWidth, FrameHeight), WithAlpha(Palette.WalnutDark, 0.85f), SortBoardFrame + 1);
+                new Vector2(FrameWidth, FrameHeight), Palette.FrameRim.WithAlpha(0.85f), SortBoardFrame + 1);
 
             // 4. Inner brushed-brass pinstripe trim surrounding playing bed + tray
             float innerTotalW = FrameWidth - 2f * RailX + 0.14f;
             float innerTotalH = InnerHeight + 0.14f;
             CreateSlicedSprite("BrassInnerPinstripe", roundedOutline, new Vector3(0f, BoardCenterY, 0f),
-                new Vector2(innerTotalW, innerTotalH), Palette.BrassAccent, SortBrassTrim);
+                new Vector2(innerTotalW, innerTotalH), Palette.Trim, SortBrassTrim);
 
             // Subtle brass outer corner accents
             float cornerX = FrameWidth * 0.5f - 0.23f;
             float cornerY = FrameHeight * 0.5f - 0.24f;
-            CreateSlicedSprite("BrassCornerTL", roundedRect, new Vector3(-cornerX, BoardCenterY + cornerY, 0f), new Vector2(0.24f, 0.24f), Palette.BrassAccent, SortBrassTrim);
-            CreateSlicedSprite("BrassCornerTR", roundedRect, new Vector3(cornerX, BoardCenterY + cornerY, 0f), new Vector2(0.24f, 0.24f), Palette.BrassAccent, SortBrassTrim);
-            CreateSlicedSprite("BrassCornerBL", roundedRect, new Vector3(-cornerX, BoardCenterY - cornerY, 0f), new Vector2(0.24f, 0.24f), Palette.BrassAccent, SortBrassTrim);
-            CreateSlicedSprite("BrassCornerBR", roundedRect, new Vector3(cornerX, BoardCenterY - cornerY, 0f), new Vector2(0.24f, 0.24f), Palette.BrassAccent, SortBrassTrim);
+            CreateSlicedSprite("BrassCornerTL", roundedRect, new Vector3(-cornerX, BoardCenterY + cornerY, 0f), new Vector2(0.24f, 0.24f), Palette.Trim, SortBrassTrim);
+            CreateSlicedSprite("BrassCornerTR", roundedRect, new Vector3(cornerX, BoardCenterY + cornerY, 0f), new Vector2(0.24f, 0.24f), Palette.Trim, SortBrassTrim);
+            CreateSlicedSprite("BrassCornerBL", roundedRect, new Vector3(-cornerX, BoardCenterY - cornerY, 0f), new Vector2(0.24f, 0.24f), Palette.Trim, SortBrassTrim);
+            CreateSlicedSprite("BrassCornerBR", roundedRect, new Vector3(cornerX, BoardCenterY - cornerY, 0f), new Vector2(0.24f, 0.24f), Palette.Trim, SortBrassTrim);
 
             // 5. Lush emerald baize playing beds (left half, right half, and bear-off tray)
             float leftBedCenterX = LeftHalfMinX + HalfBoardWidth * 0.5f;
@@ -1158,37 +1159,36 @@ namespace DoubleCube.Presentation
             CreateSpriteStretched("FeltRightBed", felt, new Vector3(rightBedCenterX, BoardCenterY, 0f),
                 new Vector2(HalfBoardWidth + 0.04f, InnerHeight), Palette.WhiteTint, SortFelt);
             CreateSpriteStretched("FeltTrayBed", felt, new Vector3(TrayCenterX, BoardCenterY, 0f),
-                new Vector2(TrayWidth + 0.02f, InnerHeight), Color.Lerp(Palette.WhiteTint, Palette.FeltDark, 0.35f), SortFelt);
+                new Vector2(TrayWidth + 0.02f, InnerHeight), PaletteColor.Mix(Palette.WhiteTint, Palette.FeltDark, 0.35f), SortFelt);
 
             // 6. Central walnut divider bar + 2 brushed-brass hinges
-            Color barWalnutTint = Color.Lerp(Palette.WalnutMid, Palette.WalnutLight, 0.45f);
-            CreateSpriteStretched("CenterBar", walnut, new Vector3(BarCenterX, BoardCenterY, 0f),
-                new Vector2(BarWidth, InnerHeight + 0.06f), barWalnutTint, SortBarAndDivider);
+            CreateSpriteStretched("CenterBar", wood, new Vector3(BarCenterX, BoardCenterY, 0f),
+                new Vector2(BarWidth, InnerHeight + 0.06f), Palette.BarTint, SortBarAndDivider);
 
             // Brass pinstripe along center bar edges
             CreateSlicedSprite("CenterBarBrassTrim", roundedOutline, new Vector3(BarCenterX, BoardCenterY, 0f),
-                new Vector2(BarWidth, InnerHeight + 0.04f), WithAlpha(Palette.BrassAccent, 0.72f), SortPoints);
+                new Vector2(BarWidth, InnerHeight + 0.04f), Palette.Trim.WithAlpha(0.72f), SortPoints);
 
             // 2 Brushed-brass hinges on the central bar
             CreateSlicedSprite("BrassHingeTop", roundedRect, new Vector3(BarCenterX, BoardCenterY + 2.15f, 0f),
-                new Vector2(0.42f, 0.48f), Palette.BrassAccent, SortPoints);
+                new Vector2(0.42f, 0.48f), Palette.Trim, SortPoints);
             CreateSlicedSprite("BrassHingeTopPin", roundedRect, new Vector3(BarCenterX, BoardCenterY + 2.15f, 0f),
-                new Vector2(0.10f, 0.42f), Palette.BrassBright, SortPointNumbers);
+                new Vector2(0.10f, 0.42f), Palette.TrimBright, SortPointNumbers);
 
             CreateSlicedSprite("BrassHingeBottom", roundedRect, new Vector3(BarCenterX, BoardCenterY - 2.15f, 0f),
-                new Vector2(0.42f, 0.48f), Palette.BrassAccent, SortPoints);
+                new Vector2(0.42f, 0.48f), Palette.Trim, SortPoints);
             CreateSlicedSprite("BrassHingeBottomPin", roundedRect, new Vector3(BarCenterX, BoardCenterY - 2.15f, 0f),
-                new Vector2(0.10f, 0.42f), Palette.BrassBright, SortPointNumbers);
+                new Vector2(0.10f, 0.42f), Palette.TrimBright, SortPointNumbers);
 
             // 7. Bear-off tray vertical walnut divider & horizontal mid brass divider
-            CreateSpriteStretched("TrayVerticalDivider", walnut, new Vector3(TrayDividerCenterX, BoardCenterY, 0f),
-                new Vector2(TrayDividerWidth, InnerHeight + 0.06f), barWalnutTint, SortBarAndDivider);
+            CreateSpriteStretched("TrayVerticalDivider", wood, new Vector3(TrayDividerCenterX, BoardCenterY, 0f),
+                new Vector2(TrayDividerWidth, InnerHeight + 0.06f), Palette.BarTint, SortBarAndDivider);
 
-            CreateSpriteStretched("TrayMidDivider", walnut, new Vector3(TrayCenterX, BoardCenterY, 0f),
-                new Vector2(TrayWidth + 0.04f, 0.24f), Palette.WalnutDark, SortBarAndDivider);
+            CreateSpriteStretched("TrayMidDivider", wood, new Vector3(TrayCenterX, BoardCenterY, 0f),
+                new Vector2(TrayWidth + 0.04f, 0.24f), Palette.DividerTint, SortBarAndDivider);
 
             CreateSlicedSprite("TrayMidBrassStrip", roundedRect, new Vector3(TrayCenterX, BoardCenterY, 0f),
-                new Vector2(TrayWidth * 0.84f, 0.08f), Palette.BrassAccent, SortPoints);
+                new Vector2(TrayWidth * 0.84f, 0.08f), Palette.Trim, SortPoints);
         }
 
         private void BuildPointsNumbersAndColliders()
@@ -1204,7 +1204,7 @@ namespace DoubleCube.Presentation
                 float centerY = isTop ? (baseY - PointLength * 0.5f) : (baseY + PointLength * 0.5f);
 
                 // Inlaid triangle sprite
-                Color pointCol = (p % 2 == 0) ? Palette.PointDark : Palette.PointLight;
+                PaletteColor pointCol = (p % 2 == 0) ? Palette.PointDark : Palette.PointLight;
                 CreateSpriteStretched($"Point_{p:00}", isTop ? triDown : triUp,
                     new Vector3(x, centerY, 0f),
                     new Vector2(PointWidth * 0.94f, PointLength),
@@ -1216,7 +1216,7 @@ namespace DoubleCube.Presentation
                     ? (BoardCenterY + HalfInnerH + RailY * 0.52f)
                     : (BoardCenterY - HalfInnerH - RailY * 0.52f);
                 CreateWorldText($"PointNum_{p:00}", displayNum.ToString(),
-                    new Vector3(x, railNumY, 0f), 0.08f, 36, Palette.TextMuted, SortPointNumbers);
+                    new Vector3(x, railNumY, 0f), 0.08f, 36, Palette.FrameText, SortPointNumbers);
 
                 // Clickable 2D collider covering full point lane
                 float colCenterY = isTop ? (BoardCenterY + HalfInnerH * 0.5f) : (BoardCenterY - HalfInnerH * 0.5f);
@@ -1273,7 +1273,7 @@ namespace DoubleCube.Presentation
             var bodySr = root.gameObject.AddComponent<SpriteRenderer>();
             bodySr.sprite = bodySprite;
             bodySr.sharedMaterial = SpriteFactory2D.GetDefaultSpriteMaterial();
-            bodySr.color = Palette.WhiteTint;
+            bodySr.Paint(Palette.WhiteTint);
             bodySr.sortingOrder = SortCheckerBase;
 
             var shadowGo = new GameObject("Shadow");
@@ -1284,7 +1284,7 @@ namespace DoubleCube.Presentation
             var shadowSr = shadowGo.AddComponent<SpriteRenderer>();
             shadowSr.sprite = shadowSprite;
             shadowSr.sharedMaterial = SpriteFactory2D.GetDefaultSpriteMaterial();
-            shadowSr.color = Palette.WhiteTint;
+            shadowSr.Paint(Palette.WhiteTint);
             shadowSr.sortingOrder = SortCheckerShadowBase;
 
             return new CheckerVisual
@@ -1323,10 +1323,10 @@ namespace DoubleCube.Presentation
             var bgSr = bgGo.AddComponent<SpriteRenderer>();
             bgSr.sprite = SpriteFactory2D.GetCircleSprite(128);
             bgSr.sharedMaterial = SpriteFactory2D.GetDefaultSpriteMaterial();
-            bgSr.color = Palette.PanelCard;
+            bgSr.Paint(Palette.PanelCard);
             bgSr.sortingOrder = SortBadgeBg;
 
-            TextMesh label = CreateWorldText("Count", "6", Vector3.zero, 0.068f, 40, Palette.BrassBright, SortBadgeText, root.transform);
+            TextMesh label = CreateWorldText("Count", "6", Vector3.zero, 0.068f, 40, Palette.AccentBright, SortBadgeText, root.transform);
             label.fontStyle = FontStyle.Bold;
 
             return new StackBadge
@@ -1352,7 +1352,7 @@ namespace DoubleCube.Presentation
             var bodySr = root.gameObject.AddComponent<SpriteRenderer>();
             bodySr.sprite = SpriteFactory2D.GetDieFaceSprite(1);
             bodySr.sharedMaterial = SpriteFactory2D.GetDefaultSpriteMaterial();
-            bodySr.color = Palette.WhiteTint;
+            bodySr.Paint(Palette.WhiteTint);
             bodySr.sortingOrder = SortDice;
 
             var shadowGo = new GameObject("Shadow");
@@ -1363,7 +1363,7 @@ namespace DoubleCube.Presentation
             var shadowSr = shadowGo.AddComponent<SpriteRenderer>();
             shadowSr.sprite = SpriteFactory2D.GetSoftShadowSprite(128);
             shadowSr.sharedMaterial = SpriteFactory2D.GetDefaultSpriteMaterial();
-            shadowSr.color = Palette.WhiteTint;
+            shadowSr.Paint(Palette.WhiteTint);
             shadowSr.sortingOrder = SortDiceShadow;
 
             // Clickable collider so player can click the 2D dice on the board to roll
@@ -1393,7 +1393,7 @@ namespace DoubleCube.Presentation
             var bodySr = root.gameObject.AddComponent<SpriteRenderer>();
             bodySr.sprite = SpriteFactory2D.GetDoublingCubeSprite(64);
             bodySr.sharedMaterial = SpriteFactory2D.GetDefaultSpriteMaterial();
-            bodySr.color = Palette.WhiteTint;
+            bodySr.Paint(Palette.WhiteTint);
             bodySr.sortingOrder = SortCube;
 
             var shadowGo = new GameObject("Shadow");
@@ -1404,10 +1404,10 @@ namespace DoubleCube.Presentation
             var shadowSr = shadowGo.AddComponent<SpriteRenderer>();
             shadowSr.sprite = SpriteFactory2D.GetSoftShadowSprite(128);
             shadowSr.sharedMaterial = SpriteFactory2D.GetDefaultSpriteMaterial();
-            shadowSr.color = Palette.WhiteTint;
+            shadowSr.Paint(Palette.WhiteTint);
             shadowSr.sortingOrder = SortCubeShadow;
 
-            TextMesh label = CreateWorldText("CubeValue", "64", Vector3.zero, 0.095f, 44, Palette.WalnutDark, SortCubeText, root);
+            TextMesh label = CreateWorldText("CubeValue", "64", Vector3.zero, 0.095f, 44, Palette.ButtonDark, SortCubeText, root);
             label.fontStyle = FontStyle.Bold;
 
             var col = root.gameObject.AddComponent<BoxCollider2D>();
@@ -1446,7 +1446,7 @@ namespace DoubleCube.Presentation
             var sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = SpriteFactory2D.GetRingSprite(128, 0.72f);
             sr.sharedMaterial = SpriteFactory2D.GetDefaultSpriteMaterial();
-            sr.color = Palette.HighlightValid;
+            sr.Paint(Palette.HighlightValid);
             sr.sortingOrder = sortOrder;
 
             return new HighlightRing
@@ -1474,8 +1474,8 @@ namespace DoubleCube.Presentation
                     badge.Root.transform.localPosition = GetPointCheckerPosition(p, MaxVisiblePointStack - 1);
                     badge.Label.text = count.ToString();
                     bool isWhiteStack = state.Points[p] > 0;
-                    badge.Bg.color = isWhiteStack ? Palette.WalnutDark : Palette.BrassAccent;
-                    badge.Label.color = isWhiteStack ? Palette.TextCream : Palette.WalnutDark;
+                    badge.Bg.Paint(isWhiteStack ? Palette.ButtonDark : Palette.Accent);
+                    badge.Label.Paint(isWhiteStack ? Palette.TextCream : Palette.ButtonDark);
                 }
                 else
                 {
@@ -1488,8 +1488,8 @@ namespace DoubleCube.Presentation
                 _whiteBarBadge.Root.SetActive(true);
                 _whiteBarBadge.Root.transform.localPosition = GetBarCheckerPosition(PlayerColor.White, MaxVisibleBarStack - 1);
                 _whiteBarBadge.Label.text = state.WhiteBar.ToString();
-                _whiteBarBadge.Bg.color = Palette.WalnutDark;
-                _whiteBarBadge.Label.color = Palette.TextCream;
+                _whiteBarBadge.Bg.Paint(Palette.ButtonDark);
+                _whiteBarBadge.Label.Paint(Palette.TextCream);
             }
             else
             {
@@ -1501,8 +1501,8 @@ namespace DoubleCube.Presentation
                 _blackBarBadge.Root.SetActive(true);
                 _blackBarBadge.Root.transform.localPosition = GetBarCheckerPosition(PlayerColor.Black, MaxVisibleBarStack - 1);
                 _blackBarBadge.Label.text = state.BlackBar.ToString();
-                _blackBarBadge.Bg.color = Palette.BrassAccent;
-                _blackBarBadge.Label.color = Palette.WalnutDark;
+                _blackBarBadge.Bg.Paint(Palette.Accent);
+                _blackBarBadge.Label.Paint(Palette.ButtonDark);
             }
             else
             {
@@ -1573,8 +1573,8 @@ namespace DoubleCube.Presentation
                     _die2.Root.localPosition = p2;
                     _die1.Body.sprite = SpriteFactory2D.GetDieFaceSprite(5);
                     _die2.Body.sprite = SpriteFactory2D.GetDieFaceSprite(6);
-                    _die1.Body.color = WithAlpha(Palette.WhiteTint, 0.72f);
-                    _die2.Body.color = WithAlpha(Palette.WhiteTint, 0.72f);
+                    _die1.Body.color = Palette.WhiteTint.WithAlpha(0.72f);
+                    _die2.Body.color = Palette.WhiteTint.WithAlpha(0.72f);
                 }
             }
             else
@@ -1603,8 +1603,8 @@ namespace DoubleCube.Presentation
                 die2Spent = !state.RemainingDice.Contains(d2);
             }
 
-            _die1.Body.color = WithAlpha(Palette.WhiteTint, die1Spent ? 0.36f : 1f);
-            _die2.Body.color = WithAlpha(Palette.WhiteTint, die2Spent ? 0.36f : 1f);
+            _die1.Body.color = Palette.WhiteTint.WithAlpha(die1Spent ? 0.36f : 1f);
+            _die2.Body.color = Palette.WhiteTint.WithAlpha(die2Spent ? 0.36f : 1f);
         }
 
         private void HideAllHighlights()
@@ -1619,11 +1619,11 @@ namespace DoubleCube.Presentation
             if (_blackOffHighlight != null) _blackOffHighlight.Root.SetActive(false);
         }
 
-        private void ShowHighlight(int location, Color color)
+        private void ShowHighlight(int location, PaletteColor color)
         {
             HighlightRing ring = GetHighlightRing(location);
             ring.Root.transform.localPosition = GetHighlightPosition(location);
-            ring.Renderer.color = color;
+            ring.Renderer.Paint(color);
             ring.Root.SetActive(true);
         }
 
@@ -1865,7 +1865,7 @@ namespace DoubleCube.Presentation
             Sprite sprite,
             Vector3 localPos,
             Vector2 worldSize,
-            Color tint,
+            PaletteColor tint,
             int sortingOrder,
             Transform parent = null)
         {
@@ -1876,7 +1876,7 @@ namespace DoubleCube.Presentation
             var sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = sprite;
             sr.sharedMaterial = SpriteFactory2D.GetDefaultSpriteMaterial();
-            sr.color = tint;
+            sr.Paint(tint);
             sr.sortingOrder = sortingOrder;
 
             if (sprite != null && sprite.bounds.size.x > 0.0001f && sprite.bounds.size.y > 0.0001f)
@@ -1899,7 +1899,7 @@ namespace DoubleCube.Presentation
             Sprite sprite,
             Vector3 localPos,
             Vector2 worldSize,
-            Color tint,
+            PaletteColor tint,
             int sortingOrder,
             Transform parent = null)
         {
@@ -1912,7 +1912,7 @@ namespace DoubleCube.Presentation
             sr.sharedMaterial = SpriteFactory2D.GetDefaultSpriteMaterial();
             sr.drawMode = SpriteDrawMode.Sliced;
             sr.size = worldSize;
-            sr.color = tint;
+            sr.Paint(tint);
             sr.sortingOrder = sortingOrder;
             return sr;
         }
@@ -1923,7 +1923,7 @@ namespace DoubleCube.Presentation
             Vector3 localPos,
             float characterSize,
             int fontSize,
-            Color color,
+            PaletteColor color,
             int sortingOrder,
             Transform parent = null)
         {
@@ -1937,7 +1937,7 @@ namespace DoubleCube.Presentation
             tm.fontSize = fontSize;
             tm.anchor = TextAnchor.MiddleCenter;
             tm.alignment = TextAlignment.Center;
-            tm.color = color;
+            tm.Paint(color);
 
             if (tm.font == null)
             {
@@ -1971,9 +1971,5 @@ namespace DoubleCube.Presentation
             loc.Index = index;
         }
 
-        private static Color WithAlpha(Color c, float a)
-        {
-            return new Color(c.r, c.g, c.b, a);
-        }
     }
 }

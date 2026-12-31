@@ -47,6 +47,7 @@ namespace DoubleCube.Presentation
             _celebration = new GameObject("WinCelebration").AddComponent<WinCelebration>();
             _celebration.transform.SetParent(transform, false);
 
+            LoadTheme();
             _audio.EnsureInitialized();
             _boardView.BuildBoardIfNeeded();
             _hud.BuildUIIfNeeded();
@@ -73,6 +74,7 @@ namespace DoubleCube.Presentation
         private void Update()
         {
             HandleKeyboardShortcuts();
+            UpdateTheme();
             UpdateSession();
         }
 
@@ -209,6 +211,7 @@ namespace DoubleCube.Presentation
 
             WireTutorialEvents(subscribe);
             WireOnlineEvents(subscribe);
+            WireThemeEvents(subscribe);
         }
 
         // ------------------------------------------------------------------

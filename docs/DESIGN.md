@@ -264,6 +264,8 @@ A session accepts player actions and emits events. The presenter turns events in
 
 `GameHUD` should split into one class per screen as the learning screens arrive. The runtime-built uGUI, `Palette`, and the New Input System all stay.
 
+**Themes.** A `Theme` is eight colors. `Palette` names every color in the game by its job and works each one out from the current theme, keeping menus dark enough to read. Anything colored from the palette goes through `ThemePainter.Paint`, which recolors it when the theme changes. To add a built-in theme, add it to `Core/Themes/Themes.cs`; tests check that it can be read and played.
+
 ### 3.8 Keeping two rule books in agreement
 
 The rules exist in C# and TypeScript. Add `shared/rules-vectors.json`: several thousand positions with every legal move sequence, plus scoring and dice-check cases. Both test suites run it, and a mismatch fails the build.

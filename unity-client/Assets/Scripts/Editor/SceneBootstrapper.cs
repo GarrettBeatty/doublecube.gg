@@ -47,7 +47,7 @@ namespace DoubleCube.Editor
             cam.nearClipPlane = 0.1f;
             cam.farClipPlane = 100f;
             cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = Palette.SkyTop;
+            cam.backgroundColor = Palette.Table;
             cam.allowHDR = false;
             camGo.AddComponent<AudioListener>();
 

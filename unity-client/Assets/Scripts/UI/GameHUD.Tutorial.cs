@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using DoubleCube.Core;
+using DoubleCube.Presentation;
 
 namespace DoubleCube.UI
 {
@@ -119,7 +120,7 @@ namespace DoubleCube.UI
         private void BuildLearnButton(Transform parent, Vector2 pos, Vector2 size)
         {
             _learnButton = CreateButton(parent, "BtnLearn", "Learn", pos, size,
-                Palette.FeltEmerald, Palette.TextCream, 17, () => OnLearnClicked?.Invoke(), outlineColor: Palette.HighlightValid);
+                Palette.ButtonGo, Palette.TextCream, 17, () => OnLearnClicked?.Invoke(), outlineColor: Palette.ButtonGoEdge);
             _learnButtonLabel = _learnButton.GetComponentInChildren<Text>();
         }
 
@@ -128,11 +129,11 @@ namespace DoubleCube.UI
         {
             _welcomeCover = CreateFullscreenDimmer("Welcome", Palette.ScrimDark);
             _welcomeCover.transform.SetParent(_titlePanel.transform, false);
-            RectTransform card = CreateRoundedCard(_welcomeCover.transform, "WelcomeCard", new Vector2(600f, 470f), Palette.PanelCard, Palette.BrassAccent, 2.2f);
+            RectTransform card = CreateRoundedCard(_welcomeCover.transform, "WelcomeCard", new Vector2(600f, 470f), Palette.PanelCard, Palette.Accent, 2.2f);
             // The menu behind it would make the text hard to read
-            card.GetComponent<Image>().color = Opaque(Palette.PanelCard);
+            card.GetComponent<Image>().Paint(Palette.PanelCard.WithAlpha(1f));
 
-            CreateText(card, "WelcomeTitle", "WELCOME!", 34, FontStyle.Bold, Palette.BrassBright,
+            CreateText(card, "WelcomeTitle", "WELCOME!", 34, FontStyle.Bold, Palette.AccentBright,
                 new Vector2(0f, 178f), new Vector2(540f, 48f), TextAnchor.MiddleCenter);
             CreateText(card, "WelcomeBody", "Have you played backgammon before?", 23, FontStyle.Normal, Palette.TextCream,
                 new Vector2(0f, 124f), new Vector2(540f, 40f), TextAnchor.MiddleCenter);
@@ -140,11 +141,11 @@ namespace DoubleCube.UI
 
             var size = new Vector2(480f, 70f);
             CreateButton(card, "BtnWelcomeTeach", "NO, TEACH ME", new Vector2(0f, 28f), size,
-                Palette.BrassAccent, Palette.PanelCard, 23, () => OnWelcomeAnswered?.Invoke(WelcomeAnswer.TeachMe), outlineColor: Palette.BrassBright);
+                Palette.Accent, Palette.PanelCard, 23, () => OnWelcomeAnswered?.Invoke(WelcomeAnswer.TeachMe), outlineColor: Palette.AccentBright);
             CreateButton(card, "BtnWelcomeRules", "I KNOW THE RULES  ·  FIRST GAME", new Vector2(0f, -58f), new Vector2(480f, 62f),
-                Palette.FeltEmerald, Palette.TextCream, 19, () => OnWelcomeAnswered?.Invoke(WelcomeAnswer.KnowsRules), outlineColor: Palette.HighlightValid);
+                Palette.ButtonGo, Palette.TextCream, 19, () => OnWelcomeAnswered?.Invoke(WelcomeAnswer.KnowsRules), outlineColor: Palette.ButtonGoEdge);
             CreateButton(card, "BtnWelcomePlays", "I PLAY ALREADY  ·  MAIN MENU", new Vector2(0f, -136f), new Vector2(480f, 62f),
-                Palette.WalnutDark, Palette.TextCream, 19, () => OnWelcomeAnswered?.Invoke(WelcomeAnswer.Plays), outlineColor: Palette.WalnutLight);
+                Palette.ButtonDark, Palette.TextCream, 19, () => OnWelcomeAnswered?.Invoke(WelcomeAnswer.Plays), outlineColor: Palette.ButtonLight);
             CreateText(card, "WelcomeHelp", "The lessons are always under Learn.", 16, FontStyle.Italic, Palette.TextMuted,
                 new Vector2(0f, -198f), new Vector2(540f, 28f), TextAnchor.MiddleCenter);
             _welcomeCover.SetActive(false);
@@ -157,8 +158,8 @@ namespace DoubleCube.UI
             bool isAllDone = lessonsDone == lessonCount;
             _learnButtonLabel.text = lessonsDone > 0 && !isAllDone ? $"Learn {lessonsDone}/{lessonCount}" : "Learn";
             // It stands out until there's nothing new left in it.
-            _learnButton.image.color = isAllDone ? Palette.WalnutDark : Palette.FeltEmerald;
-            _learnButton.GetComponent<Outline>().effectColor = isAllDone ? Palette.WalnutLight : Palette.HighlightValid;
+            _learnButton.image.Paint(isAllDone ? Palette.ButtonDark : Palette.ButtonGo);
+            _learnButton.GetComponent<Outline>().Paint(isAllDone ? Palette.ButtonLight : Palette.ButtonGoEdge);
             _welcomeCover.SetActive(askIfNew);
         }
 
@@ -179,9 +180,9 @@ namespace DoubleCube.UI
             float top = height * 0.5f;
 
             _lessonListModal = CreateFullscreenDimmer("LessonListModal", Palette.ScrimDark);
-            RectTransform card = CreateRoundedCard(_lessonListModal.transform, "LessonListCard", new Vector2(700f, height), Palette.PanelCard, Palette.BrassAccent, 2.2f);
-            card.GetComponent<Image>().color = Opaque(Palette.PanelCard);
-            CreateText(card, "LessonListTitle", "LEARN TO PLAY", 32, FontStyle.Bold, Palette.BrassBright,
+            RectTransform card = CreateRoundedCard(_lessonListModal.transform, "LessonListCard", new Vector2(700f, height), Palette.PanelCard, Palette.Accent, 2.2f);
+            card.GetComponent<Image>().Paint(Palette.PanelCard.WithAlpha(1f));
+            CreateText(card, "LessonListTitle", "LEARN TO PLAY", 32, FontStyle.Bold, Palette.AccentBright,
                 new Vector2(0f, top - 46f), new Vector2(620f, 46f), TextAnchor.MiddleCenter);
             CreateDivider(card, "LessonListDivider", new Vector2(0f, top - 82f), 620f);
 
@@ -189,7 +190,7 @@ namespace DoubleCube.UI
             {
                 int index = i;
                 Button button = CreateButton(card, $"BtnLesson{i}", "", new Vector2(0f, top - 136f - i * rowHeight), new Vector2(640f, 74f),
-                    Palette.WalnutDark, Palette.TextCream, 19, () => OnLessonClicked?.Invoke(index), outlineColor: Palette.WalnutLight);
+                    Palette.ButtonDark, Palette.TextCream, 19, () => OnLessonClicked?.Invoke(index), outlineColor: Palette.ButtonLight);
                 _lessonRows.Add(new LessonRow
                 {
                     Button = button,
@@ -198,13 +199,13 @@ namespace DoubleCube.UI
                         new Vector2(-80f, 14f), new Vector2(440f, 30f), TextAnchor.MiddleLeft),
                     Details = CreateText(button.transform, "Details", "", 17, FontStyle.Normal, Palette.TextMuted,
                         new Vector2(-80f, -15f), new Vector2(440f, 26f), TextAnchor.MiddleLeft),
-                    Status = CreateText(button.transform, "Status", "", 16, FontStyle.Bold, Palette.BrassBright,
+                    Status = CreateText(button.transform, "Status", "", 16, FontStyle.Bold, Palette.AccentBright,
                         new Vector2(220f, 0f), new Vector2(160f, 30f), TextAnchor.MiddleRight)
                 });
             }
 
             CreateButton(card, "BtnCloseLessons", "CLOSE", new Vector2(0f, -top + 46f), new Vector2(260f, 54f),
-                Palette.BrassAccent, Palette.PanelCard, 20, HideLessonList, outlineColor: Palette.BrassBright);
+                Palette.Accent, Palette.PanelCard, 20, HideLessonList, outlineColor: Palette.AccentBright);
             _lessonListModal.SetActive(false);
         }
 
@@ -217,10 +218,10 @@ namespace DoubleCube.UI
                 row.Title.text = model.Title;
                 row.Details.text = model.Details;
                 row.Status.text = model.Status;
-                row.Status.color = model.IsDone ? Palette.HighlightValid : Palette.BrassBright;
-                row.Button.image.color = model.IsSuggested ? Palette.FeltEmerald : Palette.WalnutDark;
-                row.Details.color = model.IsSuggested ? Palette.TextCream : Palette.TextMuted;
-                row.Outline.effectColor = model.IsSuggested ? Palette.HighlightValid : Palette.WalnutLight;
+                row.Status.Paint(model.IsDone ? Palette.HighlightValid : Palette.AccentBright);
+                row.Button.image.Paint(model.IsSuggested ? Palette.ButtonGo : Palette.ButtonDark);
+                row.Details.Paint(model.IsSuggested ? Palette.TextCream : Palette.TextMuted);
+                row.Outline.Paint(model.IsSuggested ? Palette.ButtonGoEdge : Palette.ButtonLight);
             }
             HideTutorialModals();
             _lessonListModal.SetActive(true);
@@ -244,20 +245,20 @@ namespace DoubleCube.UI
         private void BuildLessonDone()
         {
             _lessonDoneModal = CreateFullscreenDimmer("LessonDoneModal", Palette.ScrimDark);
-            RectTransform card = CreateRoundedCard(_lessonDoneModal.transform, "LessonDoneCard", new Vector2(580f, 440f), Palette.PanelCard, Palette.BrassAccent, 2.5f);
-            _lessonDoneTitle = CreateText(card, "LessonDoneTitle", "", 32, FontStyle.Bold, Palette.BrassBright,
+            RectTransform card = CreateRoundedCard(_lessonDoneModal.transform, "LessonDoneCard", new Vector2(580f, 440f), Palette.PanelCard, Palette.Accent, 2.5f);
+            _lessonDoneTitle = CreateText(card, "LessonDoneTitle", "", 32, FontStyle.Bold, Palette.AccentBright,
                 new Vector2(0f, 164f), new Vector2(540f, 46f), TextAnchor.MiddleCenter);
             _lessonDoneBody = CreateText(card, "LessonDoneBody", "", 20, FontStyle.Normal, Palette.TextCream,
                 new Vector2(0f, 102f), new Vector2(500f, 60f), TextAnchor.MiddleCenter);
             CreateDivider(card, "LessonDoneDivider", new Vector2(0f, 60f), 460f);
 
             Button next = CreateButton(card, "BtnNextLesson", "", new Vector2(0f, 2f), new Vector2(440f, 66f),
-                Palette.BrassAccent, Palette.PanelCard, 21, () => OnNextLessonClicked?.Invoke(), outlineColor: Palette.BrassBright);
+                Palette.Accent, Palette.PanelCard, 21, () => OnNextLessonClicked?.Invoke(), outlineColor: Palette.AccentBright);
             _nextLessonLabel = next.GetComponentInChildren<Text>();
             CreateButton(card, "BtnLessonAgain", "PLAY THIS AGAIN", new Vector2(0f, -78f), new Vector2(440f, 56f),
-                Palette.WalnutLight, Palette.TextCream, 19, () => OnLessonAgainClicked?.Invoke(), outlineColor: Palette.BrassAccent);
+                Palette.ButtonLight, Palette.TextCream, 19, () => OnLessonAgainClicked?.Invoke(), outlineColor: Palette.Accent);
             CreateButton(card, "BtnAllLessons", "ALL LESSONS", new Vector2(0f, -150f), new Vector2(440f, 56f),
-                Palette.WalnutDark, Palette.TextCream, 19, () => OnAllLessonsClicked?.Invoke(), outlineColor: Palette.WalnutLight);
+                Palette.ButtonDark, Palette.TextCream, 19, () => OnAllLessonsClicked?.Invoke(), outlineColor: Palette.ButtonLight);
             _lessonDoneModal.SetActive(false);
         }
 
@@ -279,27 +280,27 @@ namespace DoubleCube.UI
 
         private void BuildLessonPanel()
         {
-            _lessonPanel = CreateRoundedBox(_safeRoot, "LessonPanel", Vector2.zero, Vector2.one, Palette.PanelBg, Palette.BrassAccent, 1.6f, true);
+            _lessonPanel = CreateRoundedBox(_safeRoot, "LessonPanel", Vector2.zero, Vector2.one, Palette.PanelBg, Palette.Accent, 1.6f, true);
             _lessonText = CreateText(_lessonPanel, "LessonText", "", 22, FontStyle.Bold, Palette.TextCream,
                 Vector2.zero, Vector2.one, TextAnchor.UpperLeft);
             _lessonFeedback = CreateText(_lessonPanel, "LessonFeedback", "", 19, FontStyle.Normal, Palette.HighlightValid,
                 Vector2.zero, Vector2.one, TextAnchor.UpperLeft);
 
             _lessonBack = CreateButton(_lessonPanel, "BtnLessonBack", "", Vector2.zero, Vector2.one,
-                Palette.WalnutMid, Palette.TextCream, 18, () => OnLessonBackClicked?.Invoke(), outlineColor: Palette.WalnutLight);
+                Palette.ButtonMid, Palette.TextCream, 18, () => OnLessonBackClicked?.Invoke(), outlineColor: Palette.ButtonLight);
             _lessonBackLabel = _lessonBack.GetComponentInChildren<Text>();
             _lessonSkip = CreateButton(_lessonPanel, "BtnLessonSkip", "SKIP", Vector2.zero, Vector2.one,
-                Palette.WalnutMid, Palette.TextCream, 18, () => OnLessonSkipClicked?.Invoke(), outlineColor: Palette.WalnutLight);
+                Palette.ButtonMid, Palette.TextCream, 18, () => OnLessonSkipClicked?.Invoke(), outlineColor: Palette.ButtonLight);
             _lessonShowMe = CreateButton(_lessonPanel, "BtnLessonShowMe", "SHOW ME", Vector2.zero, Vector2.one,
-                Palette.WalnutMid, Palette.HighlightValid, 18, () => OnLessonShowMeClicked?.Invoke(), outlineColor: Palette.WalnutLight);
+                Palette.ButtonMid, Palette.HighlightValid, 18, () => OnLessonShowMeClicked?.Invoke(), outlineColor: Palette.ButtonLight);
             _lessonPrimary = CreateButton(_lessonPanel, "BtnLessonPrimary", "", Vector2.zero, Vector2.one,
-                Palette.BrassAccent, Palette.PanelCard, 20, () => OnLessonPrimaryClicked?.Invoke(), outlineColor: Palette.BrassBright);
+                Palette.Accent, Palette.PanelCard, 20, () => OnLessonPrimaryClicked?.Invoke(), outlineColor: Palette.AccentBright);
             _lessonPrimaryLabel = _lessonPrimary.GetComponentInChildren<Text>();
             for (int i = 0; i < _lessonAnswers.Length; i++)
             {
                 int answer = i;
                 _lessonAnswers[i] = CreateButton(_lessonPanel, $"BtnLessonAnswer{i}", "", Vector2.zero, Vector2.one,
-                    Palette.WalnutLight, Palette.TextCream, 20, () => OnLessonAnswerClicked?.Invoke(answer), outlineColor: Palette.BrassAccent);
+                    Palette.ButtonLight, Palette.TextCream, 20, () => OnLessonAnswerClicked?.Invoke(answer), outlineColor: Palette.Accent);
             }
             _lessonPanel.gameObject.SetActive(false);
         }
@@ -318,7 +319,7 @@ namespace DoubleCube.UI
 
             _lessonText.text = lesson.Text;
             _lessonFeedback.text = lesson.Feedback ?? "";
-            _lessonFeedback.color = lesson.IsFeedbackPositive ? Palette.HighlightValid : Palette.HighlightSelect;
+            _lessonFeedback.Paint(lesson.IsFeedbackPositive ? Palette.HighlightValid : Palette.HighlightSelect);
 
             _lessonBackLabel.text = lesson.BackMeansRetry ? "RETRY" : "BACK";
             SetButtonInteractable(_lessonBack, lesson.CanGoBack);
@@ -336,8 +337,8 @@ namespace DoubleCube.UI
 
             _lessonPrimaryLabel.text = lesson.PrimaryLabel;
             _lessonPrimary.interactable = lesson.IsPrimaryReady;
-            _lessonPrimary.image.color = lesson.IsPrimaryReady ? Palette.BrassAccent : Palette.WalnutDark;
-            _lessonPrimaryLabel.color = lesson.IsPrimaryReady ? Palette.PanelCard : Palette.TextCream;
+            _lessonPrimary.image.Paint(lesson.IsPrimaryReady ? Palette.Accent : Palette.ButtonDark);
+            _lessonPrimaryLabel.Paint(lesson.IsPrimaryReady ? Palette.PanelCard : Palette.TextCream);
             ArrangeLessonPanel();
         }
 
@@ -405,10 +406,5 @@ namespace DoubleCube.UI
             Place(_lessonFeedback, 0f, 1f, LessonPad + 4f, -LessonPad - textHeight - 8f, textWidth, 60f);
         }
 
-        private static Color Opaque(Color color)
-        {
-            color.a = 1f;
-            return color;
-        }
     }
 }

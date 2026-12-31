@@ -42,12 +42,12 @@ namespace DoubleCube.Presentation
             _arrowsUsed = 0;
         }
 
-        public void AddStop(Vector3 position, Color color)
+        public void AddStop(Vector3 position, PaletteColor color)
         {
             PlaceDot(position, StopDiameter, color);
         }
 
-        public void AddLeg(Vector3 start, Vector3 end, Color color, bool withArrow)
+        public void AddLeg(Vector3 start, Vector3 end, PaletteColor color, bool withArrow)
         {
             Vector3 control = (start + end) * 0.5f;
             control.y = Mathf.Lerp(control.y, _bowTowardY, 0.9f);
@@ -64,19 +64,19 @@ namespace DoubleCube.Presentation
                 PlaceArrow(CurvePoint(start, control, end, (steps - 0.6f) / steps), end - control, color);
         }
 
-        private void PlaceDot(Vector3 position, float diameter, Color color)
+        private void PlaceDot(Vector3 position, float diameter, PaletteColor color)
         {
             SpriteRenderer dot = Take(_dots, ref _dotsUsed, "Dot", SpriteFactory2D.GetCircleSprite(128), _sortingOrder);
-            dot.color = color;
+            dot.Paint(color);
             dot.transform.localPosition = position;
             SetWorldSize(dot, new Vector2(diameter, diameter));
         }
 
-        private void PlaceArrow(Vector3 position, Vector3 direction, Color color)
+        private void PlaceArrow(Vector3 position, Vector3 direction, PaletteColor color)
         {
             SpriteRenderer arrow = Take(_arrows, ref _arrowsUsed, "Arrow",
                 SpriteFactory2D.GetTrianglePointSprite(128, 512, pointUp: true), _sortingOrder + 1);
-            arrow.color = color;
+            arrow.Paint(color);
             arrow.transform.localPosition = position;
             arrow.transform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg - 90f);
             SetWorldSize(arrow, ArrowSize);
