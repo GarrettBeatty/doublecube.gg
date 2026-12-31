@@ -425,15 +425,34 @@ namespace DoubleCube.Presentation
         // Update Loop: Animations, Hover & Input
         // ------------------------------------------------------------------
 
+        private float _lastFittedAspect = -1f;
+
         private void Update()
         {
             if (!_built) return;
 
+            UpdateResponsiveCameraFit();
             UpdateCheckerAnimations();
             UpdateDiceAnimation();
             UpdateDoublingCubeMotion();
             UpdateHighlightPulse();
             HandlePointerHoverAndClick();
+        }
+
+        private void UpdateResponsiveCameraFit()
+        {
+            Camera cam = Camera.main;
+            if (cam == null || !cam.orthographic) return;
+
+            float aspect = cam.aspect;
+            if (aspect <= 0.01f || Mathf.Abs(aspect - _lastFittedAspect) < 0.002f) return;
+            _lastFittedAspect = aspect;
+
+            // Keep full board width (~16.6 world units including doubling cube + trays)
+            // and full height (10.8 world units including top/bottom HUD) always visible.
+            const float minOrthoHeight = 5.4f;
+            const float requiredHalfWidth = 8.9f;
+            cam.orthographicSize = Mathf.Max(minOrthoHeight, requiredHalfWidth / aspect);
         }
 
         private void UpdateCheckerAnimations()
