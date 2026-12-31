@@ -51,6 +51,13 @@ namespace DoubleCube.Engine
             return match == null ? ResultValues.Even : MathFor(match, player, default).Values(board.DoublingCube);
         }
 
+        /// <summary>The match chance that a difference of 1 in a play's score is worth to a player.</summary>
+        public static float ScoreUnitFor(BoardState board, MatchState match, PlayerColor player)
+        {
+            CubeMath math = MathFor(match, player, default);
+            return (math.After(board.DoublingCube) - math.After(-board.DoublingCube)) * 0.5f;
+        }
+
         private static CubeMath MathFor(MatchState match, PlayerColor me, in Chances chances)
         {
             bool crawfordPlayed = match.CrawfordPlayed || match.IsCrawfordGame;

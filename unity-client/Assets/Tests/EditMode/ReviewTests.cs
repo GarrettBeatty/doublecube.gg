@@ -111,6 +111,99 @@ namespace DoubleCube.Tests
             Assert.IsTrue(offer.SaidYes);
         }
 
+        [Test]
+        public void Luck_EvensOutOverEveryRoll()
+        {
+            float sum = 0f, best = float.MinValue, worst = float.MaxValue;
+            for (int die1 = 1; die1 <= 6; die1++)
+            {
+                for (int die2 = 1; die2 <= 6; die2++)
+                {
+                    GameRecord record = GameEndingWith(die1, die2);
+                    GameReview review = Review(record, _engine, new[] { PlayerColor.White });
+                    ReviewedRoll roll = review.Rolls.Single(); // The opening roll doesn't count.
+                    Assert.AreEqual(PlayerColor.Black, roll.Player);
+                    Assert.AreEqual(roll.Luck, review.LuckOf(PlayerColor.Black), 1e-6f);
+                    Assert.AreEqual(-roll.Luck, review.LuckOf(PlayerColor.White), 1e-6f);
+                    sum += roll.Luck;
+                    best = Math.Max(best, roll.Luck);
+                    worst = Math.Min(worst, roll.Luck);
+                }
+            }
+            Assert.AreEqual(0f, sum / 36f, 1e-4f);
+            Assert.Greater(best, 0.03f);
+            Assert.Less(worst, -0.01f);
+        }
+
+        [Test]
+        public void Luck_AndMistakesExplainTheResult()
+        {
+            // Without mistakes, all that separates an even start from a won or lost game is luck.
+            GameRecord record = PlayGame(_engine, Opponent.Professor, new Random(3), cube: false, length: 1);
+            GameReview review = Review(record, _engine, Both);
+            Assert.AreEqual(0.5f, review.LuckOf(record.winner), 0.15f);
+            Assert.Less(review.CostOf(record.winner), 0.1f);
+        }
+
+        [Test]
+        public void Skill_TellsGoodPlayFromRandomPlay()
+        {
+            var white = new[] { PlayerColor.White };
+            SkillResult good = Review(PlayGame(_engine, Opponent.Professor, new Random(3), cube: true), _engine, white).SkillOf(PlayerColor.White);
+            SkillResult random = Review(PlayGame(null, null, new Random(8), cube: false), _engine, white).SkillOf(PlayerColor.White);
+            Assert.Greater(good.Score, 90);
+            Assert.Less(random.Score, 40);
+        }
+
+        [Test]
+        public void SkillHistory_ComparesGamesInTheOrderTheyWerePlayed()
+        {
+            var history = new SkillHistory();
+            Assert.IsFalse(history.Add(1, new SkillResult(SkillHistory.FewestDecisions - 1, 0f)));
+            Assert.AreEqual(0, history.Count);
+
+            // Reviewed newest first: later games were better.
+            for (int game = 4; game >= 1; game--) Assert.IsTrue(history.Add(game, new SkillResult(10, 1f / game)));
+            (int games, int recent, int? earlier) = history.Trend();
+            Assert.AreEqual(2, games);
+            Assert.Greater(recent, earlier);
+            CollectionAssert.IsOrdered(history.LatestScores(3));
+
+            history.Add(4, new SkillResult(10, 0f));
+            Assert.AreEqual(4, history.Count);
+            Assert.AreEqual(100, history.ScoreOf(4));
+            Assert.IsNull(history.ScoreOf(9));
+        }
+
+        [Test]
+        public void SkillHistory_SurvivesStorage()
+        {
+            var history = new SkillHistory();
+            for (int game = 0; game < SkillHistory.MaxGames + 5; game++) history.Add(1000 + game, new SkillResult(20 + game, 0.0123f * game));
+            Assert.AreEqual(SkillHistory.MaxGames, history.Count);
+            Assert.IsFalse(history.Add(1, new SkillResult(20, 0f)));
+
+            SkillHistory copy = SkillHistory.FromText(history.ToText());
+            CollectionAssert.AreEqual(history.LatestScores(SkillHistory.MaxGames), copy.LatestScores(SkillHistory.MaxGames));
+            Assert.AreEqual(1, SkillHistory.FromText("nonsense;1:2;5:20:100;-3:9:x").Count);
+            Assert.AreEqual(0, SkillHistory.FromText(null).Count);
+        }
+
+        /// <summary>White opens with 3-1, then Black rolls and gives up.</summary>
+        private static GameRecord GameEndingWith(int die1, int die2)
+        {
+            var record = new GameRecord { matchLength = 1, gameNumber = 1, whiteName = "A", blackName = "B" };
+            BoardState board = new LocalGame(false).State.Clone();
+            board.CurrentTurn = PlayerColor.White;
+            BackgammonRules.SetDice(board, 3, 1);
+            record.events.Add(GameEvent.Roll(PlayerColor.White, 3, 1));
+            foreach (Move move in BackgammonRules.GetAllLegalTurnSequences(board)[0]) record.events.Add(GameEvent.Move(PlayerColor.White, move));
+            record.events.Add(GameEvent.Of(GameEventType.EndTurn, PlayerColor.White));
+            record.events.Add(GameEvent.Roll(PlayerColor.Black, die1, die2));
+            record.events.Add(GameEvent.Of(GameEventType.Resign, PlayerColor.Black));
+            return record;
+        }
+
         private static GameReview Review(GameRecord record, IEngine engine, PlayerColor[] players)
         {
             var review = new GameReview(GameTimeline.Create(record), record.ToMatchState(), engine, players);
@@ -120,9 +213,9 @@ namespace DoubleCube.Tests
         }
 
         /// <summary>Plays a game with an engine on both sides, or at random without one.</summary>
-        private static GameRecord PlayGame(IEngine engine, Opponent opponent, Random rng, bool cube)
+        private static GameRecord PlayGame(IEngine engine, Opponent opponent, Random rng, bool cube, int length = 5)
         {
-            var match = new MatchState(5);
+            var match = new MatchState(length);
             var game = new LocalGame(cube);
             ComputerPlayer player = engine == null ? null : new ComputerPlayer(engine, opponent, rng);
             game.RollOpening(rng);

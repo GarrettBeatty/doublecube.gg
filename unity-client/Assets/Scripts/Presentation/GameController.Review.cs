@@ -14,6 +14,9 @@ namespace DoubleCube.Presentation
     {
         private const int MistakesShown = 3;
 
+        // Less luck than this, in hundredths of a match, isn't worth mentioning.
+        private const int NoticeableLuck = 5;
+
         // The last review is kept, so coming back to the same game doesn't mean waiting again.
         private GameReview _review;
         private GameRecord _reviewedRecord;
@@ -86,11 +89,86 @@ namespace DoubleCube.Presentation
             ReviewedDecision highlight = _review.Highlight();
             if (highlight != null) rows.Add(DescribeRow(highlight, "WELL PLAYED"));
 
+            List<PlayerColor> players = ReviewedPlayers((ReplaySession)_session);
+            _hud.ShowReview(players.Count == 1 ? SummarizeFor(players[0]) : SummarizeForBoth(), rows);
+        }
+
+        private ReviewSummaryModel SummarizeFor(PlayerColor player)
+        {
+            SkillResult skill = _review.SkillOf(player);
+            float luck = _review.LuckOf(player);
+            float cost = _review.CostOf(player);
+            var summary = new ReviewSummaryModel
+            {
+                Score = ScoreText(skill),
+                ScoreLabel = "YOUR SCORE",
+                Dice = DescribeDice(luck, cost, hasWon: _reviewedRecord.winner == player),
+                DiceDetails = $"Luck {Signed(luck)}  ·  Your mistakes {Signed(-cost)}  ·  {LuckScale}",
+                Decisions = DescribeDecisions()
+            };
+
+            SkillHistory history = SkillStore.Add(_reviewedRecord.finishedAt, skill);
+            if (history.Count == 0) return summary;
+            (int games, int recent, int? earlier) = history.Trend();
+            summary.Trend = earlier.HasValue ? $"Last {games} games: {recent}. The {games} before: {earlier}."
+                          : games == 1 ? "Review more games to see how you're doing over time."
+                          : $"Average over {games} games: {recent}";
+            summary.TrendScores = history.LatestScores(GameHUD.MaxTrendBars);
+            return summary;
+        }
+
+        private ReviewSummaryModel SummarizeForBoth()
+        {
+            float luck = _review.LuckOf(PlayerColor.White);
+            PlayerColor lucky = luck > 0f ? PlayerColor.White : PlayerColor.Black;
+            return new ReviewSummaryModel
+            {
+                Score = $"{ScoreText(_review.SkillOf(PlayerColor.White))} : {ScoreText(_review.SkillOf(PlayerColor.Black))}",
+                ScoreLabel = "WHITE : BLACK",
+                Dice = IsEven(luck) ? "The dice were about even." : $"The dice favored {_session.NameOf(lucky)}.",
+                DiceDetails = $"Luck {Signed(Mathf.Abs(luck))}  ·  {LuckScale}",
+                Decisions = DescribeDecisions()
+            };
+        }
+
+        private const string LuckScale = "100 turns a sure loss into a win";
+
+        private static string DescribeDice(float luck, float cost, bool hasWon)
+        {
+            if (IsEven(luck)) return "The dice were about even.";
+            if (luck > 0f) return hasWon ? "The dice were on your side." : "You had the better dice this time.";
+            if (hasWon) return "You won against the dice!";
+            return -luck > cost ? "The dice cost you this one." : "Bad dice, but your mistakes cost more.";
+        }
+
+        /// <summary>Goes by the rounded number, because that's the one on screen.</summary>
+        private static bool IsEven(float luck)
+        {
+            return Mathf.Abs(Hundredths(luck)) < NoticeableLuck;
+        }
+
+        private static int Hundredths(float chance)
+        {
+            return Mathf.RoundToInt(chance * 100f);
+        }
+
+        private string DescribeDecisions()
+        {
+            if (_review.Decisions.Count == 0) return "There were no real decisions in this game.";
             int fine = _review.Count(Verdict.Best) + _review.Count(Verdict.Fine);
-            string summary = _review.Decisions.Count == 0
-                ? "There were no real decisions in this game."
-                : $"{fine} of {_review.Decisions.Count} decisions were good  ·  {Counted(_review.Count(Verdict.Mistake), "mistake")}, {Counted(_review.Count(Verdict.Blunder), "blunder")}";
-            _hud.ShowReview(summary, rows);
+            return $"{fine} of {_review.Decisions.Count} decisions were good  ·  {Counted(_review.Count(Verdict.Mistake), "mistake")}, {Counted(_review.Count(Verdict.Blunder), "blunder")}";
+        }
+
+        private static string ScoreText(SkillResult skill)
+        {
+            return skill.Decisions == 0 ? "–" : skill.Score.ToString();
+        }
+
+        /// <summary>A chance in hundredths, always with its sign.</summary>
+        private static string Signed(float chance)
+        {
+            int hundredths = Hundredths(chance);
+            return hundredths > 0 ? $"+{hundredths}" : hundredths < 0 ? $"−{-hundredths}" : "0";
         }
 
         private void HandleReviewRowClicked(int stop)

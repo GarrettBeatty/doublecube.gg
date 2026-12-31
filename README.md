@@ -21,7 +21,7 @@ An open-source, cross-platform 2D Backgammon game built with **Unity 6 (URP)** a
 - **Made for Every Screen**: Separate layouts for desktop, phone landscape, and phone portrait.
 - **Pick Up Where You Left Off**: Unfinished local matches are saved automatically and can be resumed from the title screen. Online matches stay open while either player is away, and end after three days without a move. A dropped connection comes back by itself.
 - **Game History & Replays**: The last 20 finished local games are kept on the device. Play them back, step through them either way, or drag to any point.
-- **Game Review**: After a game, or from any replay, see which of your decisions were good and which cost you the most, with your play and the best one drawn on the board.
+- **Game Review**: After a game, or from any replay, see which of your decisions were good and which cost you the most, with your play and the best one drawn on the board. Each review gives you a score, tells you whether the dice or your mistakes mattered more, and shows how your score is developing over time.
 - **Themes**: Nine looks for the board and menus, from Walnut to High Contrast. Or make up to six of your own: pick the eight main colors and see them on the board as you go. Find them under Settings.
 - **Tactile Parlor Aesthetic**: Warm walnut wood, emerald baize felt, ivory & ebony checkers, brushed brass accents, URP post-processing, and procedural wooden audio.
 - **Open-Source Friendly Monetization & Telemetry Hooks**:

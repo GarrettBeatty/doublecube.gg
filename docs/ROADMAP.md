@@ -16,6 +16,7 @@ What could come next, as of 2026-12-31. [DESIGN.md](DESIGN.md) and [MATCHMAKING.
 - Watching a match live, by the same link that invited the players
 - A live count of players online
 - Save and resume, a history of the last 20 local games, replays and game review
+- A score, a luck meter and a skill trend in game review
 - Nine color themes, and a theme editor for making your own
 - Layouts for desktop, phone portrait and phone landscape
 - Browser version on Cloudflare, with a landing page
@@ -58,8 +59,6 @@ What could come next, as of 2026-12-31. [DESIGN.md](DESIGN.md) and [MATCHMAKING.
 | Feature | What it does | Size |
 |---|---|---|
 | ☐ Daily puzzle | One position a day for everyone, with a streak and a result to share | M |
-| ☐ Skill trend | Your average mistake per decision over time, independent of luck | S |
-| ☐ Luck meter (**idea**) | Shows after a game how much was dice and how much was play | S |
 | ☐ Practice your mistakes (**idea**) | Turns the blunders from your own games into puzzles | M |
 | ☐ Second set of lessons (**idea**) | Opening moves, priming, back games, and cube decisions by match score | M |
 | ☐ Opening trainer (**idea**) | Drills the best play for each opening roll | S |

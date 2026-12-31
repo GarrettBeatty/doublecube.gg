@@ -103,7 +103,8 @@ Each one misjudges positions by a set amount and has its own habits, such as lik
 - **Hints** (computer games and casual pass and play only): the best move, with a one-line reason such as "makes your 5-point". Never available in online games.
 - **Game review:** every decision marked *best*, *fine*, *mistake* or *blunder*, with your move and the best one shown on the board. It opens on your three most costly decisions, not a wall of numbers. **Built** (`GameReview`): start it after a game or from any replay. It takes a quick look at every decision and a full one at any it finds fault with. Losing less than 0.01 counts as *best*, 0.04 as *fine* and 0.1 as a *mistake*, where 1 is a plain win compared with an even game.
 - **Daily puzzle:** pick the best move or cube action. Shareable as a line of text, and scored by how close you were.
-- **Skill trend:** average error per decision over time. It improves as you do, even when the dice are against you.
+- **Skill trend:** average error per decision over time. It improves as you do, even when the dice are against you. **Built** (`SkillHistory`): each reviewed game gets a score from 0 to 100, where 100 is the engine's own play. The review compares your last games with the ones before. Only reviewed games against the computer with at least five decisions count, and the last 100 are kept on the device.
+- **Luck:** a roll's luck is how much better its best play is than the average over all 21 rolls. **Built** (`GameReview.LuckOf`): the review sets it against what your mistakes cost, both as a chance of winning the match. The opening roll is left out.
 
 ### 2.7 Fair dice
 
@@ -323,7 +324,7 @@ Each phase ends with something playable. Sizes are relative to each other, not c
 | 0 | **Lock in** | Commit current work, real bundle IDs, WebGL and phone builds, CI | S | The current game runs on a real phone and in a browser |
 | 1 | **Foundations** (done) | Event log, session split, replay of local games | M | All modes play as before, and any local game can be replayed |
 | 2 | **Engine** (done, except timing on a real phone) | Training tool, five opponents, hints | L | Beats today's Hard AI convincingly, and answers quickly on a phone |
-| 3 | **Learning** (started) | Game review (done), tutorial (done), daily puzzle, skill trend | L | A new player can go from the rules to a reviewed game |
+| 3 | **Learning** (started) | Game review (done), tutorial (done), daily puzzle, skill trend (done) | L | A new player can go from the rules to a reviewed game |
 | | **→ Public beta, without online play** | | | |
 | 4 | **Cloudflare** (friends can play; matchmaker and shared rule vectors to do) | Worker, Match and Matchmaker objects, new connection flow, shared rule vectors | L | An online match survives a deploy mid-game |
 | 5 | **Fair play** | Turn clock, forfeits, resignation offers, checkable dice | M | Nobody can stall, dodge a loss, or steer a roll |

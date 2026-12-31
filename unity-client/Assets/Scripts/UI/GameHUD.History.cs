@@ -4,6 +4,8 @@ using System.Globalization;
 using UnityEngine;
 using UnityEngine.UI;
 using DoubleCube.Core;
+using DoubleCube.Engine;
+using DoubleCube.Services;
 
 namespace DoubleCube.UI
 {
@@ -44,6 +46,7 @@ namespace DoubleCube.UI
         private Button _historyNewerButton;
         private Button _historyOlderButton;
         private IReadOnlyList<GameRecord> _historyGames = Array.Empty<GameRecord>();
+        private SkillHistory _historySkill = new SkillHistory();
         private int _historyPage;
 
         private int HistoryPageCount => Mathf.Max(1, (_historyGames.Count + HistoryRowsPerPage - 1) / HistoryRowsPerPage);
@@ -91,6 +94,7 @@ namespace DoubleCube.UI
         public void ShowHistory(IReadOnlyList<GameRecord> games)
         {
             _historyGames = games;
+            _historySkill = SkillStore.Load();
             ShowHistoryPage(Mathf.Min(_historyPage, HistoryPageCount - 1));
             _historyModal.SetActive(true);
         }
@@ -116,7 +120,7 @@ namespace DoubleCube.UI
                 bool used = index < _historyGames.Count;
                 _historyRows[i].Button.gameObject.SetActive(used);
                 if (!used) continue;
-                _historyRows[i].Title.text = DescribePlayers(_historyGames[index]);
+                _historyRows[i].Title.text = DescribePlayers(_historyGames[index]) + DescribeScore(_historyGames[index]);
                 _historyRows[i].Details.text = DescribeGame(_historyGames[index]);
             }
 
@@ -133,6 +137,13 @@ namespace DoubleCube.UI
         {
             string detail = string.IsNullOrEmpty(game.opponentDetail) ? "" : $" ({game.opponentDetail})";
             return $"{game.whiteName} vs {game.blackName}{detail}";
+        }
+
+        /// <summary>Only for games that have been reviewed.</summary>
+        private string DescribeScore(GameRecord game)
+        {
+            int? score = _historySkill.ScoreOf(game.finishedAt);
+            return score.HasValue ? $"  ·  Score {score}" : "";
         }
 
         private static string DescribeGame(GameRecord game)

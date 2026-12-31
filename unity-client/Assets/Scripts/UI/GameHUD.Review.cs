@@ -17,12 +17,35 @@ namespace DoubleCube.UI
         public int Stop;
     }
 
-    /// <summary>The summary of a reviewed game: the few decisions most worth looking at.</summary>
+    /// <summary>What the review's summary says above the decisions.</summary>
+    public sealed class ReviewSummaryModel
+    {
+        /// <summary>One score, or two when both sides were reviewed. The label says whose.</summary>
+        public string Score;
+        public string ScoreLabel;
+
+        /// <summary>What part the dice played, in words and then in numbers.</summary>
+        public string Dice;
+        public string DiceDetails;
+        public string Decisions;
+
+        /// <summary>How the score is developing over several games. Both are empty when there's nothing to say.</summary>
+        public string Trend = "";
+        public IReadOnlyList<int> TrendScores = Array.Empty<int>();
+    }
+
+    /// <summary>
+    /// The summary of a reviewed game: a score, what the dice did, and the few decisions most worth looking at.
+    /// </summary>
     public partial class GameHUD
     {
         private const int MaxReviewRows = 4;
         private const float ReviewRowHeight = 98f;
-        private const float ReviewCardHeight = 700f;
+        private const float ReviewCardHeight = 740f;
+
+        /// <summary>How many games the small chart has room for.</summary>
+        public const int MaxTrendBars = 12;
+        private const float TrendBarHeight = 32f;
 
         public event Action OnReviewLastGameClicked;
 
@@ -33,7 +56,13 @@ namespace DoubleCube.UI
         private RectTransform _reviewCard;
         private RectTransform _reviewTopGroup;
         private RectTransform _reviewBottomGroup;
-        private Text _reviewSummary;
+        private Text _reviewScore;
+        private Text _reviewScoreLabel;
+        private Text _reviewDice;
+        private Text _reviewDecisions;
+        private Text _reviewDiceDetails;
+        private Text _reviewTrend;
+        private readonly List<Image> _reviewTrendBars = new List<Image>();
         private Text _reviewHelp;
         private readonly List<HistoryRow> _reviewRows = new List<HistoryRow>();
         private IReadOnlyList<ReviewRowModel> _reviewModels;
@@ -47,15 +76,34 @@ namespace DoubleCube.UI
             _reviewBottomGroup = CreateGroup(_reviewCard, "BottomGroup");
             RectTransform card = _reviewTopGroup;
             CreateText(card, "ReviewTitle", "GAME REVIEW", 32, FontStyle.Bold, Palette.AccentBright,
-                new Vector2(0f, 302f), new Vector2(640f, 46f), TextAnchor.MiddleCenter);
-            _reviewSummary = CreateText(card, "ReviewSummary", "", 19, FontStyle.Normal, Palette.TextCream,
-                new Vector2(0f, 256f), new Vector2(660f, 32f), TextAnchor.MiddleCenter);
-            CreateDivider(card, "ReviewDivider", new Vector2(0f, 226f), 640f);
+                new Vector2(0f, 334f), new Vector2(640f, 46f), TextAnchor.MiddleCenter);
+            _reviewScore = CreateText(card, "ReviewScore", "", 44, FontStyle.Bold, Palette.AccentBright,
+                new Vector2(-250f, 270f), new Vector2(170f, 52f), TextAnchor.MiddleCenter);
+            _reviewScoreLabel = CreateText(card, "ReviewScoreLabel", "", 13, FontStyle.Bold, Palette.TextMuted,
+                new Vector2(-250f, 236f), new Vector2(170f, 22f), TextAnchor.MiddleCenter);
+            _reviewDice = CreateText(card, "ReviewDice", "", 20, FontStyle.Bold, Palette.TextCream,
+                new Vector2(85f, 286f), new Vector2(490f, 28f), TextAnchor.MiddleLeft);
+            _reviewDecisions = CreateText(card, "ReviewDecisions", "", 17, FontStyle.Normal, Palette.TextCream,
+                new Vector2(85f, 259f), new Vector2(490f, 26f), TextAnchor.MiddleLeft);
+            _reviewDiceDetails = CreateText(card, "ReviewDiceDetails", "", 15, FontStyle.Normal, Palette.TextMuted,
+                new Vector2(85f, 234f), new Vector2(490f, 24f), TextAnchor.MiddleLeft);
+            _reviewTrend = CreateText(card, "ReviewTrend", "", 16, FontStyle.Normal, Palette.TextCream,
+                new Vector2(-85f, 202f), new Vector2(490f, 26f), TextAnchor.MiddleLeft);
+            for (int i = 0; i < MaxTrendBars; i++)
+            {
+                // Plain rectangles: rounded corners would turn bars this thin into ovals.
+                RectTransform bar = CreateGroup(card, $"TrendBar{i}");
+                bar.pivot = new Vector2(0.5f, 0f);
+                var image = bar.gameObject.AddComponent<Image>();
+                image.raycastTarget = false;
+                _reviewTrendBars.Add(image);
+            }
+            CreateDivider(card, "ReviewDivider", new Vector2(0f, 180f), 640f);
 
             for (int i = 0; i < MaxReviewRows; i++)
             {
                 int row = i;
-                Button button = CreateButton(card, $"BtnReviewRow{i}", "", new Vector2(0f, 168f - i * ReviewRowHeight), new Vector2(660f, 88f),
+                Button button = CreateButton(card, $"BtnReviewRow{i}", "", new Vector2(0f, 122f - i * ReviewRowHeight), new Vector2(660f, 88f),
                     Palette.ButtonDark, Palette.TextCream, 19, () => OnReviewRowClicked?.Invoke(_reviewModels[row].Stop),
                     outlineColor: Palette.ButtonLight);
                 _reviewRows.Add(new HistoryRow
@@ -69,18 +117,24 @@ namespace DoubleCube.UI
             }
 
             _reviewHelp = CreateText(_reviewBottomGroup, "ReviewHelp", "", 16, FontStyle.Normal, Palette.TextMuted,
-                new Vector2(0f, -226f), new Vector2(640f, 28f), TextAnchor.MiddleCenter);
-            CreateButton(_reviewBottomGroup, "BtnCloseReview", "CLOSE", new Vector2(0f, -292f), new Vector2(260f, 54f),
+                new Vector2(0f, -238f), new Vector2(640f, 28f), TextAnchor.MiddleCenter);
+            CreateButton(_reviewBottomGroup, "BtnCloseReview", "CLOSE", new Vector2(0f, -306f), new Vector2(260f, 54f),
                 Palette.Accent, Palette.PanelCard, 20, HideReview, outlineColor: Palette.AccentBright);
             _reviewModal.SetActive(false);
         }
 
         /// <param name="rows">At most four.</param>
-        public void ShowReview(string summary, IReadOnlyList<ReviewRowModel> rows)
+        public void ShowReview(ReviewSummaryModel summary, IReadOnlyList<ReviewRowModel> rows)
         {
             BuildUIIfNeeded();
             _reviewModels = rows;
-            _reviewSummary.text = summary;
+            _reviewScore.text = summary.Score;
+            _reviewScoreLabel.text = summary.ScoreLabel;
+            _reviewDice.text = summary.Dice;
+            _reviewDecisions.text = summary.Decisions;
+            _reviewDiceDetails.text = summary.DiceDetails;
+            _reviewTrend.text = summary.Trend;
+            ShowTrendBars(summary.TrendScores);
             _reviewHelp.text = rows.Count > 0 ? "Choose one to see it on the board." : "";
             for (int i = 0; i < _reviewRows.Count; i++)
             {
@@ -97,6 +151,23 @@ namespace DoubleCube.UI
             _reviewTopGroup.anchoredPosition = new Vector2(0f, -unused * 0.5f);
             _reviewBottomGroup.anchoredPosition = new Vector2(0f, unused * 0.5f);
             _reviewModal.SetActive(true);
+        }
+
+        /// <param name="scores">Oldest first. The last one is this game's, or the latest game's.</param>
+        private void ShowTrendBars(IReadOnlyList<int> scores)
+        {
+            for (int i = 0; i < _reviewTrendBars.Count; i++)
+            {
+                // Counted from the right, so that the latest game is always in the same place.
+                int index = scores.Count - 1 - i;
+                Image bar = _reviewTrendBars[i];
+                bar.gameObject.SetActive(index >= 0);
+                if (index < 0) continue;
+                var rect = (RectTransform)bar.transform;
+                rect.anchoredPosition = new Vector2(322f - i * 13f, 188f);
+                rect.sizeDelta = new Vector2(9f, Mathf.Max(3f, TrendBarHeight * scores[index] / 100f));
+                bar.Paint(i == 0 ? Palette.AccentBright : Palette.ButtonLight);
+            }
         }
 
         public void HideReview()

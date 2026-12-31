@@ -48,6 +48,9 @@ namespace DoubleCube.Engine
         /// <summary>What it cost, where 1 is the value of a plain win compared with an even game.</summary>
         public float Loss;
 
+        /// <summary>The chance of winning the match that a loss of 1 stands for, at this score and stake.</summary>
+        public float Unit;
+
         /// <summary>Play: how far the best play stood out from the next one at first sight.</summary>
         public float Lead;
 
@@ -57,9 +60,18 @@ namespace DoubleCube.Engine
                                 : Verdict.Blunder;
     }
 
+    /// <summary>How kind the dice were, once, to the player who rolled them.</summary>
+    public sealed class ReviewedRoll
+    {
+        public PlayerColor Player;
+
+        /// <summary>The chance of winning the match it gained or cost, compared with the average roll.</summary>
+        public float Luck;
+    }
+
     /// <summary>
-    /// Goes through a finished game and judges every real choice the given players had.
-    /// Call <see cref="Step"/> until it returns false, then read <see cref="Decisions"/>.
+    /// Goes through a finished game and judges every real choice the given players had,
+    /// and how lucky both sides' rolls were. Call <see cref="Step"/> until it returns false, then read <see cref="Decisions"/>.
     /// </summary>
     public sealed class GameReview
     {
@@ -73,18 +85,30 @@ namespace DoubleCube.Engine
             public ReviewedDecision Play;
             public ReviewedDecision Double;
             public ReviewedDecision Answer;
+
+            /// <summary>Set when the question is how lucky a roll was: the position with the dice on the table.</summary>
+            public BoardState Rolled;
         }
 
         private readonly MatchState _match;
         private readonly IAnalyst _analyst;
         private readonly List<Question> _questions = new List<Question>();
         private readonly List<ReviewedDecision> _decisions = new List<ReviewedDecision>();
+        private readonly List<ReviewedRoll> _rolls = new List<ReviewedRoll>();
         private int _next;
         private bool _isAsked;
         private Effort _effort;
 
+        // What the player on turn could expect before the roll being judged. Null until that's known.
+        private float? _expected;
+
         /// <summary>In the order they were made. Forced plays and doubles that nobody would consider are left out.</summary>
         public IReadOnlyList<ReviewedDecision> Decisions => _decisions;
+
+        /// <summary>
+        /// Every roll by either player, except the one that opened the game: it also decided who began.
+        /// </summary>
+        public IReadOnlyList<ReviewedRoll> Rolls => _rolls;
 
         public bool IsDone => _next == _questions.Count;
         public float Progress => IsDone ? 1f : _next / (float)_questions.Count;
@@ -99,7 +123,11 @@ namespace DoubleCube.Engine
                 GameEventType type = timeline.EventAt(i).type;
                 if (type == GameEventType.Roll)
                 {
-                    if (i > 0) AddDoublingQuestion(timeline, i, players);
+                    if (i > 0)
+                    {
+                        AddDoublingQuestion(timeline, i, players);
+                        _questions.Add(new Question { Board = timeline.StateBefore(i), Rolled = timeline.StateBefore(i + 1) });
+                    }
                     AddPlayQuestion(timeline, i, players);
                 }
                 else if (type == GameEventType.Double)
@@ -126,11 +154,34 @@ namespace DoubleCube.Engine
             return _decisions.Count(d => d.Verdict == verdict);
         }
 
+        /// <summary>
+        /// How much better a player's dice were than the opponent's, as a chance of winning the match.
+        /// It adds up over the game, so it can pass 1 either way.
+        /// </summary>
+        public float LuckOf(PlayerColor player)
+        {
+            return _rolls.Sum(r => r.Player == player ? r.Luck : -r.Luck);
+        }
+
+        /// <summary>What a player's decisions cost altogether, on the same scale as <see cref="LuckOf"/>.</summary>
+        public float CostOf(PlayerColor player)
+        {
+            return _decisions.Where(d => d.Player == player).Sum(d => d.Loss * d.Unit);
+        }
+
+        /// <summary>How well a player decided, whatever the dice did.</summary>
+        public SkillResult SkillOf(PlayerColor player)
+        {
+            List<ReviewedDecision> own = _decisions.Where(d => d.Player == player).ToList();
+            return new SkillResult(own.Count, own.Sum(d => d.Loss));
+        }
+
         /// <summary>Does a little work. Returns false once every decision has been judged.</summary>
         public bool Step()
         {
             if (IsDone) return false;
             Question question = _questions[_next];
+            if (question.Rolled != null) return StepRoll(question);
             if (!_isAsked)
             {
                 _isAsked = true;
@@ -231,6 +282,36 @@ namespace DoubleCube.Engine
         // Judging them
         // ------------------------------------------------------------------
 
+        /// <summary>
+        /// Compares the best play of a roll with the average over all 21 rolls. Both are judged at first sight,
+        /// one roll ahead, so that luck evens out exactly.
+        /// </summary>
+        private bool StepRoll(Question question)
+        {
+            if (!_isAsked)
+            {
+                _isAsked = true;
+                _expected = null;
+                _analyst.StartPosition(question.Board, _match, Effort.Quick);
+                return true;
+            }
+            if (_analyst.Step()) return true;
+
+            PlayerColor player = question.Board.CurrentTurn;
+            if (_expected == null)
+            {
+                _expected = CubeAdvice.ValuesFor(question.Board, _match, player).Score(_analyst.Position);
+                _analyst.StartPlays(question.Rolled, _match, Effort.Glance);
+                return true;
+            }
+
+            float gain = _analyst.Plays[0].Score - _expected.Value;
+            _rolls.Add(new ReviewedRoll { Player = player, Luck = gain * CubeAdvice.ScoreUnitFor(question.Board, _match, player) });
+            _isAsked = false;
+            _next++;
+            return !IsDone;
+        }
+
         private void Ask(Question question)
         {
             if (question.Play != null) _analyst.StartPlays(question.Board, _match, _effort, question.Played);
@@ -254,6 +335,7 @@ namespace DoubleCube.Engine
             if (played == null) return true;
 
             decision.Loss = Math.Max(0f, plays[0].Score - played.Score);
+            decision.Unit = CubeAdvice.ScoreUnitFor(question.Board, _match, decision.Player);
             decision.Best = decision.Loss > 0f ? plays[0].Moves : question.Played;
             if (decision.Loss >= WorthASecondLook && _effort < Effort.Full) return false;
             _decisions.Add(decision);
@@ -269,12 +351,14 @@ namespace DoubleCube.Engine
                 ReviewedDecision decision = question.Double;
                 decision.ShouldSayYes = advice.ShouldDouble;
                 decision.Loss = LossOf(decision, doubled - advice.NoDouble, advice.ScoreUnit);
+                decision.Unit = advice.ScoreUnit;
             }
             if (question.Answer != null)
             {
                 ReviewedDecision decision = question.Answer;
                 decision.ShouldSayYes = advice.ShouldTake;
                 decision.Loss = LossOf(decision, advice.DoubleDrop - advice.DoubleTake, advice.ScoreUnit);
+                decision.Unit = advice.ScoreUnit;
             }
 
             bool isDoubtful = IsDoubtful(question.Double) || IsDoubtful(question.Answer);
