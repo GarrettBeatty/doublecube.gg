@@ -13,6 +13,7 @@ An open-source, cross-platform 2D Backgammon game built with **Unity 6 (URP)** a
   - **Online Multiplayer** (Editor and development builds only, until there is a public server) — Quick Match queue and 6-character private room codes over WebSockets with server-authoritative rule validation.
 - **Full Official Backgammon Rules**:
   - 24-point standard layout, opening roll, doubles (4 moves), mandatory bar re-entry, blot hitting, exact/overshoot bearing off, must-use-both-dice & higher-die-only enforcement, per-turn undo, doubling cube (2–64), and Normal / Gammon / Backgammon scoring.
+- **Learn to Play**: Six short lessons on the real board, from the first move to the doubling cube. You make the moves, wrong ones get a friendly explanation, and your progress is saved. New players are asked if they'd like to start there.
 - **Hints**: In local games, ask for the best play, whether to double, or whether to accept a double, along with your chance of winning.
 - **Match Play**: 1, 3, 5, or 7-point matches in every mode, with the Crawford rule.
 - **Drag & Drop or Click**: Drag a checker straight to any legal destination, including moves that use several dice, with a dotted preview of its path. The board can turn to Black's side for Pass & Play and online games. Tap the dice to swap which one is played first, and see your opponent's last move traced on the board.

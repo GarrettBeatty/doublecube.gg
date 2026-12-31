@@ -28,7 +28,7 @@ Most people who want to play backgammon online meet the same three problems: the
 ### 2.1 First five minutes
 
 1. The app opens straight to the board. No sign-up, no permission prompts.
-2. One question: **"Have you played backgammon before?"**
+2. One question: **"Have you played backgammon before?"** (**Exists**. It's asked once, and not of anyone who has already played a local game.)
    - *No* → the interactive tutorial (2.6).
    - *I know the rules* → a 1-point game against an easy opponent.
    - *I play* → the home screen.
@@ -96,7 +96,10 @@ Each one misjudges positions by a set amount and has its own habits, such as lik
 
 ### 2.6 Learning
 
-- **Tutorial:** six short interactive lessons. Moving, hitting and entering, bearing off, blocking, gammons, and the doubling cube.
+- **Tutorial:** six short interactive lessons. Moving, blocking, hitting and entering, bearing off, gammons, and the doubling cube. **Built.** Blocking comes second because entering from the bar depends on it.
+  - Each step sets up a position and dice, gives one instruction, and waits for the player to do it on the real board. A legal move that isn't the one asked for is put back with a friendly nudge, an illegal one with the reason, and after two tries the answer is drawn. Steps can be retried, skipped or shown.
+  - Progress is saved per lesson on the device. Lessons can be done in any order, resumed and replayed. The last one leads to a 1-point game against Pip.
+  - Lessons are data in `Core/Tutorial/Lessons.cs`. `LessonRunner` judges them with the ordinary rules code, and tests check that every position is complete and every play is legal. To add a lesson, add it to that file.
 - **Hints** (computer games and casual pass and play only): the best move, with a one-line reason such as "makes your 5-point". Never available in online games.
 - **Game review:** every decision marked *best*, *fine*, *mistake* or *blunder*, with your move and the best one shown on the board. It opens on your three most costly decisions, not a wall of numbers. **Built** (`GameReview`): start it after a game or from any replay. It takes a quick look at every decision and a full one at any it finds fault with. Losing less than 0.01 counts as *best*, 0.04 as *fine* and 0.1 as a *mistake*, where 1 is a plain win compared with an even game.
 - **Daily puzzle:** pick the best move or cube action. Shareable as a line of text, and scored by how close you were.
@@ -249,7 +252,8 @@ Sessions/      MatchSession
                  ├ LocalSession    pass and play
                  ├ ComputerSession
                  ├ OnlineSession
-                 └ ReplaySession   history and review
+                 ├ ReplaySession   history and review
+                 └ TutorialSession one lesson
 Presentation/  GameController (menus) and GameController.Match (shows a session) → BoardView2D
 Screens/       Home, Setup, Match, Review, Learn, Profile, Settings
 Services/      API, identity, analytics, purchases, notifications
@@ -308,7 +312,7 @@ Each phase ends with something playable. Sizes are relative to each other, not c
 | 0 | **Lock in** | Commit current work, real bundle IDs, WebGL and phone builds, CI | S | The current game runs on a real phone and in a browser |
 | 1 | **Foundations** (done) | Event log, session split, replay of local games | M | All modes play as before, and any local game can be replayed |
 | 2 | **Engine** (done, except timing on a real phone) | Training tool, five opponents, hints | L | Beats today's Hard AI convincingly, and answers quickly on a phone |
-| 3 | **Learning** (started) | Game review (done), tutorial, daily puzzle, skill trend | L | A new player can go from the rules to a reviewed game |
+| 3 | **Learning** (started) | Game review (done), tutorial (done), daily puzzle, skill trend | L | A new player can go from the rules to a reviewed game |
 | | **→ Public beta, without online play** | | | |
 | 4 | **Cloudflare** | Worker, Match and Matchmaker objects, new connection flow, shared rule vectors | L | An online match survives a deploy mid-game |
 | 5 | **Fair play** | Turn clock, forfeits, resignation offers, checkable dice | M | Nobody can stall, dodge a loss, or steer a roll |

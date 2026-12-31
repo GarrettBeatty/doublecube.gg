@@ -10,7 +10,8 @@ namespace DoubleCube.Sessions
         VsAI = 0,
         LocalPassAndPlay = 1,
         OnlineMultiplayer = 2,
-        Replay = 3
+        Replay = 3,
+        Tutorial = 4
     }
 
     public enum SessionEventType

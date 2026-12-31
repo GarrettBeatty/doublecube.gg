@@ -458,6 +458,12 @@ namespace DoubleCube.Presentation
             }
         }
 
+        /// <summary>Points out places on the board. They stay until the highlights are next set.</summary>
+        public void ShowMarks(IReadOnlyList<int> points)
+        {
+            for (int i = 0; i < points.Count; i++) ShowHighlight(points[i], Palette.HighlightSelect);
+        }
+
         /// <summary>Sends a checker the player just dropped back to where it came from.</summary>
         public void ReturnDroppedChecker()
         {

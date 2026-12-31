@@ -85,6 +85,7 @@ namespace DoubleCube.Presentation
             }
 
             bool wasReplay = _session is ReplaySession;
+            bool wasLesson = _session is TutorialSession;
             CloseSession();
             _hud.SetNotice(null);
             _hud.HideConnectionDialog();
@@ -92,6 +93,7 @@ namespace DoubleCube.Presentation
             ClearMoveTrail();
             ShowTitleScreen();
             if (wasReplay) _hud.ShowHistory(LocalGameStore.LoadGames());
+            if (wasLesson) ShowLessonList();
         }
 
         private void HandleWatchLastGame()
@@ -438,9 +440,11 @@ namespace DoubleCube.Presentation
                 _audio.PlayUiClick();
                 SelectSource(location);
             }
-            else if (_selectedFrom.HasValue)
+            else
             {
-                Deselect();
+                int? from = _selectedFrom;
+                if (from.HasValue) Deselect();
+                ExplainIllegalMove(from, location);
             }
         }
 
@@ -464,6 +468,7 @@ namespace DoubleCube.Presentation
 
             _boardView.ReturnDroppedChecker();
             Deselect();
+            if (to.HasValue && to != from) ExplainIllegalMove(from, to.Value);
         }
 
         private void SelectSource(int from)
@@ -543,6 +548,10 @@ namespace DoubleCube.Presentation
                 else if (kb.leftArrowKey.wasPressedThisFrame) replay.Step(-1);
                 else if (kb.rightArrowKey.wasPressedThisFrame) replay.Step(1);
             }
+            else if (_session is TutorialSession)
+            {
+                if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame) HandleLessonPrimary();
+            }
             else if (kb.spaceKey.wasPressedThisFrame)
             {
                 // Space does whichever comes next: roll, or end the turn.
@@ -618,8 +627,10 @@ namespace DoubleCube.Presentation
                     LastStop = replay.LastStop,
                     IsPlaying = replay.IsPlaying,
                     CanReview = _reviewCoroutine == null
-                }
+                },
+                Lesson = DescribeLesson()
             });
+            ShowLessonOnBoard();
         }
 
         private void ClearMoveTrail()

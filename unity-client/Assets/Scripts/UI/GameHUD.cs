@@ -174,6 +174,7 @@ namespace DoubleCube.UI
             BuildTitlePanel();
             BuildOnlineLobbyPanel();
             BuildMatchHUD();
+            BuildTutorialViews();
             BuildDoubleOfferModal();
             BuildPauseMenu();
             BuildConfirmModal();
@@ -241,6 +242,7 @@ namespace DoubleCube.UI
             _matchHudRoot.SetActive(true);
             _historyModal.SetActive(false);
             _reviewModal.SetActive(false);
+            HideTutorialModals();
             _doubleModal.SetActive(false);
             _gameOverModal.SetActive(false);
         }
@@ -337,6 +339,7 @@ namespace DoubleCube.UI
                 || (_supportModal != null && _supportModal.activeSelf)
                 || (_historyModal != null && _historyModal.activeSelf)
                 || (_reviewModal != null && _reviewModal.activeSelf)
+                || IsTutorialModalOpen
                 || (_doubleModal != null && _doubleModal.activeSelf)
                 || (_gameOverModal != null && _gameOverModal.activeSelf);
         }
@@ -347,6 +350,7 @@ namespace DoubleCube.UI
             HideSupportModal();
             HideHistory();
             HideReview();
+            HideTutorialModals();
             HidePauseMenu();
             HideConfirm();
         }
@@ -475,15 +479,17 @@ namespace DoubleCube.UI
             CreateDivider(card, "TitleDividerBottom", new Vector2(0f, -297f), 440f);
 
             // Compact bottom utility pills
-            CreateButton(card, "BtnSettings", "Settings", new Vector2(-153f, -343f), new Vector2(140f, 44f),
+            BuildLearnButton(card, new Vector2(-171f, -343f), new Vector2(104f, 44f));
+
+            CreateButton(card, "BtnSettings", "Settings", new Vector2(-57f, -343f), new Vector2(104f, 44f),
                 Palette.WalnutDark, Palette.TextCream, 17, () => OnOpenSettingsClicked?.Invoke(),
                 outlineColor: Palette.WalnutLight);
 
-            CreateButton(card, "BtnHistory", "History", new Vector2(0f, -343f), new Vector2(140f, 44f),
+            CreateButton(card, "BtnHistory", "History", new Vector2(57f, -343f), new Vector2(104f, 44f),
                 Palette.WalnutDark, Palette.TextCream, 17, () => OnOpenHistoryClicked?.Invoke(),
                 outlineColor: Palette.WalnutLight);
 
-            CreateButton(card, "BtnSupport", "Support", new Vector2(153f, -343f), new Vector2(140f, 44f),
+            CreateButton(card, "BtnSupport", "Support", new Vector2(171f, -343f), new Vector2(104f, 44f),
                 Palette.WalnutDark, Palette.BrassBright, 17, () => OnOpenSupportClicked?.Invoke(),
                 outlineColor: Palette.BrassAccent);
         }

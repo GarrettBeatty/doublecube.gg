@@ -220,6 +220,8 @@ namespace DoubleCube.Presentation
                 }
             }
 
+            WireTutorialEvents(subscribe);
+
             if (_net != null)
             {
                 if (subscribe)
@@ -262,6 +264,7 @@ namespace DoubleCube.Presentation
                 summary = opponent + score;
             }
             _hud.ShowTitleScreen(summary);
+            ShowTutorialEntry(hasSavedMatch: saved != null);
         }
 
         private void HandlePlayVsAI(int opponentIndex)

@@ -25,6 +25,9 @@ namespace DoubleCube.UI
 
         /// <summary>Set while watching a recorded game, which swaps the action buttons for replay controls.</summary>
         public ReplayHudModel Replay;
+
+        /// <summary>Set during a lesson, which swaps the action buttons for the instructions.</summary>
+        public LessonHudModel Lesson;
     }
 
     /// <summary>
@@ -229,6 +232,7 @@ namespace DoubleCube.UI
                 default: LayoutStandard(); break;
             }
 
+            if (_isLesson) LayoutLesson(size);
             if (_lastModel != null) UpdateTurnBanner(_lastModel);
         }
 
@@ -272,7 +276,7 @@ namespace DoubleCube.UI
         {
             const float margin = 12f;
             const float topUsed = 142f;
-            const float dockHeight = 104f;
+            float dockHeight = _isLesson ? PortraitLessonHeight : 104f;
             const float cardHeight = 68f;
             const float gap = 12f;
             float w = safeSize.x - 2f * margin;
@@ -341,8 +345,10 @@ namespace DoubleCube.UI
             BoardState state = model.State;
 
             bool isReplay = model.Replay != null;
-            if (_blackAtBottom != model.BlackAtBottom || _isReplay != isReplay || _offersHints != model.OffersHints)
+            bool isLesson = model.Lesson != null;
+            if (_blackAtBottom != model.BlackAtBottom || _isReplay != isReplay || _offersHints != model.OffersHints || _isLesson != isLesson)
             {
+                _isLesson = isLesson;
                 _offersHints = model.OffersHints;
                 _blackAtBottom = model.BlackAtBottom;
                 _isReplay = isReplay;
@@ -353,6 +359,7 @@ namespace DoubleCube.UI
             UpdatePlayerCard(_blackCard, PlayerColor.Black, model.BlackName, model);
             UpdateTurnBanner(model);
 
+            UpdateLessonPanel(model.Lesson);
             _replaySlider.gameObject.SetActive(isReplay);
             _hintButton.gameObject.SetActive(model.OffersHints);
             _hintButtonLabel.text = isReplay ? "REVIEW" : "HINT";
@@ -423,6 +430,12 @@ namespace DoubleCube.UI
 
         private void UpdateTurnBanner(MatchHudModel model)
         {
+            if (model.Lesson != null)
+            {
+                _turnBannerText.text = DescribeLessonStep(model.Lesson);
+                return;
+            }
+
             BoardState state = model.State;
             string name = state.CurrentTurn == PlayerColor.White ? model.WhiteName : model.BlackName;
             string turn = _isReplay ? $"REPLAY {model.Replay.Stop} / {model.Replay.LastStop}"
@@ -606,10 +619,11 @@ namespace DoubleCube.UI
 
         public void ShowPauseMenu()
         {
-            // There's nothing to resign in a replay, so its button's place goes to the one for leaving.
-            _resignButton.gameObject.SetActive(!_isReplay);
-            _leaveButton.GetComponentInChildren<Text>().text = _isReplay ? "LEAVE REPLAY" : "MAIN MENU";
-            ((RectTransform)_leaveButton.transform).anchoredPosition = new Vector2(0f, _isReplay ? -58f : -130f);
+            // There's nothing to resign in a replay or a lesson, so its button's place goes to the one for leaving.
+            bool canResign = !_isReplay && !_isLesson;
+            _resignButton.gameObject.SetActive(canResign);
+            _leaveButton.GetComponentInChildren<Text>().text = _isReplay ? "LEAVE REPLAY" : _isLesson ? "LEAVE LESSON" : "MAIN MENU";
+            ((RectTransform)_leaveButton.transform).anchoredPosition = new Vector2(0f, canResign ? -130f : -58f);
             _pauseModal.SetActive(true);
         }
 
