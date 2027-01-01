@@ -38,7 +38,7 @@ doublecube/
 ├── unity-client/     # Unity 6000.7.1f1 URP 2D client (Desktop, WebGL, Android, iOS)
 ├── server/           # The match server: rules, seats and API, plus the self-hosted Node.js version
 ├── shared/           # Cases that the game's and the server's rules must judge the same way
-├── app/              # Trial: the board without Unity, in a browser and as an iPhone app (TypeScript, Capacitor)
+├── app/              # The game without Unity, which will replace unity-client/ (TypeScript, Capacitor). See docs/PARITY.md
 ├── engine-trainer/   # Trains and measures the backgammon engine, and finds the daily puzzles (C#, uses the client's own code)
 ├── site/             # doublecube.gg on Cloudflare: the browser build and the same match server
 ├── admin/            # The owner's private dashboard, a separate site on Cloudflare

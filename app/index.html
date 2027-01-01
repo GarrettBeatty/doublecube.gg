@@ -30,14 +30,16 @@
     </div>
   </main>
 
-  <dialog id="question"><h2></h2><p></p><div class="buttons"></div></dialog>
+  <dialog id="question" closedby="none"><h2></h2><p></p><div class="buttons"></div></dialog>
 
   <dialog id="options">
-    <h2>New match</h2>
-    <p>How many points do you play to?</p>
+    <h2>Menu</h2>
+    <p>New match, in points</p>
     <div class="buttons lengths"></div>
-    <label class="switch"><input type="checkbox" id="sound"> Sound</label>
-    <button class="quiet" value="close">Close</button>
+    <label class="switch">Sound <input type="range" id="volume" min="0" max="100"></label>
+    <label class="switch"><input type="checkbox" id="flip"> Turn the board to Black's side on Black's turn</label>
+    <button class="danger" id="resign">Resign this game</button>
+    <button class="quiet" value="close">Back to the game</button>
   </dialog>
 </body>
 </html>

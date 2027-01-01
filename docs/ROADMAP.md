@@ -39,10 +39,17 @@ What could come next, as of 2026-12-31. [DESIGN.md](DESIGN.md) and [MATCHMAKING.
 
 ## Queue
 
-Work from the top. Later on 2027-01-01 the owner put accounts next, as item A, which is built. On 2027-01-01 the owner put A to C first, so that strangers can be paired after them, and then D and E, about the dice. On 2026-12-31 the owner put online play ahead of the remaining learning features. An item leaves this list when it is live, and moves to "Built".
+Work from the top. On 2027-01-01 the owner decided to move the game out of Unity with nothing lost, which is P2 to P8. Until that is done, build nothing new in Unity, and leave items 1 and 10b, which are about the Unity phone apps, for the new ones. Later on 2027-01-01 the owner put accounts next, as item A, which is built. On 2027-01-01 the owner put A to C first, so that strangers can be paired after them, and then D and E, about the dice. On 2026-12-31 the owner put online play ahead of the remaining learning features. An item leaves this list when it is live, and moves to "Built".
 
 | # | Item | Done when |
 |---|---|---|
+| P2 | **The new game: the computer** | Section 2 of [PARITY.md](PARITY.md) is ticked. Start with the engine and its comparison with the C# one, which can be a session of its own |
+| P3 | **The new game: replay and review** | Section 3 is ticked |
+| P4 | **The new game: themes and settings** | Section 4 is ticked |
+| P5 | **The new game: lessons** | Section 5 is ticked |
+| P6 | **The new game: daily puzzle** | Section 6 is ticked |
+| P7 | **The new game: online** | Section 7 is ticked. Too big for one session: start with playing a friend (A2) |
+| P8 | **The new game goes live, and Unity goes** | Sections 8 and 9 are ticked |
 | A2 | **Invite a friend on the website** | *Play a friend* makes the link, shares it and waits for the friend on the website. The board opens once the friend has joined. The screens in the game stay for the phone apps |
 | B | **House rules page** | A short page of conduct and terms, linked from the home page and the game. The text goes live when the owner has approved it |
 | C | **Pressure test** | A script plays many matches with watchers at once against staging. What the server can take, and what gave way first, is written down |
@@ -106,8 +113,6 @@ Updating dependencies and fixing problems that players can see may go ahead of t
 
 | Feature | What it does | Size |
 |---|---|---|
-| ☐ Load the game early | *New game* loads the game's files in the background, so that the board appears sooner. Measure the wait before and after, and leave it out when the browser asks to save data | S |
-| ☐ The board as part of the website's page | See the direction in [DESIGN.md](DESIGN.md), section 2.2. Start with the top bar, then the menu, then the score and buttons | L |
 | ☐ Arabic and Hebrew names in the phone apps | The browser version draws every script. The apps use the system's fonts, but Unity neither joins Arabic letters nor turns right-to-left text around | S |
 | ☐ Accessibility | Larger text, reduced motion, patterns as well as color, full keyboard play | M |
 | ☐ Languages (**idea**) | Start by collecting all text in one place | L |
@@ -125,7 +130,6 @@ Updating dependencies and fixing problems that players can see may go ahead of t
 | ☐ Invite links that open the app | Today they always open the browser | M |
 | ☐ Analytics in the phone apps | The browser version has it, and asks first. The phone apps still need the Firebase SDK | S |
 | ☐ Privacy policy | Stores require one. Deleting a profile is built | S |
-| ☐ Menus outside Unity in the phone apps | See the direction in [DESIGN.md](DESIGN.md), section 2.2. Starts with a small test on a real iPhone: one page, the board behind it, and back | L |
 | ☐ Tips through in-app purchase on iOS | Apple may reject the current outside donation links | M |
 | ☐ Name and trademark check | Confirm "DoubleCube" is free to use | S |
 | ☐ Store pages | Screenshots, icon sizes and descriptions | S |

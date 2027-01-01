@@ -1,4 +1,4 @@
-import type { Move } from "../../server/src/protocol";
+import type { Move, PlayerColor, WinType } from "../../server/src/protocol";
 import { BackgammonGame } from "../../server/src/rules";
 
 /** Where one checker can go, with the steps that take it there: one for each die it uses. */
@@ -36,4 +36,43 @@ export function pathsFrom(game: BackgammonGame, from: number): Paths {
 
 export function isOff(to: number): boolean {
   return to < 0 || to > 23;
+}
+
+/** The move that a quick tap makes: with the first die if it can, or else with the other one. */
+export function quickMove(game: BackgammonGame, from: number): Move | null {
+  const moves = game.getLegalMoves().filter((move) => move.from === from);
+  return moves.find((move) => dieOf(game, move) === game.dice[0]) ?? moves[0] ?? null;
+}
+
+/** Bearing off can take a higher die than the distance. */
+function dieOf(game: BackgammonGame, { from, to }: Move): number {
+  const distance = Math.abs(to - from);
+  if (game.remainingDice.includes(distance)) return distance;
+  return Math.min(...game.remainingDice.filter((die) => die > distance));
+}
+
+/** Takes back only the last of this turn's moves. */
+export function undoLast(game: BackgammonGame, moves: Move[]): void {
+  const { dice } = game;
+  game.undoTurn(game.turn);
+  // Keeps the order that the player gave the dice.
+  if (dice[0] !== game.remainingDice[0]) game.remainingDice.reverse();
+  for (const { from, to } of moves.slice(0, -1)) game.makeMove(game.turn, from, to);
+}
+
+/** The dice change places, which decides what a quick tap does. */
+export function swapDice(game: BackgammonGame): boolean {
+  if (game.turnPhase !== "move" || game.remainingDice.length !== 2 || game.dice[0] === game.dice[1]) return false;
+  game.dice.reverse();
+  game.remainingDice.reverse();
+  return true;
+}
+
+const FACTORS: [WinType, number][] = [["normal", 1], ["gammon", 2], ["backgammon", 3]];
+
+/** What a player can offer when giving up, from the smallest up. Every offer but the last needs an answer. */
+export function resignChoices(game: BackgammonGame, player: PlayerColor, pointsToWin: number): WinType[] {
+  const isSafe = (player === "white" ? game.whiteOff : game.blackOff) > 0;
+  const last = FACTORS.findIndex(([type, factor]) => isSafe || type === "backgammon" || factor * game.doublingCube >= pointsToWin);
+  return FACTORS.slice(0, last + 1).map(([type]) => type);
 }

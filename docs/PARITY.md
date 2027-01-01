@@ -1,0 +1,100 @@
+# Moving the game out of Unity
+
+On 2027-01-01 the owner tried the board in `app/`, liked it, and decided that the whole game moves there: one set of web pages for the website and, by way of Capacitor, for the phone apps. Nothing that the Unity game can do may get lost on the way. This list was made from every button, message, setting and shortcut in the Unity project. Tick something only when it works in `app/` and has been tried, and add what turns out to be missing.
+
+**How it goes**
+
+- Unity stays live until a mode is ticked completely. Then that mode's address on the website opens the new version, and the others still open Unity.
+- Rules come from `server/src`, never from a second copy. What is ported from C# keeps its tests: port those too.
+- Something may be left out on purpose, but only with a reason in the last section, and if players would miss it, only after asking the owner.
+
+## 1. The board, and pass and play: built, not live
+
+- [x] Dragging, and tapping a checker and then where it goes, with several dice in one go
+- [x] A second tap plays the checker with the first die, and tapping the dice swaps them
+- [x] Marks for what can move, where it can go (fainter for several dice) and what would be hit (red)
+- [x] Dotted lines for the other player's last move, red for a hit
+- [x] Numbers on high stacks and on the bar, pip counts, score, whose turn it is
+- [x] Undo one move at a time, and turns that pass by themselves when nothing can move
+- [x] The cube with take and drop, by button or by tapping it, and the Crawford rule
+- [x] Resigning a single game, gammon or backgammon, which the other player can refuse
+- [x] The board turns to Black's side on Black's turn, with a setting for it
+- [x] Sounds by the same formulas, their volume, confetti, and a pause before the result
+- [x] Matches to 1, 3, 5 and 7, and going on after closing the page
+- [x] Keys: Space and Enter, Z, Escape
+- [x] Upright phone, phone on its side, desktop
+- [ ] Starting from *New game* with the chosen length, and the warning about an unfinished match there
+- [ ] The board read aloud and played by keyboard. Unity never had it, but a web page can
+
+## 2. The computer
+
+- [ ] The engine in TypeScript (`Scripts/Engine`, with `brain.bytes` as it is), in a worker so that the board never stutters. Its plays and chances have to equal the C# engine's on a file of test positions
+- [ ] Five levels with the same settings, and the same pauses between its moves
+- [ ] It doubles, answers doubles, and accepts or refuses resignations
+- [ ] HINT for a play, for a double, and for answering one
+- [ ] Level and length from the address, resuming, and the line on *My games* about the unfinished match
+
+## 3. Finished games
+
+- [ ] The last 20 local games are kept, and *My games* lists them
+- [ ] Replay: play, pause, step, drag the bar, arrow keys
+- [ ] Review: each mistake with the better play drawn on the board, a score, the luck meter, the skill trend
+- [ ] Replay and review right after a game, and for online games by their link
+- [ ] CHECK THESE DICE
+
+## 4. Themes and settings
+
+- [ ] Nine themes, which also color the website as they do now
+- [ ] The theme editor: own themes, color codes, deleting one
+- [ ] One place for settings, including sharing statistics
+
+## 5. Lessons
+
+- [ ] Six lessons with their texts, marks on the board, SHOW ME, SKIP, BACK and explanations of wrong moves
+- [ ] Progress, the next lesson, and the first game at the end
+- [ ] The same lesson addresses
+
+## 6. Daily puzzle
+
+- [ ] The same puzzle on the same day, with the answer explained
+- [ ] The streak, and a result to share that gives nothing away
+
+## 7. Online
+
+- [ ] Playing a friend: name, length, clock, making the link, sharing it, waiting, cancelling. This is queue item A2
+- [ ] Joining by link or code, and links that explain when a match is full, over or gone
+- [ ] Moves at once on this side, corrected by the server, and protocol version 5
+- [ ] Reconnecting, going on after closing the page, and several matches at once with a note when a friend joins
+- [ ] The turn clock, its warning, and the question before leaving while it runs
+- [ ] Chat, with muting
+- [ ] Rematch, next game, giving up the match, doubles and resignations
+- [ ] Watching by link, sharing the watch link, and how many watch
+- [ ] Our part of the dice, and keeping the notes that prove them
+- [ ] Finding an opponent: lengths, searching while doing something else, STOP, and calling off a match that nobody starts
+
+## 8. Before Unity can go
+
+- [ ] What players have on their devices moves over: unfinished match, local games, puzzle streak, lesson progress, themes, settings, skill trend, seats in online matches, dice notes. Unity keeps it in the browser's IndexedDB. Test it with data from the live version
+- [ ] Statistics only after a yes, with the same events, and crash reports to our own log
+- [ ] The release tests and publishes `app/` with the website
+- [ ] The website's tools stop reading C# files: `site/landing.mjs` takes colors, levels, lengths and lessons from there
+- [ ] The engine trainer uses C# code from the Unity project (`engine-trainer/`). It needs its own copy, or a port
+- [ ] Checked on a real iPhone and a real Android phone, and in Safari and Firefox
+- [ ] Every mode has been live on the new version for a while without new crash reports
+
+## 9. Removing Unity (last)
+
+The owner has agreed to this, once everything above is ticked and the new version is live and working.
+
+- [ ] Delete `unity-client/`, and what only it uses in `shared/`, `site/` and the tests
+- [ ] Take the Unity build, its cache and its checks out of `publish.yml`
+- [ ] Ask the owner to delete the `UNITY_…` secrets on GitHub
+- [ ] Rewrite README, CLAUDE.md and DESIGN.md without it
+
+A rollback to a version with Unity has to stay possible until then, so new code must not change what Unity stored.
+
+## Left out on purpose
+
+- The Unity game's ads and supporter switch: placeholders that were never switched on
+- Choosing another server in Settings, which was only for development
+- The title screen and its welcome question. The website does that job
