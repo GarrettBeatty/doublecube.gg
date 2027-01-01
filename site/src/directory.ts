@@ -3,6 +3,7 @@ import { RoomError } from "../../server/src/room.js";
 import { accounts } from "./accounts.js";
 import { forgetPlayer, gameInMatch, gamesInMatch, listGames, readGame, readResults, readRolls } from "./archive.js";
 import type { LobbyObject } from "./lobby-object.js";
+import { chooseLocationHint } from "./location.js";
 import type { MatchObject, Result } from "./match-object.js";
 import type { PlayerObject } from "./player-object.js";
 
@@ -29,7 +30,10 @@ export function directory(env: DirectoryEnv): Directory {
         )
       : null;
   return {
-    createMatch: (code, hostName, length, hasClock, isForStrangers, computerLevel) => env.MATCHES.getByName(code).create(code, hostName, length, hasClock, isForStrangers, computerLevel),
+    createMatch: (code, hostName, length, hasClock, isForStrangers, computerLevel, regions) => {
+      const locationHint = chooseLocationHint(regions);
+      return env.MATCHES.getByName(code, locationHint ? { locationHint } : undefined).create(code, hostName, length, hasClock, isForStrangers, computerLevel);
+    },
     matchInfo: async (code) => unwrap(await env.MATCHES.getByName(code).info()),
     joinMatch: async (code, name, diceSeed) => unwrap(await env.MATCHES.getByName(code).join(name, diceSeed)),
     matchSummary: ({ roomCode, seatToken }) => env.MATCHES.getByName(roomCode).summary(seatToken),

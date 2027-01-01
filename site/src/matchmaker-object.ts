@@ -2,6 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { MessageLimit } from "../../server/src/limits.js";
 import { Matchmaker, type QueueConnection, type Searcher } from "../../server/src/matchmaker.js";
 import { directory, type DirectoryEnv } from "./directory.js";
+import { hintFromCf, type LocationHint, type RequestRegion } from "./location.js";
 
 // The client pings every 8 seconds. Phones often lose signal without closing the connection.
 const CHECK_INTERVAL_MS = 20_000;
@@ -12,6 +13,8 @@ interface Attachment {
   hasAsked: boolean;
   searcher: Searcher | null;
   openedAt: number;
+  /** Coarse region hint from request.cf, never an exact location. */
+  region?: LocationHint;
 }
 
 /** Everyone looking for an opponent on Cloudflare. There is one of these. It stores nothing but its alarm. */
@@ -27,10 +30,11 @@ export class MatchmakerObject extends DurableObject {
   }
 
   /** Opens the socket that the search lasts for. */
-  async fetch(): Promise<Response> {
+  async fetch(request: Request): Promise<Response> {
     const { 0: client, 1: server } = new WebSocketPair();
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ hasAsked: false, searcher: null, openedAt: Date.now() } satisfies Attachment);
+    const region = hintFromCf(request.cf as RequestRegion | undefined);
+    server.serializeAttachment({ hasAsked: false, searcher: null, openedAt: Date.now(), ...(region ? { region } : {}) } satisfies Attachment);
     await this.keepChecking();
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -88,6 +92,10 @@ class QueueSocket implements QueueConnection {
 
   set searcher(searcher: Searcher | null) {
     this.ws.serializeAttachment({ ...this.attachment, searcher });
+  }
+
+  get region(): string | undefined {
+    return this.attachment.region;
   }
 
   get isOpen(): boolean {

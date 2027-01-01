@@ -42,7 +42,7 @@ const STATUS: Record<string, number> = {
 /** What the HTTP API needs from whoever keeps the matches and players. Problems are thrown as {@link RoomError}. */
 export interface Directory {
   /** Returns null when the code is taken. */
-  createMatch(code: string, hostName: string, length: MatchLength, hasClock: boolean, isForStrangers: boolean, computerLevel: number | null): Promise<SeatGrant | null>;
+  createMatch(code: string, hostName: string, length: MatchLength, hasClock: boolean, isForStrangers: boolean, computerLevel: number | null, regions?: readonly (string | undefined)[]): Promise<SeatGrant | null>;
   matchInfo(code: string): Promise<MatchInfo>;
   joinMatch(code: string, name: string, diceSeed?: DiceSeed | null): Promise<SeatGrant>;
   /** Returns null when the match has nothing more to tell this player. */
@@ -365,9 +365,10 @@ export async function createMatch(
   hasClock: boolean,
   isForStrangers = false,
   computerLevel: number | null = null,
+  regions?: readonly (string | undefined)[],
 ): Promise<SeatGrant> {
   for (let attempt = 0; attempt < 5; attempt++) {
-    const grant = await directory.createMatch(randomCode(), hostName, length, hasClock, isForStrangers, computerLevel);
+    const grant = await directory.createMatch(randomCode(), hostName, length, hasClock, isForStrangers, computerLevel, regions);
     if (grant) return grant;
   }
   throw new Error("Couldn't find a free code.");

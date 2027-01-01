@@ -14,6 +14,8 @@ export interface Searcher {
   matchLengths: MatchLength[];
   /** When the search began. */
   since: number;
+  /** Coarse region hint from the host, never an exact location. */
+  region?: string;
 }
 
 /** One searching player's connection, whatever kind of socket the host uses. */
@@ -24,6 +26,8 @@ export interface QueueConnection {
   searcher: Searcher | null;
   /** False once the connection is closed or has gone silent. */
   readonly isOpen: boolean;
+  /** Coarse region hint from the host, if known. */
+  readonly region?: string;
   send(message: QueueServerMessage): void;
   close(): void;
 }
@@ -77,7 +81,13 @@ export class Matchmaker {
       // They may have given up in the meantime.
       if (!from.isOpen) return;
       const since = Math.min(now - Math.min(message.waitedMs ?? 0, MAX_WAITED_MS), ...this.endOtherSearches(player.id));
-      from.searcher = { playerId: player.id, name: message.playerName, matchLengths: message.matchLengths, since };
+      from.searcher = {
+        playerId: player.id,
+        name: message.playerName,
+        matchLengths: message.matchLengths,
+        since,
+        ...(from.region ? { region: from.region } : {}),
+      };
       from.send({ type: "searching" });
     } catch (error) {
       return refuse(from, error);
@@ -105,7 +115,7 @@ export class Matchmaker {
     const [a, b] = [first.searcher, second.searcher];
     try {
       // Strangers always play with a clock. Both expect to finish in one sitting.
-      const seatA = await createMatch(this.directory, a.name, length, true, true);
+      const seatA = await createMatch(this.directory, a.name, length, true, true, null, [a.region, b.region]);
       const seatB = await this.directory.joinMatch(seatA.roomCode, b.name);
       // If one has gone in the meantime, the other keeps their place in line. Nobody hears of that match, and it runs out.
       if (isSearching(first) && isSearching(second)) {

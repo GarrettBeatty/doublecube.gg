@@ -9,11 +9,11 @@ const SECRET = crypto.randomUUID();
 /** Keeps players and makes matches, and can be told to wait or fail while making one. */
 class FakeDirectory implements Partial<Directory> {
   public readonly players = new Map<string, PlayerRecord>();
-  public readonly made: { host: string; guest: string; length: MatchLength; hasClock: boolean; isForStrangers: boolean }[] = [];
+  public readonly made: { host: string; guest: string; length: MatchLength; hasClock: boolean; isForStrangers: boolean; regions?: readonly (string | undefined)[] }[] = [];
   public beforeJoining: () => void = () => {};
 
-  createMatch = async (code: string, host: string, length: MatchLength, hasClock: boolean, isForStrangers: boolean): Promise<SeatGrant> => {
-    this.made.push({ host, guest: "", length, hasClock, isForStrangers });
+  createMatch = async (code: string, host: string, length: MatchLength, hasClock: boolean, isForStrangers: boolean, _computerLevel: number | null, regions?: readonly (string | undefined)[]): Promise<SeatGrant> => {
+    this.made.push({ host, guest: "", length, hasClock, isForStrangers, ...(regions ? { regions } : {}) });
     return { roomCode: code, seatToken: `${host}'s token` };
   };
   joinMatch = async (code: string, guest: string): Promise<SeatGrant> => {
@@ -32,6 +32,7 @@ class FakeConnection implements QueueConnection {
   public hasAsked = false;
   public searcher: Searcher | null = null;
   public isOpen = true;
+  public region?: string;
   public readonly received: QueueServerMessage[] = [];
 
   send(message: QueueServerMessage): void {
@@ -64,9 +65,10 @@ describe("finding an opponent", () => {
     return id;
   }
 
-  async function search(name: string, matchLengths: number[], now: number, id?: string, change = {}): Promise<FakeConnection> {
+  async function search(name: string, matchLengths: number[], now: number, id?: string, change = {}, region?: string): Promise<FakeConnection> {
     const playerId = id ?? (await signUp());
     const connection = new FakeConnection();
+    connection.region = region;
     connections.push(connection);
     const message = { type: "search", protocol: PROTOCOL_VERSION, playerId, secret: SECRET, playerName: name, matchLengths, ...change };
     await matchmaker.receive(connection, JSON.stringify(message), now);
@@ -75,11 +77,11 @@ describe("finding an opponent", () => {
 
   it("gives two people a seat each in a match of the shortest length both accept", async () => {
     const [annId, bobId] = [await signUp(), await signUp()];
-    const ann = await search("Ann", [7, 5, 3], 1, annId);
+    const ann = await search("Ann", [7, 5, 3], 1, annId, {}, "enam");
     expect(ann.received).toEqual([{ type: "searching" }]);
-    const bob = await search("Bob", [1, 5, 7], 2, bobId);
+    const bob = await search("Bob", [1, 5, 7], 2, bobId, {}, "weur");
 
-    expect(directory.made).toEqual([{ host: "Ann", guest: "Bob", length: 5, hasClock: true, isForStrangers: true }]);
+    expect(directory.made).toEqual([{ host: "Ann", guest: "Bob", length: 5, hasClock: true, isForStrangers: true, regions: ["enam", "weur"] }]);
     expect(ann.last).toMatchObject({ type: "opponent_found", seatToken: "Ann's token", opponentName: "Bob", matchLength: 5 });
     expect(bob.last).toMatchObject({ type: "opponent_found", seatToken: "Bob's token", opponentName: "Ann", matchLength: 5 });
     expect([ann.isOpen, bob.isOpen]).toEqual([false, false]);
