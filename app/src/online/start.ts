@@ -77,7 +77,7 @@ export async function start(request: URLSearchParams, link: { code: string; numb
 async function replay({ code, number }: { code: string; number: number }, request: URLSearchParams): Promise<void> {
   try {
     const { record, color } = await server.game(code, number);
-    (await import("../replay")).startShared(record, color ?? null, code, request);
+    (await import("../analyze")).startShared(record, color ?? null, code, request);
   } catch (error) {
     fail(error, "This game didn't open");
   }

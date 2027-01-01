@@ -328,7 +328,7 @@ play.ts          pass and play, and the computer without a connection
 online/          start.ts: what a /j/ link opens      match.ts: the match
                  server-game.ts: own moves before the server has answered
                  search.ts: looks for an opponent, from page to page in the same tab
-replay.ts        history and review
+analyze.ts       analysis board, replay, review and branching
 learn.ts         lessons/     one lesson at a time
 daily-puzzle.ts  puzzle/
 settings-page.ts, theme-editor.ts
