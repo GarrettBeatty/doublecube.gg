@@ -1,0 +1,65 @@
+# Tests the GNU Backgammon container Worker on every pull request touching gnubg/. On main (or when run by hand), builds the Docker image and deploys it.
+name: GNU Backgammon container
+
+on:
+  pull_request:
+    paths: ["gnubg/**"]
+  push:
+    branches: [main]
+    paths: ["gnubg/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CF_SEND_TELEMETRY: "false"
+
+jobs:
+  test:
+    name: Test gnubg
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: gnubg/package-lock.json
+      - run: npm ci
+        working-directory: gnubg
+      - name: Check types and Python parser tests
+        run: npm run check
+        working-directory: gnubg
+
+  publish:
+    name: Deploy gnubg
+    needs: [test]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: gnubg/package-lock.json
+      - run: npm ci
+        working-directory: gnubg
+      - name: Deploy container Worker
+        if: secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != ''
+        run: npx wrangler deploy
+        working-directory: gnubg
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
