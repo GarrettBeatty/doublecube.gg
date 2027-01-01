@@ -16,7 +16,7 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 
 ## In progress
 
-Nothing.
+- **Sign in with Google or Apple** (queue item 10), since 2027-01-01, on branch `sign-in`. Changes the server's player and profile code, `site/` and the profile screen. It stays switched off.
 
 ## Finished
 
