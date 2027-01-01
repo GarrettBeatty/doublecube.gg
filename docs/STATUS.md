@@ -20,6 +20,7 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 
 ## Finished
 
+- **2027-01-01: The game's menu leads to the website.** In browsers, NEW GAME and PAST GAMES open the website's pages instead of a second version inside the game, and puzzles, lessons and replays lead back to the website. The phone apps keep their own screens.
 - **2027-01-01: Only Play on the home page.** It leads to the new page *New game* (`/new`) with every way to play, and the field for a friend's code. Looked at in a desktop browser at phone and desktop sizes, with a local copy of the whole site.
 - **2027-01-01: Lessons and reasons below the home page's first screen.** Scrolling down shows the six lessons, each with its own link, and *Why DoubleCube?*. The first screen is unchanged. Looked at in a desktop browser at phone and desktop sizes.
 - **2027-01-01: One Play button, and My games.** The home page has one big *Play* button for the computer, a smaller *Play a friend*, and the board beside them. The lines about unfinished matches are gone. The new page *My games* (`/games`) lists matches still being played and finished games, online and from this device, and each opens with a click. A number at *My games* says how many matches wait for your move. Section 2.2 of `docs/DESIGN.md` explains it. Tried with a real build in a desktop browser, with an online match, a computer match and a replay of each. Loading older games was tried with made-up games only.

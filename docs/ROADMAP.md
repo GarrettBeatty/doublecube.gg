@@ -43,7 +43,8 @@ Work from the top. Later on 2027-01-01 the owner put accounts next, as item A. O
 
 | # | Item | Done when |
 |---|---|---|
-| A | **Sign-in and account pages** | On the website, *Sign in* at the top right leads to a page with *Continue with Google* and *Keep playing without an account*. Signed in, it shows the player's name and leads to the account: name, sign out, delete. *My games* says when games are only in this browser. All of it only shows where the server offers sign-in, so it can be built before item 10a. The designs are on the canvas "DoubleCube home page ideas", page "Accounts and games" |
+| A | **Profile, sign-in and account pages on the website** | The name, online results and deleting the profile are on a page of the website, which opens without loading the game, and the link at the bottom of the home page leads there. On the website, *Sign in* at the top right leads to a page with *Continue with Google* and *Keep playing without an account*. Signed in, it shows the player's name and leads to the account: name, sign out, delete. *My games* says when games are only in this browser. All of it only shows where the server offers sign-in, so it can be built before item 10a. The designs are on the canvas "DoubleCube home page ideas", page "Accounts and games" |
+| A2 | **Invite a friend on the website** | *Play a friend* makes the link, shares it and waits for the friend on the website. The board opens once the friend has joined. The screens in the game stay for the phone apps |
 | B | **House rules page** | A short page of conduct and terms, linked from the home page and the game. The text goes live when the owner has approved it |
 | C | **Pressure test** | A script plays many matches with watchers at once against staging. What the server can take, and what gave way first, is written down |
 | D | **"How our dice work" page** | A short page in plain language, linked from the home page and from CHECK THESE DICE. It says how online dice are made and checked, and also what the check can't show, and that games against the computer and pass and play have ordinary random dice. See [DESIGN.md](DESIGN.md), section 2.7 |
@@ -106,6 +107,8 @@ Updating dependencies and fixing problems that players can see may go ahead of t
 
 | Feature | What it does | Size |
 |---|---|---|
+| ☐ Load the game early | *New game* loads the game's files in the background, so that the board appears sooner. Measure the wait before and after, and leave it out when the browser asks to save data | S |
+| ☐ The board as part of the website's page | See the direction in [DESIGN.md](DESIGN.md), section 2.2. Start with the top bar, then the menu, then the score and buttons | L |
 | ☐ Arabic and Hebrew names in the phone apps | The browser version draws every script. The apps use the system's fonts, but Unity neither joins Arabic letters nor turns right-to-left text around | S |
 | ☐ Accessibility | Larger text, reduced motion, patterns as well as color, full keyboard play | M |
 | ☐ Languages (**idea**) | Start by collecting all text in one place | L |
@@ -123,6 +126,7 @@ Updating dependencies and fixing problems that players can see may go ahead of t
 | ☐ Invite links that open the app | Today they always open the browser | M |
 | ☐ Analytics in the phone apps | The browser version has it, and asks first. The phone apps still need the Firebase SDK | S |
 | ☐ Privacy policy | Stores require one. Deleting a profile is built | S |
+| ☐ Menus outside Unity in the phone apps | See the direction in [DESIGN.md](DESIGN.md), section 2.2. Starts with a small test on a real iPhone: one page, the board behind it, and back | L |
 | ☐ Tips through in-app purchase on iOS | Apple may reject the current outside donation links | M |
 | ☐ Name and trademark check | Confirm "DoubleCube" is free to use | S |
 | ☐ Store pages | Screenshots, icon sizes and descriptions | S |

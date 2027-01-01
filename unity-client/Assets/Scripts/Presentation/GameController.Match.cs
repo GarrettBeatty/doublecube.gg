@@ -95,11 +95,13 @@ namespace DoubleCube.Presentation
             if (wasReplay && !_isOnlyReplay) ShowHistory();
             _isOnlyReplay = false;
             if (wasLesson) ShowLessonList();
+            // In browsers, the website is the menu, once such a list is closed too. But leaving the page would end a search.
+            _returnsHome = WebPage.HasHomePage && !IsSearching;
         }
 
         private void HandleLeaveRequested()
         {
-            AskBeforeLeaving(LeaveLabel, HandleReturnToMenu);
+            AskBeforeLeaving(LeaveLabel, HandleNewGame);
         }
 
         /// <summary>Leaving the board is harmless, except while the clock runs.</summary>

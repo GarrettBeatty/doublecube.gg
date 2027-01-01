@@ -36,7 +36,7 @@ Most people who want to play backgammon online meet the same three problems: the
 
 ### 2.2 Home page and home screen
 
-**In browsers, the home page is the main menu (exists).** `doublecube.gg` (`site/landing/`) offers every way to play, and each button opens the game directly in it. The game at `/play` is only the board and its menu: RESUME, NEW GAME, PAST GAMES, SETTINGS, RESIGN, HOME PAGE. NEW GAME is the phone apps' title screen without the name and emblem, so that changing the level doesn't reload the page.
+**In browsers, the home page is the main menu (exists).** `doublecube.gg` (`site/landing/`) offers every way to play, and each button opens the game directly in it. The game at `/play` is only the board and its menu: RESUME, NEW GAME, PAST GAMES, SETTINGS, RESIGN, HOME PAGE. The website is for choosing what to do, and the game for the board: NEW GAME and PAST GAMES open the website's pages, and leaving a puzzle, lesson or replay leads back to the website once its list is closed. During a search for an opponent they open the game's own screens, because leaving the page would end the search. The game's own New game card also still shows when `/play` has nothing to go on with.
 
 | Address | Opens |
 |---|---|
@@ -65,6 +65,15 @@ Most people who want to play backgammon online meet the same three problems: the
 - What the pages share is in `base.css` and `player.js`. `landing.mjs` puts both into each page, so that it arrives as one file.
 - *Find an opponent* shows up after *Play a friend* once `/api/presence` says that the server pairs strangers.
 - `WebPage.HasHomePage` is the one switch between the two. The phone apps have no website around them, so they keep the full title screen. The rest of this section is the plan for it.
+
+**Direction: Unity is only the board (planned, from the owner on 2027-01-01).** Everything around the game, such as the menus, profile, friends and *My games*, is to be separate from it, in the phone apps too, so that each screen exists once. The pages would be part of the app, not loaded from the internet, and Unity would show matches, lessons, puzzles and replays.
+
+- It must feel like a native app: screens open at once and without a connection, swiping back works, there is haptic feedback and the phone's own share sheet, and nothing looks like a browser.
+- Going from a page to the board has to be instant, so Unity probably has to stay loaded behind the pages.
+- Before building on it, a small test on a real iPhone has to show that it feels right. If it doesn't, native menus around the Unity board are the other way.
+- Apple turns down apps that are only a website, so its rules need a look first.
+- On the website, the board is to feel like part of the page: the same bar stays at the top, and the menu, score and buttons around the board become part of the page, in its font and colors, while Unity draws only the board. The game's files load in the background on *New game*, so that the board appears sooner after *Start*.
+- Until then, new screens that aren't the board go on the website only, and the phone apps keep the ones they have.
 
 
 One large button that does the most likely thing, with everything else below it.

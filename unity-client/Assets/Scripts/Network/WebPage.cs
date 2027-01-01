@@ -9,6 +9,10 @@ namespace DoubleCube.Network
     /// <summary>What the game can do with the page around it in a browser, with the closest thing on other platforms.</summary>
     public static class WebPage
     {
+        public const string HomePage = "/";
+        public const string NewGamePage = "/new";
+        public const string GamesPage = "/games";
+
 #if UNITY_WEBGL && !UNITY_EDITOR
         [DllImport("__Internal")]
         private static extern int OB_CanShare();
@@ -60,13 +64,13 @@ namespace DoubleCube.Network
         /// <summary>Leaves a line for the home page to show, or takes it away when empty.</summary>
         public static void TellHomePage(string key, string text) => OB_TellHomePage(key, text);
 
-        public static void OpenHomePage() => OB_Open("/");
+        public static void OpenHomePage() => OB_Open(HomePage);
 
         /// <summary>Whether the website's list of games opened this page.</summary>
         public static bool CameFromGames => OB_CameFromGames() == 1;
 
         /// <summary>Goes back to the page of the website that opened the game.</summary>
-        public static void GoBack() => OB_Open(CameFromGames ? "/games" : "/");
+        public static void GoBack() => OB_Open(CameFromGames ? GamesPage : HomePage);
 
         /// <summary>Leaves the game for another page, in the same tab. Everything is saved before.</summary>
         public static void Open(string url) => OB_Open(url);

@@ -160,10 +160,26 @@ namespace DoubleCube.Presentation
 
         private void HandleHomePage()
         {
-            AskBeforeLeaving("LEAVE", GoToHomePage);
+            AskBeforeLeaving("LEAVE", () => LeaveFor(WebPage.HomePage));
         }
 
-        private void GoToHomePage()
+        /// <summary>In browsers, the website has the page for a new game.</summary>
+        private void HandleNewGame()
+        {
+            bool isMatch = _session is LocalSession || _session is OnlineSession;
+            if (WebPage.HasHomePage && isMatch && !IsSearching) LeaveFor(WebPage.NewGamePage);
+            else HandleReturnToMenu();
+        }
+
+        private void HandlePastGames()
+        {
+            // Leaving the page would end a search.
+            if (WebPage.HasHomePage && !IsSearching) AskBeforeLeaving("LEAVE", () => LeaveFor(WebPage.GamesPage));
+            else HandleOpenHistory();
+        }
+
+        /// <summary>Goes to a page of the website. An unfinished match can be continued from there.</summary>
+        private void LeaveFor(string page)
         {
             _audio.PlayUiClick();
             StopAwaiting();
@@ -172,12 +188,12 @@ namespace DoubleCube.Presentation
             _net.Disconnect();
             if (!AnalyticsService.Instance.ShouldAskForConsent)
             {
-                WebPage.OpenHomePage();
+                WebPage.Open(page);
                 return;
             }
             // Players who always leave this way would otherwise never be asked.
             _hud.ShowTitleScreen();
-            AskForConsent(WebPage.OpenHomePage);
+            AskForConsent(() => WebPage.Open(page));
         }
 
         private void TellHomePageAboutMatch()

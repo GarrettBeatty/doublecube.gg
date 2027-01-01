@@ -164,9 +164,9 @@ namespace DoubleCube.Presentation
                     _hud.OnCloseSupportClicked += HandleCloseSupport;
 
                     _hud.OnContinueClicked += HandleContinueClicked;
-                    _hud.OnMainMenuFromGameOverClicked += HandleReturnToMenu;
+                    _hud.OnMainMenuFromGameOverClicked += HandleNewGame;
 
-                    _hud.OnOpenHistoryClicked += HandleOpenHistory;
+                    _hud.OnOpenHistoryClicked += HandlePastGames;
                     _hud.OnHistoryGameClicked += HandleHistoryGameClicked;
                     _hud.OnHistoryPageShown += HandleHistoryPageShown;
                     _hud.OnWatchLastGameClicked += HandleWatchLastGame;
@@ -205,9 +205,9 @@ namespace DoubleCube.Presentation
                     _hud.OnCloseSupportClicked -= HandleCloseSupport;
 
                     _hud.OnContinueClicked -= HandleContinueClicked;
-                    _hud.OnMainMenuFromGameOverClicked -= HandleReturnToMenu;
+                    _hud.OnMainMenuFromGameOverClicked -= HandleNewGame;
 
-                    _hud.OnOpenHistoryClicked -= HandleOpenHistory;
+                    _hud.OnOpenHistoryClicked -= HandlePastGames;
                     _hud.OnHistoryGameClicked -= HandleHistoryGameClicked;
                     _hud.OnHistoryPageShown -= HandleHistoryPageShown;
                     _hud.OnWatchLastGameClicked -= HandleWatchLastGame;
