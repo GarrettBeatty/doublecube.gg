@@ -1,3 +1,4 @@
+import { indexOf, placeOf, type Place, type Target } from "./board";
 import { afterMoves } from "./engine/analyst";
 import type { Move, PlayerColor, WinType } from "../../server/src/protocol";
 import { BackgammonGame } from "../../server/src/rules";
@@ -37,6 +38,15 @@ export function pathsFrom(game: BackgammonGame, from: number): Paths {
 
 export function isOff(to: number): boolean {
   return to < 0 || to > 23;
+}
+
+/** The same for the board to show. */
+export function targetsFrom(game: BackgammonGame, from: Place): Target[] {
+  if (game.turnPhase !== "move" || from === "off") return [];
+  const blot = game.turn === "white" ? -1 : 1;
+  return [...pathsFrom(game, indexOf(from, game.turn))].map(([to, steps]) => ({
+    place: placeOf(to, "to"), dice: steps.length, hits: !isOff(to) && game.points[to] === blot,
+  }));
 }
 
 /** The move that a quick tap makes: with the first die if it can, or else with the other one. */

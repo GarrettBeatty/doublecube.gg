@@ -42,12 +42,12 @@ Most people who want to play backgammon online meet the same three problems: the
 |---|---|
 | `/play` | The online match that was on screen last, else the unfinished local match, else the New game card |
 | `/play?mode=resume` | The unfinished local match |
-| `/play?mode=computer&level=3&length=3` | A match against the computer, at level 1 to 5. Older links name the level, such as `opponent=odette`, and still work |
-| `/play?mode=local&length=3` | Pass and play |
+| `/board?mode=computer&level=3&length=3` | A match against the computer, at level 1 to 5. Older links name the level, such as `/play?mode=computer&opponent=odette`, and still open the Unity game |
+| `/board?mode=local&length=3` | Pass and play |
 | `/play?mode=friend` | The player's online matches, or a new invite when there are none |
 | `/play?mode=opponent` | Finding an opponent. The New game page only links to it where the server pairs strangers |
-| `/play?mode=puzzle` | Today's puzzle |
-| `/board?mode=learn&lesson=hitting` | One lesson, by its ID in `app/src/lessons/lessons.ts`, or the list without one. The Unity game still has the same at `/play` |
+| `/board?mode=puzzle` | Today's puzzle |
+| `/board?mode=learn&lesson=hitting` | One lesson, by its ID in `app/src/lessons/lessons.ts`, or the list without one. `/play` leads here too, as it does for the puzzle, pass and play and the computer |
 | `/play?mode=history&game=1798813498` | A game played on this device, by the time it ended. Closing it returns to *My games* |
 | `/play?mode=history`, `profile`, `settings`, `support` | That screen. Closing it returns to the page it was opened from |
 | `/j/ABCD2345` | One match, for good: the invite, then the board for its players and the live match for anyone else, and afterwards its games, to replay and review |
@@ -144,7 +144,7 @@ Each one misjudges positions by a set amount and has its own habits, such as lik
   - Lessons are data in `app/src/lessons/lessons.ts`. `LessonRunner` judges them with the ordinary rules code, and tests check that every position is complete and every play is legal. To add a lesson, add it to that file. The Unity game keeps its older copy until it goes.
 - **Hints** (computer games and casual pass and play only): the best move, with a one-line reason such as "makes your 5-point". Never available in online games.
 - **Game review:** every decision marked *best*, *fine*, *mistake* or *blunder*, with your move and the best one shown on the board. It opens on your three most costly decisions, not a wall of numbers. **Built** (`GameReview`): start it after a game or from any replay. It takes a quick look at every decision and a full one at any it finds fault with. Losing less than 0.01 counts as *best*, 0.04 as *fine* and 0.1 as a *mistake*, where 1 is a plain win compared with an even game.
-- **Daily puzzle:** find the best play for one roll, then see yours next to it on the board. **Built** (`Core/Puzzles/`, `PuzzleJudge`, `PuzzleSession`). Puzzles about the cube could follow.
+- **Daily puzzle:** find the best play for one roll, then see yours next to it on the board. **Built** (`app/src/puzzle/`, `app/src/daily-puzzle.ts`, and in C# `Core/Puzzles/`, `PuzzleJudge`, `PuzzleSession`). Puzzles about the cube could follow.
   - **The day** is the date on the player's own calendar, so a new puzzle comes at midnight where they are, and everyone with the same date has the same one. Number 1 was 2026-12-31.
   - **The puzzles** are 730 lines in `Resources/Puzzles/daily.txt`, enough until the end of 2028, after which they start over. Only add to the end of that file, or people with different versions get different puzzles on the same day. `engine-trainer` finds them: one play has to lead the rest by more than a mistake, still do so when played out thousands of times, and be missed often by casual opponents.
   - **The answer** is judged on the device by the engine, with the same verdicts as game review. A gammon counts double. The first answer is the one that counts.

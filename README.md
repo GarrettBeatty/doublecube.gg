@@ -93,7 +93,7 @@ Then open `http://localhost:8090`.
 
 ### 4. Publish to doublecube.gg
 
-The home page (`site/landing/`) is at the home address and the game at `/play`. The home page is the main menu: its buttons open the game in a mode, such as `/play?mode=puzzle`. [docs/DESIGN.md](docs/DESIGN.md) lists these addresses. The site is static files plus one small script, served by Cloudflare. The new game without Unity is at `/board`. Make a WebGL build first, then:
+The home page (`site/landing/`) is at the home address and the game at `/play`. The home page is the main menu: its buttons open the game in a mode, such as `/board?mode=puzzle`. [docs/DESIGN.md](docs/DESIGN.md) lists these addresses. The site is static files plus one small script, served by Cloudflare. The new game without Unity is at `/board`. Make a WebGL build first, then:
 
 ```bash
 cd app && npm ci && npm run build && cd ..

@@ -151,8 +151,9 @@ function mathFor(match: SavedMatch, me: PlayerColor, chances: Chances): CubeMath
   return new CubeMath((mine, theirs) => chanceToWinMatch(mine, theirs, crawfordPlayed), needs(me), needs(opponentOf(me)), chances);
 }
 
-/** What each kind of result is worth to a player at the current score and stake. */
-export function valuesFor(position: Position, match: SavedMatch, player: PlayerColor): ResultValues {
+/** What each kind of result is worth to a player at the current score and stake. Without a match, every point counts the same. */
+export function valuesFor(position: Position, match: SavedMatch | null, player: PlayerColor): ResultValues {
+  if (!match) return { winGammon: 1, winBackgammon: 1, loseGammon: 1, loseBackgammon: 1 };
   return mathFor(match, player, noChances()).values(position.doublingCube);
 }
 

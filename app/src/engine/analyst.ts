@@ -43,7 +43,7 @@ export class Analyst {
    * not looking ahead. A roll that can't be played gives one play without moves.
    * @param alsoJudge Moves that finish the turn, whose play must be in the ranking however bad it is.
    */
-  rankPlays(position: Position, match: SavedMatch, effort: Effort, alsoJudge?: Move[]): RankedPlay[] {
+  rankPlays(position: Position, match: SavedMatch | null, effort: Effort, alsoJudge?: Move[]): RankedPlay[] {
     const values = valuesFor(position, match, position.turn);
     this.plays.find(toCells(position, position.turn), 0, position.remainingDice);
     const wanted = alsoJudge && toCells(afterMoves(position, alsoJudge), position.turn).join();

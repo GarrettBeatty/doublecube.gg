@@ -1,0 +1,21 @@
+import type { Move } from "../../../server/src/protocol";
+import { afterMoves, type Analyst } from "../engine/analyst";
+import { toCells, type Position } from "../engine/cells";
+import { verdictOf } from "../engine/review";
+
+export interface Judgement { loss: number; best: Move[] }
+
+/**
+ * Compares an answer with the best play, just as game review does.
+ * @param position With the dice still to play.
+ * @param played A whole turn, or nothing to find only the best play.
+ */
+export function judgePuzzle(analyst: Analyst, position: Position, played?: Move[]): Judgement {
+  // Without a match, a gammon is worth two games and a backgammon three, which is how the puzzles were chosen.
+  const ranking = analyst.rankPlays(position, null, 2, played);
+  if (!played) return { loss: 0, best: ranking[0].moves };
+  const result = toCells(afterMoves(position, played), position.turn).join();
+  const loss = Math.max(0, ranking[0].score - ranking.find(({ cells }) => cells.join() === result)!.score);
+  // The same position may have been reached in another order.
+  return { loss, best: verdictOf({ loss }) === "best" ? played : ranking[0].moves };
+}

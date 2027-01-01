@@ -43,6 +43,14 @@ export class Progress {
     this.entries.set(lesson.id, { isDone: true, step: 0 });
   }
 
+  /** Adds what was done elsewhere. */
+  include(other: Progress): void {
+    for (const [id, { isDone, step }] of other.entries) {
+      const own = this.entries.get(id);
+      this.entries.set(id, { isDone: isDone || (own?.isDone ?? false), step: own?.step ?? step });
+    }
+  }
+
   /** The next lesson worth doing: later ones first, then any left out. Without a lesson it looks from the first one. */
   nextAfter(lesson?: Lesson): Lesson | undefined {
     const after = lesson ? LESSONS.indexOf(lesson) + 1 : 0;

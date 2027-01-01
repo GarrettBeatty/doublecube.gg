@@ -8,7 +8,7 @@ import { think } from "./engine/think";
 import { describePlay } from "./engine/notation";
 import { feel } from "./feel";
 import { rememberMatch, saveGame } from "./history";
-import { isOff, pathsFrom, quickMove, resignChoices, swapDice, undoLast, withHits, type PlayedMove } from "./paths";
+import { isOff, pathsFrom, quickMove, resignChoices, swapDice, targetsFrom, undoLast, withHits, type PlayedMove } from "./paths";
 import { ask, asStep, find, LEVEL_COUNT, percent, points, showPlayers, wait, type Answer } from "./screen";
 import { askAboutStatistics, settings } from "./settings";
 import { statistics } from "./statistics";
@@ -55,10 +55,7 @@ let isHinting = false;
 
 const board = new Board(find("board"), find("table"), {
   pickUp(place) {
-    if (isBusy || game.turnPhase !== "move" || place === "off") return [];
-    const targets = [...pathsFrom(game, indexOf(place, game.turn))].map(([to, steps]) => ({
-      place: placeOf(to, "to"), dice: steps.length, hits: !isOff(to) && hasBlot(to),
-    }));
+    const targets = isBusy ? [] : targetsFrom(game, place);
     if (targets.length > 0) feel.pickUp();
     return targets;
   },

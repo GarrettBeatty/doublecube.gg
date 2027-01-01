@@ -4,8 +4,8 @@ import { feel } from "./feel";
 import { LESSONS } from "./lessons/lessons";
 import { loadProgress, saveProgress } from "./lessons/progress";
 import { LessonRunner, printed, type Lesson } from "./lessons/runner";
-import { isOff, pathsFrom, quickMove, withHits } from "./paths";
-import { ask, asStep, find, wait } from "./screen";
+import { isOff, pathsFrom, quickMove, targetsFrom, withHits } from "./paths";
+import { ask, asStep, find, makeButton, say, wait } from "./screen";
 import { SITE } from "./settings";
 import type { Move } from "../../server/src/protocol";
 
@@ -22,11 +22,7 @@ let round = 0;
 
 const board = new Board(find("board"), find("table"), {
   pickUp(place) {
-    if (!canMove() || place === "off") return [];
-    const { game } = runner!;
-    const targets = [...pathsFrom(game, indexOf(place, "white"))].map(([to, steps]) => ({
-      place: placeOf(to, "to"), dice: steps.length, hits: !isOff(to) && game.points[to] === -1,
-    }));
+    const targets = canMove() ? targetsFrom(runner!.game, place) : [];
     if (targets.length > 0) feel.pickUp();
     return targets;
   },
@@ -170,15 +166,6 @@ function finish(): void {
 // The screen
 // ------------------------------------------------------------------
 
-function makeButton(label: string, look: string, act: () => void): HTMLButtonElement {
-  const button = document.createElement("button");
-  button.className = look;
-  button.textContent = label;
-  button.addEventListener("click", act);
-  find("learning").append(button);
-  return button;
-}
-
 const backButton = makeButton("Back", "quiet", back);
 const skipButton = makeButton("Skip", "quiet", () => { feel.click(); skip(); });
 const showMe = makeButton("Show me", "quiet", () => { feel.click(); isAnswerShown = true; show(); });
@@ -196,12 +183,7 @@ function show(isNewRoll = false): void {
   const route = step.arrow?.slice(1).map((to, i) => ({ from: printed(step.arrow![i]), to: printed(to), hits: false }));
   board.showTrail("white", route ?? (answer ? withHits(game, answer).map(asStep) : []), true);
 
-  const words = find("lesson");
-  words.querySelector("b")!.textContent = `${lesson.title}  \u00b7  ${index + 1} of ${lesson.steps.length}`;
-  words.querySelector(".task")!.textContent = step.text;
-  const note = words.querySelector(".note")!;
-  note.textContent = runner!.feedback;
-  note.classList.toggle("praise", runner!.isPraise);
+  say(`${lesson.title}  \u00b7  ${index + 1} of ${lesson.steps.length}`, step.text, runner!.feedback, runner!.isPraise ? "praise" : "problem");
 
   backButton.textContent = runner!.canRetry ? "Retry" : "Back";
   backButton.disabled = !runner!.canGoBack;

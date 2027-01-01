@@ -25,7 +25,7 @@ if (!existsSync(path.join(newGame, "index.html"))) {
 rmSync(output, { recursive: true, force: true });
 cpSync(build, output, { recursive: true });
 // The game's page is at /play, and the landing page takes its place.
-writeFileSync(path.join(output, "play.html"), withAnalytics(withCrashReports(readFileSync(path.join(output, "index.html"), "utf8"))));
+writeFileSync(path.join(output, "play.html"), withMovedModes(withAnalytics(withCrashReports(readFileSync(path.join(output, "index.html"), "utf8")))));
 // The game without Unity (docs/PARITY.md) is at /board. Its files have names of their own in assets/.
 cpSync(path.join(newGame, "assets"), path.join(output, "assets"), { recursive: true });
 writeFileSync(path.join(output, "board.html"), withAnalytics(withCrashReports(readFileSync(path.join(newGame, "index.html"), "utf8"))));
@@ -46,6 +46,15 @@ function withCrashReports(page) {
   }
   // First, because it has to be there before anything that could fail.
   return page.replace("<head>", () => `<head>\n  <script src="crashes.js" data-version="${version}"></script>`);
+}
+
+/**
+ * Sends bookmarks and older links for what has moved to the new game there. The names after the "?" are the same, apart
+ * from the oldest links to the computer, which name an opponent instead of a level. Those still open the Unity game.
+ */
+function withMovedModes(page) {
+  const move = 'const asked = new URLSearchParams(location.search); if (/^(puzzle|learn|local|computer)$/.test(asked.get("mode")) && !asked.has("opponent")) location.replace("/board" + location.search);';
+  return page.replace("<head>", () => `<head>\n  <script>${move}</script>`);
 }
 
 /** Adds analytics to a game's page if they are set up here. A copy of this project shouldn't report to our account. */

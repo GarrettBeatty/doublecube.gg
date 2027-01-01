@@ -57,8 +57,8 @@ On 2027-01-01 the owner tried the board in `app/`, liked it, and decided that th
 
 ## 6. Daily puzzle
 
-- [ ] The same puzzle on the same day, with the answer explained
-- [ ] The streak, and a result to share that gives nothing away
+- [x] The same puzzle on the same day, with the answer explained
+- [x] The streak, and a result to share that gives nothing away
 
 ## 7. Online
 
@@ -75,14 +75,14 @@ On 2027-01-01 the owner tried the board in `app/`, liked it, and decided that th
 
 ## 8. Before Unity can go
 
-- [x] Themes, settings, the answer about statistics and the skill trend move over from Unity's IndexedDB (`app/src/import.ts`), tried with what the Unity game saved in a browser
-- [ ] The rest of what players have on their devices moves over the same way: unfinished match, local games, puzzle streak, seats in online matches, dice notes. Raise `LATEST` in `import.ts` for it, and let each part run once. Test it with data from the live version
+- [x] Themes, settings, the answer about statistics, the skill trend, lessons and puzzle answers move over from Unity's IndexedDB (`app/src/import.ts`), tried with what the Unity game saved in a browser
+- [ ] The rest of what players have on their devices moves over the same way: unfinished match, local games, seats in online matches, dice notes. Raise `LATEST` in `import.ts` for it, and let each part run once. Test it with data from the live version
 - [x] Crash reports to our own log
 - [x] Statistics only after a yes, with the same events (`app/src/statistics.ts`). The answer counts for both games while there are two
 - [ ] *Settings* at the bottom of the home page opens the new game's menu. It still opens Unity's, which the modes there need
 - [x] The release tests and publishes `app/` with the website
 - [ ] The website's tools stop reading C# files: `site/landing.mjs` takes colors, levels and lengths from there
-- [ ] Old `/play` addresses lead to the same thing on the new board, such as `/play?mode=learn&lesson=hitting`
+- [ ] Old `/play` addresses lead to the same thing on the new board. Done in `site/prepare.mjs` for the puzzle, lessons, pass and play and the computer, apart from the oldest links that name an opponent, such as `opponent=odette`
 - [ ] The engine trainer uses C# code from the Unity project (`engine-trainer/`). It needs its own copy, or a port. The new game also takes `brain.bytes` from `unity-client/Assets/Resources/Engine`, and the cases for its tests come from the trainer
 - [ ] Checked in Safari and Firefox on a computer
 - [x] A real iPhone and a real Android phone. The owner tried it on both on 2027-01-01, before the computer was added

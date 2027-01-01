@@ -41,6 +41,26 @@ export function ask(title: string, text: string, answers: Answer[]): void {
   if (!question.open) question.showModal();
 }
 
+/** A button under the instructions of a lesson or puzzle. */
+export function makeButton(label: string, look: string, act: () => void): HTMLButtonElement {
+  const button = document.createElement("button");
+  button.className = look;
+  button.textContent = label;
+  button.addEventListener("click", act);
+  find("learning").append(button);
+  return button;
+}
+
+/** The instructions of a lesson or puzzle. */
+export function say(title: string, task: string, note: string, kind: "praise" | "problem" | "plain"): void {
+  const words = find("lesson");
+  words.querySelector("b")!.textContent = title;
+  words.querySelector(".task")!.textContent = task;
+  const line = words.querySelector(".note")!;
+  line.textContent = note;
+  line.className = `note ${kind}`;
+}
+
 export function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }

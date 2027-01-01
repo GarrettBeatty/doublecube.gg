@@ -33,7 +33,7 @@ function fail(error: Error, question?: { reject: (error: Error) => void }): void
 }
 
 /** Asks the engine, which works in the background. */
-export function think<Q extends keyof Answers>(question: Q, game: BackgammonGame, match: SavedMatch, details: Details = {}): Promise<ReturnType<Answers[Q]>> {
+export function think<Q extends keyof Answers>(question: Q, game: BackgammonGame, match: SavedMatch | null, details: Details = {}): Promise<ReturnType<Answers[Q]>> {
   const { legalMoves: _, ...position } = game.serialize();
   return send({ question, position, match, details });
 }

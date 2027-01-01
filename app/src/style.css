@@ -109,7 +109,8 @@ input[type=range] { flex: 1; accent-color: var(--accent); }
 #lesson b { color: var(--soft); font-size: .875rem; }
 #lesson p { line-height: 1.4; }
 #lesson .task { font-weight: 650; }
-#lesson .note { color: #FFB59E; }
+#lesson .note { color: var(--soft); }
+#lesson .note.problem { color: #FFB59E; }
 #lesson .note.praise { color: #8FE0AE; }
 #lesson p:empty { display: none; }
 
@@ -149,6 +150,7 @@ input[type=range] { flex: 1; accent-color: var(--accent); }
   #replay .arrow { width: 32px; }
   #controls .quiet { min-height: 44px; padding: 0 2px; font-size: .9375rem; }
   #lesson { min-height: 0; }
+  main:has(#lesson:not([hidden])) #score { display: none; }
   #lesson p { font-size: .9375rem; line-height: 1.3; }
   #learning .go { min-height: 46px; }
   #learning .answer { flex: 1 0 40%; padding: 0 4px; font-size: 1rem; }

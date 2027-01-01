@@ -1,6 +1,7 @@
 import type { SavedMatch } from "../../../server/src/match";
-import type { PlayerColor, WinType } from "../../../server/src/protocol";
+import type { Move, PlayerColor, WinType } from "../../../server/src/protocol";
 import brainFile from "../../../unity-client/Assets/Resources/Engine/brain.bytes?url";
+import { judgePuzzle } from "../puzzle/judge";
 import { Analyst } from "./analyst";
 import type { Position } from "./cells";
 import { adviseCube } from "./cube";
@@ -8,7 +9,7 @@ import { Brain } from "./network";
 import { Opponent } from "./opponent";
 import { reviewGame } from "./review";
 
-export interface Details { level?: number; winType?: WinType; me?: PlayerColor }
+export interface Details { level?: number; winType?: WinType; me?: PlayerColor; played?: Move[] }
 
 const loading = fetch(new URL(brainFile, self.location.href)).then(async (response) => {
   if (!response.ok) throw new Error(`The engine's file answered ${response.status}`);
@@ -25,6 +26,7 @@ const answers = {
     const chances = analyst.judge(position, match, 2);
     return { chances, advice: adviseCube(position, match, chances) };
   },
+  puzzle: (analyst: Analyst, position: Position, _: SavedMatch, { played }: Details) => judgePuzzle(analyst, position, played),
 };
 export type Answers = typeof answers;
 
