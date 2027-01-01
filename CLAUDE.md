@@ -5,6 +5,8 @@ A backgammon game at [doublecube.gg](https://doublecube.gg). `README.md` covers 
 - **What to build next:** the queue at the top of `docs/ROADMAP.md`
 - **Where things stand:** `docs/STATUS.md`
 
+These two files are the only record of open work, because conversations end. Before you finish, write down there whatever is left: a part you didn't do, something untested, a problem you noticed, or a decision the owner has to make. Later ideas go in the roadmap's tables, not in its queue: the owner decides what is queued.
+
 ## How work gets done
 
 1. Look at "In progress" in `docs/STATUS.md`, and add your item there when you start. Leave files that another item in progress is changing. Work on one queue item at a time, in a worktree of its own made from `origin/main`. The main folder is the owner's copy of finished work: don't work there, switch its branch, or touch changes you didn't make. It only moves forward, as in step 5.

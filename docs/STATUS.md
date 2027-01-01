@@ -10,15 +10,15 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 | Apple Developer membership and sign-in key | Costs money, and only the owner can create them | Sign-in with Apple, App Store |
 | Read and approve a privacy policy | It's a legal text. It has to say that finished online games are kept for good, with the players' names. A draft will come with the accounts work | Opening sign-in to players |
 | The Firebase Unity SDK, a 686 MB download | Set aside while online play comes first. Nobody has approved the download | Analytics in the phone apps |
-| Opening the private dashboard: apply migration `0002` to both databases, confirm its address (`admin.doublecube.gg`) and the email address that may sign in, then sign in once | It adds tables to the live database, a DNS record and an access rule | The dashboard in `admin/`, which is built and tested locally but not published or tried on staging |
+| Sign in to the private dashboard once, when its session says it is published | Only the owner can sign in | Calling the dashboard finished |
 | Try the game on a real iPhone and Android phone | Nothing has been tested on one | App store releases |
 
 ## In progress
 
 | Item | Mostly changes |
 |---|---|
-| A new home page, and a game page without the main menu. The design waits for the owner's approval before it is built | `site/landing/`, `site/landing.mjs`, the title screen and menus in `unity-client/Assets/Scripts/UI` |
-| A private dashboard for the owner | New `admin/` folder, small additions to `server/src/room.ts` and `site/src/match-object.ts`, migration `0002` |
+| A new home page, and a game page without the main menu | `site/landing/`, `site/landing.mjs`, the title screen and menus in `unity-client/Assets/Scripts/UI` |
+| A private dashboard for the owner. Built, and both databases have migration `0002`. Left: the trial on staging, then publishing | New `admin/` folder, small additions to `server/src/room.ts` and `site/src/match-object.ts`, migration `0002` |
 | Leaving counts as a loss, then the turn clock | `room.ts`, `protocol.ts`, `record.ts` and `rules.ts` in `server/src`, `site/src/match-object.ts`, the online session and match screen in `unity-client` |
 | Online history, replay and review | `server/src/api.ts`, `server/src/index.ts`, `site/src/directory.ts`, `site/src/archive.ts`, `GameHUD.History.cs` and `GameController.Review.cs` in `unity-client` |
 
