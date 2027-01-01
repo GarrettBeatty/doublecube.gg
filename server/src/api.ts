@@ -1,7 +1,7 @@
 import { describeCrash, MAX_CRASH_BYTES } from "./crashes.js";
 import { type DiceSeed, parseDiceSeed } from "./dice.js";
 import { GameList, GAMES_PER_PAGE, ListedGame, PlayedGame, PlayerResults, SharedGame, SharedGames } from "./history.js";
-import { hashSecret, MAX_MATCHES, unknownPlayer } from "./players.js";
+import { hashSecret, MAX_MATCHES, MAX_NEW_MATCHES, unknownPlayer } from "./players.js";
 import {
   MatchInfo,
   MatchLength,
@@ -59,6 +59,8 @@ export interface Directory {
   /** Gives a seat to a player. The match notes it too, for the history of their games. */
   addSeat(id: string, seat: SeatGrant): Promise<void>;
   dropSeats(id: string, seatTokens: string[]): Promise<void>;
+  /** How many matches the player has begun or joined lately. */
+  newMatchesOf(id: string): Promise<number>;
 
   /** Gives up a player's match, if it's still on, and takes their name out of it. */
   forgetSeat(id: string, seat: SeatGrant): Promise<void>;
@@ -313,8 +315,11 @@ async function openMatches(directory: Directory, player: Player): Promise<MatchS
   return summaries.filter((summary) => summary !== null).sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
-/** Throws when the player has as many matches as anyone may have. */
+/** Throws when the player has as many matches as anyone may have, or keeps making new ones. */
 export async function requireRoom(directory: Directory, player: Player): Promise<void> {
+  if ((await directory.newMatchesOf(player.id)) >= MAX_NEW_MATCHES) {
+    throw new RoomError("TOO_MANY_REQUESTS", "You've started a lot of matches in the last hour. Please take a short break.");
+  }
   if (player.seats.length < MAX_MATCHES) return;
   const open = (await openMatches(directory, player)).filter((match) => match.status !== "closed");
   if (open.length >= MAX_MATCHES) {

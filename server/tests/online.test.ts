@@ -1,4 +1,5 @@
 import { AddressInfo } from "node:net";
+import { MESSAGE_BURST } from "../src/limits.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { WebSocket } from "ws";
 import { NEW_CODE_LENGTH } from "../src/api.js";
@@ -448,6 +449,17 @@ describe("finding an opponent", () => {
   it("doesn't let anyone search as someone else", async () => {
     const eve = new Search({ playerId: annId.playerId, secret: bobId.secret }, "Eve", [1]);
     expect(await eve.result).toMatchObject({ type: "error", code: "UNKNOWN_PLAYER" });
+  });
+});
+
+describe("floods", () => {
+  it.each(["/ws/match/ABC234", "/ws/queue"])("ends a connection to %s that sends far too much", async (path) => {
+    const ws = new WebSocket(`${baseUrl.replace(/^http/, "ws")}${path}`);
+    const code = new Promise<number>((resolve) => ws.on("close", resolve));
+    await new Promise((resolve) => ws.on("open", resolve));
+    // The space keeps Cloudflare from answering by itself, which costs nothing and isn't counted.
+    for (let i = 0; i < 2 * MESSAGE_BURST; i++) ws.send('{"type": "ping"}');
+    expect(await code).toBe(1008);
   });
 });
 

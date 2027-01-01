@@ -4,6 +4,10 @@ import { RoomError } from "./room.js";
 /** How many matches someone can have at once, invites included. */
 export const MAX_MATCHES = 20;
 
+/** How many matches someone can begin or join within {@link NEW_MATCHES_MS}, also when they leave them again. */
+export const MAX_NEW_MATCHES = 40;
+export const NEW_MATCHES_MS = 60 * 60_000;
+
 /** How many devices can be signed in as one player, besides the one where the player was made. */
 export const MAX_SIGNED_IN_DEVICES = 10;
 
@@ -18,6 +22,8 @@ export interface SavedPlayer {
   createdAt: number;
   /** The seats this player holds, oldest first. What happens in those matches is only known by the matches. */
   seats: SeatGrant[];
+  /** When this player took the latest seats, oldest first. Players from before this was counted have none. */
+  seatTimes?: number[];
 }
 
 /** One person's list of seats, the same on every host. */
@@ -43,9 +49,19 @@ export class PlayerRecord {
     this.data.deviceHashes = [...(this.data.deviceHashes ?? []), secretHash].slice(-MAX_SIGNED_IN_DEVICES);
   }
 
-  public addSeat(seat: SeatGrant): void {
+  public addSeat(seat: SeatGrant, now: number): void {
     if (this.data.seats.some(({ seatToken }) => seatToken === seat.seatToken)) return;
     this.data.seats.push({ roomCode: seat.roomCode, seatToken: seat.seatToken });
+    this.data.seatTimes = [...this.recentSeatTimes(now), now].slice(-MAX_NEW_MATCHES);
+  }
+
+  /** How many matches this player has begun or joined lately. */
+  public newMatches(now: number): number {
+    return this.recentSeatTimes(now).length;
+  }
+
+  private recentSeatTimes(now: number): number[] {
+    return (this.data.seatTimes ?? []).filter((time) => now - time < NEW_MATCHES_MS);
   }
 
   /** Forgets matches that are over. */

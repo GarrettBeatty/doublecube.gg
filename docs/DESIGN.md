@@ -363,7 +363,7 @@ The FIBS formula, backgammon's long-standing standard. It accounts for match len
 | Stalling, quitting, dodging a gammon | Clock, forfeits, resignation offers |
 | Using an engine | Compare error rate with rating; review by hand before acting |
 | Farming rating with a second account | Limit rated games against the same opponent |
-| Spam and floods | Per-IP and per-player rate limits, message size limit |
+| Spam and floods | **Exists.** One visitor address can make 10 matches or players a minute, and look up 80 codes; an IPv6 network counts as one address. One player can have 20 matches open and start 40 in an hour, left ones included. A connection is closed when it sends more than 500 messages at once, or keeps sending more than 10 a second. Chat takes 5 messages in 10 seconds. Nobody meets these in normal play (`server/src/limits.ts`, `players.ts`, and `site/cloudflare.config.ts`) |
 | Offensive names | Word filter, report button. The owner can replace a name in a match and in stored games (3.14). **Exists** |
 
 ### 3.12 Running it

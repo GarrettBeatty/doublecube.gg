@@ -17,7 +17,7 @@ function openSite() {
   const directory: Partial<Directory> = {
     createPlayer: async (id, hash) => void players.set(id, PlayerRecord.create(hash, 0)),
     seatsOf: async (id, hash) => players.get(id)?.seats(hash) ?? null,
-    addSeat: async (id, seat) => players.get(id)!.addSeat(seat),
+    addSeat: async (id, seat) => players.get(id)!.addSeat(seat, 0),
     playersOnline: async () => 1,
     forgetSeat: async () => {},
     deletePlayer: async (id) => {
@@ -38,7 +38,7 @@ function openSite() {
   };
   const newPlayer = async (...seats: string[]): Promise<PlayerCredentials> => {
     const { body } = await call("POST", "players");
-    for (const seat of seats) players.get(body.playerId)!.addSeat({ roomCode: `code-${seat}`, seatToken: seat });
+    for (const seat of seats) players.get(body.playerId)!.addSeat({ roomCode: `code-${seat}`, seatToken: seat }, 0);
     return body;
   };
   const start = async (): Promise<SignInStart & { state: string }> => {

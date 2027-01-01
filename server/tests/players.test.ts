@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { Directory, handleApi } from "../src/api.js";
 import { GAMES_PER_PAGE, ListedGame } from "../src/history.js";
-import { MAX_MATCHES, PlayerRecord } from "../src/players.js";
+import { MAX_MATCHES, MAX_NEW_MATCHES, NEW_MATCHES_MS, PlayerRecord } from "../src/players.js";
 import { PRESENCE_MS, PresenceCounter } from "../src/presence.js";
 import { MatchSummary, SeatGrant } from "../src/protocol.js";
 
@@ -17,7 +17,9 @@ class FakeDirectory implements Partial<Directory> {
     this.over.has(seat.seatToken) ? null : ({ ...seat, status: "playing", updatedAt: Number(seat.seatToken.slice(5)) } as MatchSummary);
   createPlayer = async (id: string, hash: string) => void this.players.set(id, PlayerRecord.create(hash, 0));
   seatsOf = async (id: string, hash: string) => this.players.get(id)?.seats(hash) ?? null;
-  addSeat = async (id: string, seat: SeatGrant) => this.players.get(id)!.addSeat(seat);
+  addSeat = async (id: string, seat: SeatGrant) => this.players.get(id)!.addSeat(seat, this.now);
+  newMatchesOf = async (id: string) => this.players.get(id)!.newMatches(this.now);
+  now = 0;
   deleted: string[] = [];
   failing = "";
   forgetSeat = async (id: string, seat: SeatGrant) => {
@@ -56,6 +58,31 @@ describe("players", () => {
     expect(matches).toHaveLength(MAX_MATCHES);
     expect(matches[0].seatToken).toBe(`token${MAX_MATCHES}`);
     expect(directory.players.get(me.playerId)!.save().seats).toHaveLength(MAX_MATCHES);
+  });
+
+  it("limits how many matches someone can start in an hour, also when they leave them again", async () => {
+    const directory = new FakeDirectory();
+    const { body: me } = await directory.call("POST", "players");
+    const create = () => directory.call("POST", "matches", `Bearer ${me.playerId}.${me.secret}`, { matchLength: 1 });
+    for (let i = 0; i < MAX_NEW_MATCHES; i++) {
+      directory.now = i;
+      expect((await create()).status).toBe(200);
+      directory.over.add(`token${i}`);
+    }
+    expect(await create()).toMatchObject({ status: 429, body: { code: "TOO_MANY_REQUESTS" } });
+    expect(new PlayerRecord(directory.players.get(me.playerId)!.save()).newMatches(directory.now)).toBe(MAX_NEW_MATCHES);
+
+    // The first one is an hour ago.
+    directory.now = NEW_MATCHES_MS;
+    expect((await create()).status).toBe(200);
+    expect((await create()).status).toBe(429);
+  });
+
+  it("still reads players stored before new matches were counted", () => {
+    const old = new PlayerRecord({ secretHash: "hash", createdAt: 1, seats: [{ roomCode: "CODE", seatToken: "token" }] });
+    expect(old.newMatches(5)).toBe(0);
+    old.addSeat({ roomCode: "CODE2", seatToken: "token2" }, 5);
+    expect(old.newMatches(5)).toBe(1);
   });
 
   it("gives finished games in pages, and says whether there are more", async () => {

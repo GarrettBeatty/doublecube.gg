@@ -1,5 +1,6 @@
 import { errorResponse, handleApi, parseCode, sharedGames } from "../../server/src/api.js";
 import type { MatchInfo } from "../../server/src/protocol.js";
+import { visitorOf } from "../../server/src/limits.js";
 import { RoomError } from "../../server/src/room.js";
 import { directory, type DirectoryEnv } from "./directory.js";
 import type { MatchmakerObject } from "./matchmaker-object.js";
@@ -52,7 +53,7 @@ async function api(request: Request, env: Env): Promise<Response> {
  */
 async function isAllowed(request: Request, env: Env): Promise<boolean> {
   if (request.method === "OPTIONS") return true;
-  const key = request.headers.get("CF-Connecting-IP") ?? "unknown";
+  const key = visitorOf(request.headers.get("CF-Connecting-IP") ?? "unknown");
   if (!(await limitFor(request, env).limit({ key })).success) return false;
   // Every report is a line in the log, which has a daily allowance, so there is also a limit for everyone together.
   return !isCrash(request) || (await env.ALL_CRASHES_LIMIT.limit({ key: "everyone" })).success;

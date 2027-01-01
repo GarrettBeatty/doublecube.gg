@@ -6,6 +6,7 @@ import { type MatchReport, reportOn } from "../../server/src/report.js";
 import { withoutPlayer } from "../../server/src/history.js";
 import { type KeptGame, isPermanent, MatchRoom, RoomError, type Place, type RoomOptions, type SavedRoom } from "../../server/src/room.js";
 import { archiveGame } from "./archive.js";
+import { MessageLimit } from "../../server/src/limits.js";
 import { type Connection, receive, release } from "../../server/src/table.js";
 
 const ROOM_KEY = "room";
@@ -41,6 +42,7 @@ export class MatchObject extends DurableObject {
   /** The attempt to store finished games that is going on. */
   private sending: Promise<void> | null = null;
   private retryAt = 0;
+  private readonly messages = new MessageLimit();
   private readonly options: RoomOptions = {
     send: (to, message) => {
       for (const connection of this.connections()) if (connection.place === to) connection.send(message);
@@ -160,6 +162,11 @@ export class MatchObject extends DurableObject {
   // ------------------------------------------------------------------
 
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    if (!this.messages.allows(ws, Date.now())) {
+      await this.drop(ws);
+      ws.close(1008, "Too many messages");
+      return;
+    }
     const raw = typeof message === "string" ? message : "";
     receive(this.room, this.connections(), new SocketConnection(ws), raw, Date.now());
     await this.settle();

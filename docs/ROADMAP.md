@@ -20,6 +20,7 @@ What could come next, as of 2026-12-31. [DESIGN.md](DESIGN.md) and [MATCHMAKING.
 - One link per match for good, which afterwards opens its replays and reviews
 - Chat in online matches, where players can type anything, and a way to mute the opponent
 - Dice in online games that anyone can check after the game
+- Limits on how many matches someone can start and how much a connection can send, against spam
 - Watching a match live, by the same link that invited the players
 - A live count of players online
 - Save and resume, a history of online games and the last 20 local ones, replays and game review
@@ -41,7 +42,6 @@ Work from the top. On 2027-01-01 the owner put A to C first, so that strangers c
 
 | # | Item | Done when |
 |---|---|---|
-| A | **Limits that keep spammers out** | One device or player can only make so many matches, keep so many open and send so many messages in a given time, with a clear message when it is too much. Normal play never meets a limit |
 | B | **House rules page** | A short page of conduct and terms, linked from the home page and the game. The text goes live when the owner has approved it |
 | C | **Pressure test** | A script plays many matches with watchers at once against staging. What the server can take, and what gave way first, is written down |
 | D | **Simpler home page** | The code from a friend is in view without scrolling, and the themes and long explanations are gone. The owner picks one of the drafts first |

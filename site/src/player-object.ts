@@ -27,7 +27,7 @@ export class PlayerObject extends DurableObject {
 
   addSeat(seat: SeatGrant): void {
     if (!this.player) throw unknownPlayer();
-    this.player.addSeat(seat);
+    this.player.addSeat(seat, Date.now());
     this.store();
   }
 
@@ -40,6 +40,10 @@ export class PlayerObject extends DurableObject {
   dropSeats(seatTokens: string[]): void {
     this.player?.dropSeats(seatTokens);
     this.store();
+  }
+
+  newMatches(): number {
+    return this.player?.newMatches(Date.now()) ?? 0;
   }
 
   /** Afterwards, this is no different from a player who never existed. */

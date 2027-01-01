@@ -43,6 +43,8 @@ export function directory(env: DirectoryEnv): Directory {
       await env.MATCHES.getByName(seat.roomCode).assign(seat.seatToken, id);
     },
     dropSeats: (id, seatTokens) => env.PLAYERS.getByName(id).dropSeats(seatTokens),
+    // For some seconds after a release, a player's object can still run the version before, which doesn't count them.
+    newMatchesOf: (id) => env.PLAYERS.getByName(id).newMatches().catch(() => 0),
     forgetSeat: (id, { roomCode, seatToken }) => env.MATCHES.getByName(roomCode).forgetPlayer(seatToken, id),
     deletePlayer: async (id) => {
       await forgetPlayer(env.DATABASE, id);

@@ -23,7 +23,8 @@ class FakeDirectory implements Partial<Directory> {
   };
   matchSummary = async (seat: SeatGrant) => ({ ...seat, status: "playing", updatedAt: 0 }) as MatchSummary;
   seatsOf = async (id: string, hash: string) => this.players.get(id)?.seats(hash) ?? null;
-  addSeat = async (id: string, seat: SeatGrant) => this.players.get(id)!.addSeat(seat);
+  addSeat = async (id: string, seat: SeatGrant) => this.players.get(id)!.addSeat(seat, 0);
+  newMatchesOf = async (id: string) => this.players.get(id)?.newMatches(0) ?? 0;
   dropSeats = async () => {};
 }
 
@@ -169,7 +170,7 @@ describe("finding an opponent", () => {
     expect(await codeFor({ matchLengths: [] })).toBe("INVALID_MESSAGE");
 
     const busyId = await signUp();
-    for (let i = 0; i < MAX_MATCHES; i++) directory.players.get(busyId)!.addSeat({ roomCode: `CODE${i}`, seatToken: `${i}` });
+    for (let i = 0; i < MAX_MATCHES; i++) directory.players.get(busyId)!.addSeat({ roomCode: `CODE${i}`, seatToken: `${i}` }, 0);
     expect(await codeFor({}, busyId)).toBe("TOO_MANY_MATCHES");
   });
 

@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { WebSocket, WebSocketServer } from "ws";
 import { Directory, handleApi, matchNotFound, parseCode } from "./api.js";
 import { GameShelf } from "./history.js";
+import { MessageLimit } from "./limits.js";
 import { Matchmaker, QueueConnection } from "./matchmaker.js";
 import { PlayerRecord, unknownPlayer } from "./players.js";
 import { PresenceCounter } from "./presence.js";
@@ -89,10 +90,11 @@ export function createAppServer(heartbeatIntervalMs = HEARTBEAT_INTERVAL_MS): Ap
     createPlayer: async (id, secretHash) => void players.set(id, PlayerRecord.create(secretHash, Date.now())),
     seatsOf: async (id, secretHash) => players.get(id)?.seats(secretHash) ?? null,
     addSeat: async (id, seat) => {
-      playerOf(id).addSeat(seat);
+      playerOf(id).addSeat(seat, Date.now());
       tableOf(seat.roomCode).room.assign(seat.seatToken, id);
     },
     dropSeats: async (id, seatTokens) => playerOf(id).dropSeats(seatTokens),
+    newMatchesOf: async (id) => playerOf(id).newMatches(Date.now()),
     forgetSeat: async (_, { roomCode, seatToken }) => {
       const table = tables.get(roomCode);
       table?.room.forgetPlayer(seatToken, Date.now());
@@ -139,6 +141,15 @@ export function createAppServer(heartbeatIntervalMs = HEARTBEAT_INTERVAL_MS): Ap
   return { server, wss };
 }
 
+const messages = new MessageLimit();
+
+/** Closes a connection that sends far too much. */
+function isFlooding(ws: WebSocket): boolean {
+  if (messages.allows(ws, Date.now())) return false;
+  ws.close(1008, "Too many messages");
+  return true;
+}
+
 function seatAt(table: Table | undefined, ws: WebSocket): void {
   const connection: Connection = {
     place: null,
@@ -150,6 +161,7 @@ function seatAt(table: Table | undefined, ws: WebSocket): void {
   table?.connections.add(connection);
 
   ws.on("message", (data) => {
+    if (isFlooding(ws)) return;
     receive(table?.room ?? null, table?.connections ?? [], connection, data.toString(), Date.now());
     table?.schedule();
   });
@@ -176,7 +188,9 @@ function joinQueue(matchmaker: Matchmaker, queue: Set<QueueConnection>, ws: WebS
     close: () => ws.close(),
   };
   queue.add(connection);
-  ws.on("message", (data) => void matchmaker.receive(connection, data.toString(), Date.now()));
+  ws.on("message", (data) => {
+    if (!isFlooding(ws)) void matchmaker.receive(connection, data.toString(), Date.now());
+  });
   // An error is always followed by a close.
   ws.on("error", () => {});
   ws.on("close", () => queue.delete(connection));

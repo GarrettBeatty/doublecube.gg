@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import { MessageLimit } from "../../server/src/limits.js";
 import { Matchmaker, type QueueConnection, type Searcher } from "../../server/src/matchmaker.js";
 import { directory, type DirectoryEnv } from "./directory.js";
 
@@ -16,6 +17,7 @@ interface Attachment {
 /** Everyone looking for an opponent on Cloudflare. There is one of these. It stores nothing but its alarm. */
 export class MatchmakerObject extends DurableObject {
   private readonly matchmaker: Matchmaker;
+  private readonly messages = new MessageLimit();
 
   constructor(ctx: DurableObjectState, env: DirectoryEnv) {
     super(ctx, env as never);
@@ -34,6 +36,11 @@ export class MatchmakerObject extends DurableObject {
   }
 
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    if (!this.messages.allows(ws, Date.now())) {
+      new QueueSocket(ws, this.ctx).searcher = null;
+      ws.close(1008, "Too many messages");
+      return;
+    }
     await this.matchmaker.receive(new QueueSocket(ws, this.ctx), typeof message === "string" ? message : "", Date.now());
   }
 
