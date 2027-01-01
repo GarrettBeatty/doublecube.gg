@@ -152,6 +152,7 @@ describe("an invite", () => {
     const host = new TestHost();
     const { seatToken } = host.room.hostGrant();
     expect(host.room.summary(seatToken)).toMatchObject({ status: "waiting", opponentName: "", isYourTurn: false });
+    expect(host.room.summary(seatToken)).not.toHaveProperty("board");
     expect(host.wait(INVITE_LIMIT_MS)).toBe(true);
     expect(() => host.room.info()).toThrow(/no longer open/);
     expect(host.room.summary(seatToken)).toBeNull();
@@ -287,6 +288,8 @@ describe("a match", () => {
     const seat = messages.find(([, message]) => message.type === "match_started" && message.playerColor === turn)![0] as 0 | 1;
     expect(turnPhase).toBe("move");
     room.act(seat, { type: "make_move", from: legalMoves[0].from, to: legalMoves[0].to }, 0);
+    const { points } = turnOf();
+    expect(room.summary(room.hostGrant().seatToken)?.board).toMatchObject({ points, whiteBar: 0, blackBar: 0 });
     room.leave(1, 0);
     const closed = messages.filter(([, message]) => message.type === "match_closed");
     expect(closed).toMatchObject([[0, { opponentLeft: true, number: 1 }], [1, { opponentLeft: false, number: 1 }], ["watchers", { number: 1 }]]);

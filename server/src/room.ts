@@ -351,6 +351,7 @@ export class MatchRoom {
     const opponent = this.data.seats[other(index)];
     const { whiteScore, blackScore } = this.match;
     const endedBy = this.game?.getGameOverResult()?.endedBy;
+    const board = this.game && !this.match.isOver ? this.game.serialize() : null;
     return {
       roomCode: this.data.code,
       seatToken: token,
@@ -364,6 +365,7 @@ export class MatchRoom {
       hasClock: this.clock !== null,
       ...this.computerLevel(),
       isYourTurn: !this.data.isClosed && this.isWaitingFor(index),
+      ...(board ? { board: { points: board.points, whiteBar: board.whiteBar, blackBar: board.blackBar, yourColor: color } } : {}),
       yourScore: color === "white" ? whiteScore : blackScore,
       opponentScore: color === "white" ? blackScore : whiteScore,
       updatedAt: Math.floor(this.data.updatedAt / 1000),

@@ -26,13 +26,25 @@
     .chips input:checked + span { background: var(--light); color: #1B120B; }
     #computer .go { min-height: 54px; font-size: 1.1875rem; }
 
-    .people { margin: 0; padding: 0; list-style: none; }
-    .people li { border-bottom: 1px solid var(--line); }
-    .people a { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 12px; min-height: 68px; padding-block: 10px; line-height: 1.35; text-decoration: none; }
+    .ways { display: grid; gap: 12px; }
+    .people { display: grid; gap: 10px; align-content: start; margin: 0; padding: 0; list-style: none; }
+    .people a { display: grid; grid-template-columns: auto 1fr auto; align-items: center; align-content: center; gap: 0 14px; height: 100%; min-height: 72px; padding: 12px 16px; border-radius: 16px; background: var(--shade); line-height: 1.35; text-decoration: none; }
+    .people .icon { grid-row: 1 / 3; }
     .people b { font-size: 1.125rem; }
-    .people small { grid-column: 1; font-size: .9375rem; color: var(--soft); }
-    .people a::after { content: "\203A" / ""; grid-area: 1 / 2 / 3; color: var(--accent); font-size: 1.5rem; }
+    .people small { grid-column: 2; font-size: .9375rem; color: var(--soft); }
+    .people a::after { content: "\203A" / ""; grid-area: 1 / 3 / 3; color: var(--accent); font-size: 1.5rem; }
     .people a:hover b { text-decoration: underline; }
+    #computer h2 { display: flex; align-items: center; gap: 12px; }
+    legend { display: flex; justify-content: space-between; width: 100%; }
+    legend b { color: var(--ink); font-weight: 600; }
+    @media (min-width: 760px) {
+      main { max-width: 860px; }
+      .ways { grid-template-columns: 1.2fr 1fr; }
+      .people { align-content: stretch; }
+      #join { display: grid; grid-template-columns: 1fr 340px; align-items: center; padding: 14px 16px; border-radius: 16px; background: var(--shade); }
+      #join label { margin: 0; }
+      #code-problem { grid-column: 2; }
+    }
 
     #join label { display: block; margin-bottom: 6px; font-weight: 600; }
     .code { display: flex; gap: 8px; }
@@ -56,11 +68,12 @@
   <main>
     <h1>New game</h1>
 
+    <div class="ways">
     <form action="/board" id="computer">
       <input type="hidden" name="mode" value="computer">
-      <h2>Play the computer</h2>
+      <h2><!-- ICON computer -->Play the computer</h2>
       <fieldset>
-        <legend>Difficulty</legend>
+        <legend>Difficulty <b id="word"></b></legend>
         <div class="chips levels"><!-- LEVELS --></div>
       </fieldset>
       <fieldset>
@@ -71,12 +84,13 @@
     </form>
 
     <ul class="people">
-      <li><a href="/board?mode=friend"><b>Play a friend</b><small>Send them a link.</small></a></li>
+      <li><a href="/board?mode=friend"><!-- ICON friend --><b>Play a friend</b><small>Send them a link.</small></a></li>
       <!-- Only shows where the server pairs strangers. -->
-      <li id="opponent" hidden><a href="/board?mode=opponent"><b>Find an opponent</b><small>Play someone online.</small></a></li>
-      <li><a id="local" href="/board?mode=local"><b>Pass and play</b><small>Two players, one screen.</small></a></li>
-      <li><a href="/board?mode=analyze"><b>Analysis board</b><small>Play both sides, set up positions, and see the best moves.</small></a></li>
+      <li id="opponent" hidden><a href="/board?mode=opponent"><!-- ICON opponent --><b>Find an opponent</b><small>Play someone online.</small></a></li>
+      <li><a id="local" href="/board?mode=local"><!-- ICON local --><b>Pass and play</b><small>Two players, one screen.</small></a></li>
+      <li><a href="/board?mode=analyze"><!-- ICON analysis --><b>Analysis board</b><small>Set up positions and see the best moves.</small></a></li>
     </ul>
+    </div>
 
     <form id="join">
       <label for="code">Got a code from a friend?</label>
@@ -100,6 +114,7 @@
         const saved = [...computer.querySelectorAll(`[name=${name}]`)].find((choice) => choice.value === storage.get(name));
         if (saved) saved.checked = true;
       }
+      find("word").textContent = computer.querySelector("[name=level]:checked").ariaLabel.split(", ")[1];
       find("local").href = "/board?mode=local&length=" + computer.querySelector("[name=length]:checked").value;
     }
     computer.addEventListener("change", (event) => {

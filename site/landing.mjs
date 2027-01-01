@@ -25,7 +25,13 @@ export function landingPage(templateFile) {
     "/* PAGE COLOR */": variables(theme).match(/--page: ([^;]+)/)[1],
     "/* THE SHARED SCRIPT */": readShared(templateFile, "player.js"),
   };
+  const results = {
+    "/* THE RESULTS' STYLES */": readShared(templateFile, "results.css"),
+    "/* THE RESULTS */": readShared(templateFile, "results.js"),
+  };
   const own = {
+    "games.html": results,
+    "profile.html": results,
     "index.html": {
       "<!-- BOARD -->": board(),
       "<!-- HOUSE RULES -->": HOUSE_RULES.isApproved ? '<a href="/house-rules">House rules</a>' : "",
@@ -46,7 +52,27 @@ export function landingPage(templateFile) {
     if (!page.includes(marker)) throw new Error(`${templateFile} has no place for ${marker}`);
     page = page.replace(marker, () => content);
   }
-  return page;
+  return page.replaceAll(/<!-- ICON ([\w-]+) -->/g, (_, name) => icon(name));
+}
+
+/** Small drawings of lines, 24 by 24. The lessons' are named after them. */
+const ICONS = {
+  computer: "M5 8h14v11H5zM12 8V4M9 13v1M15 13v1M2 12v4M22 12v4",
+  friend: "M10 14a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l1-1",
+  opponent: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c-5 5-5 13 0 18M12 3c5 5 5 13 0 18",
+  local: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M2.5 20c0-8 13-8 13 0M16 4.5a3.5 3.5 0 0 1 0 6M18 14.5c2.5 1 3.5 3 3.5 5.5",
+  analysis: "M3 20h18M4 15l5-5 4 3 7-8M20 9V5h-4",
+  moving: "M4 12h15M14 7l5 5-5 5",
+  blocking: "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z",
+  hitting: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6M12 1v4M12 19v4M1 12h4M19 12h4",
+  "bearing-off": "M4 11l8-7 8 7v9H4zM10 20v-6h4v6",
+  gammons: "M7 4h10v6a5 5 0 0 1-10 0zM7 6H3c0 4 2 5 4 5M17 6h4c0 4-2 5-4 5M12 15v5M8 20h8",
+  cube: "M5 5h14v14H5zM10 10a2 2 0 1 1 3.5 1.5L10 15h4",
+};
+
+function icon(name) {
+  if (!ICONS[name]) throw new Error(`There is no icon ${name}`);
+  return `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
 }
 
 function readShared(templateFile, name) {
@@ -62,8 +88,8 @@ function lengthChoice(length, isUsual) {
   return `<label><input type="radio" name="length" value="${length}"${isUsual ? " checked" : ""}><span>${length}</span></label>`;
 }
 
-function lessonLink({ id, title, summary }) {
-  return `<li><a href="/board?mode=learn&amp;lesson=${id}"><b>${escape(title)}</b><small>${escape(summary)}</small></a></li>`;
+function lessonLink({ id, title, summary, steps }, i) {
+  return `<li><a href="/board?mode=learn&amp;lesson=${id}" data-steps="${steps.length}">${icon(id)}<b>${i + 1}. ${escape(title)}</b><small>${escape(summary)}</small><span class="progress"><i></i></span><span class="state"></span></a></li>`;
 }
 
 function escape(text) {

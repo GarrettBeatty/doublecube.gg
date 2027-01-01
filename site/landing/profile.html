@@ -10,11 +10,24 @@
   <link rel="apple-touch-icon" href="/icon.png">
   <style>
     /* THE SHARED STYLES */
-    main { display: flex; flex-direction: column; gap: 20px; width: 100%; max-width: 460px; margin-inline: auto; padding: clamp(12px, 6vh, 56px) 20px 40px; }
+    /* THE RESULTS' STYLES */
+    main { display: flex; flex-direction: column; gap: 16px; width: 100%; max-width: 720px; margin-inline: auto; padding: clamp(12px, 6vh, 56px) 20px 40px; }
     label { display: block; margin-bottom: 6px; font-weight: 600; }
     input { width: 100%; min-height: 48px; padding: 0 14px; border: 1px solid var(--soft); border-radius: 10px; background: transparent; }
     input::placeholder { color: var(--soft); font-weight: 400; opacity: 1; }
     small { display: block; margin-top: 6px; font-size: .9375rem; color: var(--soft); }
+    .who { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
+    .who div { flex: 1; }
+    .who h1 { font-size: 2rem; overflow-wrap: anywhere; }
+    .who p { color: var(--soft); }
+    .who .avatar { width: 68px; height: 68px; font-size: 1.75rem; }
+    #naming, #trend { padding: 16px; border-radius: 12px; background: var(--shade); }
+    #trend div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; }
+    #trend h2 { margin: 0; font-size: 1.0625rem; }
+    #trend p { color: var(--soft); }
+    #trend svg { display: block; width: 100%; height: 110px; margin-top: 12px; overflow: visible; }
+    #trend path { fill: none; stroke: var(--line); vector-effect: non-scaling-stroke; }
+    #trend .scores { stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
     .line { display: flex; align-items: center; gap: 12px; min-height: 70px; padding: 12px 12px 12px 16px; border-radius: 12px; background: var(--shade); }
     .line p { flex: 1; }
     #delete { align-self: flex-start; min-height: 44px; padding: 0; border: 0; background: none; color: var(--soft); font-weight: 400; text-decoration: underline; text-underline-offset: 4px; }
@@ -36,16 +49,22 @@
   </header>
 
   <main>
-    <h1>Your profile</h1>
-    <div>
+    <div class="who">
+      <span class="avatar" id="letter" aria-hidden="true"></span>
+      <div><h1 id="title">Your profile</h1><p id="account-kind"></p></div>
+      <button class="button" id="rename" aria-expanded="false" aria-controls="naming">Change name</button>
+    </div>
+    <div id="naming" hidden>
       <label for="name">Name other players see</label>
       <input id="name" maxlength="24" placeholder="Player" autocomplete="nickname" spellcheck="false" aria-describedby="name-help">
       <small id="name-help" role="status">A new name counts from your next online match on.</small>
     </div>
-    <div class="line">
-      <p id="results" role="status">Loading your results...</p>
-      <a class="button" href="/games">My games</a>
-    </div>
+    <ul class="tiles" id="results" hidden></ul>
+    <p id="status" role="status">Loading your results...</p>
+    <section id="trend" hidden>
+      <div><h2>Your score, game by game</h2><p></p></div>
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img"><path d="M0 0H100M0 50H100M0 100H100"/><path class="scores"/></svg>
+    </section>
     <div class="line" id="signed-in" hidden>
       <p>Signed in with Google</p>
       <button class="button" id="sign-out">Sign out</button>
@@ -71,6 +90,7 @@
 
   <script>
     /* THE SHARED SCRIPT */
+    /* THE RESULTS */
 
     const find = (id) => document.getElementById(id);
 
@@ -79,26 +99,79 @@
       find("news").hidden = !text;
     }
 
+    function showName() {
+      const name = storage.get("name") ?? "";
+      find("name").value = name;
+      find("title").textContent = name || "Your profile";
+      find("letter").textContent = [...(name || "?")][0].toUpperCase();
+    }
+
+    /** How many days in a row the daily puzzle was answered, as in app/src/puzzle/answers.ts and puzzle.ts. */
+    function puzzleStreak() {
+      const answered = new Set((storage.get("board.puzzles") ?? "").split(";").map((answer) => parseInt(answer)));
+      const now = new Date();
+      const today = (Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(2026, 11, 31)) / 86400000 + 1;
+      let day = [today + 1, today, today - 1].find((number) => answered.has(number)) ?? 0;
+      let streak = 0;
+      while (answered.has(day--)) streak++;
+      return streak;
+    }
+
+    /** The latest reviewed games as a line, and how the last half of them went compared with the half before. */
+    function showTrend() {
+      const games = reviews.slice(-12);
+      find("trend").hidden = games.length < 4;
+      if (games.length < 4) return;
+      const points = games.map((game, i) => `${((100 * i) / (games.length - 1)).toFixed(1)} ${100 - scoreOver([game])}`);
+      find("trend").querySelector(".scores").setAttribute("d", `M${points.join("L")}`);
+      const half = Math.floor(games.length / 2);
+      const [earlier, recent] = [games.slice(-2 * half, -half), games.slice(-half)].map(scoreOver);
+      const change = recent - earlier;
+      const words = change === 0 ? `${recent}, as before` : `${recent}, ${change > 0 ? "up" : "down"} from ${earlier}`;
+      find("trend").querySelector("p").textContent = `Your last ${half} games: ${words}`;
+      find("trend").querySelector("svg").ariaLabel = `Scores from 0 to 100: ${games.map((game) => scoreOver([game])).join(", ")}`;
+    }
+
+    function showResults(profile) {
+      const streak = puzzleStreak();
+      showTiles(find("results"), [
+        { label: "Online matches won", value: profile?.matches > 0 && `${profile.matchesWon} of ${profile.matches}` },
+        { label: "Average score", value: reviews.length > 0 && String(scoreOver(reviews)), note: `In ${reviews.length} reviewed ${reviews.length === 1 ? "game" : "games"}` },
+        { label: "Puzzle streak", value: streak > 0 && `${streak} ${streak === 1 ? "day" : "days"}` },
+      ]);
+      showTrend();
+    }
+
     async function load() {
-      find("name").value = storage.get("name") ?? "";
+      showName();
+      showResults(null);
       try {
         const { profile, offersSignIn, isSignedIn } = await askForProfile();
-        find("results").textContent = profile?.matches > 0
-          ? `${profile.matchesWon} of ${profile.matches} online ${profile.matches === 1 ? "match" : "matches"} won`
-          : "Your results appear here once you've finished an online match.";
+        showResults(profile);
+        find("status").textContent = find("results").hidden ? "Your results appear here once you've finished an online match or reviewed a game." : "";
+        find("account-kind").textContent = isSignedIn ? "Signed in with Google" : "Playing without an account";
         find("signed-in").hidden = !isSignedIn;
         find("signed-out").hidden = !offersSignIn || isSignedIn;
         find("delete").hidden = !profile;
       } catch {
-        find("results").textContent = "Your results couldn't be loaded. Reload the page to try again.";
+        find("status").textContent = "Your online results couldn't be loaded. Reload the page to try again.";
       }
+      find("status").hidden = !find("status").textContent;
     }
+
+    find("rename").addEventListener("click", () => {
+      const isOpen = find("naming").hidden;
+      find("naming").hidden = !isOpen;
+      find("rename").ariaExpanded = String(isOpen);
+      if (isOpen) find("name").focus();
+    });
 
     find("name").addEventListener("change", () => {
       const name = cleanName(find("name").value);
-      find("name").value = name;
       storage.set("name", name);
-      find("name-help").textContent = (storage.get("name") === name ? "Saved." : "This browser doesn't let us save your name.") + " A new name counts from your next online match on.";
+      const isSaved = (storage.get("name") ?? "") === name;
+      showName();
+      find("name-help").textContent = (isSaved ? "Saved." : "This browser doesn't let us save your name.") + " A new name counts from your next online match on.";
       updateAccount().catch(() => {});
     });
 

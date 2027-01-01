@@ -1,0 +1,7 @@
+/* For the pages with a player's results */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(160px, 45%), 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.tiles li { display: flex; flex-direction: column; padding: 14px 16px; border-radius: 12px; background: var(--shade); }
+.tiles span, .tiles small { font-size: .9375rem; color: var(--soft); }
+.tiles b { font-size: 1.5rem; font-weight: 750; letter-spacing: -.02em; line-height: 1.35; }
+.avatar { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--dark-points); font-weight: 700; }
+@media (max-width: 479px) { .tiles { grid-template-columns: 1fr 1fr; } .tiles li:last-child:nth-child(odd) { grid-column: 1 / 3; } }

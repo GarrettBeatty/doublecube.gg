@@ -157,6 +157,8 @@ export interface MatchSummary extends SeatGrant {
   /** Set when the opponent is the computer. */
   computerLevel?: number;
   isYourTurn: boolean;
+  /** The game on the board, for a small picture of it. Missing between games, and from servers before 2027-01-02. */
+  board?: { points: number[]; whiteBar: number; blackBar: number; yourColor: PlayerColor };
   yourScore: number;
   opponentScore: number;
   /** In seconds since 1970. */
