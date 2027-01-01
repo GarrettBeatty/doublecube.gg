@@ -9,12 +9,14 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 | Google sign-in credentials, made with the garrettbdev account | Only the owner can create them | Sign-in with Google |
 | Apple Developer membership and sign-in key | Costs money, and only the owner can create them | Sign-in with Apple, App Store |
 | Read and approve a privacy policy | It's a legal text. It has to say that finished online games are kept for good, with the players' names. A draft will come with the accounts work | Opening sign-in to players |
+| The Firebase configuration files for the phone apps: in the DoubleCube project of the Firebase console (garrettbdev account), add an iPhone app and an Android app, both named `codes.beatty.doublecube`, and download `GoogleService-Info.plist` and `google-services.json` to `~/Downloads/doublecube-firebase/` | It needs a sign-in to the console. Checked on 2026-12-31: the files on the Mac belong to other games | Firebase in the phone apps (queue item 1) |
 | Try the game on a real iPhone and Android phone | Nothing has been tested on one | App store releases |
 
 ## In progress
 
 | Item | Mostly changes |
 |---|---|
+| Crash reports from browsers (queue item 3, automatic run, since 2026-12-31) | A new address in `site/src`, the game's page in `site/`, `npm run errors` |
 
 ## Finished
 
