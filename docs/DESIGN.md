@@ -66,6 +66,10 @@ Most people who want to play backgammon online meet the same three problems: the
 - *Find an opponent* shows up after *Play a friend* once `/api/presence` says that the server pairs strangers.
 - `WebPage.HasHomePage` is the one switch between the two. The phone apps have no website around them, so they keep the full title screen. The rest of this section is the plan for it.
 
+**Trial: no Unity at all (`app/`).** On 2027-01-01 the owner wondered whether Unity is right for a game that is now mostly a website. The trial builds the board with plain web pages and the server's own rules, and Capacitor packages the same files as a phone app. Capacitor and not React Native, because the board has to be drawn by us either way, and the website's pages can be used as they are. If the owner prefers it, the modes move over one at a time while Unity stays live. If not, the direction below stands.
+
+To try it, in `app/`: `npm ci`, then `npm run dev` and open http://localhost:5210. `npm run ios` puts the current version into the iPhone project in `app/ios`, which Xcode builds. `npm run check` runs its checks. It keeps its match apart from the game's, and nothing publishes it.
+
 **Direction: Unity is only the board (planned, from the owner on 2027-01-01).** Everything around the game, such as the menus, profile, friends and *My games*, is to be separate from it, in the phone apps too, so that each screen exists once. The pages would be part of the app, not loaded from the internet, and Unity would show matches, lessons, puzzles and replays.
 
 - It must feel like a native app: screens open at once and without a connection, swiping back works, there is haptic feedback and the phone's own share sheet, and nothing looks like a browser.

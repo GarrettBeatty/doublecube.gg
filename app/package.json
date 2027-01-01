@@ -1,0 +1,22 @@
+{
+  "name": "doublecube-app",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5210",
+    "check": "tsc --noEmit && vitest run",
+    "build": "tsc --noEmit && vite build",
+    "ios": "npm run build && cap sync ios"
+  },
+  "dependencies": {
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/haptics": "^9.0.0",
+    "@capacitor/ios": "^9.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

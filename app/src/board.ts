@@ -1,0 +1,371 @@
+import type { PlayerColor, SerializedBoardState } from "../../server/src/protocol";
+
+/** A point from 0 to 23, or a place for checkers that aren't on the board. */
+export type Place = number | "bar" | "off";
+
+export interface BoardEvents {
+  /** The places that a checker can go to, or nothing when it can't be picked up. */
+  pickUp(from: Place): Place[];
+  /** Returns whether the checker may go there. */
+  drop(from: Place, to: Place): boolean;
+}
+
+interface Checker {
+  color: PlayerColor;
+  place: Place;
+  level: number;
+  element: HTMLElement;
+}
+
+// In units of the drawing, which is scaled to the space there is.
+const EDGE = 26;
+const POINT = 70;
+const BAR = 62;
+const TRAY = 66;
+const WIDTH = 2 * EDGE + 12 * POINT + BAR + TRAY;
+const BAR_CENTER = EDGE + 6 * POINT + BAR / 2;
+const TRAY_CENTER = WIDTH - EDGE / 2 - TRAY / 2;
+const SIZE = 62;
+const DIE = 62;
+const CUBE = 50;
+const [LOWEST, TALLEST] = [724, 1240];
+/** How far a finger or mouse may slip before it counts as dragging. */
+const SLIP = 7;
+/** A dragged checker stays visible above the finger. */
+const ABOVE_FINGER = 38;
+
+const PIPS: Record<number, number[]> = { 1: [5], 2: [3, 7], 3: [3, 5, 7], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
+
+/** Draws a position, moves checkers from one position to the next, and lets the player pick them up by dragging or tapping. */
+export class Board {
+  private readonly checkers: Checker[] = [];
+  private readonly dice: HTMLElement[] = [];
+  private readonly cube = element("div", "cube");
+  private height = LOWEST;
+  private scale = 1;
+  private state: SerializedBoardState | null = null;
+  private held: { checker: Checker; targets: Place[]; start: [number, number]; isDragging: boolean; wasHeld: boolean } | null = null;
+  private pointer: number | null = null;
+
+  constructor(private readonly root: HTMLElement, private readonly space: HTMLElement, private readonly events: BoardEvents) {
+    for (const color of ["white", "black"] as const) {
+      for (let i = 0; i < 15; i++) this.checkers.push({ color, place: "off", level: i, element: element("div", `checker ${color}`) });
+    }
+    new ResizeObserver(() => this.fit()).observe(space);
+    root.addEventListener("pointerdown", (event) => this.press(event));
+    root.addEventListener("pointermove", (event) => this.drag(event));
+    root.addEventListener("pointerup", (event) => this.release(event));
+    root.addEventListener("pointercancel", () => this.letGo());
+  }
+
+  /** Shows a position. Checkers that aren't where they should be slide there. */
+  show(state: SerializedBoardState): void {
+    this.letGo();
+    this.state = state;
+    for (const color of ["white", "black"] as const) this.arrange(color, state);
+    this.layOut();
+  }
+
+  /** Marks where the player can start from. */
+  markMovable(places: Place[]): void {
+    for (const checker of this.checkers) {
+      const isTop = checker.level === this.countAt(checker.place, checker.color) - 1;
+      checker.element.classList.toggle("movable", isTop && checker.color === this.state?.turn && places.includes(checker.place));
+    }
+  }
+
+  showDice(dice: number[], remaining: number[], owner: PlayerColor, isNew: boolean): void {
+    const all = dice.length === 2 && dice[0] === dice[1] ? [...dice, ...dice] : dice;
+    const left = [...remaining];
+    const used = all.map((value) => {
+      const i = left.indexOf(value);
+      if (i >= 0) left.splice(i, 1);
+      return i < 0;
+    });
+    // Equal dice are used from the left.
+    if (all.length === 4) used.sort((a, b) => Number(b) - Number(a));
+    while (this.dice.length > all.length) this.dice.pop()!.remove();
+    while (this.dice.length < all.length) {
+      const die = element("div", "die");
+      this.dice.push(die);
+      this.root.append(die);
+    }
+    this.dice.forEach((die, i) => {
+      if (die.dataset.value !== String(all[i])) {
+        die.dataset.value = String(all[i]);
+        die.replaceChildren(...PIPS[all[i]].map((cell) => {
+          const pip = element("i", "");
+          pip.style.gridArea = `${Math.ceil(cell / 3)} / ${((cell - 1) % 3) + 1}`;
+          return pip;
+        }));
+      }
+      die.dataset.owner = owner;
+      die.style.setProperty("--from", owner === "white" ? "140px" : "-140px");
+      die.classList.toggle("used", used[i]);
+      if (isNew) {
+        die.classList.remove("rolling");
+        void die.offsetWidth; // Starts the animation again.
+        die.classList.add("rolling");
+      }
+    });
+    this.layOutDice();
+  }
+
+  // ------------------------------------------------------------------
+  // Where things are
+  // ------------------------------------------------------------------
+
+  private arrange(color: PlayerColor, state: SerializedBoardState): void {
+    const isWhite = color === "white";
+    const wanted = new Map<Place, number>([
+      ["bar", isWhite ? state.whiteBar : state.blackBar],
+      ["off", isWhite ? state.whiteOff : state.blackOff],
+    ]);
+    state.points.forEach((count, i) => wanted.set(i, Math.max(0, isWhite ? count : -count)));
+    const own = this.checkers.filter((checker) => checker.color === color).sort((a, b) => a.level - b.level);
+    const moving: Checker[] = [];
+    for (const checker of own) {
+      const missing = wanted.get(checker.place)!;
+      if (missing > 0) wanted.set(checker.place, missing - 1);
+      else moving.push(checker);
+    }
+    for (const [place, count] of wanted) {
+      for (let i = 0; i < count; i++) {
+        const checker = moving.pop()!;
+        checker.place = place;
+        checker.level = 99; // On top of those that are there.
+      }
+    }
+    const levels = new Map<Place, number>();
+    for (const checker of own.sort((a, b) => a.level - b.level)) {
+      checker.level = levels.get(checker.place) ?? 0;
+      levels.set(checker.place, checker.level + 1);
+    }
+  }
+
+  private countAt(place: Place, color: PlayerColor): number {
+    return this.checkers.filter((checker) => checker.place === place && checker.color === color).length;
+  }
+
+  /** The middle of a checker. White's home is at the bottom right. */
+  private centerOf({ place, level, color }: Pick<Checker, "place" | "level" | "color">, count: number): [number, number] {
+    const middle = this.height / 2;
+    const down = color === "white" ? 1 : -1;
+    if (place === "off") return [TRAY_CENTER, middle + down * (middle - EDGE - 12 - level * 17)];
+    if (place === "bar") {
+      const first = CUBE / 2 + 6 + SIZE / 2;
+      const step = Math.min(SIZE + 1, (middle - EDGE - CUBE - first - SIZE / 2) / Math.max(1, count - 1));
+      return [BAR_CENTER, middle + down * (first + level * step)];
+    }
+    const room = middle - EDGE - DIE / 2 - 8 - SIZE;
+    const step = Math.min(SIZE + 1, room / Math.max(1, count - 1));
+    const fromEdge = EDGE + 3 + SIZE / 2 + level * step;
+    return [columnOf(place), isTop(place) ? fromEdge : this.height - fromEdge];
+  }
+
+  private placeAt(x: number, y: number): Place | null {
+    if (x > WIDTH - EDGE / 2 - TRAY - 6) return "off";
+    if (Math.abs(x - BAR_CENTER) < BAR / 2) return "bar";
+    const beforeBar = x < BAR_CENTER;
+    const column = Math.floor((x - EDGE - (beforeBar ? 0 : BAR)) / POINT);
+    const inside = Math.min(11, Math.max(0, column));
+    return y < this.height / 2 ? 11 - inside : 12 + inside;
+  }
+
+  // ------------------------------------------------------------------
+  // Drawing
+  // ------------------------------------------------------------------
+
+  /** Fills the space: wide windows get a wide board, and upright phones a tall one with more room to the checkers. */
+  private fit(): void {
+    const { clientWidth, clientHeight } = this.space;
+    if (!clientWidth || !clientHeight) return;
+    this.height = Math.min(TALLEST, Math.max(LOWEST, (WIDTH * clientHeight) / clientWidth));
+    this.scale = Math.min(clientWidth / WIDTH, clientHeight / this.height);
+    const [width, height] = [WIDTH * this.scale, this.height * this.scale];
+    Object.assign(this.root.style, { width: `${width}px`, height: `${height}px`, left: `${(clientWidth - width) / 2}px`, top: `${(clientHeight - height) / 2}px` });
+    this.letGo();
+    this.root.classList.add("still");
+    this.root.innerHTML = this.drawing();
+    this.root.append(this.cube, ...this.checkers.map((checker) => checker.element), ...this.dice);
+    if (this.state) this.layOut();
+    this.layOutDice();
+    requestAnimationFrame(() => this.root.classList.remove("still"));
+  }
+
+  private drawing(): string {
+    const { height } = this;
+    const half = 6 * POINT;
+    const inner = height - 2 * EDGE;
+    const long = height / 2 - EDGE - DIE / 2 - 24;
+    const trayLeft = WIDTH - EDGE / 2 - TRAY;
+    const points = Array.from({ length: 24 }, (_, i) => {
+      const x = columnOf(i);
+      const [base, tip] = isTop(i) ? [EDGE, EDGE + long] : [height - EDGE, height - EDGE - long];
+      const shape = `M${x - POINT / 2 + 2} ${base}h${POINT - 4}L${x} ${tip}z`;
+      return `<path fill="var(--${i % 2 ? "light" : "dark"}-points)" d="${shape}"/>
+        <path class="target" data-place="${i}" fill="rgb(242 193 78 / .55)" stroke="#F2C14E" stroke-width="3" d="${shape}"/>
+        <text class="number" x="${x}" y="${isTop(i) ? 19 : height - 7}">${24 - i}</text>`;
+    });
+    const tray = (y: number, color: PlayerColor) => `<rect fill="var(--table)" x="${trayLeft}" y="${y}" width="${TRAY}" height="${inner / 2 - 8}" rx="6"/>
+      <rect class="target" data-place="off" data-color="${color}" fill="rgb(242 193 78 / .35)" stroke="#F2C14E" stroke-width="3" x="${trayLeft}" y="${y}" width="${TRAY}" height="${inner / 2 - 8}" rx="6"/>`;
+    return `<svg viewBox="0 0 ${WIDTH} ${height}" role="img" aria-label="The board">
+      <path fill="var(--frame)" d="M0 0h${WIDTH}v${height}H0z"/>
+      <g fill="var(--board)"><rect x="${EDGE}" y="${EDGE}" width="${half}" height="${inner}"/><rect x="${EDGE + half + BAR}" y="${EDGE}" width="${half}" height="${inner}"/></g>
+      ${points.join("")}${tray(EDGE, "black")}${tray(height / 2 + 8, "white")}
+    </svg>`;
+  }
+
+  private layOut(): void {
+    for (const checker of this.checkers) this.put(checker);
+    const { cubeEnabled, doublingCube, cubeOwner } = this.state!;
+    this.cube.hidden = !cubeEnabled;
+    this.cube.textContent = String(doublingCube === 1 ? 64 : doublingCube);
+    const away = this.height / 2 - EDGE - CUBE / 2 - 4;
+    const y = this.height / 2 + (cubeOwner === "none" ? 0 : cubeOwner === "white" ? away : -away);
+    this.place(this.cube, BAR_CENTER, y, CUBE, CUBE);
+    this.cube.style.fontSize = `${24 * this.scale}px`;
+  }
+
+  private put(checker: Checker): void {
+    const [x, y] = this.centerOf(checker, this.countAt(checker.place, checker.color));
+    const isOff = checker.place === "off";
+    checker.element.classList.toggle("off", isOff);
+    checker.element.style.borderRadius = isOff ? "3px" : "";
+    checker.element.style.zIndex = String(checker.level + 1);
+    this.place(checker.element, x, y, isOff ? TRAY - 12 : SIZE, isOff ? 15 : SIZE);
+  }
+
+  private layOutDice(): void {
+    const isWhite = this.dice[0]?.dataset.owner === "white";
+    const center = isWhite ? BAR_CENTER + BAR / 2 + 3 * POINT : EDGE + 3 * POINT;
+    this.dice.forEach((die, i) => {
+      die.style.padding = `${DIE * 0.13 * this.scale}px`;
+      this.place(die, center + (i - (this.dice.length - 1) / 2) * (DIE + 14), this.height / 2, DIE, DIE);
+    });
+  }
+
+  private place(target: HTMLElement, x: number, y: number, width: number, height: number): void {
+    const { scale } = this;
+    target.style.width = `${width * scale}px`;
+    target.style.height = `${height * scale}px`;
+    target.style.transform = `translate3d(${(x - width / 2) * scale}px, ${(y - height / 2) * scale}px, 0)`;
+  }
+
+  // ------------------------------------------------------------------
+  // Picking up checkers
+  // ------------------------------------------------------------------
+
+  private positionOf(event: PointerEvent): [number, number] {
+    const box = this.root.getBoundingClientRect();
+    return [(event.clientX - box.left) / this.scale, (event.clientY - box.top) / this.scale];
+  }
+
+  private press(event: PointerEvent): void {
+    if (this.pointer !== null || event.button !== 0 || !this.state) return;
+    const position = this.positionOf(event);
+    const place = this.placeAt(...position);
+    if (place === null) return;
+
+    const before = this.held;
+    if (before && before.checker.place !== place) {
+      // The second tap says where to go.
+      if (before.targets.includes(place)) {
+        const from = before.checker.place;
+        this.letGo();
+        this.events.drop(from, place);
+        return;
+      }
+      this.letGo();
+    }
+
+    const targets = this.events.pickUp(place);
+    if (targets.length === 0) return;
+    const own = this.checkers.filter((checker) => checker.place === place && checker.color === this.state!.turn);
+    const checker = own.reduce((top, next) => (next.level > top.level ? next : top));
+    this.held = { checker, targets, start: position, isDragging: false, wasHeld: before?.checker === checker };
+    checker.element.classList.add("held");
+    this.markTargets(targets);
+    this.pointer = event.pointerId;
+    this.root.setPointerCapture(event.pointerId);
+  }
+
+  private drag(event: PointerEvent): void {
+    if (event.pointerId !== this.pointer || !this.held) return;
+    const [x, y] = this.positionOf(event);
+    const { start, checker } = this.held;
+    if (!this.held.isDragging) {
+      if (Math.hypot(x - start[0], y - start[1]) * this.scale < SLIP) return;
+      this.held.isDragging = true;
+      checker.element.classList.add("dragging");
+    }
+    this.place(checker.element, x, y - this.lift(event), SIZE * 1.08, SIZE * 1.08);
+  }
+
+  private lift(event: PointerEvent): number {
+    return event.pointerType === "touch" ? ABOVE_FINGER / this.scale : 0;
+  }
+
+  private release(event: PointerEvent): void {
+    if (event.pointerId !== this.pointer) return;
+    this.pointer = null;
+    if (!this.held) return;
+    const { checker, targets, isDragging, wasHeld } = this.held;
+    if (!isDragging) {
+      // A tap keeps the checker in hand, and another one puts it back.
+      if (wasHeld) this.letGo();
+      return;
+    }
+    const [x, y] = this.positionOf(event);
+    // Where the checker is counts, or else where the finger is.
+    const to = [this.placeAt(x, y - this.lift(event)), this.placeAt(x, y)].find((place) => place !== null && targets.includes(place));
+    const from = checker.place;
+    this.letGo();
+    if (to !== undefined && to !== null) this.events.drop(from, to);
+  }
+
+  private letGo(): void {
+    this.pointer = null;
+    if (!this.held) return;
+    const { checker } = this.held;
+    this.held = null;
+    checker.element.classList.remove("held", "dragging");
+    this.markTargets([]);
+    this.put(checker);
+  }
+
+  private markTargets(targets: Place[]): void {
+    for (const target of this.root.querySelectorAll<SVGElement>(".target")) {
+      const place = target.dataset.place === "off" ? "off" : Number(target.dataset.place);
+      target.classList.toggle("on", targets.includes(place) && (place !== "off" || target.dataset.color === this.state?.turn));
+    }
+  }
+}
+
+/** Points 13 to 24, as White counts them, are at the top, from left to right. */
+function isTop(index: number): boolean {
+  return index < 12;
+}
+
+function columnOf(index: number): number {
+  const column = isTop(index) ? 11 - index : index - 12;
+  return EDGE + (column + 0.5) * POINT + (column >= 6 ? BAR : 0);
+}
+
+function element(tag: string, className: string): HTMLElement {
+  const made = document.createElement(tag);
+  made.className = className;
+  return made;
+}
+
+/** The rules give the bar and the borne-off checkers a different number for each color. */
+export function placeOf(index: number, end: "from" | "to"): Place {
+  if (index >= 0 && index < 24) return index;
+  return end === "from" ? "bar" : "off";
+}
+
+export function indexOf(place: Place, color: PlayerColor): number {
+  if (typeof place === "number") return place;
+  const white = place === "bar" ? -1 : 24;
+  return color === "white" ? white : 23 - white;
+}

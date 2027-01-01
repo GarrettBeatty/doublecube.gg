@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <title>Pass and play - DoubleCube</title>
+  <meta name="theme-color" content="#283362">
+  <meta name="robots" content="noindex">
+  <script type="module" src="/src/main.ts"></script>
+</head>
+<body>
+  <header class="wrap">
+    <a class="name" href="https://doublecube.gg/">DoubleCube</a>
+    <button id="menu" class="quiet">Menu</button>
+  </header>
+
+  <main>
+    <div id="score">
+      <div class="player" id="black"><i></i><b>Black</b><span class="pips"></span><span class="points"></span></div>
+      <div class="player" id="white"><i></i><b>White</b><span class="pips"></span><span class="points"></span></div>
+    </div>
+    <div id="table"><div id="board"></div></div>
+    <div id="controls">
+      <p id="news" role="status"></p>
+      <div class="buttons">
+        <button id="undo" class="quiet">Undo</button>
+        <button id="double" class="quiet">Double</button>
+        <button id="main" class="go"></button>
+      </div>
+    </div>
+  </main>
+
+  <dialog id="question"><h2></h2><p></p><div class="buttons"></div></dialog>
+
+  <dialog id="options">
+    <h2>New match</h2>
+    <p>How many points do you play to?</p>
+    <div class="buttons lengths"></div>
+    <label class="switch"><input type="checkbox" id="sound"> Sound</label>
+    <button class="quiet" value="close">Close</button>
+  </dialog>
+</body>
+</html>

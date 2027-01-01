@@ -13,6 +13,7 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 | Decide whether to delete four old test games from the live database. Releases played them, Ann against Bob, before they cleaned up after themselves: `c5bd29fe-2272-4bb5-80a7-6b0b49806f94:1`, `dc930eae-ef55-41ba-8bd7-1cc6ec2901ad:1`, `887f9d86-1687-429a-82c1-a8714a462ba9:1` and `acc57348-f674-464f-af6b-d0c9845b65f5:1` | Deleting stored games can't be undone. Each was stored while a release was checking the live site, and no other games have these names. On 2027-01-01 they were four of the six games there | Nothing. Until then the dashboard counts them |
 | Say when strangers are paired on doublecube.gg. Everything is built, and on staging it is on. To switch it on, set `FIND_OPPONENT` to "on" for the live site too, in `site/cloudflare.config.ts` | On 2027-01-01 the owner decided that limits against spam, the house rules and a pressure test come first (queue items A to C) | Find an opponent (queue item 11), and ratings after it |
 | Try the game on a real iPhone and Android phone | Nothing has been tested on one | App store releases |
+| Try the board without Unity (`app/`) in a browser and decide whether the game moves to it. Until then, hold off on work that ties Unity closer to the website, such as loading it early | The website and the board would be one thing, with one copy of the rules, but it means rewriting most of the game | The direction of everything around the board |
 
 ## In progress
 
@@ -20,6 +21,7 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 
 ## Finished
 
+- **2027-01-01: A trial of the board without Unity.** `app/` has pass and play as a web page, and the same files as an iPhone app made with Capacitor. It isn't on the website. Tried in a desktop browser, where a script played about 190 turns and the end of a match, and in the iPhone simulator, where only one drag was tried. Not tried: a real phone, Safari, Android, and how sound and haptics feel. Missing on purpose: resigning, the computer, and reading the board aloud for blind players.
 - **2027-01-01: The game's menu leads to the website.** In browsers, NEW GAME and PAST GAMES open the website's pages instead of a second version inside the game, and puzzles, lessons and replays lead back to the website. The phone apps keep their own screens.
 - **2027-01-01: Only Play on the home page.** It leads to the new page *New game* (`/new`) with every way to play, and the field for a friend's code. Looked at in a desktop browser at phone and desktop sizes, with a local copy of the whole site.
 - **2027-01-01: Lessons and reasons below the home page's first screen.** Scrolling down shows the six lessons, each with its own link, and *Why DoubleCube?*. The first screen is unchanged. Looked at in a desktop browser at phone and desktop sizes.
