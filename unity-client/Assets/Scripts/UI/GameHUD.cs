@@ -440,9 +440,10 @@ namespace DoubleCube.UI
                 Palette.Accent, Palette.PanelCard, 21, () => OnPlayVsAIClicked?.Invoke(_selectedOpponent),
                 outlineColor: Palette.AccentBright);
 
-            CreateButton(card, "BtnPlayLocal", "LOCAL PASS & PLAY", new Vector2(0f, -188f), new Vector2(446f, 52f),
-                Palette.ButtonGo, Palette.TextCream, 19, () => OnPlayLocalClicked?.Invoke(),
-                outlineColor: Palette.ButtonGoEdge);
+            CreateButton(card, "BtnPlayLocal", "PASS & PLAY", new Vector2(-114f, -188f), new Vector2(218f, 52f),
+                Palette.ButtonLight, Palette.TextCream, 18, () => OnPlayLocalClicked?.Invoke(),
+                outlineColor: Palette.Accent);
+            BuildPuzzleButton(card, new Vector2(114f, -188f), new Vector2(218f, 52f));
 
             _onlineButtonLabel = CreateButton(card, "BtnPlayOnline", "", new Vector2(0f, -251f), new Vector2(446f, 52f),
                 Palette.ButtonLight, Palette.TextCream, 19, () => OnPlayOnlineClicked?.Invoke(),

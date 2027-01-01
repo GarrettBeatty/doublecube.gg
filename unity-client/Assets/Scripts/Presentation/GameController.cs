@@ -76,6 +76,7 @@ namespace DoubleCube.Presentation
             HandleKeyboardShortcuts();
             UpdateTheme();
             UpdateSession();
+            UpdatePuzzle();
             UpdateOnline(Time.unscaledDeltaTime);
         }
 
@@ -211,6 +212,7 @@ namespace DoubleCube.Presentation
             }
 
             WireTutorialEvents(subscribe);
+            WirePuzzleEvents(subscribe);
             WireOnlineEvents(subscribe);
             WireThemeEvents(subscribe);
         }
@@ -231,6 +233,7 @@ namespace DoubleCube.Presentation
             }
             _hud.ShowTitleScreen(summary);
             ShowTutorialEntry(hasSavedMatch: saved != null);
+            ShowPuzzleEntry();
             RefreshOnlineMatches();
             if (AnalyticsService.Instance.ShouldAskForConsent) AskForConsent();
         }

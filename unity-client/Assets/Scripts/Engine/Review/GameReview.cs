@@ -54,10 +54,15 @@ namespace DoubleCube.Engine
         /// <summary>Play: how far the best play stood out from the next one at first sight.</summary>
         public float Lead;
 
-        public Verdict Verdict => Loss < 0.01f ? Verdict.Best
-                                : Loss < 0.04f ? Verdict.Fine
-                                : Loss < 0.1f ? Verdict.Mistake
-                                : Verdict.Blunder;
+        public Verdict Verdict => VerdictOf(Loss);
+
+        public static Verdict VerdictOf(float loss)
+        {
+            return loss < 0.01f ? Verdict.Best
+                 : loss < 0.04f ? Verdict.Fine
+                 : loss < 0.1f ? Verdict.Mistake
+                 : Verdict.Blunder;
+        }
     }
 
     /// <summary>How kind the dice were, once, to the player who rolled them.</summary>
@@ -380,14 +385,14 @@ namespace DoubleCube.Engine
             return decision != null && decision.Loss >= WorthASecondLook;
         }
 
-        private static BoardState After(BoardState board, List<Move> moves)
+        internal static BoardState After(BoardState board, List<Move> moves)
         {
             BoardState after = board.Clone();
             foreach (Move move in moves) BackgammonRules.ApplyMove(after, move);
             return after;
         }
 
-        private static bool IsSamePosition(BoardState a, BoardState b)
+        internal static bool IsSamePosition(BoardState a, BoardState b)
         {
             return a.WhiteBar == b.WhiteBar && a.BlackBar == b.BlackBar
                    && a.WhiteOff == b.WhiteOff && a.BlackOff == b.BlackOff

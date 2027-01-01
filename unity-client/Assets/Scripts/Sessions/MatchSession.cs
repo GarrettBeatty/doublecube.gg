@@ -12,7 +12,8 @@ namespace DoubleCube.Sessions
         OnlineMultiplayer = 2,
         Replay = 3,
         Tutorial = 4,
-        Watching = 5
+        Watching = 5,
+        Puzzle = 6
     }
 
     public enum SessionEventType

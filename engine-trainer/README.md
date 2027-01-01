@@ -18,6 +18,20 @@ Nothing comes from another backgammon program: no code, weights, or tables. The 
 
 Training files go in `runs/`, which Git ignores. To ship a new brain, copy it to `unity-client/Assets/Resources/Engine/brain.bytes`.
 
+## Finding daily puzzles
+
+```bash
+./run.sh puzzles ../unity-client/Assets/Resources/Puzzles/daily.txt 365   # add a year of new ones to the end
+./run.sh check-puzzles ../unity-client/Assets/Resources/Puzzles/daily.txt
+```
+
+It takes positions from slightly careless games the engine plays against itself, and keeps the ones where a single play
+is clearly best and the two casual opponents, Marlow and Odette, miss it about half the time or more. Each answer is
+checked by playing it and its rivals out 2,592 times with the same dice. A year of puzzles takes about three minutes.
+
+The game judges answers with the shipped brain. So after shipping a new one, run `check-puzzles`, and replace the puzzles
+it lists that are still to come.
+
 ## How it learns
 
 The engine is a neural network with one hidden layer. It sees how many checkers each player has on every point,

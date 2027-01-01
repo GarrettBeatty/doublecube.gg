@@ -157,8 +157,9 @@ namespace DoubleCube.Presentation
 
         private void HandleLessonSkip()
         {
+            if (!(_session is TutorialSession lesson)) return;
             _audio.PlayUiClick();
-            (_session as TutorialSession)?.GoOn();
+            lesson.GoOn();
         }
 
         private void HandleLessonShowMe()

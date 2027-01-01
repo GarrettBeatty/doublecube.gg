@@ -59,7 +59,7 @@ Match length and difficulty move off the home screen into each mode's own setup,
 | Quick Match | 1, 3, 5 or 7 points; rated or casual | Planned ([MATCHMAKING.md](MATCHMAKING.md)) |
 | Friend by link | `doublecube.gg/j/ABC234` opens the browser, and later the app | **Exists**, in the browser |
 | Pass and play | Board turns for each player | **Exists** |
-| Daily puzzle | One position a day, the same for everyone | Planned |
+| Daily puzzle | One position a day, the same for everyone (2.6) | **Exists** |
 | Play by turns | Days per move, with notifications | Later |
 
 How inviting a friend and finding an opponent should work in detail: [MATCHMAKING.md](MATCHMAKING.md) (proposal).
@@ -102,7 +102,12 @@ Each one misjudges positions by a set amount and has its own habits, such as lik
   - Lessons are data in `Core/Tutorial/Lessons.cs`. `LessonRunner` judges them with the ordinary rules code, and tests check that every position is complete and every play is legal. To add a lesson, add it to that file.
 - **Hints** (computer games and casual pass and play only): the best move, with a one-line reason such as "makes your 5-point". Never available in online games.
 - **Game review:** every decision marked *best*, *fine*, *mistake* or *blunder*, with your move and the best one shown on the board. It opens on your three most costly decisions, not a wall of numbers. **Built** (`GameReview`): start it after a game or from any replay. It takes a quick look at every decision and a full one at any it finds fault with. Losing less than 0.01 counts as *best*, 0.04 as *fine* and 0.1 as a *mistake*, where 1 is a plain win compared with an even game.
-- **Daily puzzle:** pick the best move or cube action. Shareable as a line of text, and scored by how close you were.
+- **Daily puzzle:** find the best play for one roll, then see yours next to it on the board. **Built** (`Core/Puzzles/`, `PuzzleJudge`, `PuzzleSession`). Puzzles about the cube could follow.
+  - **The day** is the date on the player's own calendar, so a new puzzle comes at midnight where they are, and everyone with the same date has the same one. Number 1 was 2026-12-31.
+  - **The puzzles** are 730 lines in `Resources/Puzzles/daily.txt`, enough until the end of 2028, after which they start over. Only add to the end of that file, or people with different versions get different puzzles on the same day. `engine-trainer` finds them: one play has to lead the rest by more than a mistake, still do so when played out thousands of times, and be missed often by casual opponents.
+  - **The answer** is judged on the device by the engine, with the same verdicts as game review. A gammon counts double. The first answer is the one that counts.
+  - **The streak** is the number of days in a row with an answer, right or wrong. It's worked out from the answers, which are all kept on the device. So a clock set wrong and put right again loses nothing, and flying west doesn't break it.
+  - **Sharing** gives the number, a row of squares for how close it was, and the streak, but never the play.
 - **Skill trend:** average error per decision over time. It improves as you do, even when the dice are against you. **Built** (`SkillHistory`): each reviewed game gets a score from 0 to 100, where 100 is the engine's own play. The review compares your last games with the ones before. Only reviewed games against the computer with at least five decisions count, and the last 100 are kept on the device.
 - **Luck:** a roll's luck is how much better its best play is than the average over all 21 rolls. **Built** (`GameReview.LuckOf`): the review sets it against what your mistakes cost, both as a chance of winning the match. The opening roll is left out.
 
@@ -224,8 +229,7 @@ identities     (provider, subject, player_id)            -- Apple or Google, opt
 ratings        (player_id, rating, experience, updated_at)
 matches        (id, length, rated, winner_color, ended_reason, ended_at)
 match_players  (match_id, color, player_id, score, rating_before, rating_after, error_rate)
-puzzles        (day, position, answer, analysis)
-puzzle_results (day, player_id, score)
+puzzle_results (day, player_id, score)                   -- if streaks should follow a player; the puzzles ship with the app
 friends        (player_id, friend_id, status)
 ```
 
@@ -326,7 +330,7 @@ Each phase ends with something playable. Sizes are relative to each other, not c
 | 0 | **Lock in** | Commit current work, real bundle IDs, WebGL and phone builds, CI | S | The current game runs on a real phone and in a browser |
 | 1 | **Foundations** (done) | Event log, session split, replay of local games | M | All modes play as before, and any local game can be replayed |
 | 2 | **Engine** (done, except timing on a real phone) | Training tool, five opponents, hints | L | Beats today's Hard AI convincingly, and answers quickly on a phone |
-| 3 | **Learning** (started) | Game review (done), tutorial (done), daily puzzle, skill trend (done) | L | A new player can go from the rules to a reviewed game |
+| 3 | **Learning** (done) | Game review, tutorial, daily puzzle, skill trend | L | A new player can go from the rules to a reviewed game |
 | | **→ Public beta, without online play** | | | |
 | 4 | **Cloudflare** (friends can play; matchmaker to do) | Worker, Match and Matchmaker objects, new connection flow, shared rule vectors | L | An online match survives a deploy mid-game |
 | 5 | **Fair play** | Turn clock, forfeits, resignation offers, checkable dice | M | Nobody can stall, dodge a loss, or steer a roll |
@@ -338,7 +342,7 @@ Each phase ends with something playable. Sizes are relative to each other, not c
 
 Why this order:
 
-- **Online play now comes first** (changed 2026-12-31). The rest of phase 3, the daily puzzle, waits until after phase 7. The queue in [ROADMAP.md](ROADMAP.md) has the current order. The original reasoning was:
+- **Online play now comes first** (changed 2026-12-31). The queue in [ROADMAP.md](ROADMAP.md) has the current order. The original reasoning was:
 - **Learning first.** It works for a single player from day one, while online play needs enough people around to find a match.
 - **Foundations before the engine**, because review and replay both read the event log.
 - **The first beta barely needs a server.** Games, reviews and the skill trend are kept on the device, and puzzles ship with the app, chosen by date. Only playing a friend uses the server, and that works without a crowd.

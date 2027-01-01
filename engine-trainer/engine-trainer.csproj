@@ -17,6 +17,7 @@
     <Compile Include="../unity-client/Assets/Scripts/Engine/*.cs" LinkBase="Engine" />
     <Compile Include="../unity-client/Assets/Scripts/Core/*.cs" LinkBase="Core"
              Exclude="../unity-client/Assets/Scripts/Core/GameRecord.cs;../unity-client/Assets/Scripts/Core/GameTimeline.cs;../unity-client/Assets/Scripts/Core/SavedMatch.cs;../unity-client/Assets/Scripts/Core/Palette.cs" />
+    <Compile Include="../unity-client/Assets/Scripts/Core/Puzzles/*.cs" LinkBase="Core/Puzzles" />
   </ItemGroup>
 
 </Project>

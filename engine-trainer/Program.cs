@@ -27,6 +27,8 @@ namespace DoubleCube.Trainer
   tournament <player> <player> [matches] [length]
                                      whole matches with the doubling cube, played as in the game
          a player is easy, medium, hard, or an opponent's name, optionally followed by @file
+  puzzles <file> [count]             find positions for the daily puzzle, and add them to the file
+  check-puzzles <file>               make sure a changed engine still finds one clear answer to each
   scores                             print the chance of winning from each match score
   speed  <file>                      measure how fast positions are judged";
 
@@ -57,6 +59,11 @@ namespace DoubleCube.Trainer
                 case "tournament" when args.Length > 2:
                     Tournament.Run(args[1], args[2], args.Length > 3 ? int.Parse(args[3]) : 1000, args.Length > 4 ? int.Parse(args[4]) : 5, Threads);
                     return 0;
+                case "puzzles" when args.Length > 1:
+                    new PuzzleFinder(LoadBrain(ShippedBrain)).Run(args[1], args.Length > 2 ? int.Parse(args[2]) : 365, Threads);
+                    return 0;
+                case "check-puzzles" when args.Length > 1:
+                    return PuzzleFinder.Check(args[1], LoadBrain(ShippedBrain), Threads);
                 case "scores":
                     PrintScores();
                     return 0;

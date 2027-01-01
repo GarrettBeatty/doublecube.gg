@@ -19,6 +19,7 @@ What could come next, as of 2026-12-31. [DESIGN.md](DESIGN.md) and [MATCHMAKING.
 - A score, a luck meter and a skill trend in game review
 - Finished online games stored for good, with every move, in the form that replays use
 - Shared rule tests, which keep the game and the server in agreement
+- A daily puzzle, with a streak and a result to share
 - Nine color themes, and a theme editor for making your own
 - Layouts for desktop, phone portrait and phone landscape
 - Browser version on Cloudflare, with a landing page
@@ -39,7 +40,6 @@ Work from the top. On 2026-12-31 the owner put online play ahead of the remainin
 | 10 | **Sign in with Google or Apple** | Signing in on a second device shows the same matches and history. Stays off until the owner has added the credentials and approved the privacy policy |
 | 11 | **Find an opponent** | Two strangers are paired while they play the computer, as in [MATCHMAKING.md](MATCHMAKING.md), section 3 |
 | 12 | **Ratings** | Rated matches change both ratings once, and searching prefers similar ones |
-| 13 | **Daily puzzle** | Everyone gets the same position each day, with a streak and a result to share |
 
 Work that touches different files can go on at the same time, in sessions of its own. Recording games, leaving, resigning, the clock and checkable dice all change the same match code, so they go one after another. Work in progress is listed in [STATUS.md](STATUS.md).
 
@@ -73,7 +73,7 @@ Updating dependencies and fixing problems that players can see may go ahead of t
 
 | Feature | What it does | Size |
 |---|---|---|
-| ☐ Daily puzzle | One position a day for everyone, with a streak and a result to share | M |
+| ☐ Cube puzzles (**idea**) | Daily puzzles that ask whether to double or accept | S |
 | ☐ Practice your mistakes (**idea**) | Turns the blunders from your own games into puzzles | M |
 | ☐ Second set of lessons (**idea**) | Opening moves, priming, back games, and cube decisions by match score | M |
 | ☐ Opening trainer (**idea**) | Drills the best play for each opening roll | S |

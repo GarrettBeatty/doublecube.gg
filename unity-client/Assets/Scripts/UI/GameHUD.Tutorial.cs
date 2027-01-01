@@ -14,7 +14,7 @@ namespace DoubleCube.UI
         Plays
     }
 
-    /// <summary>The instructions shown under or beside the board during a lesson.</summary>
+    /// <summary>The instructions shown under or beside the board during a lesson or the daily puzzle.</summary>
     public sealed class LessonHudModel
     {
         public string Title;
@@ -32,6 +32,15 @@ namespace DoubleCube.UI
 
         /// <summary>Two answers to choose from, which take the main button's place. Otherwise null.</summary>
         public string[] Answers;
+
+        /// <summary>Shown instead of the title and step when set.</summary>
+        public string Banner;
+
+        // The daily puzzle gives the small buttons other jobs.
+        public string BackLabel;
+        public string SkipLabel = "SKIP";
+        public string ShowMeLabel = "SHOW ME";
+        public string LeaveLabel = "LEAVE LESSON";
     }
 
     /// <summary>One lesson in the list.</summary>
@@ -80,6 +89,8 @@ namespace DoubleCube.UI
         private Text _lessonBackLabel;
         private Button _lessonShowMe;
         private Button _lessonSkip;
+        private Text _lessonSkipLabel;
+        private Text _lessonShowMeLabel;
         private Button _lessonPrimary;
         private Text _lessonPrimaryLabel;
         private readonly Button[] _lessonAnswers = new Button[2];
@@ -293,6 +304,8 @@ namespace DoubleCube.UI
                 Palette.ButtonMid, Palette.TextCream, 18, () => OnLessonSkipClicked?.Invoke(), outlineColor: Palette.ButtonLight);
             _lessonShowMe = CreateButton(_lessonPanel, "BtnLessonShowMe", "SHOW ME", Vector2.zero, Vector2.one,
                 Palette.ButtonMid, Palette.HighlightValid, 18, () => OnLessonShowMeClicked?.Invoke(), outlineColor: Palette.ButtonLight);
+            _lessonSkipLabel = _lessonSkip.GetComponentInChildren<Text>();
+            _lessonShowMeLabel = _lessonShowMe.GetComponentInChildren<Text>();
             _lessonPrimary = CreateButton(_lessonPanel, "BtnLessonPrimary", "", Vector2.zero, Vector2.one,
                 Palette.Accent, Palette.PanelCard, 20, () => OnLessonPrimaryClicked?.Invoke(), outlineColor: Palette.AccentBright);
             _lessonPrimaryLabel = _lessonPrimary.GetComponentInChildren<Text>();
@@ -307,6 +320,7 @@ namespace DoubleCube.UI
 
         private string DescribeLessonStep(LessonHudModel lesson)
         {
+            if (lesson.Banner != null) return lesson.Banner;
             string separator = _layout == ScreenLayout.Wide ? "\n" : "  ·  ";
             return $"{lesson.Title.ToUpperInvariant()}{separator}{lesson.Step} OF {lesson.StepCount}";
         }
@@ -321,7 +335,9 @@ namespace DoubleCube.UI
             _lessonFeedback.text = lesson.Feedback ?? "";
             _lessonFeedback.Paint(lesson.IsFeedbackPositive ? Palette.HighlightValid : Palette.HighlightSelect);
 
-            _lessonBackLabel.text = lesson.BackMeansRetry ? "RETRY" : "BACK";
+            _lessonBackLabel.text = lesson.BackLabel ?? (lesson.BackMeansRetry ? "RETRY" : "BACK");
+            _lessonSkipLabel.text = lesson.SkipLabel;
+            _lessonShowMeLabel.text = lesson.ShowMeLabel;
             SetButtonInteractable(_lessonBack, lesson.CanGoBack);
             SetButtonInteractable(_lessonSkip, lesson.CanSkip);
             SetButtonInteractable(_lessonShowMe, lesson.CanShowMe);

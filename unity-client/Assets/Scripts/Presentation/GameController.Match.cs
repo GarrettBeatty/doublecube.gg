@@ -558,6 +558,10 @@ namespace DoubleCube.Presentation
             {
                 if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame) HandleLessonPrimary();
             }
+            else if (_session is PuzzleSession)
+            {
+                HandlePuzzleKeys(kb);
+            }
             else if (kb.spaceKey.wasPressedThisFrame)
             {
                 // Space does whichever comes next: roll, or end the turn.
@@ -634,12 +638,13 @@ namespace DoubleCube.Presentation
                     IsPlaying = replay.IsPlaying,
                     CanReview = _reviewCoroutine == null
                 },
-                Lesson = DescribeLesson(),
+                Lesson = DescribeLesson() ?? DescribePuzzle(),
                 IsOnline = _session is OnlineSession,
                 IsWatching = _session is WatchSession,
                 WatcherCount = _session is ServerSession served ? served.OtherWatchers : 0
             });
             ShowLessonOnBoard();
+            ShowPuzzleOnBoard();
         }
 
         private void ClearMoveTrail()

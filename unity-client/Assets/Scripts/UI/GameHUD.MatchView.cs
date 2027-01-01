@@ -681,7 +681,7 @@ namespace DoubleCube.UI
             _resignButton.gameObject.SetActive(!_isReplay && !_isLesson && !isWatching);
             _endMatchButton.gameObject.SetActive(_lastModel.IsOnline);
             _leaveButton.GetComponentInChildren<Text>().text = _isReplay ? "LEAVE REPLAY"
-                : _isLesson ? "LEAVE LESSON"
+                : _isLesson ? _lastModel.Lesson.LeaveLabel
                 : isWatching ? "STOP WATCHING"
                 : "MAIN MENU";
 
