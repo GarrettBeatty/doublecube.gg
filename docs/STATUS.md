@@ -9,7 +9,6 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 | Google sign-in credentials, made with the garrettbdev account | Only the owner can create them | Sign-in with Google |
 | Apple Developer membership and sign-in key | Costs money, and only the owner can create them | Sign-in with Apple, App Store |
 | Read and approve a privacy policy | It's a legal text. It has to say that finished online games are kept for good, with the players' names. A draft will come with the accounts work | Opening sign-in to players |
-| Decide whether the app icon, the emblem and the picture in shared links should get Midnight's colors | They still show the original green and brown, while Midnight is now the default theme | Nothing |
 | Try the game on a real iPhone and Android phone | Nothing has been tested on one | App store releases |
 
 ## In progress
@@ -19,7 +18,7 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 
 ## Finished
 
-- **2027-01-01: A new home page that is the main menu.** Its buttons open the game directly in every mode, such as `/play?mode=puzzle`, and `/play` shows only the board and its menu. Unfinished matches are offered at the top of the page. Menus now have the color of the board, and Midnight is the default theme everywhere. Players who picked a theme keep theirs. The phone apps keep their title screen. The owner approved the design.
+- **2027-01-01: A new home page that is the main menu.** Its buttons open the game directly in every mode, such as `/play?mode=puzzle`, and `/play` shows only the board and its menu. Unfinished matches are offered at the top of the page. Menus now have the color of the board, and Midnight is the default theme everywhere. Players who picked a theme keep theirs. The website's icon, the picture in shared links and the emblem in the phone apps have Midnight's colors too. The phone apps keep their title screen. The owner approved the design.
 - **2027-01-01: Online games can be replayed and reviewed.** The history screen lists them beside the games against the computer. The list loads when the history is opened, older games follow page by page, and a game that was opened once opens again without a connection. Matches that began before 2027-01-01 may be missing, because nobody noted who played them.
 - **2026-12-31: Turn clock.** Whoever invites a friend can switch it on, and matches between strangers always have it. Running out of time loses the match, also for someone who is away. Matches that were already going have no clock. What was decided along the way is in section 8 of `docs/MATCHMAKING.md`. Not tried yet: a real phone, and whether the warning sound is right.
 - **2027-01-01: A private dashboard for the owner** at `admin.doublecube.gg`, behind Cloudflare's sign-in. It shows how the game is doing, closes matches and replaces offensive names, on the live site or on staging. It is published by hand from `admin/`, not by the release. Its actions were tried on a real match on staging, and the owner has signed in.

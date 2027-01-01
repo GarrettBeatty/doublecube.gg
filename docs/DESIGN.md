@@ -302,7 +302,7 @@ A session accepts player actions and emits events. The presenter turns events in
 
 `GameHUD` should split into one class per screen as the learning screens arrive. The runtime-built uGUI, `Palette`, and the New Input System all stay.
 
-**Themes.** A `Theme` is eight colors. `Palette` names every color in the game by its job and works each one out from the current theme, keeping menus dark enough to read. Anything colored from the palette goes through `ThemePainter.Paint`, which recolors it when the theme changes. `Themes.Default`, Midnight, is used until the player picks one, on the website too; the loading page in `WebGLTemplates` repeats its colors. To add a built-in theme, add it to `Core/Themes/Themes.cs`; tests check that it can be read and played.
+**Themes.** A `Theme` is eight colors. `Palette` names every color in the game by its job and works each one out from the current theme, keeping menus dark enough to read. Anything colored from the palette goes through `ThemePainter.Paint`, which recolors it when the theme changes. `Themes.Default`, Midnight, is used until the player picks one, on the website too; the loading page in `WebGLTemplates` repeats its colors. To make another one the default, change that entry and keep the old theme in the list, then copy the new colors to the loading page. The emblem (`title_emblem.jpg`, and `emblem.jpg` and `icon.png` in `site/landing/`) is a picture in Midnight's colors and has to be recolored separately. To add a built-in theme, add it to `Core/Themes/Themes.cs`; tests check that it can be read and played.
 
 ### 3.8 Keeping two rule books in agreement
 
