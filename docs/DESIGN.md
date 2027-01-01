@@ -327,7 +327,7 @@ A session accepts player actions and emits events. The presenter turns events in
 ### 3.9 Accounts
 
 1. **First online match (exists):** the server creates a player ID and a secret, kept on the device. No screen, no typing. The server stores only a hash of the secret.
-2. **Optional sign-in** with Apple or Google links to that ID, so progress moves between devices. The server's part for Google **exists**, switched off.
+2. **Optional sign-in** with Apple or Google links to that ID, so progress moves between devices. For Google in the browser version it **exists**, switched off.
 3. **Deletion** from inside the app removes the profile and how the player signed in. Finished games stay for the opponent, showing "Deleted player". **Exists.**
 
 **The profile (exists)** is a screen under Settings with the player's name and online results. The name is kept on the device and sent with each new match, so a new one counts from the next match on. Results are counted from the stored games each time. A match counts once it is decided, also when someone left it.
@@ -343,6 +343,7 @@ A session accepts player actions and emits events. The presenter turns events in
 - **What is kept:** Google's own ID for the person. The server doesn't ask for the e-mail address or the name.
 - **The first time,** the player stays who they are, and the identity is linked to them.
 - **On another device,** the device becomes that player with a secret of its own. Its matches and finished games move over, and the player it was before is deleted. This can't be undone, so the game has to say so before. If that player signs in with something else, they stay as they are instead.
+- **Signing out** makes the device forget the player, along with the name, the matches and the games on it. Playing online again makes a new player. The server isn't told, and the device's secret is gone with it.
 - **Up to ten devices** can be signed in besides the first. After that, the one that signed in first has to do it again.
 
 A match that ends while the database can't be reached, in the same moment as its player moves over, can be missing from their history.

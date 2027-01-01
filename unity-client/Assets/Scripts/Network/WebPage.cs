@@ -29,7 +29,7 @@ namespace DoubleCube.Network
         private static extern void OB_TellHomePage(string key, string text);
 
         [DllImport("__Internal")]
-        private static extern void OB_OpenHomePage();
+        private static extern void OB_Open(string url);
 
         /// <summary>Whether there is a website around the game. Its home page is then the main menu.</summary>
         public static bool HasHomePage => true;
@@ -57,9 +57,16 @@ namespace DoubleCube.Network
         /// <summary>Leaves a line for the home page to show, or takes it away when empty.</summary>
         public static void TellHomePage(string key, string text) => OB_TellHomePage(key, text);
 
-        public static void OpenHomePage() => OB_OpenHomePage();
+        public static void OpenHomePage() => OB_Open("/");
+
+        /// <summary>Leaves the game for another page, in the same tab. Everything is saved before.</summary>
+        public static void Open(string url) => OB_Open(url);
+
+        /// <summary>Whether another page can lead back to the game, as signing in needs.</summary>
+        public static bool CanComeBack => true;
 #else
         public static bool HasHomePage => false;
+        public static bool CanComeBack => false;
         public static string Url => "";
         public static bool CanShare => false;
 
@@ -82,6 +89,8 @@ namespace DoubleCube.Network
         public static void OpenHomePage()
         {
         }
+
+        public static void Open(string url) => Application.OpenURL(url);
 #endif
     }
 }

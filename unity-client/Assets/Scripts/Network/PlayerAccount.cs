@@ -9,6 +9,7 @@ namespace DoubleCube.Network
     public static class PlayerAccount
     {
         private const string PrefKey = "DoubleCube.Player:";
+        private const string TicketPrefKey = "DoubleCube.SignIn:";
 
         public static bool Exists(string server) => PlayerPrefs.HasKey(PrefKey + server);
 
@@ -29,6 +30,22 @@ namespace DoubleCube.Network
         {
             PlayerPrefs.DeleteKey(PrefKey + server);
             PlayerPrefs.Save();
+        }
+
+        /// <summary>Keeps the ticket of a sign-in while the browser is at the provider, because the game starts anew afterwards.</summary>
+        public static void KeepTicket(string server, string ticket)
+        {
+            PlayerPrefs.SetString(TicketPrefKey + server, ticket);
+            PlayerPrefs.Save();
+        }
+
+        /// <summary>Takes the ticket away, because it works once. Null when this device hasn't asked for a sign-in.</summary>
+        public static string TakeTicket(string server)
+        {
+            string ticket = PlayerPrefs.GetString(TicketPrefKey + server, "");
+            PlayerPrefs.DeleteKey(TicketPrefKey + server);
+            PlayerPrefs.Save();
+            return ticket.Length == 0 ? null : ticket;
         }
     }
 }

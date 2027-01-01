@@ -10,32 +10,50 @@ namespace DoubleCube.Presentation
     {
         private bool _isDeletingProfile;
 
+        private bool CanChangePlayer => !_isDeletingProfile && !_isSigningIn;
+
         private void WireProfileEvents(bool subscribe)
         {
             if (subscribe)
             {
                 _hud.OnOpenProfileClicked += HandleOpenProfile;
                 _hud.OnDeleteProfileClicked += HandleDeleteProfileClicked;
+                _hud.OnSignInClicked += HandleSignInClicked;
+                _hud.OnSignOutClicked += HandleSignOutClicked;
             }
             else
             {
                 _hud.OnOpenProfileClicked -= HandleOpenProfile;
                 _hud.OnDeleteProfileClicked -= HandleDeleteProfileClicked;
+                _hud.OnSignInClicked -= HandleSignInClicked;
+                _hud.OnSignOutClicked -= HandleSignOutClicked;
             }
         }
 
         private void HandleOpenProfile()
         {
             _audio.PlayUiClick();
+            OpenProfile();
+        }
+
+        /// <param name="news">What the player should read there, or null for the usual.</param>
+        private void OpenProfile(string news = null)
+        {
             if (_isDeletingProfile)
             {
                 _hud.ShowProfile(canDelete: true, "Deleting your profile...");
                 return;
             }
+            if (_isSigningIn)
+            {
+                _hud.ShowProfile(canDelete: false, SigningIn);
+                return;
+            }
             PlayerCredentials player = PlayerAccount.Load(_net.ServerUrl);
             if (player == null)
             {
-                _hud.ShowProfile(canDelete: false, "Your results appear here once you have played online.");
+                _hud.ShowProfile(canDelete: false, news ?? "Your results appear here once you have played online.");
+                _hud.SetSignedIn(false);
                 return;
             }
 
@@ -43,8 +61,10 @@ namespace DoubleCube.Presentation
             StartCoroutine(MatchApi.LoadResults(_net.ServerUrl, results =>
             {
                 if (!IsStillAbout(player)) return;
+                bool isSignedIn = results.signedInWith != null && results.signedInWith.Length > 0;
                 _hud.SetProfileResults(results);
-                _hud.SetProfileStatus("");
+                _hud.SetSignedIn(isSignedIn);
+                _hud.SetProfileStatus(news ?? (isSignedIn ? "You're signed in with Google. Do the same on your other devices to play there too." : ""));
             }, message =>
             {
                 if (IsStillAbout(player)) _hud.SetProfileStatus(message);
@@ -53,7 +73,7 @@ namespace DoubleCube.Presentation
 
         private bool IsStillAbout(PlayerCredentials player)
         {
-            return !_isDeletingProfile && PlayerAccount.Load(_net.ServerUrl)?.playerId == player.playerId;
+            return CanChangePlayer && PlayerAccount.Load(_net.ServerUrl)?.playerId == player.playerId;
         }
 
         private void HandleDeleteProfileClicked()
@@ -66,7 +86,7 @@ namespace DoubleCube.Presentation
 
         private void DeleteProfile()
         {
-            if (_isDeletingProfile || !PlayerAccount.Exists(_net.ServerUrl)) return;
+            if (!CanChangePlayer || !PlayerAccount.Exists(_net.ServerUrl)) return;
             _isDeletingProfile = true;
             _hud.SetProfileBusy(true);
             _hud.SetProfileStatus("Deleting your profile...");

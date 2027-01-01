@@ -111,6 +111,7 @@ namespace DoubleCube.Presentation
         {
             _hud.SetPlayersOnline(info.playersOnline);
             _hud.OffersOpponents = info.findsOpponents;
+            _hud.OffersSignIn = WebPage.CanComeBack && info.signInWith != null && Array.IndexOf(info.signInWith, GoogleProvider) >= 0;
         }
 
         // ------------------------------------------------------------------
@@ -119,7 +120,7 @@ namespace DoubleCube.Presentation
 
         private void RefreshOnlineMatches()
         {
-            if (_isRefreshingMatches || !PlayerAccount.Exists(_net.ServerUrl)) return;
+            if (_isRefreshingMatches || _isSigningIn || !PlayerAccount.Exists(_net.ServerUrl)) return;
             _isRefreshingMatches = true;
             _matchRefreshTimer = MatchRefreshSeconds;
             StartCoroutine(MatchApi.List(_net.ServerUrl, HandleMatchesLoaded, _ => _isRefreshingMatches = false));

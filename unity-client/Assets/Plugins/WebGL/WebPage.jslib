@@ -20,7 +20,7 @@ mergeInto(LibraryManager.library, {
 
   OB_ShowHomeUrl: function () {
     var home = window.doubleCubeHome || location.pathname;
-    if (location.search || location.pathname !== home) history.replaceState(null, "", home);
+    if (location.search || location.hash || location.pathname !== home) history.replaceState(null, "", home);
   },
 
   OB_ShowMatchUrl: function (pathPtr) {
@@ -36,11 +36,12 @@ mergeInto(LibraryManager.library, {
     }
   },
 
-  OB_OpenHomePage__deps: ["$FS"],
-  OB_OpenHomePage: function () {
+  OB_Open__deps: ["$FS"],
+  OB_Open: function (urlPtr) {
+    var url = UTF8ToString(urlPtr);
     var hasLeft = false;
     var leave = function () {
-      if (!hasLeft) location.assign("/");
+      if (!hasLeft) location.assign(url);
       hasLeft = true;
     };
     // Saves are written in the background, and leaving too soon would lose the last ones.

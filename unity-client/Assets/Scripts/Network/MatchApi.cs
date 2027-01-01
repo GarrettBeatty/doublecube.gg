@@ -73,6 +73,36 @@ namespace DoubleCube.Network
             }
         }
 
+        /// <summary>Asks for a sign-in. It goes on at the address in the answer.</summary>
+        public static IEnumerator StartSignIn(string server, Action<SignInStart> done, Action<string> failed)
+        {
+            return Send(server, "sign-in", new EmptyRequest(), null, done, (_, message) => failed(message));
+        }
+
+        /// <summary>
+        /// Finishes a sign-in, and keeps who this device plays as from now on. That can be another player than before,
+        /// who then has this device's matches too.
+        /// </summary>
+        public static IEnumerator FinishSignIn(string server, string ticket, string code, Action done, Action<string> failed)
+        {
+            var request = new FinishSignInRequest { ticket = ticket, code = code };
+            PlayerCredentials player = PlayerAccount.Load(server);
+            bool isUnknown = false;
+            yield return Send<PlayerCredentials>(server, "sign-in/finish", request, player, Finish, (error, message) =>
+            {
+                isUnknown = error == "UNKNOWN_PLAYER" && player != null;
+                if (!isUnknown) failed(message);
+            });
+            // The player from before is gone, such as after deleting the profile on another device. That's no obstacle.
+            if (isUnknown) yield return Send<PlayerCredentials>(server, "sign-in/finish", request, null, Finish, (_, message) => failed(message));
+
+            void Finish(PlayerCredentials signedIn)
+            {
+                PlayerAccount.Save(server, signedIn);
+                done();
+            }
+        }
+
         /// <summary>The player's finished games, newest first and without their moves.</summary>
         /// <param name="after">The ID of the last game on the page before, or null for the first page.</param>
         public static IEnumerator ListGames(string server, string after, Action<OnlineGameList> done, Action<string> failed)
@@ -147,8 +177,9 @@ namespace DoubleCube.Network
                     yield break;
                 }
 
-                // The server has never heard of this player, such as a local one that was restarted. Start over.
-                PlayerAccount.Forget(server);
+                // The server has never heard of this player, such as a local one that was restarted. Start over, unless
+                // the player has signed in as another one meanwhile.
+                if (PlayerAccount.Load(server).playerId == player.playerId) PlayerAccount.Forget(server);
                 isRetry = true;
             }
         }

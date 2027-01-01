@@ -218,6 +218,25 @@ namespace DoubleCube.Network
         /// <summary>Matches that were decided.</summary>
         public int matches;
         public int matchesWon;
+        /// <summary>What the player signs in with, such as "google". Null where nobody can sign in.</summary>
+        public string[] signedInWith;
+    }
+
+    /// <summary>The answer to asking for a sign-in.</summary>
+    [Serializable]
+    public class SignInStart
+    {
+        /// <summary>The provider's page.</summary>
+        public string url;
+        /// <summary>Handed in with the code that comes back through the browser.</summary>
+        public string ticket;
+    }
+
+    [Serializable]
+    public class FinishSignInRequest
+    {
+        public string ticket;
+        public string code;
     }
 
     /// <summary>The player's own matches.</summary>
@@ -239,6 +258,8 @@ namespace DoubleCube.Network
         public int playersOnline;
         /// <summary>Whether this server pairs strangers.</summary>
         public bool findsOpponents;
+        /// <summary>What players can sign in with here. Null where they can't.</summary>
+        public string[] signInWith;
     }
 
     [Serializable]

@@ -30,6 +30,13 @@ namespace DoubleCube.Presentation
         /// <summary>Opens what the page's address asks for, or else whatever is unfinished.</summary>
         private void OpenFromAddress()
         {
+            if (_signInReturn != null)
+            {
+                _returnsHome = WebPage.HasHomePage;
+                FinishSignIn();
+                return;
+            }
+
             string code = InviteCode.FromLink(WebPage.Url);
             if (code != null)
             {

@@ -67,6 +67,7 @@ namespace DoubleCube.Presentation
         {
             _idleState.ResetStandard();
             _boardView.SyncBoard(_idleState, animate: false);
+            TakeSignInReturn();
             ShowTitleScreen();
             TellHomePageAboutMatch();
             OpenFromAddress();

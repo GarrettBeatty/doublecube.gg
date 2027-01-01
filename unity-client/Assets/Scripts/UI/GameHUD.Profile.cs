@@ -6,11 +6,13 @@ using DoubleCube.Network;
 
 namespace DoubleCube.UI
 {
-    /// <summary>The player's name, their online results, and deleting both.</summary>
+    /// <summary>The player's name, their online results, signing in, and deleting all of it.</summary>
     public partial class GameHUD
     {
         public event Action OnOpenProfileClicked;
         public event Action OnDeleteProfileClicked;
+        public event Action OnSignInClicked;
+        public event Action OnSignOutClicked;
 
         private GameObject _profileModal;
         private CanvasGroup _profileControls;
@@ -19,6 +21,12 @@ namespace DoubleCube.UI
         private Text _profileGames;
         private Text _profileStatus;
         private GameObject _deleteProfileButton;
+        private GameObject _signInButton;
+        private GameObject _signOutButton;
+        private bool _offersSignIn;
+
+        /// <summary>Null while it isn't known.</summary>
+        private bool? _isSignedIn;
 
         private void BuildProfileModal()
         {
@@ -50,6 +58,11 @@ namespace DoubleCube.UI
             _deleteProfileButton = CreateButton(card, "BtnDeleteProfile", "DELETE PROFILE", new Vector2(0f, -142f), new Vector2(262f, 46f),
                 Palette.ButtonDanger, Palette.TextCream, 17, () => OnDeleteProfileClicked?.Invoke(), outlineColor: Palette.HighlightDanger).gameObject;
 
+            _signInButton = CreateButton(card, "BtnSignIn", "SIGN IN WITH GOOGLE", new Vector2(0f, -142f), new Vector2(262f, 46f),
+                Palette.ButtonGo, Palette.TextCream, 17, () => OnSignInClicked?.Invoke(), outlineColor: Palette.ButtonGoEdge).gameObject;
+            _signOutButton = CreateButton(card, "BtnSignOut", "SIGN OUT", new Vector2(0f, -142f), new Vector2(262f, 46f),
+                Palette.ButtonMid, Palette.TextCream, 17, () => OnSignOutClicked?.Invoke(), outlineColor: Palette.Accent).gameObject;
+
             CreateDivider(card, "ProfileDividerBottom", new Vector2(0f, -192f), 540f);
             CreateButton(card, "BtnCloseProfile", "CLOSE", new Vector2(0f, -248f), new Vector2(260f, 54f),
                 Palette.Accent, Palette.PanelCard, 20, HideProfile, outlineColor: Palette.AccentBright);
@@ -67,15 +80,47 @@ namespace DoubleCube.UI
 
         public bool IsProfileOpen => _profileModal != null && _profileModal.activeSelf;
 
+        /// <summary>Whether the server lets players sign in, and the browser can come back from there.</summary>
+        public bool OffersSignIn
+        {
+            set
+            {
+                if (_offersSignIn == value) return;
+                _offersSignIn = value;
+                if (IsProfileOpen) ArrangeProfileButtons();
+            }
+        }
+
         /// <param name="canDelete">Whether the server knows this player.</param>
         public void ShowProfile(bool canDelete, string status)
         {
             BuildUIIfNeeded();
             _deleteProfileButton.SetActive(canDelete);
+            _isSignedIn = null;
+            ArrangeProfileButtons();
             SetProfileResults(null);
             SetProfileStatus(status);
             _profileModal.transform.SetAsLastSibling();
             _profileModal.SetActive(true);
+        }
+
+        public void SetSignedIn(bool isSignedIn)
+        {
+            _isSignedIn = isSignedIn;
+            ArrangeProfileButtons();
+        }
+
+        /// <summary>Two buttons share the row, and a single one is in the middle.</summary>
+        private void ArrangeProfileButtons()
+        {
+            _signInButton.SetActive(_offersSignIn && _isSignedIn == false);
+            _signOutButton.SetActive(_isSignedIn == true);
+            bool isShared = _deleteProfileButton.activeSelf && (_signInButton.activeSelf || _signOutButton.activeSelf);
+            MoveTo(_signInButton, isShared ? -139f : 0f);
+            MoveTo(_signOutButton, isShared ? -139f : 0f);
+            MoveTo(_deleteProfileButton, isShared ? 139f : 0f);
+
+            void MoveTo(GameObject button, float x) => ((RectTransform)button.transform).anchoredPosition = new Vector2(x, -142f);
         }
 
         /// <param name="results">Null while they aren't known.</param>
@@ -90,7 +135,7 @@ namespace DoubleCube.UI
             _profileStatus.text = status;
         }
 
-        /// <summary>Keeps everything from being pressed while the server is deleting.</summary>
+        /// <summary>Keeps everything from being pressed while the server is busy with the player.</summary>
         public void SetProfileBusy(bool isBusy)
         {
             _profileControls.interactable = !isBusy;

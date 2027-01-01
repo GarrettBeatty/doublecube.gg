@@ -42,7 +42,7 @@ Work from the top. On 2026-12-31 the owner put online play ahead of the remainin
 | # | Item | Done when |
 |---|---|---|
 | 1 | **Firebase in the phone apps** | Analytics and crash reports from test builds for iPhone and Android arrive in the Firebase console, and nothing is sent before the player agrees. The browser version, its download size and a fresh copy of the repository without the SDK must keep building. See "Keep in mind" in STATUS.md |
-| 10a | **Sign in with Google: the game's part** | A button in YOUR PROFILE signs in with Google in the browser version, and says before that the matches on this device join the account. Signing in on a second device shows the same matches and history. Signing out is possible. The server's part is built, see [DESIGN.md](DESIGN.md), section 3.9. Includes a draft of the privacy policy. Stays off until the owner has added the credentials and approved the policy |
+| 10a | **Sign in with Google: switch it on** | Players sign in from YOUR PROFILE in the browser version, and a second device shows the same matches and history. It is built, see [DESIGN.md](DESIGN.md), section 3.9, and a draft of the privacy policy is in [PRIVACY.md](PRIVACY.md). **Waits for the owner**, see [STATUS.md](STATUS.md) |
 | 10b | **Sign in with Google in the phone apps** | The same in test builds for iPhone and Android, where the browser has to lead back to the app |
 | 10c | **Sign in with Apple** | The same with Apple. Deleting a profile also tells Apple to end the sign-in, which Apple asks for. **Waits for the owner**, see [STATUS.md](STATUS.md) |
 | 11 | **Find an opponent: switch it on** | Strangers are paired on doublecube.gg, as in [MATCHMAKING.md](MATCHMAKING.md), section 3. It is built, and on for staging. **Waits for the owner**, see [STATUS.md](STATUS.md) |
@@ -67,7 +67,7 @@ Updating dependencies and fixing problems that players can see may go ahead of t
 | Feature | What it does | Size |
 |---|---|---|
 | ☐ Find an opponent | Matches you with a stranger while you play the computer. Done, and switched off on doublecube.gg | M |
-| ☐ Sign in with Apple or Google | Optional. Moves your matches between devices, and gets them back after clearing a browser. The server's part for Google is done, and switched off | M |
+| ☐ Sign in with Apple or Google | Optional. Moves your matches between devices, and gets them back after clearing a browser. Google in the browser version is done, and switched off | M |
 | ☐ Ratings | A visible number for rated matches | M |
 | ☐ Friends list | Challenge someone again without a new link | M |
 | ☐ Your-turn notifications | Matches already wait for days; this tells you when it's your move while the game is closed | M |
