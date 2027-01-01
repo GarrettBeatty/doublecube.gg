@@ -110,7 +110,21 @@ namespace DoubleCube.Engine
         {
             Chances mine = _board.CurrentTurn == _me ? _analyst.Position : _analyst.Position.ForOpponent();
             ResultValues values = CubeAdvice.ValuesFor(_board, _match, _me);
+            // The engine can be wrong about results as rare as these, but this much is certain.
+            if (!CanLoseBackgammon(_board, _me.Opponent())) mine.WinBackgammon = 0f;
             AcceptsResign = values.Score(Chances.Won(Resignation.Factor(type))) >= values.Score(mine) - WorthPlayingOnFor;
+        }
+
+        /// <summary>Whether a player has a checker on the bar or in the opponent's home, or could still be hit.</summary>
+        private static bool CanLoseBackgammon(BoardState board, PlayerColor loser)
+        {
+            if (board.GetBarCount(PlayerColor.White) > 0 || board.GetBarCount(PlayerColor.Black) > 0) return true;
+            int white = 0, black = 23;
+            while (white < 23 && board.CountAt(white, PlayerColor.White) == 0) white++;
+            while (black > 0 && board.CountAt(black, PlayerColor.Black) == 0) black--;
+            bool canMeet = white < black;
+            bool isInWinnersHome = loser == PlayerColor.White ? white < 6 : black > 17;
+            return canMeet || isInWinnersHome;
         }
 
         private void DecideCube()

@@ -421,7 +421,7 @@ namespace DoubleCube.Presentation
             }
 
             var choices = new List<HudChoice>();
-            foreach (WinType type in types) choices.Add(new HudChoice($"{NameOf(type)}: {Points(type)}", () => Resign(type), isDanger: true));
+            foreach (WinType type in types) choices.Add(new HudChoice($"{NameOf(type)}: {Points(type)}".ToUpperInvariant(), () => Resign(type), isDanger: true));
             choices.Add(new HudChoice("CANCEL", null));
             _hud.ShowChoices("RESIGN GAME?", $"{winner} can refuse if there's more to win by playing on. The biggest offer always ends the game.", choices, canDismiss: true);
         }
