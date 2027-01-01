@@ -16,7 +16,7 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 
 ## In progress
 
-Nothing.
+- The new game (`app/`): publishing it with the website, pass and play live on it, and the computer (queue item P2). On the branch `autonomy`. Changes `app/`, `site/`, and `.github/workflows/publish.yml`.
 
 ## Finished
 
