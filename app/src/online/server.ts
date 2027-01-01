@@ -96,6 +96,8 @@ export const server = {
     const own = currentPlayer() && (await sendAsPlayer<PlayedGame>("GET", `games/${code}:${number}`).catch(() => null));
     return own || send<{ record: GameRecord }>("GET", `matches/${code}/games/${number}`);
   },
+  /** By its ID in the player's own list, for the oldest games, which have no link. */
+  ownGame: (id: string) => sendAsPlayer<PlayedGame>("GET", `games/${encodeURIComponent(id)}`),
   checkIn: (session: string) => send<PresenceInfo>("POST", "presence", { session }),
 };
 

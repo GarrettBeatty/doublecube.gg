@@ -10,7 +10,7 @@ What could come next, as of 2026-12-31. [DESIGN.md](DESIGN.md) and [MATCHMAKING.
 - Six-lesson tutorial
 - Matches to 1, 3, 5 or 7 points, with the doubling cube and Crawford rule
 - Pass and play on one device
-- Playing a friend by link or code, with rematches and reconnecting
+- Playing a friend by link or code, with rematches and reconnecting, all on the website without loading Unity
 - Several online matches at once, kept open while you are away
 - A player ID made automatically, with no sign-up
 - A profile with your name and online results, which you can delete from inside the game or on the website
@@ -23,7 +23,7 @@ What could come next, as of 2026-12-31. [DESIGN.md](DESIGN.md) and [MATCHMAKING.
 - Limits on how many matches someone can start and how much a connection can send, against spam
 - Watching a match live, by the same link that invited the players
 - A live count of players online
-- Save and resume, a history of online games and the last 20 local ones, replays and game review
+- Save and resume, a history of online games and the last 50 local ones, replays and game review
 - A score, a luck meter and a skill trend in game review
 - Crash reports from browsers, in our own server's log
 - Releases take their own test games out of the database again
@@ -45,7 +45,6 @@ Work from the top. On 2027-01-01 the owner decided to move the game out of Unity
 |---|---|---|
 | P7 | **The new game: online** | Section 7 is ticked. Built, and leaves this list once it is confirmed live |
 | P8 | **The new game goes live, and Unity goes** | Sections 8 and 9 are ticked |
-| A2 | **Invite a friend on the website** | *Play a friend* makes the link, shares it and waits for the friend on the website. The board opens once the friend has joined. Built with P7 as part of the new game, and leaves this list once it is confirmed live |
 | B | **House rules page** | A short page of conduct and terms, linked from the home page and the game. The text goes live when the owner has approved it |
 | C | **Pressure test** | A script plays many matches with watchers at once against staging. What the server can take, and what gave way first, is written down |
 | D | **"How our dice work" page** | A short page in plain language, linked from the home page and from CHECK THESE DICE. It says how online dice are made and checked, and also what the check can't show, and that games against the computer and pass and play have ordinary random dice. See [DESIGN.md](DESIGN.md), section 2.7 |

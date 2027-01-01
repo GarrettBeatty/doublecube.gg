@@ -90,6 +90,9 @@
     // Still playing
     // ------------------------------------------------------------------
 
+    /** Whether the games from the Unity game have come along to the new one. Until then, its own lists are all there is. */
+    const hasMoved = Number(storage.get("board.imported") ?? 0) >= 5;
+
     function showPlaying(matches) {
       const list = find("playing").querySelector("ul");
       list.replaceChildren();
@@ -104,17 +107,13 @@
           addPlaying(list, match.opponentName, `${match.yourScore}\u2013${match.opponentScore}, ${length}. ${turn}`, isYours ? "Play" : "Open", "/j/" + match.roomCode, isYours);
         }
       }
-      // A line from the game, such as "vs Computer, level 3  \u00b7  1-0". The computer had names before it had levels.
-      const saved = storage.get("match")?.replace(/^vs (?!Computer)[\w ]*\w/, "vs Computer");
-      if (saved) {
-        const [who, score] = saved.split(/\s+\u00b7\s+/);
-        addPlaying(list, who.replace(/^vs /, ""), `${score ? score.replace("-", "\u2013") + ". " : ""}Saved on this device`, "Continue", "/play?mode=resume");
-      }
-      // The new board (app/) keeps a match of its own.
-      const onBoard = storage.get("board.match");
-      if (onBoard) {
-        const [who, score] = onBoard.split(/\s+\u00b7\s+/);
-        addPlaying(list, who.replace(/^vs /, ""), `${score.replace("-", "\u2013")}. Saved on this device`, "Continue", "/board");
+      // Lines from the game, such as "vs Computer, level 3  \u00b7  1-0". The one from the Unity game (app/src/import.ts)
+      // comes along when the game opens, and waits beside another one. The computer had names before it had levels.
+      const earlier = storage.get("board.match.earlier") ?? (hasMoved ? null : storage.get("match")?.replace(/^vs (?!Computer)[\w ]*\w/, "vs Computer"));
+      for (const [line, address] of [[storage.get("board.match"), "/board"], [earlier, "/board?mode=earlier"]]) {
+        if (!line) continue;
+        const [who, score] = line.split(/\s+\u00b7\s+/);
+        addPlaying(list, who.replace(/^vs /, ""), `${score ? score.replace("-", "\u2013") + ". " : ""}Saved on this device`, "Continue", address);
       }
       find("playing").hidden = list.children.length === 0;
     }
@@ -132,8 +131,8 @@
     // ------------------------------------------------------------------
 
     /** Games from this device. The computer's opponent is always White. */
-    const gamesFrom = (key, address) => (stored(key)?.games ?? []).map((record) => ({ record, color: record.whiteName === "You" ? "white" : null, address: address + record.finishedAt }));
-    const localGames = [...gamesFrom("games", "/play?mode=history&game="), ...gamesFrom("board.games", "/board?mode=replay&game=")];
+    const localGames = [...(stored("board.games")?.games ?? []), ...(hasMoved ? [] : stored("games")?.games ?? [])]
+      .map((record) => ({ record, color: record.whiteName === "You" ? "white" : null, address: "/board?mode=replay&game=" + record.finishedAt }));
     let onlineGames = [];
 
     /** Scores from 0 to 100 of the games reviewed on the new board, as in app/src/engine/skill.ts. By when they finished. */
@@ -146,7 +145,7 @@
     /** The last part of an online game's link is its number in the match. */
     function fromServer({ id, color, record }) {
       const [code, number] = id.split(":");
-      return { id, record, color, address: number ? `/j/${code}/${number}` : "/play?mode=history" };
+      return { id, record, color, address: number ? `/j/${code}/${number}` : "/board?mode=replay&online=" + encodeURIComponent(id) };
     }
 
     function showFinished() {

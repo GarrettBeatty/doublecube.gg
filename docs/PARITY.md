@@ -36,7 +36,7 @@ On 2027-01-01 the owner tried the board in `app/`, liked it, and decided that th
 
 ## 3. Finished games
 
-- [x] The last 20 local games are kept, and *My games* lists them
+- [x] The last local games are kept, now 50 instead of 20, and *My games* lists them
 - [x] Replay of games from this device: play, pause, step, drag the bar, arrow keys
 - [x] Review: each mistake with the better play drawn on the board, a score, the luck meter, the skill trend
 - [x] Review right after a game
@@ -76,13 +76,13 @@ On 2027-01-01 the owner tried the board in `app/`, liked it, and decided that th
 ## 8. Before Unity can go
 
 - [x] Themes, settings, the answer about statistics, the skill trend, lessons and puzzle answers move over from Unity's IndexedDB (`app/src/import.ts`), tried with what the Unity game saved in a browser
-- [ ] The rest of what players have on their devices moves over the same way: unfinished match and local games. The dice notes are done, and the server knows who sits in which online match. Raise `LATEST` in `import.ts` for it, and let each part run once. Test it with data from the live version
+- [x] The unfinished match and the finished games on a device move over the same way (`app/src/unity-games.ts`), tried with what the Unity game saved in a browser. Where a match was begun in the new game already, both are in *My games*. The dice notes are done, and the server knows who sits in which online match
 - [x] Crash reports to our own log
 - [x] Statistics only after a yes, with the same events (`app/src/statistics.ts`). The answer counts for both games while there are two
-- [ ] *Settings* at the bottom of the home page opens the new game's menu. It still opens Unity's, which the modes there need
+- [x] *Settings* at the bottom of the home page opens the new game's menu
 - [x] The release tests and publishes `app/` with the website
 - [ ] The website's tools stop reading C# files: `site/landing.mjs` takes colors, levels and lengths from there
-- [ ] Old `/play` addresses lead to the same thing on the new board. Done in `site/prepare.mjs` for the puzzle, lessons, pass and play, the computer, a friend and an opponent, apart from the oldest links that name an opponent, such as `opponent=odette`
+- [x] Old `/play` addresses lead to the same thing in the new game (`site/prepare.mjs`). Until Unity is removed, `/play?unity` still opens its game, to compare the two
 - [ ] The engine trainer uses C# code from the Unity project (`engine-trainer/`). It needs its own copy, or a port. The new game also takes `brain.bytes` from `unity-client/Assets/Resources/Engine`, and the cases for its tests come from the trainer
 - [ ] Checked in Safari and Firefox on a computer
 - [x] A real iPhone and a real Android phone. The owner tried it on both on 2027-01-01, before the computer was added

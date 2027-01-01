@@ -6,9 +6,10 @@ import { statistics } from "./statistics";
 import { listThemes, setUpThemeEditor } from "./theme-editor";
 import { applyTheme, useTheme } from "./themes";
 
-
 /** The website's address where there is no website around the board: in the phone apps. */
 export const SITE = Capacitor.isNativePlatform() ? "https://doublecube.gg" : "";
+/** Whether its pages are around this one. They aren't when only the game runs, to try it. */
+export const HAS_WEBSITE = !Capacitor.isNativePlatform() && !import.meta.env.DEV;
 
 export const settings = {
   get flips(): boolean {

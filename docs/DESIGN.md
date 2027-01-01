@@ -36,28 +36,30 @@ Most people who want to play backgammon online meet the same three problems: the
 
 ### 2.2 Home page and home screen
 
-**In browsers, the home page is the main menu (exists).** `doublecube.gg` (`site/landing/`) offers every way to play, and each button opens the game directly in it. The game at `/play` is only the board and its menu: RESUME, NEW GAME, PAST GAMES, SETTINGS, RESIGN, HOME PAGE. The website is for choosing what to do, and the game for the board: NEW GAME and PAST GAMES open the website's pages, and leaving a puzzle, lesson or replay leads back to the website once its list is closed. During a search for an opponent they open the game's own screens, because leaving the page would end the search. The game's own New game card also still shows when `/play` has nothing to go on with.
+**In browsers, the home page is the main menu (exists).** `doublecube.gg` (`site/landing/`) offers every way to play, and each button opens the game directly in it. The game at `/board` is only the board and its menu. The website is for choosing what to do, and the game for the board: *Other ways to play* opens the website's page, and leaving a puzzle, lesson or replay leads back to the website. With nothing to go on with, `/board` leads to *New game*.
 
 | Address | Opens |
 |---|---|
-| `/play` | The online match that was on screen last, else the unfinished local match, else the New game card |
-| `/play?mode=resume` | The unfinished local match |
-| `/board?mode=computer&level=3&length=3` | A match against the computer, at level 1 to 5. Older links name the level, such as `/play?mode=computer&opponent=odette`, and still open the Unity game |
+| `/board` | The unfinished match on this device, else *New game* |
+| `/board?mode=earlier` | The unfinished match from the Unity game, where another one was begun in the new game. The two change places |
+| `/board?mode=computer&level=3&length=3` | A match against the computer, at level 1 to 5. Older links name the level, such as `opponent=odette` |
 | `/board?mode=local&length=3` | Pass and play |
 | `/board?mode=friend` | A new invite for a friend. The matches that are still open are in *My games* |
 | `/board?mode=opponent` | Finding an opponent. The New game page only links to it where the server pairs strangers |
 | `/board?mode=puzzle` | Today's puzzle |
-| `/board?mode=learn&lesson=hitting` | One lesson, by its ID in `app/src/lessons/lessons.ts`, or the list without one. `/play` leads here too, as it does for the puzzle, pass and play, the computer, a friend and an opponent |
-| `/play?mode=history&game=1798813498` | A game played on this device, by the time it ended. Closing it returns to *My games* |
-| `/play?mode=history`, `profile`, `settings`, `support` | That screen. Closing it returns to the page it was opened from |
+| `/board?mode=learn&lesson=hitting` | One lesson, by its ID in `app/src/lessons/lessons.ts`, or the list without one |
+| `/board?mode=replay&game=1798813498` | A game played on this device, by the time it ended. Closing it returns to *My games* |
+| `/board?mode=replay&online=…` | An online game from before games had links, by its ID in the player's list |
+| `/board?mode=settings` | The menu. Closing it returns to the home page |
+| `/play` | Older links. They lead to the same thing above, by the same names. `/play?unity` opens the Unity game until it is removed |
 | `/j/ABCD2345` | One match, for good: the invite, then the board for its players and the live match for anyone else, and afterwards its games, to replay and review |
 | `/j/ABCD2345/2` | Its second game |
 
-- What is left out is what was played last, and anything unknown is ignored (`PlayRequest.cs`). Starting a match asks first when another one is unfinished.
+- What is left out is what was played last, and anything unknown is ignored (`app/src/play.ts`). Starting a match asks first when another one is unfinished.
 - The game takes the choices out of the address once it has read them, so reloading goes on with the match instead of starting another.
 - While an online match, its invite or one of its games is on screen, the address bar shows its `/j/` link. The Worker answers these links with the page of `/board` and puts the names into its link preview. In the new game, `app/src/online/start.ts` decides what a link opens.
 - The link shows a finished match to whoever has it, both names included, but never lets anyone play as someone else. Finished matches aren't listed anywhere, and search engines are asked to leave them out. Codes with six letters, from before links were permanent, work until their match is closed.
-- The website can't read the game's saves, which Unity keeps in a form of its own. So the game leaves it copies in the browser's `localStorage` under `doublecube.`: the unfinished match, the finished games on this device without their moves, the level and length chosen last, and who the player is online, with the secret. Only pages of this site can read these, as with the saves themselves. The website sends the secret to our own server only, in a header, and nothing from there goes to analytics.
+- The website reads what the game keeps in the browser's `localStorage` under `doublecube.`: a line about the unfinished match, the finished games on this device, the level and length chosen last, and who the player is online, with the secret. What the Unity game saved comes along once, when the new game first opens (`app/src/import.ts`). Until then the website lists the copies that Unity left. Only pages of this site can read any of it. The website sends the secret to our own server only, in a header, and nothing from there goes to analytics.
 - The home page has one button, *Play*, next to the board (above it on phones), and nothing else to choose. It leads to *New game* (`/new`, `site/landing/new.html`), which has every way to play: the computer with its level and match length, a friend, an opponent, pass and play, and a field for a friend's code. It can't be at `/play`, because that is the game. On 2027-01-01 the owner chose this over a board-first page and over having the choices on the home page, which was too much.
 - The bar at the top has the daily puzzle, the lessons and *My games*, with the number of matches that wait for the player's move. On phones it leaves out the lessons, which are further down the home page.
 - Below the first screen, for those who scroll, are the six lessons and *Why DoubleCube?*. *Support us on GitHub* at the bottom goes straight there, because the game's support screen (`mode=support`, still there for older links) has no other way to help. Once there are tip pages, give them a page on the website.

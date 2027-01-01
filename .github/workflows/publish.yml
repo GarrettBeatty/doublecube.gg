@@ -73,9 +73,14 @@ jobs:
         with:
           node-version: 26
           cache: npm
-          cache-dependency-path: app/package-lock.json
+          cache-dependency-path: |
+            app/package-lock.json
+            server/package-lock.json
       - run: npm ci
         working-directory: app
+      # Its tests play against the real server.
+      - run: npm ci
+        working-directory: server
       - name: Check types and test
         run: npm run check
         working-directory: app

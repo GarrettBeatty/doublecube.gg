@@ -24,8 +24,8 @@ if (!existsSync(path.join(newGame, "index.html"))) {
 
 rmSync(output, { recursive: true, force: true });
 cpSync(build, output, { recursive: true });
-// The game's page is at /play, and the landing page takes its place.
-writeFileSync(path.join(output, "play.html"), withMovedModes(withAnalytics(withCrashReports(readFileSync(path.join(output, "index.html"), "utf8")))));
+// Unity's game is at /play, and the landing page takes its place.
+writeFileSync(path.join(output, "play.html"), withRedirect(withCrashReports(readFileSync(path.join(output, "index.html"), "utf8"))));
 // The game without Unity (docs/PARITY.md) is at /board. Its files have names of their own in assets/.
 cpSync(path.join(newGame, "assets"), path.join(output, "assets"), { recursive: true });
 writeFileSync(path.join(output, "board.html"), withAnalytics(withCrashReports(readFileSync(path.join(newGame, "index.html"), "utf8"))));
@@ -49,12 +49,27 @@ function withCrashReports(page) {
 }
 
 /**
- * Sends bookmarks and older links for what has moved to the new game there. The names after the "?" are the same, apart
- * from the oldest links to the computer, which name an opponent instead of a level. Those still open the Unity game.
+ * Sends bookmarks and older links from the Unity game to the same thing in the new one. Until Unity is removed, its game
+ * still opens at /play?unity, to compare the two and to try what it saved.
  */
-function withMovedModes(page) {
-  const move = 'const asked = new URLSearchParams(location.search); if (/^(puzzle|learn|local|computer|friend|opponent)$/.test(asked.get("mode")) && !(asked.get("mode") === "computer" && asked.has("opponent"))) location.replace("/board" + location.search);';
-  return page.replace("<head>", () => `<head>\n  <script>${move}</script>`);
+function withRedirect(page) {
+  return page.replace("<head>", () => `<head>\n  <script>(${redirect})();</script>`);
+}
+
+/** Runs in the browser. The names after the "?" are the same in both games, apart from these. */
+function redirect() {
+  const asked = new URLSearchParams(location.search);
+  if (asked.has("unity")) return;
+  const mode = asked.get("mode");
+  const invite = asked.get("invite");
+  const game = asked.get("game");
+  location.replace(
+    invite ? `/j/${encodeURIComponent(invite)}`
+    : mode === "history" ? (game ? `/board?mode=replay&game=${encodeURIComponent(game)}` : "/games")
+    : mode === "profile" ? "/profile"
+    : mode === "support" ? "/"
+    : "/board" + location.search,
+  );
 }
 
 /** Adds analytics to a game's page if they are set up here. A copy of this project shouldn't report to our account. */

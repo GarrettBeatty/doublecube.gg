@@ -25,7 +25,7 @@ Write commit messages, documents and the game's text in plain language, the way 
 |---|---|
 | `server/` or `site/` | In `server/`: `npm ci`, `npx tsc --noEmit`, `npx tsc -p ../site` (after `npm ci` in `site/`), `npm test` |
 | Anything online | Also against Cloudflare's local runtime: `npx vite --port 5199` in `site/`, then `SERVER_URL=http://localhost:5199 npm test` in `server/` |
-| `app/` | In `app/`: `npm ci`, `npm run check`, `npm run build`. For anything visible, `npm run dev` and look at it at desktop and phone sizes. It replaces `unity-client/`, see `docs/PARITY.md` |
+| `app/` | `npm ci` in `server/` too, which the tests play against. In `app/`: `npm ci`, `npm run check`, `npm run build`. For anything visible, `npm run dev` and look at it at desktop and phone sizes. It replaces `unity-client/`, see `docs/PARITY.md` |
 | `unity-client/` | The EditMode tests, below. For anything visible, also make a browser build and look at it, in portrait and landscape |
 | `site/` scripts or config | `npm run check` in `site/` (needs a browser build, and `npm run build` in `app/`) |
 

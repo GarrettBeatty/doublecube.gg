@@ -20,7 +20,7 @@ An open-source, cross-platform 2D Backgammon game built with **Unity 6 (URP)** a
 - **Drag & Drop or Click**: Drag a checker straight to any legal destination, including moves that use several dice, with a dotted preview of its path. The board can turn to Black's side for Pass & Play and online games. Tap the dice to swap which one is played first, and see your opponent's last move traced on the board.
 - **Made for Every Screen**: Separate layouts for desktop, phone landscape, and phone portrait.
 - **Pick Up Where You Left Off**: Unfinished local matches are saved automatically and can be resumed from My games on the website, or the title screen on phones. Online matches stay open while either player is away, and end after three days without a move. A dropped connection comes back by itself.
-- **Game History & Replays**: Your online games are listed beside the last 20 local ones, which are kept on the device. Online games you have opened can be watched again without a connection. Play them back, step through them either way, or drag to any point.
+- **Game History & Replays**: Your online games are listed beside the last 50 local ones, which are kept on the device. Online games you have opened can be watched again without a connection. Play them back, step through them either way, or drag to any point.
 - **Your Profile**: Change the name others see, and see how many online matches and games you have won. Deleting your profile takes your name out of every finished online game, which your opponents keep. Find it at the bottom of the home page, or under Settings in the game.
 - **Game Review**: After a game, or from any replay, see which of your decisions were good and which cost you the most, with your play and the best one drawn on the board. Each review gives you a score, tells you whether the dice or your mistakes mattered more, and shows how your score is developing over time.
 - **Daily Puzzle**: One position a day, the same for everyone. Find the best play, see it next to yours on the board, keep your streak going, and share how close you were without giving the answer away. It works offline.
@@ -93,7 +93,7 @@ Then open `http://localhost:8090`.
 
 ### 4. Publish to doublecube.gg
 
-The home page (`site/landing/`) is at the home address and the game at `/play`. The home page is the main menu: its buttons open the game in a mode, such as `/board?mode=puzzle`. [docs/DESIGN.md](docs/DESIGN.md) lists these addresses. The site is static files plus one small script, served by Cloudflare. The new game without Unity is at `/board`. Make a WebGL build first, then:
+The home page (`site/landing/`) is at the home address and the game at `/board`. The home page is the main menu: its buttons open the game in a mode, such as `/board?mode=puzzle`. [docs/DESIGN.md](docs/DESIGN.md) lists these addresses. The site is static files plus one small script, served by Cloudflare. The Unity game, which it replaces, is only at `/play?unity` any more. Make a WebGL build first, then:
 
 ```bash
 cd app && npm ci && npm run build && cd ..

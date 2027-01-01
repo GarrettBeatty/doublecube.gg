@@ -7,13 +7,13 @@ import { celebrate } from "./confetti";
 import { think } from "./engine/think";
 import { describePlay } from "./engine/notation";
 import { feel } from "./feel";
-import { rememberMatch, saveGame } from "./history";
+import { describeMatch, rememberMatch, SAVE_KEY, saveGame, swapWithEarlier } from "./history";
+import { levelOfOldName } from "./unity-games";
 import { isOff, pathsFrom, quickMove, resignChoices, swapDice, targetsFrom, undoLast, withHits, type PlayedMove } from "./paths";
 import { ask, asStep, find, LEVEL_COUNT, percent, points, showPlayers, wait, type Answer } from "./screen";
-import { askAboutStatistics, settings } from "./settings";
+import { askAboutStatistics, HAS_WEBSITE, settings } from "./settings";
 import { statistics } from "./statistics";
 
-const SAVE_KEY = "doublecube.board.saved";
 const STEP_MS = 190;
 const PASS_MS = 1700;
 const RESULT_MS = 1100;
@@ -22,7 +22,7 @@ const FACTORS: Record<WinType, number> = { normal: 1, gammon: 2, backgammon: 3 }
 const COMPUTER: PlayerColor = "black";
 
 interface Turn { player: PlayerColor; moves: PlayedMove[] }
-interface Saved {
+export interface Saved {
   match: SavedMatch;
   game: SavedGame;
   moves?: PlayedMove[];
@@ -418,7 +418,7 @@ function refreshControls(news?: string): void {
 function save(): void {
   const saved: Saved = { match: match.save(), game: game.save(), moves, lastTurn, level, finishedAt, moveCount };
   localStorage.setItem(SAVE_KEY, JSON.stringify(saved));
-  rememberMatch(match.isOver ? null : `${level === null ? "Pass and play" : `vs Computer, level ${level}`}  \u00b7  ${match.whiteScore}-${match.blackScore}`);
+  rememberMatch(match.isOver ? null : describeMatch(level, match));
 }
 
 function load(): Saved | null {
@@ -495,12 +495,15 @@ addEventListener("keydown", (event) => {
 export function start(request: URLSearchParams): void {
   const mode = request.get("mode");
   const length = MATCH_LENGTHS.find((length) => String(length) === request.get("length")) ?? 3;
-  const wantedLevel = mode === "computer" ? Math.min(LEVEL_COUNT, Math.max(1, Math.round(Number(request.get("level"))) || 2)) : null;
+  const wantedLevel = mode === "computer" ? Math.min(LEVEL_COUNT, Math.max(1, Math.round(Number(request.get("level"))) || levelOfOldName(request.get("opponent")) || 2)) : null;
   // So that loading the page again goes on with the match.
   history.replaceState(null, "", location.pathname);
   if (mode !== "computer" && mode !== "local") {
-    if (!resume()) startMatch(length, null);
-    return;
+    if (mode === "earlier") swapWithEarlier();
+    if (resume()) return;
+    // With nothing to go on with, the website asks what to play.
+    if (HAS_WEBSITE) return location.replace("/new");
+    return startMatch(length, null);
   }
   const saved = load();
   if (!saved || Match.restore(saved.match).isOver || !resume()) return startMatch(length, wantedLevel);

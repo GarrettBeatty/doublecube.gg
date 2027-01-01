@@ -1,5 +1,6 @@
 import { SkillHistory } from "./engine/skill";
-import { SKILL_KEY } from "./history";
+import { describeMatch, EARLIER_KEY, EARLIER_LINE_KEY, GAMES_KEY, type LocalRecord, MATCH_KEY, SAVE_KEY, SKILL_KEY } from "./history";
+import { gamesIn, unfinishedMatchIn } from "./unity-games";
 import { LESSONS_KEY, Progress } from "./lessons/progress";
 import { DICE_KEY } from "./online/dice-notes";
 import { PuzzleAnswers, PUZZLES_KEY } from "./puzzle/answers";
@@ -11,7 +12,7 @@ import { VOLUME_KEY } from "./feel";
 
 /** Which parts have been brought along, counted up as more of the game moves. */
 const DONE_KEY = "doublecube.board.imported";
-const LATEST = 4;
+const LATEST = 5;
 
 /** Brings along what the player had in the Unity game, once. Choices already made here stay as they are. */
 export async function importFromUnity(): Promise<void> {
@@ -41,6 +42,10 @@ export function copyFrom(save: UnitySave, storage: Pick<Storage, "getItem" | "se
     answers.include(PuzzleAnswers.fromText(storage.getItem(PUZZLES_KEY)));
     storage.setItem(PUZZLES_KEY, answers.toText());
   }
+  if (done < 5) {
+    copyGames();
+    copyMatch();
+  }
   // The same form here and there. Only matters for checking the dice of games that the Unity game began.
   if (done < 4) copy(DICE_KEY, text("obg_dice_notes"));
   const lessons = text("obg_tutorial");
@@ -50,6 +55,23 @@ export function copyFrom(save: UnitySave, storage: Pick<Storage, "getItem" | "se
     storage.setItem(LESSONS_KEY, progress.toText());
   }
   if (done < 1) copyChoices();
+
+  function copyGames(): void {
+    const earlier = gamesIn(save);
+    if (earlier.length === 0) return;
+    const games: LocalRecord[] = JSON.parse(storage.getItem(GAMES_KEY) ?? "null")?.games ?? [];
+    const isNew = ({ finishedAt }: LocalRecord) => !games.some((game) => game.finishedAt === finishedAt);
+    storage.setItem(GAMES_KEY, JSON.stringify({ games: [...games, ...earlier.filter(isNew)].sort((a, b) => b.finishedAt - a.finishedAt) }));
+  }
+
+  /** A match that was begun here already stays the current one, and the earlier one waits beside it. */
+  function copyMatch(): void {
+    const earlier = unfinishedMatchIn(save);
+    if (!earlier) return;
+    const isFree = storage.getItem(MATCH_KEY) === null;
+    storage.setItem(isFree ? SAVE_KEY : EARLIER_KEY, JSON.stringify(earlier));
+    storage.setItem(isFree ? MATCH_KEY : EARLIER_LINE_KEY, describeMatch(earlier.level ?? null, earlier.match));
+  }
 
   function copyChoices(): void {
     const themes = text("obg_themes");

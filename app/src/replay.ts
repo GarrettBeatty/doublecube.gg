@@ -11,6 +11,7 @@ import { ask, asStep, find, points, showPlayers } from "./screen";
 import { describeDecision, describeTrend, describeVerdict, summarize, titleOf } from "./review-words";
 import { SITE } from "./settings";
 import { matchAddress } from "./online/links";
+import { server, ServerProblem } from "./online/server";
 import { checkDice } from "./online/check-dice";
 import { timelineOf, type Stop } from "./timeline";
 
@@ -20,12 +21,24 @@ const MISTAKES_SHOWN = 3;
 const TREND_BARS = 12;
 
 /** Plays a finished game back, forwards or backwards, at the viewer's pace. */
-export function start(request: URLSearchParams): void {
+export async function start(request: URLSearchParams): Promise<void> {
+  const online = request.get("online");
+  if (online) return startOwn(online, request);
   const leave = () => (request.get("from") === "game" ? location.replace(location.pathname) : location.assign(`${SITE}/games`));
   const record = finishedGames().find(({ finishedAt }) => String(finishedAt) === request.get("game"));
-  if (!record) return ask("This game isn't here any more", "Only the last 20 games stay on this device.", [{ label: "My games", act: () => location.assign(`${SITE}/games`) }]);
+  if (!record) return ask("This game isn't here any more", "Only the last 50 games stay on this device.", [{ label: "My games", act: () => location.assign(`${SITE}/games`) }]);
   // Only the person's own decisions are judged, or both sides' when two shared this device.
   replay(record, leave, request.has("review"), record.whiteName === "You" ? "white" : null);
+}
+
+/** An online game from before games had links. */
+async function startOwn(id: string, request: URLSearchParams): Promise<void> {
+  try {
+    const { record, color } = await server.ownGame(id);
+    startShared(record, color, "", request);
+  } catch (error) {
+    ask("This game didn't open", error instanceof ServerProblem ? error.message : "Something went wrong.", [{ label: "My games", act: () => location.assign(`${SITE}/games`) }]);
+  }
 }
 
 /** An online game, by its link. Anyone can open it. @param color The side that this player had, if they were in it. */
