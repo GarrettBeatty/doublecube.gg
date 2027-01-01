@@ -52,6 +52,8 @@ jobs:
       - name: Test on Cloudflare's local runtime
         run: |
           mkdir -p ../site/public
+          # The local copy of the database starts empty. The ID is the one a local site uses, see cloudflare.config.ts.
+          (cd ../site && npx cf d1 migrations apply e5d923ec-d6ef-4bfc-b79c-27020cb78f67 --local)
           (cd ../site && exec npx vite --port 5199 --strictPort) &
           timeout 60 bash -c 'until curl -sf http://localhost:5199/api/presence; do sleep 1; done'
           SERVER_URL=http://localhost:5199 npx vitest run tests/online.test.ts

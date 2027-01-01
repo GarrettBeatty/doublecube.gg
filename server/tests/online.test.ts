@@ -236,11 +236,12 @@ describe("playing online", () => {
   });
 });
 
-/** The player's history and the newest game in it. Some servers need a moment to store a game. */
+/** The player's history and the newest game in it that was played to the end, unlike those of other tests. Some servers need a moment to store a game. */
 async function latestGame(who: PlayerCredentials) {
   for (;;) {
     const { body: list } = await call<GameList>("GET", "/games", undefined, who);
-    if (list.games.length > 0) return { list, game: list.games[0] };
+    const game = list.games.find(({ record }) => !record.endedBy);
+    if (game) return { list, game };
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
 }
