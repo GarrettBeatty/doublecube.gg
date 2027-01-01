@@ -23,6 +23,7 @@ namespace DoubleCube.Tests
             public GameCase[] games;
             public WinCase[] wins;
             public MatchCase[] matches;
+            public RecordCase[] records;
         }
 
         [Serializable]
@@ -63,6 +64,13 @@ namespace DoubleCube.Tests
             public string[] steps;
         }
 
+        [Serializable]
+        private class RecordCase
+        {
+            public GameRecord record;
+            public string end;
+        }
+
         private static Cases _cases;
 
         [OneTimeSetUp]
@@ -74,6 +82,7 @@ namespace DoubleCube.Tests
             Assert.IsNotEmpty(_cases.games);
             Assert.IsNotEmpty(_cases.wins);
             Assert.IsNotEmpty(_cases.matches);
+            Assert.IsNotEmpty(_cases.records);
         }
 
         [Test]
@@ -144,6 +153,22 @@ namespace DoubleCube.Tests
                     string score = $"{match.WhiteScore},{match.BlackScore},{match.IsOver},{match.IsCrawfordGame},{match.IsCubeInPlay}";
                     Assert.AreEqual(parts.Groups[3].Value, score.ToLowerInvariant(), step);
                 }
+            }
+        }
+
+        [Test]
+        public void ReplaysOnlineGames()
+        {
+            foreach (RecordCase c in _cases.records)
+            {
+                GameRecord record = GameRecord.FromJson(c.record.ToJson());
+                string name = $"Game {c.record.gameNumber} of a match to {c.record.matchLength}";
+                GameTimeline timeline = GameTimeline.Create(record);
+                Assert.IsNotNull(timeline, name);
+                BoardState end = timeline.StateAt(timeline.StopCount - 1);
+                Assert.AreEqual(c.end, ToText(end), name);
+                Assert.AreEqual(new WinInfo(record.winner, record.winType, record.points), end.Winner, name);
+                Assert.AreEqual(record.cubeEnabled, record.ToMatchState().IsCubeInPlay, name);
             }
         }
 

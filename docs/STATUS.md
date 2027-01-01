@@ -16,7 +16,7 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 
 | Item | Mostly changes |
 |---|---|
-| Record online games, then the rest of the match queue in order | `server/src/room.ts`, `protocol.ts`, `site/src/match-object.ts`, online sessions in the game |
+| Store finished games, then the rest of the match queue in order | `server/src/room.ts`, `protocol.ts`, `site/src/match-object.ts`, online sessions in the game |
 | Find an opponent, the server's part, switched off | New matchmaker files in `server/src` and `site/src`, the route in `worker.ts` |
 | Daily puzzle | New files in the game's `Core/` and `UI/` |
 | A font with more characters | The game's fonts |
@@ -24,6 +24,7 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 
 ## Finished
 
+- **2027-01-01: Online games are recorded.** The server keeps every finished game with its moves, and the game's tests replay them. Players can't see them yet. Games already in progress finish as before, without a record.
 - **2027-01-01: Shared rule tests.** They found one disagreement. With a single checker left, the server made players use both dice even when one would win. Now one is enough, as in the game.
 - **2026-12-31: Set up for working unattended.** Working rules, this file, an ordered queue, a staging site, a check after every release that brings back the previous version if it fails, an hourly check, and error logs.
 

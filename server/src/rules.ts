@@ -10,6 +10,7 @@ import {
   WHITE_OFF,
   WinType,
 } from "./protocol.js";
+import { EventType, gameEvent, type GameEvent } from "./record.js";
 
 export type DieRoller = () => number;
 
@@ -46,6 +47,8 @@ export interface SavedGame {
   state: Omit<SerializedBoardState, "legalMoves">;
   turnStart: TurnSnapshot | null;
   result: GameOverResult | null;
+  /** Missing in games that began before the server kept them. */
+  events?: GameEvent[] | null;
 }
 
 interface MoveOption {
@@ -329,6 +332,8 @@ export class BackgammonGame {
   private readonly rollDie: DieRoller;
   private turnStartSnapshot: TurnSnapshot | null = null;
   private gameOverResult: GameOverResult | null = null;
+  /** Everything that happened since the start, leaving out moves that were taken back. Null when the start is unknown. */
+  private events: GameEvent[] | null = [];
 
   constructor(rollDie: DieRoller = defaultRollDie, skipOpeningRoll = false, cubeEnabled = true) {
     this.rollDie = rollDie;
@@ -388,6 +393,7 @@ export class BackgammonGame {
     this.dice = [whiteDie, blackDie];
     this.remainingDice = [whiteDie, blackDie];
     this.turnPhase = "move";
+    this.logRoll();
     this.saveTurnSnapshot();
   }
 
@@ -414,6 +420,7 @@ export class BackgammonGame {
     if (partial.pendingDouble !== undefined) this.pendingDouble = partial.pendingDouble;
     if (partial.turnPhase !== undefined) this.turnPhase = partial.turnPhase;
     this.gameOverResult = null;
+    this.events = null;
     if (this.turnPhase === "move") {
       this.saveTurnSnapshot();
     } else {
@@ -423,7 +430,7 @@ export class BackgammonGame {
 
   public save(): SavedGame {
     const { legalMoves: _, ...state } = this.serialize();
-    return structuredClone({ state, turnStart: this.turnStartSnapshot, result: this.gameOverResult });
+    return structuredClone({ state, turnStart: this.turnStartSnapshot, result: this.gameOverResult, events: this.events });
   }
 
   public static restore(saved: SavedGame, rollDie?: DieRoller): BackgammonGame {
@@ -431,6 +438,7 @@ export class BackgammonGame {
     game.loadState(saved.state);
     game.turnStartSnapshot = structuredClone(saved.turnStart);
     game.gameOverResult = structuredClone(saved.result);
+    game.events = structuredClone(saved.events ?? null);
     return game;
   }
 
@@ -462,10 +470,12 @@ export class BackgammonGame {
     this.dice = [d1, d2];
     this.remainingDice = d1 === d2 ? [d1, d1, d1, d1] : [d1, d2];
     this.turnPhase = "move";
+    this.logRoll();
     this.saveTurnSnapshot();
 
     // If no legal moves exist immediately after rolling, automatically pass the turn.
     if (this.getLegalMoves().length === 0) {
+      this.events?.push(gameEvent("endTurn", player));
       this.turn = opponentOf(this.turn);
       this.remainingDice = [];
       this.turnPhase = "roll";
@@ -504,6 +514,7 @@ export class BackgammonGame {
     this.whiteOff = nextPos.whiteOff;
     this.blackOff = nextPos.blackOff;
     this.remainingDice = removeOneDie(this.remainingDice, chosen.die);
+    this.events?.push(gameEvent("move", player, from, to, chosen.die));
 
     // Check win condition immediately when all 15 checkers are borne off.
     if (this.whiteOff === 15 || this.blackOff === 15) {
@@ -536,6 +547,7 @@ export class BackgammonGame {
     this.whiteOff = this.turnStartSnapshot.whiteOff;
     this.blackOff = this.turnStartSnapshot.blackOff;
     this.remainingDice = [...this.turnStartSnapshot.remainingDice];
+    while (this.events?.at(-1)?.type === EventType.move) this.events.pop();
   }
 
   public endTurn(player: PlayerColor): void {
@@ -548,6 +560,7 @@ export class BackgammonGame {
       throw new RuleError("MOVES_REMAINING", "You must use all playable dice before ending your turn.");
     }
 
+    this.events?.push(gameEvent("endTurn", player));
     this.turn = opponentOf(this.turn);
     this.remainingDice = [];
     this.turnPhase = "roll";
@@ -572,6 +585,7 @@ export class BackgammonGame {
       throw new RuleError("MAX_CUBE_REACHED", `Doubling cube is already at maximum (${MAX_DOUBLING_CUBE}).`);
     }
 
+    this.events?.push(gameEvent("double", player));
     this.pendingDouble = true;
     this.turnPhase = "double_response";
     return { newValue: this.doublingCube * 2 };
@@ -586,6 +600,7 @@ export class BackgammonGame {
     }
 
     this.pendingDouble = false;
+    this.events?.push(gameEvent(accept ? "take" : "drop", player));
 
     if (accept) {
       this.doublingCube *= 2;
@@ -610,6 +625,7 @@ export class BackgammonGame {
       throw new RuleError("GAME_ALREADY_OVER", "Game is already over.");
     }
 
+    this.events?.push(gameEvent("resign", player));
     this.pendingDouble = false;
     this.remainingDice = [];
     this.turnPhase = "game_over";
@@ -620,6 +636,15 @@ export class BackgammonGame {
       pointsAwarded: this.doublingCube,
     };
     return this.gameOverResult;
+  }
+
+  /** What a replay needs, or null when the game's beginning wasn't kept. */
+  public getEvents(): readonly GameEvent[] | null {
+    return this.events;
+  }
+
+  private logRoll(): void {
+    this.events?.push(gameEvent("roll", this.turn, Math.max(...this.dice), Math.min(...this.dice)));
   }
 
   public getGameOverResult(): GameOverResult | null {

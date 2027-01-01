@@ -1,5 +1,6 @@
 import { Match, SavedMatch } from "./match.js";
 import { GameAction, MatchInfo, MatchLength, MatchSummary, Move, PlayerColor, SeatGrant, ServerMessage } from "./protocol.js";
+import { createRecord, type GameRecord } from "./record.js";
 import { BackgammonGame, DieRoller, GameOverResult, RuleError, SavedGame } from "./rules.js";
 
 const DAY = 24 * 60 * 60_000;
@@ -41,6 +42,8 @@ export interface SavedRoom {
   isClosed: boolean;
   /** Who ended the match by leaving. Null when it ran out of time. */
   leftBy: SeatIndex | null;
+  /** How many games have been recorded, rematches included. Missing in older matches. */
+  recorded?: number;
 }
 
 /** Something the caller asked for that isn't possible, with words to show the player. */
@@ -56,6 +59,8 @@ export class RoomError extends Error {
 export interface RoomOptions {
   send: (to: Place, message: ServerMessage) => void;
   rollDie?: DieRoller;
+  /** Called with each finished game, and its number among all games played in this room, so the host can keep it. */
+  keepGame?: (number: number, game: GameRecord) => void;
 }
 
 /**
@@ -245,7 +250,7 @@ export class MatchRoom {
       case "make_move": {
         const { from, to } = action;
         const { gameOver } = game.makeMove(player, from, to);
-        if (gameOver) this.finishGame(gameOver);
+        if (gameOver) this.finishGame(gameOver, now);
         else this.broadcastState(`${player}_moved`, { from, to });
         return;
       }
@@ -269,13 +274,13 @@ export class MatchRoom {
 
       case "respond_double": {
         const { gameOver } = game.respondDouble(player, action.accept);
-        if (gameOver) this.finishGame(gameOver);
+        if (gameOver) this.finishGame(gameOver, now);
         else this.broadcastState(`${player}_accepted_double`);
         return;
       }
 
       case "resign":
-        this.finishGame(game.resign(player));
+        this.finishGame(game.resign(player), now);
         return;
 
       case "next_game":
@@ -324,12 +329,22 @@ export class MatchRoom {
     this.options.send("watchers", this.describeGame(true));
   }
 
-  private finishGame(result: GameOverResult): void {
+  private finishGame(result: GameOverResult, now: number): void {
+    this.recordGame(result, now);
     this.match.recordResult(result);
     this.data.votes = [];
     this.sendResult(0);
     this.sendResult(1);
     this.sendResult("watchers");
+  }
+
+  /** Has to come before the result changes the score. */
+  private recordGame(result: GameOverResult, now: number): void {
+    const events = this.game?.getEvents();
+    if (!this.game || !events) return;
+    const names = { whiteName: this.nameOf("white"), blackName: this.nameOf("black") };
+    this.data.recorded = (this.data.recorded ?? 0) + 1;
+    this.options.keepGame?.(this.data.recorded, createRecord(events, result, this.match.save(), names, this.game.cubeEnabled, now));
   }
 
   /** Ends the match and tells everyone except the player who left. */
@@ -354,6 +369,10 @@ export class MatchRoom {
     const seat = this.data.seats[index];
     if (!seat) throw new Error(`Seat ${index} is empty.`);
     return seat;
+  }
+
+  private nameOf(color: PlayerColor): string {
+    return this.data.seats.find((seat) => seat?.color === color)?.name ?? "";
   }
 
   /** Tells a player everything about the match: as a new game the first time, and as one to return to after that. */
@@ -388,12 +407,11 @@ export class MatchRoom {
   /** The current game from no one's side. */
   private describeGame(isNewGame: boolean): ServerMessage {
     if (!this.game) throw new Error("The match hasn't started.");
-    const nameOf = (color: PlayerColor) => this.data.seats.find((seat) => seat?.color === color)?.name ?? "";
     return {
       type: "watching",
       roomCode: this.data.code,
-      whiteName: nameOf("white"),
-      blackName: nameOf("black"),
+      whiteName: this.nameOf("white"),
+      blackName: this.nameOf("black"),
       isNewGame,
       state: this.game.serialize(),
       match: this.match.serialize(),

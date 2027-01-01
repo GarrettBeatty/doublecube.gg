@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { Match } from "../src/match.js";
 import type { MatchLength, PlayerColor } from "../src/protocol.js";
 import { BackgammonGame } from "../src/rules.js";
-import { countWays, fromText, legalMoves, parseMove, toText, type RulesCases } from "./rules-cases.js";
+import { boardText, countWays, fromText, legalMoves, parseMove, type RulesCases } from "./rules-cases.js";
 
 // The game's tests read the same file, so that both sides always agree (RulesAgreementTests.cs).
 const cases: RulesCases = JSON.parse(readFileSync(new URL("../../shared/rules-cases.json", import.meta.url), "utf8"));
@@ -36,7 +36,7 @@ describe("rules shared with the game", () => {
         expect(legalMoves(game), where).toBe(moves);
         game.makeMove(game.turn, ...parseMove(move));
       });
-      expect(toText(game)).toBe(end);
+      expect(boardText(game)).toBe(end);
       expect(game.getGameOverResult()).toMatchObject({ winner, winType });
     }
   });

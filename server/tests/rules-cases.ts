@@ -1,4 +1,5 @@
 import type { PlayerColor } from "../src/protocol.js";
+import type { GameRecord } from "../src/record.js";
 import { BackgammonGame } from "../src/rules.js";
 
 /**
@@ -13,6 +14,13 @@ export interface RulesCases {
   games: GameCase[];
   wins: WinCase[];
   matches: MatchCase[];
+  /** Finished online games as the server keeps them. The game has to be able to replay every one. */
+  records: RecordCase[];
+}
+
+export interface RecordCase {
+  record: GameRecord;
+  end: string;
 }
 
 /** One roll: which moves are legal first, and in how many orders the whole turn can be played. */
@@ -50,7 +58,9 @@ export interface MatchCase {
   steps: string[];
 }
 
-export function toText(game: BackgammonGame): string {
+type Board = Pick<BackgammonGame, "points" | "whiteBar" | "blackBar" | "whiteOff" | "blackOff">;
+
+export function boardText(game: Board): string {
   return [...game.points, game.whiteBar, game.blackBar, game.whiteOff, game.blackOff].join(",");
 }
 

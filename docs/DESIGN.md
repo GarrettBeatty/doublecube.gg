@@ -147,7 +147,7 @@ The same list drives live play, animation, saving, reconnecting, undo, history, 
 
 Undo is an event too. The history screen hides undone moves; the log keeps them.
 
-**Exists for local games** (`GameEvent`, `LocalGame`, `GameRecord` in `Core/`). Field names there differ from the example above, and match details sit beside the list instead of in a `start` event. The server doesn't record or send events yet. When it does, in phase 4, both sides should settle on one format, with a converter if stored games need it.
+**Exists for local games** (`GameEvent`, `LocalGame`, `GameRecord` in `Core/`). Field names there differ from the example above, and match details sit beside the list instead of in a `start` event. **Also exists on the server** (`record.ts`), which writes the same `GameRecord` format. Moves that were taken back are left out there. Finished games are stored beside their match, as `game:1`, `game:2` and so on, and deleted with it after three days. Nothing sends them to players yet.
 
 ### 3.2 Overview
 
@@ -170,7 +170,7 @@ DO = Durable Object: a small single-threaded server with its own database. Each 
 
 ### 3.3 Match Durable Object
 
-**Exists**, in a simpler form. `server/src/room.ts` holds the whole match and knows nothing about where it runs. `site/src/match-object.ts` hosts it on Cloudflare, and `server/src/index.ts` on Node. The match is stored as one snapshot after every change. The event log below comes with online history (phase 6).
+**Exists**, in a simpler form. `server/src/room.ts` holds the whole match and knows nothing about where it runs. `site/src/match-object.ts` hosts it on Cloudflare, and `server/src/index.ts` on Node. The match is stored as one snapshot after every change, which includes the current game's events.
 
 **Its tables**
 
@@ -355,7 +355,7 @@ Why this order:
 
 ## 6. Known gaps today
 
-- Online games can't be replayed, because the server doesn't record events yet.
+- Online games can't be replayed. The server keeps them, but doesn't send them to players yet.
 - Resigning always costs a single game, even when losing a gammon.
 - There's no turn clock online.
 - Leaving an online match gives nobody the win.

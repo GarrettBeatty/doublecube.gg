@@ -5,6 +5,8 @@ import { MatchRoom, RoomError, type Place, type RoomOptions, type SavedRoom } fr
 import { type Connection, receive, release } from "../../server/src/table.js";
 
 const ROOM_KEY = "room";
+/** Followed by the number of a finished game. They are deleted together with the match. */
+const GAME_KEY = "game:";
 
 // The client pings every 8 seconds. Phones often lose signal without closing the connection.
 const CHECK_INTERVAL_MS = 20_000;
@@ -32,6 +34,8 @@ export class MatchObject extends DurableObject {
     send: (to, message) => {
       for (const connection of this.connections()) if (connection.place === to) connection.send(message);
     },
+    // Together with the match itself, which is stored right after this, or not at all.
+    keepGame: (number, game) => this.ctx.storage.kv.put(`${GAME_KEY}${number}`, game),
   };
 
   constructor(ctx: DurableObjectState, env: unknown) {

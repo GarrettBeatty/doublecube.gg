@@ -2,9 +2,10 @@
 // Do this only after a deliberate change to the rules. Then the game's tests show whether it agrees.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { Match } from "../src/match.js";
-import type { PlayerColor } from "../src/protocol.js";
+import type { MatchLength, PlayerColor, SerializedBoardState } from "../src/protocol.js";
+import { MatchRoom } from "../src/room.js";
 import { BackgammonGame } from "../src/rules.js";
-import { countWays, fromText, legalMoves, parseMove, toText, type GameCase, type MatchCase, type PositionCase, type RulesCases, type WinCase } from "./rules-cases.js";
+import { boardText, countWays, fromText, legalMoves, parseMove, type GameCase, type MatchCase, type PositionCase, type RecordCase, type RulesCases, type WinCase } from "./rules-cases.js";
 
 const COLORS: PlayerColor[] = ["white", "black"];
 
@@ -68,7 +69,7 @@ function gameCase(): GameCase {
       game.makeMove(turn, ...parseMove(move));
     }
     const result = game.getGameOverResult();
-    if (result) return { steps, end: toText(game), winner: result.winner, winType: result.winType };
+    if (result) return { steps, end: boardText(game), winner: result.winner, winType: result.winType };
   }
 }
 
@@ -110,12 +111,48 @@ function matchCase(): MatchCase {
   return { length: match.length, steps };
 }
 
+/** Two people who play, double, take back moves and sometimes resign at random, through the same room as real matches. */
+function recordCases(length: MatchLength): RecordCase[] {
+  const found: RecordCase[] = [];
+  let position = "";
+  let state: SerializedBoardState | undefined;
+  const room = MatchRoom.create("ABC234", "Ann", length, 0, {
+    rollDie: die,
+    send: (_, message) => {
+      if ("state" in message) [state, position] = [message.state, boardText(message.state)];
+      if (message.type === "game_over") found.at(-1)!.end = position;
+    },
+    keepGame: (_, record) => found.push({ record, end: "" }),
+  });
+  room.connect(0);
+  room.join("Bob", 0);
+  room.connect(1);
+  for (let now = 1_798_761_600_000; ; now += 5000) {
+    const { turn, turnPhase, legalMoves } = state!;
+    const [mover, waiting] = turn === "white" ? ([0, 1] as const) : ([1, 0] as const);
+    if (turnPhase === "game_over") {
+      if (room.summary(room.hostGrant().seatToken)!.status === "finished") return found;
+      room.act(0, { type: "next_game" }, now);
+      room.act(1, { type: "next_game" }, now);
+    } else if (random(900) === 0) room.act(pick([0, 1] as const), { type: "resign" }, now);
+    else if (turnPhase === "double_response") room.act(waiting, { type: "respond_double", accept: random(3) > 0 }, now);
+    else if (turnPhase === "roll") {
+      const { cubeEnabled, cubeOwner, doublingCube } = state!;
+      const mayDouble = cubeEnabled && doublingCube < 64 && (cubeOwner === "none" || cubeOwner === turn);
+      room.act(mover, { type: mayDouble && random(12) === 0 ? "offer_double" : "roll_dice" }, now);
+    } else if (random(10) === 0) room.act(mover, { type: "undo_turn" }, now);
+    else if (legalMoves.length > 0) room.act(mover, { type: "make_move", ...pick(legalMoves) }, now);
+    else room.act(mover, { type: "end_turn" }, now);
+  }
+}
+
 const many = <T>(count: number, make: () => T): T[] => Array.from({ length: count }, make);
 const cases: RulesCases = {
   positions: (["middle", "blocked", "bearing off", "last few"] as const).flatMap((kind) => many(750, () => positionCase(kind))),
   games: many(20, gameCase),
   wins: many(200, winCase),
   matches: many(60, matchCase),
+  records: ([1, 3, 5, 7] as const).flatMap(recordCases),
 };
 
 // One case on each line, which keeps changes readable.

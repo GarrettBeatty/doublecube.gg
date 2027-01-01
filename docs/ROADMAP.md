@@ -17,6 +17,7 @@ What could come next, as of 2026-12-31. [DESIGN.md](DESIGN.md) and [MATCHMAKING.
 - A live count of players online
 - Save and resume, a history of the last 20 local games, replays and game review
 - A score, a luck meter and a skill trend in game review
+- Online games kept with their moves for as long as the match is, in the form that replays use
 - Shared rule tests, which keep the game and the server in agreement
 - Nine color themes, and a theme editor for making your own
 - Layouts for desktop, phone portrait and phone landscape
@@ -29,7 +30,6 @@ Work from the top. On 2026-12-31 the owner put online play ahead of the remainin
 
 | # | Item | Done when |
 |---|---|---|
-| 2 | **Record online games** | The server keeps each game's moves, in a form the game can replay, and matches already in progress still finish |
 | 3 | **Store finished games** | Results and moves of finished matches are in a D1 database, written once even if a write is retried, and staging has a database of its own |
 | 4 | **Online history, replay and review** | A player finishes an online game, reopens the game, and can replay and review it |
 | 5 | **Leaving counts as a loss** | Whoever leaves a match that has started loses it, both players see why, and the stored result says so |
@@ -61,7 +61,7 @@ Updating dependencies and fixing problems that players can see may go ahead of t
 | Feature | What it does | Size |
 |---|---|---|
 | ☐ Find an opponent | Matches you with a stranger while you play the computer. Replaces the old Quick Match | L |
-| ☐ Online history, replay and review | The server has to record each game's moves first | M |
+| ☐ Online history, replay and review | The server already keeps the moves. They still have to reach the players | M |
 | ☐ Reactions | Six preset ones, such as "Nice roll", with a mute button | S |
 | ☐ Player profiles | A page with your name, results and settings, on top of today's automatic ID | M |
 | ☐ Sign in with Apple or Google | Optional. Moves your matches between devices, and gets them back after clearing a browser | M |
