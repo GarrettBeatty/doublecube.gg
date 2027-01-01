@@ -16,7 +16,7 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 
 ## In progress
 
-Nothing.
+- Sign-in and account pages on the website (queue item A), on the branch `account-pages`. Changes `site/landing/` and the scripts around it.
 
 ## Finished
 
