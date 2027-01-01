@@ -42,11 +42,10 @@ What could come next, as of 2026-12-31. [DESIGN.md](DESIGN.md) and [MATCHMAKING.
 
 ## Queue
 
-Work from the top. The phone apps are the ones made with Capacitor from `app/`. On 2027-01-01 the owner put A to C first, so that strangers can be paired after them (C, the pressure test, is done: [PRESSURE.md](PRESSURE.md)), and then D and E, about the dice, which are done too. On 2026-12-31 the owner put online play ahead of the remaining learning features. An item leaves this list when it is live, and moves to "Built".
+Work from the top. The phone apps are the ones made with Capacitor from `app/`. On 2027-01-01 the owner put A to C first, so that strangers can be paired after them (C, the pressure test, is done: [PRESSURE.md](PRESSURE.md); B, the house rules, is on hold since the same day: the owner doesn't want them for now, so don't work on them or ask about them. The draft stays switched off in `app/src/house-rules.ts`), and then D and E, about the dice, which are done too. On 2026-12-31 the owner put online play ahead of the remaining learning features. An item leaves this list when it is live, and moves to "Built".
 
 | # | Item | Done when |
 |---|---|---|
-| B | **House rules page** | A short page of conduct and terms, linked from the home page and the game. Built and switched off. **Waits for the owner** to approve the text, see [STATUS.md](STATUS.md) |
 | 1 | **Firebase in the phone apps** | Analytics and crash reports from test builds for iPhone and Android arrive in the Firebase console, and nothing is sent before the player agrees. The browser version, its download size and a fresh copy of the repository without the Firebase files must keep building. See "Keep in mind" in STATUS.md |
 | 10a | **Sign in with Google: switch it on** | Players sign in from YOUR PROFILE in the browser version, and a second device shows the same matches and history. It is built, see [DESIGN.md](DESIGN.md), section 3.9, and a draft of the privacy policy is in [PRIVACY.md](PRIVACY.md). **Waits for the owner**, see [STATUS.md](STATUS.md) |
 | 10b | **Sign in with Google in the phone apps** | The same in test builds for iPhone and Android, where the browser has to lead back to the app |
