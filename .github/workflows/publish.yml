@@ -91,14 +91,31 @@ jobs:
       - name: Check that the Unity version is the project's
         run: |
           grep -qF "m_EditorVersion: $(echo "$IMAGE" | cut -d- -f2)" unity-client/ProjectSettings/ProjectVersion.txt
+      # When nothing in the game changed since a release that passed its tests, its build is used again. So everything
+      # its tests and build read has to be in this key.
+      - name: Look for a finished build of the same game
+        id: built
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: unity-client/Builds/WebGL
+          key: webgl-${{ env.BUILD_TOOL }}-${{ env.IMAGE }}-${{ hashFiles('shared/**', 'unity-client/Assets/**', 'unity-client/Packages/**', 'unity-client/ProjectSettings/**') }}
+      # Deleting takes one to five minutes, so only when there is too little space.
       - name: Make room for Unity
-        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+        if: steps.built.outputs.cache-hit != 'true'
+        run: |
+          df -h /
+          if [ "$(df --output=avail -BG / | tail -1 | tr -dc 0-9)" -lt 30 ]; then
+            sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+            df -h /
+          fi
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.built.outputs.cache-hit != 'true'
         with:
           path: unity-client/Library
           key: unity-${{ hashFiles('unity-client/Assets/**', 'unity-client/Packages/**', 'unity-client/ProjectSettings/**') }}
           restore-keys: unity-
       - name: Test
+        if: steps.built.outputs.cache-hit != 'true'
         uses: game-ci/unity-test-runner@bc6f9fd0366fedf9f18b938c5e7a8e9d9714269a # v4.4.1
         with:
           projectPath: unity-client
@@ -110,6 +127,7 @@ jobs:
           # The action's own setting for this is broken (game-ci/unity-test-runner#347).
           GAME_CI_COVERAGE_ENABLED: "false"
       - name: Build
+        if: steps.built.outputs.cache-hit != 'true'
         uses: game-ci/unity-builder@0f5bb589bc44895b88a5ce023182e4271420cf54 # v6.0.1
         with:
           projectPath: unity-client
@@ -120,7 +138,7 @@ jobs:
           customImage: ${{ env.IMAGE }}
           cliVersion: ${{ env.BUILD_TOOL }}
       - name: Take the files back from the container's user
-        if: always()
+        if: always() && steps.built.outputs.cache-hit != 'true'
         run: sudo chown -R "$(id -u):$(id -g)" unity-client
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

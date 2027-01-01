@@ -12,7 +12,7 @@ A backgammon game at [doublecube.gg](https://doublecube.gg). `README.md` covers 
 3. Add tests for new rules, server messages and stored data. Run the checks below.
 4. Update the roadmap, `docs/STATUS.md`, and any part of the README or design document that is no longer true.
 5. Rebase on `origin/main`, commit, and push to `main`. No pull requests. Before committing, check that no secret is included: this repository is public.
-6. Follow the release until it ends. It publishes to staging, plays online there, publishes to doublecube.gg, checks it, and goes back to the previous version if the check fails. **A task isn't done until its release has succeeded**, or, for documents only, until it is pushed. If a release fails, fixing it comes before anything new.
+6. Follow the release until it ends. It publishes to staging, plays online there, publishes to doublecube.gg, checks it, and goes back to the previous version if the check fails. **A task isn't done until its release has succeeded**, or, for documents only, until it is pushed. If a release fails, fixing it comes before anything new. Releases that leave `unity-client/` and `shared/` alone skip Unity and are much quicker, so push server work on its own when it can stand alone. If the game starts reading files from anywhere else, add them to the build's cache key in `publish.yml`.
 
 Write commit messages, documents and the game's text in plain language, the way the existing ones are.
 
