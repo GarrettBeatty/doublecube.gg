@@ -29,6 +29,8 @@ export interface BoardEvents {
   quickMove(from: Place): void;
   tapDice(): void;
   tapCube(): void;
+  /** The checker can't go there, or can't move at all when both places are the same. */
+  refuse?(from: Place, to: Place): void;
 }
 
 interface Checker {
@@ -69,6 +71,7 @@ export class Board {
   private pointer: number | null = null;
   private isFlipped = false;
   private trails: Trail[] = [];
+  private marks: number[] = [];
 
   constructor(private readonly root: HTMLElement, private readonly space: HTMLElement, private readonly events: BoardEvents) {
     for (const color of ["white", "black"] as const) {
@@ -111,6 +114,18 @@ export class Board {
   compare(color: PlayerColor, best: Step[], played: Step[] | null): void {
     this.trails = [{ color, steps: best, look: "best hint" }, ...(played ? [{ color, steps: played, look: "hits" }] : [])];
     this.drawTrail();
+  }
+
+  /** Draws attention to some points, until told otherwise. */
+  markPoints(points: number[]): void {
+    this.marks = points;
+    this.drawMarks();
+  }
+
+  private drawMarks(): void {
+    for (const shape of this.root.querySelectorAll<SVGElement>(".target[data-slot]")) {
+      shape.classList.toggle("marked", this.marks.includes(this.slotOf(Number(shape.dataset.slot))));
+    }
   }
 
   /** Marks where the player can start from. */
@@ -278,6 +293,7 @@ export class Board {
     this.place(this.cube, BAR_CENTER, y, CUBE, CUBE);
     this.cube.style.fontSize = `${24 * this.scale}px`;
     this.drawTrail();
+    this.drawMarks();
   }
 
   private put(checker: Checker): void {
@@ -353,7 +369,7 @@ export class Board {
     }
 
     const targets = this.events.pickUp(place);
-    if (targets.length === 0) return;
+    if (targets.length === 0) return this.events.refuse?.(before ? before.checker.place : place, place);
     const own = this.checkers.filter((checker) => checker.place === place && checker.color === this.state!.turn);
     const checker = own.reduce((top, next) => (next.level > top.level ? next : top));
     this.held = { checker, targets, start: position, isDragging: false, wasHeld: before?.checker === checker };
@@ -394,10 +410,12 @@ export class Board {
     }
     const [x, y] = this.positionOf(event);
     // Where the checker is counts, or else where the finger is.
-    const to = [this.placeAt(x, y - this.lift(event)), this.placeAt(x, y)].find((place) => targets.some((target) => target.place === place));
+    const near = [this.placeAt(x, y - this.lift(event)), this.placeAt(x, y)];
+    const to = near.find((place) => targets.some((target) => target.place === place));
     const from = checker.place;
     this.letGo();
     if (to !== undefined && to !== null) this.events.drop(from, to);
+    else if (near[0] !== null && !near.includes(from)) this.events.refuse?.(from, near[0]);
   }
 
   private letGo(): void {

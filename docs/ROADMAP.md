@@ -39,12 +39,11 @@ What could come next, as of 2026-12-31. [DESIGN.md](DESIGN.md) and [MATCHMAKING.
 
 ## Queue
 
-Work from the top. On 2027-01-01 the owner decided to move the game out of Unity with nothing lost, which is P5 to P8. Until that is done, build nothing new in Unity, and leave items 1 and 10b, which are about the Unity phone apps, for the new ones. Later on 2027-01-01 the owner put accounts next, as item A, which is built. On 2027-01-01 the owner put A to C first, so that strangers can be paired after them, and then D and E, about the dice. On 2026-12-31 the owner put online play ahead of the remaining learning features. An item leaves this list when it is live, and moves to "Built".
+Work from the top. On 2027-01-01 the owner decided to move the game out of Unity with nothing lost, which is P6 to P8. Until that is done, build nothing new in Unity, and leave items 1 and 10b, which are about the Unity phone apps, for the new ones. Later on 2027-01-01 the owner put accounts next, as item A, which is built. On 2027-01-01 the owner put A to C first, so that strangers can be paired after them, and then D and E, about the dice. On 2026-12-31 the owner put online play ahead of the remaining learning features. An item leaves this list when it is live, and moves to "Built".
 
 | # | Item | Done when |
 |---|---|---|
-| P5 | **The new game: lessons** | Section 5 of [PARITY.md](PARITY.md) is ticked |
-| P6 | **The new game: daily puzzle** | Section 6 is ticked |
+| P6 | **The new game: daily puzzle** | Section 6 of [PARITY.md](PARITY.md) is ticked |
 | P7 | **The new game: online** | Section 7 is ticked, and the rest of section 3. Too big for one session: start with playing a friend (A2) |
 | P8 | **The new game goes live, and Unity goes** | Sections 8 and 9 are ticked |
 | A2 | **Invite a friend on the website** | *Play a friend* makes the link, shares it and waits for the friend on the website. The board opens once the friend has joined. The screens in the game stay for the phone apps |

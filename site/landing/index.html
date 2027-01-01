@@ -32,6 +32,7 @@
     .cards h3 + p { margin-bottom: 16px; }
     .lessons a { display: grid; align-content: center; min-height: 64px; padding-block: 10px; line-height: 1.35; text-decoration: none; }
     .lessons b { font-size: 1.0625rem; }
+    .lessons [data-progress]:not([data-progress=""])::after { content: "\00a0\00b7  " attr(data-progress); color: var(--soft); font-weight: 500; }
     .lessons small { font-size: .9375rem; color: var(--soft); }
     .lessons a:hover b { text-decoration: underline; }
 
@@ -106,6 +107,14 @@
 
   <script>
     /* THE SHARED SCRIPT */
+
+    // Which lessons are done, and which were left halfway (progress.ts in the game).
+    addEventListener("pageshow", () => {
+      for (const [id, isDone, step] of (storage.get("board.lessons") ?? "").split(";").map((part) => part.split(":"))) {
+        const title = document.querySelector(`.lessons a[href$="lesson=${CSS.escape(id)}"] b`);
+        if (title) title.dataset.progress = step > 0 ? "Started" : isDone === "1" ? "Done" : "";
+      }
+    });
 
     // An almost empty room isn't an invitation, so small numbers stay out of sight.
     presence.then(({ playersOnline }) => {

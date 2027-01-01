@@ -28,6 +28,8 @@
         <button id="double" class="quiet">Double</button>
         <button id="main" class="go"></button>
       </div>
+      <div id="lesson" role="status" hidden><b></b><p class="note"></p><p class="task"></p></div>
+      <div class="buttons" id="learning" hidden></div>
       <div id="replay" hidden>
         <input type="range" id="position" min="0" aria-label="Where in the game">
         <div class="buttons">
@@ -55,6 +57,12 @@
     <form method="dialog"><button class="quiet">Close</button></form>
   </dialog>
 
+  <dialog id="lessons" aria-labelledby="lessons-title">
+    <h2 id="lessons-title">Learn to play</h2>
+    <ol></ol>
+    <button class="quiet">Close</button>
+  </dialog>
+
   <dialog id="editor" aria-label="Your theme">
     <form method="dialog">
       <label class="switch">Name <input id="theme-name" autocomplete="off"></label>
@@ -79,6 +87,7 @@
     <button class="quiet" id="edit-theme"></button>
     <label class="switch" id="flipping"><input type="checkbox" id="flip"> Turn the board to Black's side on Black's turn</label>
     <label class="switch" id="sharing" hidden><input type="checkbox" id="share"> Share usage statistics to help improve the game</label>
+    <button class="quiet" id="all-lessons" hidden>All lessons</button>
     <button class="danger" id="resign">Resign this game</button>
     <a class="button" id="others" href="/new">Other ways to play</a>
     <button class="quiet" value="close">Close</button>

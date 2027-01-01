@@ -12,7 +12,7 @@ export function landingPage(templateFile, scriptsFolder) {
   const [theme] = findThemes(read("Core/Themes/Themes.cs"));
   const [[words]] = findAll(read("Core/ComputerLevel.cs"), / Words = \{([^}]+)\}/g, 1);
   const levels = JSON.parse(`[${words}]`);
-  const lessons = findAll(read("Core/Tutorial/Lessons.cs"), /new Lesson\("([^"]+)", "([^"]+)", "([^"]+)"/g, 6);
+  const lessons = findAll(readFileSync(new URL("../app/src/lessons/lessons.ts", import.meta.url), "utf8"), /\{ id: "([^"]+)", title: "([^"]+)", summary: "([^"]+)"/g, 6);
 
   const lengths = JSON.parse(`[${findAll(read("Core/MatchState.cs"), /SupportedLengths = \{([^}]+)\}/g, 1)[0][0]}]`);
   const [[usualLength]] = findAll(read("Core/MatchState.cs"), /DefaultLength = (\d+)/g, 1);
@@ -63,7 +63,7 @@ function lengthChoice(length, isUsual) {
 }
 
 function lessonLink([id, title, summary]) {
-  return `<li><a href="/play?mode=learn&amp;lesson=${id}"><b>${escape(title)}</b><small>${escape(summary)}</small></a></li>`;
+  return `<li><a href="/board?mode=learn&amp;lesson=${id}"><b>${escape(title)}</b><small>${escape(summary)}</small></a></li>`;
 }
 
 function escape(text) {

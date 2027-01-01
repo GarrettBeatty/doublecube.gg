@@ -47,7 +47,7 @@ Most people who want to play backgammon online meet the same three problems: the
 | `/play?mode=friend` | The player's online matches, or a new invite when there are none |
 | `/play?mode=opponent` | Finding an opponent. The New game page only links to it where the server pairs strangers |
 | `/play?mode=puzzle` | Today's puzzle |
-| `/play?mode=learn&lesson=hitting` | One lesson, by its ID in `Lessons.cs`, or the list without one |
+| `/board?mode=learn&lesson=hitting` | One lesson, by its ID in `app/src/lessons/lessons.ts`, or the list without one. The Unity game still has the same at `/play` |
 | `/play?mode=history&game=1798813498` | A game played on this device, by the time it ended. Closing it returns to *My games* |
 | `/play?mode=history`, `profile`, `settings`, `support` | That screen. Closing it returns to the page it was opened from |
 | `/j/ABCD2345` | One match, for good: the invite, then the board for its players and the live match for anyone else, and afterwards its games, to replay and review |
@@ -141,7 +141,7 @@ Each one misjudges positions by a set amount and has its own habits, such as lik
 - **Tutorial:** six short interactive lessons. Moving, blocking, hitting and entering, bearing off, gammons, and the doubling cube. **Built.** Blocking comes second because entering from the bar depends on it.
   - Each step sets up a position and dice, gives one instruction, and waits for the player to do it on the real board. A legal move that isn't the one asked for is put back with a friendly nudge, an illegal one with the reason, and after two tries the answer is drawn. Steps can be retried, skipped or shown.
   - Progress is saved per lesson on the device. Lessons can be done in any order, resumed and replayed. The last one leads to a 1-point game against level 1.
-  - Lessons are data in `Core/Tutorial/Lessons.cs`. `LessonRunner` judges them with the ordinary rules code, and tests check that every position is complete and every play is legal. To add a lesson, add it to that file.
+  - Lessons are data in `app/src/lessons/lessons.ts`. `LessonRunner` judges them with the ordinary rules code, and tests check that every position is complete and every play is legal. To add a lesson, add it to that file. The Unity game keeps its older copy until it goes.
 - **Hints** (computer games and casual pass and play only): the best move, with a one-line reason such as "makes your 5-point". Never available in online games.
 - **Game review:** every decision marked *best*, *fine*, *mistake* or *blunder*, with your move and the best one shown on the board. It opens on your three most costly decisions, not a wall of numbers. **Built** (`GameReview`): start it after a game or from any replay. It takes a quick look at every decision and a full one at any it finds fault with. Losing less than 0.01 counts as *best*, 0.04 as *fine* and 0.1 as a *mistake*, where 1 is a plain win compared with an even game.
 - **Daily puzzle:** find the best play for one roll, then see yours next to it on the board. **Built** (`Core/Puzzles/`, `PuzzleJudge`, `PuzzleSession`). Puzzles about the cube could follow.
