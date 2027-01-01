@@ -56,6 +56,9 @@ Updating dependencies and fixing problems that players can see may go ahead of t
 |---|---|---|
 | ☐ Checkable dice | A "Check these dice" screen proves that nobody steered the rolls | M |
 | ☐ Dice statistics | Your real roll distribution, to settle "the dice are rigged" | S |
+| ☐ Clean names from the start (**idea**) | Turn away rude names as they are typed, instead of only replacing them later in the dashboard. DESIGN.md's fair-play table plans the word filter; the queue has none | S |
+| ☐ Report a match (**idea**) | A button in the match menu brings a match to the dashboard's attention, with the reason, so the owner sees it with the board still there | S |
+| ☐ Limits that keep spammers out (**idea**) | Cap how fast one device or player can make matches and act in them, before strangers can be paired on doublecube.gg. Planned for matchmaking in DESIGN.md's fair-play table, not in the queue | S |
 
 ## Playing other people
 
@@ -82,6 +85,7 @@ Updating dependencies and fixing problems that players can see may go ahead of t
 | ☐ Pip-count trainer (**idea**) | Quick rounds of counting a position | S |
 | ☐ Set up any position (**idea**) | Arrange the board, then analyze it or play on from there | M |
 | ☐ Import and export games (**idea**) | Common text formats, for use with other backgammon programs | M |
+| ☐ Past puzzles (**idea**) | Play any day's puzzle you missed in the last fortnight, with your streak shown as a small calendar | S |
 
 ## At the board
 
@@ -104,12 +108,15 @@ Updating dependencies and fixing problems that players can see may go ahead of t
 | ☐ Languages (**idea**) | Start by collecting all text in one place | L |
 | ☐ Simpler home screen in the phone apps | One large button for the most likely thing, with setup moved into each mode. In browsers the home page does this already | M |
 | ☐ Install from the browser (**idea**) | Adds the web version to a home screen and lets it work offline | S |
+| ☐ Send feedback (**idea**) | One button that tells the owner what broke or what a player wants, with the game's version, and the match code when it is about a match. Nothing else is asked for | S |
+| ☐ House rules page (**idea**) | A short page of conduct and terms, linked from the home page and the apps, written before strangers arrive. Goes with the privacy policy the owner is already reading | S |
 
 ## Before an app store release
 
 | Task | Why | Size |
 |---|---|---|
 | ☐ Real iPhone and Android tests | Neither has been tried, including the engine's speed | M |
+| ☐ A closed test with real people | TestFlight and Google Play internal testing for a few weeks before the store pages go up. Fix what the testers report | M |
 | ☐ Invite links that open the app | Today they always open the browser | M |
 | ☐ Analytics in the phone apps | The browser version has it, and asks first. The phone apps still need the Firebase SDK | S |
 | ☐ Privacy policy and account deletion | Stores require a policy, and deletion once there are accounts | S |
@@ -123,6 +130,8 @@ Updating dependencies and fixing problems that players can see may go ahead of t
 |---|---|---|
 | ☐ Stronger engine | Measure it against established programs, then train further | L |
 | ☐ `www.doublecube.gg` | Only the address without `www` is set up | S |
+| ☐ Pressure test before pairing strangers | Many matches and watchers at once against staging, to see how far the server goes and that it stays honest under load | M |
+| ☐ A page for when things are down (**idea**) | If the live check ever fails between two versions, people should see "back shortly" instead of a browser error | S |
 
 ## Not planned
 
