@@ -1,6 +1,6 @@
 import type { Directory } from "../../server/src/api.js";
 import { RoomError } from "../../server/src/room.js";
-import { gameInMatch, gamesInMatch, listGames, readGame } from "./archive.js";
+import { forgetPlayer, gameInMatch, gamesInMatch, listGames, readGame, readResults } from "./archive.js";
 import type { LobbyObject } from "./lobby-object.js";
 import type { MatchObject, Result } from "./match-object.js";
 import type { PlayerObject } from "./player-object.js";
@@ -28,6 +28,12 @@ export function directory(env: DirectoryEnv): Directory {
       await env.MATCHES.getByName(seat.roomCode).assign(seat.seatToken, id);
     },
     dropSeats: (id, seatTokens) => env.PLAYERS.getByName(id).dropSeats(seatTokens),
+    forgetSeat: (id, { roomCode, seatToken }) => env.MATCHES.getByName(roomCode).forgetPlayer(seatToken, id),
+    deletePlayer: async (id) => {
+      await forgetPlayer(env.DATABASE, id);
+      await env.PLAYERS.getByName(id).delete();
+    },
+    resultsOf: (id) => readResults(env.DATABASE, id),
     gamesOf: (id, after, count) => listGames(env.DATABASE, id, after, count),
     gameOf: (id, gameId) => readGame(env.DATABASE, id, gameId),
     gamesIn: (code) => gamesInMatch(env.DATABASE, code),

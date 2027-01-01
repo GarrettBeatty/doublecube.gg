@@ -181,6 +181,7 @@ namespace DoubleCube.UI
             BuildConnectionModal();
             BuildSettingsModal();
             BuildSupportModal();
+            BuildProfileModal();
             BuildThemeViews();
             BuildGameOverModal();
             BuildHistoryModal();
@@ -328,6 +329,7 @@ namespace DoubleCube.UI
                 || (_confirmModal != null && _confirmModal.activeSelf)
                 || (_connectionModal != null && _connectionModal.activeSelf)
                 || (_supportModal != null && _supportModal.activeSelf)
+                || (_profileModal != null && _profileModal.activeSelf)
                 || IsThemeModalOpen
                 || (_historyModal != null && _historyModal.activeSelf)
                 || (_reviewModal != null && _reviewModal.activeSelf)
@@ -347,6 +349,7 @@ namespace DoubleCube.UI
             LeaveThemes();
             HideSettingsModal();
             HideSupportModal();
+            HideProfile();
             HideHistory();
             HideReview();
             HideTutorialModals();
@@ -543,24 +546,29 @@ namespace DoubleCube.UI
         private void BuildSettingsModal()
         {
             _settingsModal = CreateFullscreenDimmer("SettingsModal", Palette.ScrimDark);
-            RectTransform card = CreateRoundedCard(_settingsModal.transform, "SettingsCard", new Vector2(640f, 670f), Palette.PanelCard, Palette.Accent, 2.2f);
+            RectTransform card = CreateRoundedCard(_settingsModal.transform, "SettingsCard", new Vector2(640f, 734f), Palette.PanelCard, Palette.Accent, 2.2f);
 
             CreateText(card, "SettingsTitle", "SETTINGS", 32, FontStyle.Bold, Palette.AccentBright,
-                new Vector2(0f, 277f), new Vector2(560f, 46f), TextAnchor.MiddleCenter);
+                new Vector2(0f, 309f), new Vector2(560f, 46f), TextAnchor.MiddleCenter);
 
-            CreateDivider(card, "SettingsDividerTop", new Vector2(0f, 241f), 540f);
+            CreateDivider(card, "SettingsDividerTop", new Vector2(0f, 273f), 540f);
 
             CreateText(card, "ThemeLabel", "Theme", 18, FontStyle.Bold, Palette.TextCream,
-                new Vector2(-115f, 190f), new Vector2(310f, 30f), TextAnchor.MiddleLeft);
-            _themeButtonLabel = CreateButton(card, "BtnThemes", "", new Vector2(145f, 190f), new Vector2(250f, 48f),
+                new Vector2(-115f, 222f), new Vector2(310f, 30f), TextAnchor.MiddleLeft);
+            _themeButtonLabel = CreateButton(card, "BtnThemes", "", new Vector2(145f, 222f), new Vector2(250f, 48f),
                 Palette.ButtonMid, Palette.TextCream, 18, () => OnOpenThemesClicked?.Invoke(), outlineColor: Palette.Accent).GetComponentInChildren<Text>();
+
+            CreateText(card, "ProfileLabel", "Name, Results and Profile", 18, FontStyle.Bold, Palette.TextCream,
+                new Vector2(-115f, 158f), new Vector2(310f, 30f), TextAnchor.MiddleLeft);
+            CreateButton(card, "BtnProfile", "YOUR PROFILE", new Vector2(145f, 158f), new Vector2(250f, 48f),
+                Palette.ButtonMid, Palette.TextCream, 18, () => OnOpenProfileClicked?.Invoke(), outlineColor: Palette.Accent);
 
             // SFX Volume Slider
             CreateText(card, "SfxLabel", "Sound Effects Volume", 18, FontStyle.Bold, Palette.TextCream,
-                new Vector2(-115f, 125f), new Vector2(310f, 30f), TextAnchor.MiddleLeft);
+                new Vector2(-115f, 93f), new Vector2(310f, 30f), TextAnchor.MiddleLeft);
             _sfxValueText = CreateText(card, "SfxValue", "85%", 18, FontStyle.Bold, Palette.AccentBright,
-                new Vector2(220f, 125f), new Vector2(100f, 30f), TextAnchor.MiddleRight);
-            _sfxSlider = CreateSlider(card, "SfxSlider", new Vector2(0f, 79f), new Vector2(540f, 32f), v =>
+                new Vector2(220f, 93f), new Vector2(100f, 30f), TextAnchor.MiddleRight);
+            _sfxSlider = CreateSlider(card, "SfxSlider", new Vector2(0f, 47f), new Vector2(540f, 32f), v =>
             {
                 if (_sfxValueText != null) _sfxValueText.text = $"{Mathf.RoundToInt(v * 100f)}%";
                 if (!_suppressCallbacks) OnSfxVolumeChanged?.Invoke(v);
@@ -568,13 +576,13 @@ namespace DoubleCube.UI
 
             // Off until the player agrees
             _analyticsToggle = CreateToggle(card, "AnalyticsToggle", "Share Usage Statistics to Help Improve the Game",
-                new Vector2(0f, 11f), new Vector2(540f, 44f), on =>
+                new Vector2(0f, -21f), new Vector2(540f, 44f), on =>
                 {
                     if (!_suppressCallbacks) OnAnalyticsConsentChanged?.Invoke(on);
                 });
 
             _flipBoardToggle = CreateToggle(card, "FlipBoardToggle", "Turn Board to Black's Side (Pass & Play, Online as Black)",
-                new Vector2(0f, -45f), new Vector2(540f, 44f), on =>
+                new Vector2(0f, -77f), new Vector2(540f, 44f), on =>
                 {
                     if (!_suppressCallbacks) OnFlipBoardChanged?.Invoke(on);
                 });
@@ -583,18 +591,18 @@ namespace DoubleCube.UI
             if (Debug.isDebugBuild)
             {
                 CreateText(card, "SettingsServerLabel", "SERVER FOR ONLINE PLAY (DEVELOPMENT ONLY)", 14, FontStyle.Bold, Palette.TextMuted,
-                    new Vector2(0f, -117f), new Vector2(540f, 26f), TextAnchor.MiddleLeft);
+                    new Vector2(0f, -149f), new Vector2(540f, 26f), TextAnchor.MiddleLeft);
                 _settingsServerInput = CreateInputField(card, "SettingsServerInput", "",
-                    "Leave empty for the usual one", new Vector2(0f, -159f), new Vector2(540f, 48f));
+                    "Leave empty for the usual one", new Vector2(0f, -191f), new Vector2(540f, 48f));
                 _settingsServerInput.onEndEdit.AddListener(val =>
                 {
                     if (!_suppressCallbacks) OnServerUrlChanged?.Invoke(val);
                 });
             }
 
-            CreateDivider(card, "SettingsDividerBottom", new Vector2(0f, -219f), 540f);
+            CreateDivider(card, "SettingsDividerBottom", new Vector2(0f, -251f), 540f);
 
-            CreateButton(card, "BtnCloseSettings", "CLOSE", new Vector2(0f, -271f), new Vector2(220f, 50f),
+            CreateButton(card, "BtnCloseSettings", "CLOSE", new Vector2(0f, -303f), new Vector2(220f, 50f),
                 Palette.Accent, Palette.PanelCard, 20, () => OnCloseSettingsClicked?.Invoke(), outlineColor: Palette.AccentBright);
 
             _settingsModal.SetActive(false);

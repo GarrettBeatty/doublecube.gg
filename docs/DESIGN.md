@@ -47,7 +47,7 @@ Most people who want to play backgammon online meet the same three problems: the
 | `/play?mode=friend` | The player's online matches, or a new invite when there are none |
 | `/play?mode=puzzle` | Today's puzzle |
 | `/play?mode=learn&lesson=hitting` | One lesson, by its ID in `Lessons.cs`, or the list without one |
-| `/play?mode=history`, `settings`, `support` | That screen. Closing it returns to the home page |
+| `/play?mode=history`, `profile`, `settings`, `support` | That screen. Closing it returns to the home page |
 | `/j/ABCD2345` | One match, for good: the invite, then the board for its players and the live match for anyone else, and afterwards its games, to replay and review |
 | `/j/ABCD2345/2` | Its second game |
 
@@ -236,6 +236,8 @@ DO = Durable Object: a small single-threaded server with its own database. Each 
 | Step | Request |
 |---|---|
 | First time online | `POST /api/players` → player ID and secret |
+| Your results | `GET /api/profile` → finished games and decided matches, and how many of each you won |
+| Delete your profile | `DELETE /api/players` → the player is gone for good, see 3.9 |
 | Your matches | `GET /api/matches` → each match with its score, whose turn it is, and your seat token |
 | Invite a friend | `POST /api/matches` → code and seat token |
 | Look up a code | `GET /api/matches/{code}` → host, length and whether a seat is free |
@@ -325,7 +327,15 @@ A session accepts player actions and emits events. The presenter turns events in
 
 1. **First online match (exists):** the server creates a player ID and a secret, kept on the device. No screen, no typing. The server stores only a hash of the secret.
 2. **Optional sign-in** with Apple or Google links to that ID, so progress moves between devices.
-3. **Deletion** from inside the app removes the profile and identities. Finished games stay for the opponent, showing "Deleted player".
+3. **Deletion** from inside the app removes the profile and, once there are any, the identities. Finished games stay for the opponent, showing "Deleted player". **Exists.**
+
+**The profile (exists)** is a screen under Settings with the player's name and online results. The name is kept on the device and sent with each new match, so a new one counts from the next match on. Results are counted from the stored games each time. A match counts once it is decided, also when someone left it.
+
+**How deletion works.** Each of the player's matches gives up their seat first: the match is lost if it was really on, and the name and the player's ID go. Then the name goes from their stored games, along with the rows in `game_players` that say they played. The player object goes last, so if anything fails on the way, the player still exists and can try again. Three places can still hold something:
+
+- Cloudflare's backups of the database, for up to 30 days.
+- `admin_log`, if the owner once replaced the player's name.
+- Games from matches that began before 2027-01-01, where nobody noted who played.
 
 A player who never signs in and loses their phone loses their history. The app should say so once, after they have something worth keeping.
 

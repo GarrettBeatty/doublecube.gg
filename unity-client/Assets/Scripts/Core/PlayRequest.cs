@@ -16,7 +16,8 @@ namespace DoubleCube.Core
         Learn,
         History,
         Settings,
-        Support
+        Support,
+        Profile
     }
 
     /// <summary>

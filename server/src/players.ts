@@ -4,6 +4,9 @@ import { RoomError } from "./room.js";
 /** How many matches someone can have at once, invites included. */
 export const MAX_MATCHES = 20;
 
+/** What stands in matches and stored games in place of the name of someone who deleted their profile. */
+export const DELETED_NAME = "Deleted player";
+
 /** Plain data, so a host can store it. */
 export interface SavedPlayer {
   secretHash: string;

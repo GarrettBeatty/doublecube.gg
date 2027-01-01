@@ -92,6 +92,16 @@ export function createAppServer(heartbeatIntervalMs = HEARTBEAT_INTERVAL_MS): Ap
       tableOf(seat.roomCode).room.assign(seat.seatToken, id);
     },
     dropSeats: async (id, seatTokens) => playerOf(id).dropSeats(seatTokens),
+    forgetSeat: async (_, { roomCode, seatToken }) => {
+      const table = tables.get(roomCode);
+      table?.room.forgetPlayer(seatToken, Date.now());
+      table?.schedule();
+    },
+    deletePlayer: async (id) => {
+      games.forget(id);
+      players.delete(id);
+    },
+    resultsOf: async (id) => games.results(id),
     gamesOf: async (id, after, count) => games.list(id, after, count),
     gameOf: async (id, gameId) => games.get(id, gameId),
     gamesIn: async (code) => games.ofMatch(code),

@@ -1,3 +1,4 @@
+import { DELETED_NAME } from "./players.js";
 import type { PlayerColor } from "./protocol.js";
 import type { GameRecord } from "./record.js";
 import type { KeptGame } from "./room.js";
@@ -37,6 +38,15 @@ export interface SharedGames {
   games: SharedGame[];
 }
 
+/** How a player has done in their finished games. */
+export interface PlayerResults {
+  games: number;
+  gamesWon: number;
+  /** Matches that were decided. */
+  matches: number;
+  matchesWon: number;
+}
+
 /** The most games of a match that its link lists, the latest ones. */
 export const MAX_SHARED_GAMES = 200;
 
@@ -60,6 +70,25 @@ export class GameShelf {
     return own.slice(start, start + count).map(({ record: { events: _, ...record }, ...game }) => ({ ...game, record }));
   }
 
+  public results(playerId: string): PlayerResults {
+    const results: PlayerResults = { games: 0, gamesWon: 0, matches: 0, matchesWon: 0 };
+    for (const { color, record } of this.games.flatMap((game) => seenBy(playerId, game) ?? [])) {
+      const isWon = (record.winner === 0) === (color === "white");
+      const score = (record.winner === 0 ? record.whiteScore : record.blackScore) + record.points;
+      const isDecided = score >= record.matchLength;
+      results.games++;
+      if (isWon) results.gamesWon++;
+      if (isDecided) results.matches++;
+      if (isDecided && isWon) results.matchesWon++;
+    }
+    return results;
+  }
+
+  /** Takes a player out of their games, which stay for the opponents. */
+  public forget(playerId: string): void {
+    this.games.forEach((game, i) => (this.games[i] = withoutPlayer(playerId, game)));
+  }
+
   /** All finished games of a match, in order. */
   public ofMatch(matchId: string): SharedGame[] {
     return this.games
@@ -77,6 +106,14 @@ export class GameShelf {
     const game = this.games.find(({ id }) => id === gameId);
     return game ? seenBy(playerId, game) : null;
   }
+}
+
+/** The same game without a hint of who that player was. */
+export function withoutPlayer(playerId: string, game: KeptGame): KeptGame {
+  const own = game.players.filter((player) => player.playerId === playerId);
+  if (own.length === 0) return game;
+  const names = Object.fromEntries(own.map(({ color }) => [`${color}Name`, DELETED_NAME]));
+  return { ...game, record: { ...game.record, ...names }, players: game.players.filter((player) => !own.includes(player)) };
 }
 
 function numberOf(gameId: string): number {

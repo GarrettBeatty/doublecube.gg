@@ -36,6 +36,12 @@ export class PlayerObject extends DurableObject {
     this.store();
   }
 
+  /** Afterwards, this is no different from a player who never existed. */
+  async delete(): Promise<void> {
+    this.player = null;
+    await this.ctx.storage.deleteAll();
+  }
+
   private store(): void {
     if (this.player) this.ctx.storage.kv.put(PLAYER_KEY, this.player.save());
   }

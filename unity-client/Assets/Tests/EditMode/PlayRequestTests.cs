@@ -9,6 +9,7 @@ namespace DoubleCube.Tests
         [TestCase("https://doublecube.gg/play", WebMode.Any)]
         [TestCase("https://doublecube.gg/play?mode=local", WebMode.Local)]
         [TestCase("https://doublecube.gg/play?mode=resume", WebMode.Resume)]
+        [TestCase("https://doublecube.gg/play?mode=profile", WebMode.Profile)]
         [TestCase("https://doublecube.gg/play?utm_source=x&mode=puzzle#top", WebMode.Puzzle)]
         [TestCase("https://doublecube.gg/play?mode=nonsense", WebMode.Any)]
         [TestCase("https://doublecube.gg/play?mode=3", WebMode.Any)]

@@ -1,6 +1,6 @@
 import { describeCrash, MAX_CRASH_BYTES } from "./crashes.js";
 import { type DiceSeed, parseDiceSeed } from "./dice.js";
-import { GameList, GAMES_PER_PAGE, ListedGame, PlayedGame, SharedGame, SharedGames } from "./history.js";
+import { GameList, GAMES_PER_PAGE, ListedGame, PlayedGame, PlayerResults, SharedGame, SharedGames } from "./history.js";
 import { hashSecret, MAX_MATCHES, unknownPlayer } from "./players.js";
 import {
   MatchInfo,
@@ -56,8 +56,14 @@ export interface Directory {
   addSeat(id: string, seat: SeatGrant): Promise<void>;
   dropSeats(id: string, seatTokens: string[]): Promise<void>;
 
+  /** Gives up a player's match, if it's still on, and takes their name out of it. */
+  forgetSeat(id: string, seat: SeatGrant): Promise<void>;
+  /** Takes the player out of their finished games, which stay for the opponents, and then deletes the player. */
+  deletePlayer(id: string): Promise<void>;
+
   /** A player's finished games, newest first, beginning after the game with the ID given. */
   gamesOf(id: string, after: string | null, count: number): Promise<ListedGame[]>;
+  resultsOf(id: string): Promise<PlayerResults>;
   /** Returns null when there is no such game, or this player wasn't in it. */
   gameOf(id: string, gameId: string): Promise<PlayedGame | null>;
 
@@ -83,6 +89,8 @@ export function parseCode(text: string): string | null {
  *     GET  /api/presence                                             ->  PresenceInfo
  *     POST /api/presence                { session }                  ->  PresenceInfo
  *     POST /api/players                                              ->  PlayerCredentials
+ *     DELETE /api/players            *                               ->  {}, and the player is gone for good
+ *     GET  /api/profile              *                               ->  PlayerResults
  *     GET  /api/matches              *                               ->  MatchList, the player's own
  *     POST /api/matches              *  { playerName, matchLength }  ->  SeatGrant, and with hasClock: true the match has a clock
  *     GET  /api/matches/{code}                                       ->  MatchInfo
@@ -110,7 +118,7 @@ export function errorResponse(error: RoomError): Response {
   return withCors(Response.json({ code: error.code, message: error.message }, { status: STATUS[error.code] ?? 400 }));
 }
 
-type Answer = PresenceInfo | PlayerCredentials | MatchList | SeatGrant | MatchInfo | GameList | PlayedGame | SharedGames | { record: GameRecord } | Record<string, never>;
+type Answer = PresenceInfo | PlayerResults | PlayerCredentials | MatchList | SeatGrant | MatchInfo | GameList | PlayedGame | SharedGames | { record: GameRecord } | Record<string, never>;
 
 async function route(request: Request, directory: Directory): Promise<Answer> {
   const { pathname, searchParams } = new URL(request.url);
@@ -134,6 +142,17 @@ async function route(request: Request, directory: Directory): Promise<Answer> {
 
     case "POST players":
       return createPlayer(directory);
+
+    case "DELETE players": {
+      const player = await identify(request, directory);
+      // The player goes last, so that this can be tried again when something fails on the way.
+      await Promise.all(player.seats.map((seat) => directory.forgetSeat(player.id, seat)));
+      await directory.deletePlayer(player.id);
+      return {};
+    }
+
+    case "GET profile":
+      return directory.resultsOf((await identify(request, directory)).id);
 
     case "GET matches":
       return { matches: await openMatches(directory, await identify(request, directory)) };
@@ -307,7 +326,7 @@ async function readBody(request: Request, maxBytes = MAX_BODY_BYTES): Promise<Re
 /** The game may be hosted somewhere else than its server. Nothing here relies on cookies, so that's safe. */
 function withCors(response: Response): Response {
   response.headers.set("Access-Control-Allow-Origin", "*");
-  response.headers.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  response.headers.set("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
   response.headers.set("Access-Control-Allow-Headers", "Authorization, Content-Type");
   response.headers.set("Cache-Control", "no-store");
   return response;

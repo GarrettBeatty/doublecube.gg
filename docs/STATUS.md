@@ -8,17 +8,18 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 |---|---|---|
 | Google sign-in credentials, made with the garrettbdev account | Only the owner can create them | Sign-in with Google |
 | Apple Developer membership and sign-in key | Costs money, and only the owner can create them | Sign-in with Apple, App Store |
-| Read and approve a privacy policy | It's a legal text. It has to say that finished online games are kept for good, with the players' names, and that the browser version reports crashes to our own server, also when statistics are off. Also that anyone with the link to a match can see its games, names included, and that chat messages pass through our server to everyone in the match and aren't kept. A draft will come with the accounts work | Opening sign-in to players |
+| Read and approve a privacy policy | It's a legal text. It has to say that finished online games are kept for good, with the players' names, and that the browser version reports crashes to our own server, also when statistics are off. Also that anyone with the link to a match can see its games, names included, and that chat messages pass through our server to everyone in the match and aren't kept. And that a player can delete their profile: their finished games then stay for the opponents without the name, and backups hold the old data for up to 30 days. A draft will come with the accounts work | Opening sign-in to players |
 | The Firebase configuration files for the phone apps: in the DoubleCube project of the Firebase console (garrettbdev account), add an iPhone app and an Android app, both named `codes.beatty.doublecube`, and download `GoogleService-Info.plist` and `google-services.json` to `~/Downloads/doublecube-firebase/` | It needs a sign-in to the console. Checked on 2026-12-31: the files on the Mac belong to other games | Firebase in the phone apps (queue item 1) |
 | Decide whether to delete four old test games from the live database. Releases played them, Ann against Bob, before they cleaned up after themselves: `c5bd29fe-2272-4bb5-80a7-6b0b49806f94:1`, `dc930eae-ef55-41ba-8bd7-1cc6ec2901ad:1`, `887f9d86-1687-429a-82c1-a8714a462ba9:1` and `acc57348-f674-464f-af6b-d0c9845b65f5:1` | Deleting stored games can't be undone. Each was stored while a release was checking the live site, and no other games have these names. On 2027-01-01 they were four of the six games there | Nothing. Until then the dashboard counts them |
 | Try the game on a real iPhone and Android phone | Nothing has been tested on one | App store releases |
 
 ## In progress
 
-- **Player profiles and deletion** (queue item 9), since 2027-01-01, branch `auto/player-profiles`. Changes the player part of the server, the website's API and the game's menu.
+Nothing.
 
 ## Finished
 
+- **2027-01-01: Player profiles and deletion.** YOUR PROFILE in Settings, also linked at the bottom of the home page, shows the player's name and online results, and can delete the profile. Deleting gives up open matches, and replaces the name in finished ones with "Deleted player". Section 3.9 of `docs/DESIGN.md` explains it. Tried in a desktop browser at desktop and portrait size, also deleting in the middle of a match, and the server's part against Cloudflare's local runtime.
 - **2027-01-01: Chat with free text.** It replaces the six ready-made phrases. An icon beside the board opens a small box where players type anything. MUTE in the box hides the opponent's messages for this match. Tried in a desktop browser with two players, in all three layouts. A game that was open before the release shows no messages until it is reloaded.
 - **2027-01-01: Checkable dice.** CHECK THESE DICE in the replay of an online game recomputes every roll from numbers that were fixed before the game, and the player's device adds one of its own. Section 2.7 of `docs/DESIGN.md` explains it, also for checking with other tools. Older games have no such numbers.
 - **2027-01-01: Releases wait until the new version answers everywhere.** The release "Keep the computer from refusing a fair resignation" failed on staging and didn't reach the live site: its test began two seconds after publishing, and a match still ran the version before, which refused the new protocol version. Nothing was wrong with the game. The release's tests now wait first, on staging and on the live site. Tried against Cloudflare's local runtime, not yet in a real release.
@@ -28,13 +29,13 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 - **2027-01-01: Crash reports from browsers.** When the game crashes, logs an error or can't load in a browser, its page tells our own server, and `npm run errors` lists it with the game's version and commit, the browser and the system. What goes into the log and what is taken out is in section 3.12 of `docs/DESIGN.md`. Tried with a real build in a desktop browser, in which loading failed and then errors were set off by hand.
 - **2027-01-01: Levels 1 to 5 instead of named computer opponents.** Players choose a number, and the computer is just called Computer. The strengths are the same. Matches in progress go on, older games in the history show their level, and older links work. Statistics still call the levels by their former names, so that the numbers stay comparable.
 - **2027-01-01: A new home page that is the main menu.** Its buttons open the game directly in every mode, such as `/play?mode=puzzle`, and `/play` shows only the board and its menu. Unfinished matches are offered at the top of the page. Menus now have the color of the board, and Midnight is the default theme everywhere. Players who picked a theme keep theirs. The website's icon, the picture in shared links and the emblem in the phone apps have Midnight's colors too. The phone apps keep their title screen. The owner approved the design.
-- **2027-01-01: Online games can be replayed and reviewed.** The history screen lists them beside the games against the computer. The list loads when the history is opened, older games follow page by page, and a game that was opened once opens again without a connection. Matches that began before 2027-01-01 may be missing, because nobody noted who played them.
 
 ## Not tested yet
 
 - Typing a name with a real Chinese, Japanese or Korean input method, and typing any name on a real phone. Names were typed in a desktop browser with a test tool.
 - The new home page and the addresses that open the game were tried in a desktop browser at desktop and phone sizes, not on a real phone.
 - The SHARE WATCH LINK button in the match menu has never been pressed in a test.
+- The profile screen on a real phone, and in the phone landscape layout.
 - Typing in the chat on a real phone: whether the keyboard leaves the box in view, and whether its Enter key sends.
 - Opening a match's link on a real phone, and the list of games of a match with more than one game.
 - Sharing a daily puzzle through a phone's share sheet. Copying the result was tested with a stand-in for the clipboard.

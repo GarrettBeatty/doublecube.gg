@@ -90,6 +90,10 @@ namespace DoubleCube.Presentation
                     _returnsHome = true;
                     HandleOpenSettings();
                     break;
+                case WebMode.Profile:
+                    _returnsHome = true;
+                    HandleOpenProfile();
+                    break;
                 case WebMode.Support:
                     _returnsHome = true;
                     HandleOpenSupport();

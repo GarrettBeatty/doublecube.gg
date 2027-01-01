@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
-import { archiveGame, gameInMatch, gamesInMatch, listGames, readGame } from "../../site/src/archive.js";
+import { archiveGame, forgetPlayer, gameInMatch, gamesInMatch, listGames, readGame, readResults } from "../../site/src/archive.js";
 import { removeTestGame } from "../../site/src/release-tests.js";
 import type { Directory } from "../src/api.js";
 import { GameShelf } from "../src/history.js";
@@ -123,6 +123,8 @@ const keepers = {
       add: (game: KeptGame) => archiveGame(database, game),
       list: (player: string, after: string | null, count: number) => listGames(database, player, after, count),
       get: (player: string, id: string) => readGame(database, player, id),
+      results: (player: string) => readResults(database, player),
+      forget: (player: string) => forgetPlayer(database, player),
     };
   },
   "a server's memory": () => new GameShelf(),
@@ -154,6 +156,42 @@ describe.each(Object.entries(keepers))("finished games in %s", (_, open) => {
     expect(await games.get("bob-id", "a")).toEqual({ id: "a", color: "black", record: game.record });
     expect(await games.get("eve-id", "a")).toBeNull();
     expect(await games.get("ann-id", "nothing")).toBeNull();
+  });
+
+  it("add up to a player's results, counting a match when it is decided", async () => {
+    const games = open();
+    expect(await games.results("ann-id")).toEqual({ games: 0, gamesWon: 0, matches: 0, matchesWon: 0 });
+    const add = (id: string, changes: object, white?: string, black?: string) => {
+      const game = finishedGame(id, 1, white, black);
+      return games.add({ ...game, record: { ...game.record, ...changes } });
+    };
+    await add("a", {}); // White wins 2 points of 3.
+    await add("b", { whiteScore: 2, winner: 1, points: 2 });
+    await add("c", { whiteScore: 2, blackScore: 2, winner: 1, points: 1 });
+    await add("d", { blackScore: 2, points: 4 }, "bob-id", "ann-id"); // The other way round
+    await add("e", { whiteScore: 1 }, "ann-id", "eve-id");
+    expect(await games.results("ann-id")).toEqual({ games: 5, gamesWon: 2, matches: 3, matchesWon: 1 });
+    expect(await games.results("bob-id")).toEqual({ games: 4, gamesWon: 3, matches: 2, matchesWon: 2 });
+    expect(await games.results("eve-id")).toEqual({ games: 1, gamesWon: 0, matches: 1, matchesWon: 0 });
+  });
+
+  it("stay for the opponent when a player is deleted, without that player's name", async () => {
+    const games = open();
+    await games.add(finishedGame("a", 1));
+    await games.add(finishedGame("b", 2, "bob-id", "ann-id")); // Ann is called Bob here.
+    await games.add(finishedGame("c", 3, "ann-id", "cy-id"));
+    await games.add(finishedGame("d", 4, "eve-id", "cy-id")); // Another Ann
+    await games.forget("ann-id");
+    await games.forget("ann-id");
+
+    expect(await games.list("ann-id", null, 9)).toEqual([]);
+    expect(await games.get("ann-id", "a")).toBeNull();
+    const names = async (player: string) => (await games.list(player, null, 9)).map(({ id, record }) => [id, record.whiteName, record.blackName]);
+    expect(await names("bob-id")).toEqual([["b", "Ann", "Deleted player"], ["a", "Deleted player", "Bob"]]);
+    expect(await names("cy-id")).toEqual([["d", "Ann", "Bob"], ["c", "Deleted player", "Bob"]]);
+
+    const before = finishedGame("a", 1).record;
+    expect((await games.get("bob-id", "a"))!.record).toEqual({ ...before, whiteName: "Deleted player" });
   });
 });
 

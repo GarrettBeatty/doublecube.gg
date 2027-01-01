@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Directory, handleApi } from "../src/api.js";
 import { GAMES_PER_PAGE, ListedGame } from "../src/history.js";
 import { MAX_MATCHES, PlayerRecord } from "../src/players.js";
@@ -18,6 +18,13 @@ class FakeDirectory implements Partial<Directory> {
   createPlayer = async (id: string, hash: string) => void this.players.set(id, PlayerRecord.create(hash, 0));
   seatsOf = async (id: string, hash: string) => this.players.get(id)?.seats(hash) ?? null;
   addSeat = async (id: string, seat: SeatGrant) => this.players.get(id)!.addSeat(seat);
+  deleted: string[] = [];
+  failing = "";
+  forgetSeat = async (id: string, seat: SeatGrant) => {
+    if (seat.seatToken === this.failing) throw new Error("No answer from this match");
+    this.deleted.push(`${id} ${seat.seatToken}`);
+  };
+  deletePlayer = async (id: string) => void this.players.delete(id);
   dropSeats = async (id: string, tokens: string[]) => this.players.get(id)!.dropSeats(tokens);
   gamesOf = async (_: string, after: string | null, count: number) => {
     const start = this.games.findIndex((game) => game.id === after) + 1;
@@ -38,6 +45,7 @@ describe("players", () => {
     const auth = `Bearer ${me.playerId}.${me.secret}`;
     expect(JSON.stringify([...directory.players.values()].map((player) => player.save()))).not.toContain(me.secret);
 
+    expect(await directory.call("POST", "matches", auth, { matchLength: 4 })).toMatchObject({ status: 400 });
     const create = () => directory.call("POST", "matches", auth, { matchLength: 1 });
     for (let i = 0; i < MAX_MATCHES; i++) expect((await create()).status).toBe(200);
     expect(await create()).toMatchObject({ status: 409, body: { code: "TOO_MANY_MATCHES" } });
@@ -58,6 +66,27 @@ describe("players", () => {
     expect(await page(`?after=game${GAMES_PER_PAGE - 1}`)).toEqual({ games: directory.games.slice(GAMES_PER_PAGE), hasMore: false });
     directory.games.pop();
     expect(await page("")).toMatchObject({ hasMore: false });
+  });
+
+  it("deletes a player only after all their matches have let go of them, so that it can be tried again", async () => {
+    const directory = new FakeDirectory();
+    const { body: me } = await directory.call("POST", "players");
+    const auth = `Bearer ${me.playerId}.${me.secret}`;
+    for (let i = 0; i < 2; i++) await directory.call("POST", "matches", auth, { matchLength: 1 });
+
+    expect(await directory.call("DELETE", "players", `Bearer ${me.playerId}.${crypto.randomUUID()}`)).toMatchObject({ status: 401 });
+    expect(directory.deleted).toEqual([]);
+    directory.failing = "token1";
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect((await directory.call("DELETE", "players", auth)).status).toBe(500);
+    log.mockRestore();
+    expect(directory.players.size).toBe(1);
+
+    directory.failing = "";
+    directory.deleted = [];
+    expect(await directory.call("DELETE", "players", auth)).toEqual({ status: 200, body: {} });
+    expect(directory.deleted).toEqual([`${me.playerId} token0`, `${me.playerId} token1`]);
+    expect(await directory.call("DELETE", "players", auth)).toMatchObject({ status: 401, body: { code: "UNKNOWN_PLAYER" } });
   });
 
   it("counts each open game once, until it stops checking in", () => {

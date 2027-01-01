@@ -3,6 +3,7 @@ import { DurableObject } from "cloudflare:workers";
 import { matchNotFound } from "../../server/src/api.js";
 import type { MatchInfo, MatchLength, MatchSummary, SeatGrant } from "../../server/src/protocol.js";
 import { type MatchReport, reportOn } from "../../server/src/report.js";
+import { withoutPlayer } from "../../server/src/history.js";
 import { type KeptGame, isPermanent, MatchRoom, RoomError, type Place, type RoomOptions, type SavedRoom } from "../../server/src/room.js";
 import { archiveGame } from "./archive.js";
 import { type Connection, receive, release } from "../../server/src/table.js";
@@ -37,17 +38,15 @@ export class MatchObject extends DurableObject {
   /** What is in storage now, to skip writes that change nothing. */
   private stored = "";
   private readonly unsent = new Map<string, KeptGame>();
-  private isSending = false;
+  /** The attempt to store finished games that is going on. */
+  private sending: Promise<void> | null = null;
   private retryAt = 0;
   private readonly options: RoomOptions = {
     send: (to, message) => {
       for (const connection of this.connections()) if (connection.place === to) connection.send(message);
     },
     // Stored together with the match, right after this, or not at all. So no game is lost when the database has trouble.
-    keepGame: (game) => {
-      this.unsent.set(game.id, game);
-      this.ctx.storage.kv.put(`${UNSENT_KEY}${game.id}`, game);
-    },
+    keepGame: (game) => this.keep(game),
   };
 
   constructor(
@@ -95,6 +94,15 @@ export class MatchObject extends DurableObject {
     await this.settle();
   }
 
+  /** The player deleted their profile. Their games in the database are somebody else's job. */
+  async forgetPlayer(seatToken: string, playerId: string): Promise<void> {
+    // A game on its way to the database would still arrive with the name in it, after the others were changed.
+    while (this.sending) await this.sending;
+    for (const game of this.unsent.values()) this.keep(withoutPlayer(playerId, game));
+    this.room?.forgetPlayer(seatToken, Date.now());
+    await this.settle();
+  }
+
   summary(seatToken: string): MatchSummary | null {
     return this.room?.summary(seatToken) ?? null;
   }
@@ -121,6 +129,11 @@ export class MatchObject extends DurableObject {
     const isFound = this.room?.replaceName(from, to, Date.now()) ?? false;
     await this.settle();
     return isFound;
+  }
+
+  private keep(game: KeptGame): void {
+    this.unsent.set(game.id, game);
+    this.ctx.storage.kv.put(`${UNSENT_KEY}${game.id}`, game);
   }
 
   private attempt<T>(action: (room: MatchRoom) => T): Result<T> {
@@ -193,9 +206,12 @@ export class MatchObject extends DurableObject {
   }
 
   /** Puts finished games in the database, and tries again later if that fails. */
-  private async sendGames(): Promise<void> {
-    if (this.isSending || Date.now() < this.retryAt) return;
-    this.isSending = true;
+  private sendGames(): Promise<void> {
+    if (!this.sending && Date.now() >= this.retryAt) this.sending = this.trySending().finally(() => (this.sending = null));
+    return this.sending ?? Promise.resolve();
+  }
+
+  private async trySending(): Promise<void> {
     try {
       for (const game of [...this.unsent.values()]) {
         await archiveGame(this.bindings.DATABASE, game);
@@ -205,8 +221,6 @@ export class MatchObject extends DurableObject {
     } catch (error) {
       console.error("Couldn't store a finished game:", error);
       this.retryAt = Date.now() + RETRY_MS;
-    } finally {
-      this.isSending = false;
     }
   }
 

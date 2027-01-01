@@ -72,6 +72,7 @@ namespace DoubleCube.Presentation
             ShowHistoryStatus();
             StartCoroutine(MatchApi.ListGames(_net.ServerUrl, history.ListedUntil, page =>
             {
+                if (!PlayerAccount.Exists(_net.ServerUrl)) return; // The profile was deleted in the meantime.
                 history.Add(page);
                 OnlineGameStore.SaveHistory(history);
                 if (_onlineHistory != history) return; // Opened again in the meantime
@@ -117,6 +118,7 @@ namespace DoubleCube.Presentation
             ShowHistoryStatus();
             StartCoroutine(MatchApi.LoadGame(_net.ServerUrl, online.id, loaded =>
             {
+                if (!PlayerAccount.Exists(_net.ServerUrl)) return;
                 bool isPlayable = loaded.record != null && loaded.record.IsPlayable;
                 if (isPlayable) OnlineGameStore.SaveGame(loaded);
                 if (_openingGame != online.id) return;

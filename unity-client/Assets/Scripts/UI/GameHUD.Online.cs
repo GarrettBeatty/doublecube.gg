@@ -96,7 +96,7 @@ namespace DoubleCube.UI
             _onlineName = CreateInputField(group, "InputPlayerName", PlayerPrefs.GetString(PlayerNamePrefKey, ""),
                 "Shown to the person you play", new Vector2(0f, 192f), new Vector2(540f, 50f), isForName: true);
             _onlineName.characterLimit = MaxNameLength;
-            _onlineName.onEndEdit.AddListener(_ => SavePlayerName());
+            _onlineName.onEndEdit.AddListener(SavePlayerName);
         }
 
         private void BuildOnlineMenu(RectTransform parent)
@@ -113,7 +113,7 @@ namespace DoubleCube.UI
                 Palette.ButtonMid, Palette.TextCream, 18, () => SetWantsClock(!WantsClock), outlineColor: Palette.ButtonLight);
 
             CreateButton(group, "BtnInviteFriend", "INVITE A FRIEND", new Vector2(0f, 30f), new Vector2(540f, 62f),
-                Palette.Accent, Palette.PanelCard, 22, () => OnInviteClicked?.Invoke(SavePlayerName()), outlineColor: Palette.AccentBright);
+                Palette.Accent, Palette.PanelCard, 22, () => OnInviteClicked?.Invoke(SavePlayerName(_onlineName)), outlineColor: Palette.AccentBright);
             _inviteHelp = CreateText(group, "InviteHelp", "", 16, FontStyle.Italic, Palette.TextMuted,
                 new Vector2(0f, -18f), new Vector2(540f, 24f), TextAnchor.MiddleCenter);
 
@@ -153,7 +153,7 @@ namespace DoubleCube.UI
         private void HandleInvitationAccepted()
         {
             if (_isWatchOffer) OnWatchMatchClicked?.Invoke(_invitationCode);
-            else OnJoinInviteClicked?.Invoke(_invitationCode, SavePlayerName());
+            else OnJoinInviteClicked?.Invoke(_invitationCode, SavePlayerName(_onlineName));
         }
 
         private void BuildOpenInvite(RectTransform parent)
@@ -245,12 +245,21 @@ namespace DoubleCube.UI
             _onlineControls.interactable = !isBusy;
         }
 
-        private string SavePlayerName()
+        private string SavePlayerName(InputField field)
         {
-            string playerName = _onlineName.text.Trim();
+            string playerName = field.text.Trim();
+            SavePlayerName(playerName);
+            return playerName;
+        }
+
+        /// <summary>The name is asked for on two screens, which always show the same one.</summary>
+        private void SavePlayerName(string playerName)
+        {
+            playerName = playerName.Trim();
             PlayerPrefs.SetString(PlayerNamePrefKey, playerName);
             PlayerPrefs.Save();
-            return playerName;
+            if (_onlineName.text.Trim() != playerName) _onlineName.text = playerName;
+            if (_profileName.text.Trim() != playerName) _profileName.text = playerName;
         }
     }
 }

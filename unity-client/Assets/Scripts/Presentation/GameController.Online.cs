@@ -40,6 +40,7 @@ namespace DoubleCube.Presentation
         private void WireOnlineEvents(bool subscribe)
         {
             WireChatEvents(subscribe);
+            WireProfileEvents(subscribe);
             if (subscribe)
             {
                 _hud.OnPlayOnlineClicked += HandlePlayOnline;
@@ -123,6 +124,7 @@ namespace DoubleCube.Presentation
         private void HandleMatchesLoaded(MatchList list)
         {
             _isRefreshingMatches = false;
+            if (!PlayerAccount.Exists(_net.ServerUrl)) return; // Deleted in the meantime
             OnlineMatch[] matches = Array.FindAll(list.matches, match => !_givenUp.Contains(match.roomCode));
             Array.Sort(matches, OnlineMatch.Compare);
             OnlineMatchNews news = OnlineMatchNews.Between(_onlineMatches ?? matches, matches,

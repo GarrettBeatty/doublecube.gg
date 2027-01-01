@@ -13,6 +13,7 @@ What could come next, as of 2026-12-31. [DESIGN.md](DESIGN.md) and [MATCHMAKING.
 - Playing a friend by link or code, with rematches and reconnecting
 - Several online matches at once, kept open while you are away
 - A player ID made automatically, with no sign-up
+- A profile with your name and online results, which you can delete from inside the game
 - Giving up a match counts as losing it
 - Resigning a single game, gammon or backgammon, which the opponent or the computer can refuse
 - A turn clock, as an option against friends: 12 free seconds a turn, then a time bank
@@ -41,7 +42,6 @@ Work from the top. On 2026-12-31 the owner put online play ahead of the remainin
 | # | Item | Done when |
 |---|---|---|
 | 1 | **Firebase in the phone apps** | Analytics and crash reports from test builds for iPhone and Android arrive in the Firebase console, and nothing is sent before the player agrees. The browser version, its download size and a fresh copy of the repository without the SDK must keep building. See "Keep in mind" in STATUS.md |
-| 9 | **Player profiles and deletion** | A player can change their name, see their results, and delete their profile from inside the game |
 | 10 | **Sign in with Google or Apple** | Signing in on a second device shows the same matches and history. Stays off until the owner has added the credentials and approved the privacy policy |
 | 11 | **Find an opponent, the game's part** | Two strangers are paired while they play the computer, as in [MATCHMAKING.md](MATCHMAKING.md), section 3. Someone who was found but is away costs nobody a loss. Their devices should add their numbers to the first game's dice too. The server already pairs people; `FIND_OPPONENT` in `site/cloudflare.config.ts` switches it on for doublecube.gg |
 | 12 | **Ratings** | Rated matches change both ratings once, and searching prefers similar ones |
@@ -65,7 +65,6 @@ Updating dependencies and fixing problems that players can see may go ahead of t
 | Feature | What it does | Size |
 |---|---|---|
 | ☐ Find an opponent | Matches you with a stranger while you play the computer. The server's part is done and switched off | M |
-| ☐ Player profiles | A page with your name, results and settings, on top of today's automatic ID | M |
 | ☐ Sign in with Apple or Google | Optional. Moves your matches between devices, and gets them back after clearing a browser | M |
 | ☐ Ratings | A visible number for rated matches | M |
 | ☐ Friends list | Challenge someone again without a new link | M |
@@ -118,7 +117,7 @@ Updating dependencies and fixing problems that players can see may go ahead of t
 | ☐ Chat that the stores accept | Players can type anything to each other. Both stores then ask for a filter, a way to report and block people, and someone who acts on reports. The owner put this off until the apps are due | M |
 | ☐ Invite links that open the app | Today they always open the browser | M |
 | ☐ Analytics in the phone apps | The browser version has it, and asks first. The phone apps still need the Firebase SDK | S |
-| ☐ Privacy policy and account deletion | Stores require a policy, and deletion once there are accounts | S |
+| ☐ Privacy policy | Stores require one. Deleting a profile is built | S |
 | ☐ Tips through in-app purchase on iOS | Apple may reject the current outside donation links | M |
 | ☐ Name and trademark check | Confirm "DoubleCube" is free to use | S |
 | ☐ Store pages | Screenshots, icon sizes and descriptions | S |

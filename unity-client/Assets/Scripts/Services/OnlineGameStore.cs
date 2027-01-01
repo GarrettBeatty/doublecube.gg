@@ -61,6 +61,15 @@ namespace DoubleCube.Services
             PlayerPrefs.Save();
         }
 
+        /// <summary>Forgets all of it, when the player deletes their profile.</summary>
+        public static void Clear()
+        {
+            foreach (string id in LoadIds()) PlayerPrefs.DeleteKey(GameKeyPrefix + id);
+            PlayerPrefs.DeleteKey(GameIdsKey);
+            PlayerPrefs.DeleteKey(HistoryKey);
+            PlayerPrefs.Save();
+        }
+
         private static List<string> LoadIds()
         {
             return new List<string>(PlayerPrefs.GetString(GameIdsKey, "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries));

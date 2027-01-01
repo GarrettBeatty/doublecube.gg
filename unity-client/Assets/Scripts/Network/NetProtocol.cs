@@ -209,6 +209,17 @@ namespace DoubleCube.Network
         public string secret;
     }
 
+    /// <summary>How the player has done in their finished online games.</summary>
+    [Serializable]
+    public class PlayerResults
+    {
+        public int games;
+        public int gamesWon;
+        /// <summary>Matches that were decided.</summary>
+        public int matches;
+        public int matchesWon;
+    }
+
     /// <summary>The player's own matches.</summary>
     [Serializable]
     public class MatchList

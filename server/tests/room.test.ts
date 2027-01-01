@@ -843,6 +843,43 @@ describe("a code", () => {
   });
 });
 
+describe("a player who deletes their profile", () => {
+  it("gives up the match, and leaves no name or ID in it", () => {
+    const host = new TestHost();
+    const annToken = host.room.hostGrant().seatToken;
+    const ann = host.connect(annToken);
+    const bobToken = host.join("Bob");
+    host.connect(bobToken);
+    host.room.assign(annToken, "ann-id");
+    host.room.assign(bobToken, "bob-id");
+    host.room.forgetPlayer(bobToken, host.now);
+    host.reload();
+
+    expect(ann.last("match_closed")).toEqual({ type: "match_closed", opponentLeft: true, winner: "white" });
+    expect(host.room.summary(annToken)).toMatchObject({ status: "closed", youWon: true, opponentName: "Deleted player" });
+    expect(host.games).toHaveLength(1);
+    expect(host.games[0]).toMatchObject({ record: { whiteName: "Ann", blackName: "Deleted player", endedBy: "left" }, players: [{ playerId: "ann-id" }] });
+    for (const secret of ["Bob", "bob-id"]) expect(JSON.stringify([host.room.save(), host.games])).not.toContain(secret);
+  });
+
+  it("changes nothing else about a match that had ended, and takes back an invite", () => {
+    const host = new TestHost(1);
+    const ann = host.connect(host.room.hostGrant().seatToken);
+    const bobToken = host.join("Bob");
+    host.connect(bobToken);
+    ann.say({ type: "leave_match" });
+    host.room.forgetPlayer(bobToken, host.now);
+    host.room.forgetPlayer("unknown", host.now);
+    expect(host.games).toHaveLength(1);
+    expect(host.room.save()).toMatchObject({ leftBy: 0, seats: [{ name: "Ann" }, { name: "Deleted player" }] });
+
+    const invite = new TestHost();
+    invite.room.forgetPlayer(invite.room.hostGrant().seatToken, invite.now);
+    expect(invite.room.isClosed).toBe(true);
+    expect(invite.games).toEqual([]);
+  });
+});
+
 describe("the owner's dashboard", () => {
   it("sees how a match is going, but never what opens a seat", () => {
     const host = new TestHost();

@@ -1,4 +1,5 @@
-import { type ListedGame, MAX_SHARED_GAMES, type PlayedGame, type SharedGame } from "../../server/src/history.js";
+import { type ListedGame, MAX_SHARED_GAMES, type PlayedGame, type PlayerResults, type SharedGame } from "../../server/src/history.js";
+import { DELETED_NAME } from "../../server/src/players.js";
 import type { PlayerColor } from "../../server/src/protocol.js";
 import type { GameRecord } from "../../server/src/record.js";
 import type { KeptGame } from "../../server/src/room.js";
@@ -43,6 +44,40 @@ export async function readGame(database: D1Database, playerId: string, gameId: s
     .bind(gameId, playerId)
     .first<GameRow>();
   return row && { ...row, record: JSON.parse(row.record) };
+}
+
+/** A match is decided by the game that takes the winner to its length. */
+export async function readResults(database: D1Database, playerId: string): Promise<PlayerResults> {
+  const results = await database
+    .prepare(
+      `SELECT count(*) AS games, coalesce(sum(won), 0) AS gamesWon, coalesce(sum(decided), 0) AS matches, coalesce(sum(won AND decided), 0) AS matchesWon
+       FROM (
+         SELECT (winner = 0) = (color = 'white') AS won, iif(winner = 0, white, black) + points >= length AS decided
+         FROM (
+           SELECT p.color, g.record ->> '$.winner' AS winner, g.record ->> '$.points' AS points, g.record ->> '$.matchLength' AS length,
+             g.record ->> '$.whiteScore' AS white, g.record ->> '$.blackScore' AS black
+           FROM game_players p JOIN games g ON g.id = p.game_id WHERE p.player_id = ?
+         )
+       )`,
+    )
+    .bind(playerId)
+    .first<PlayerResults>();
+  return results ?? { games: 0, gamesWon: 0, matches: 0, matchesWon: 0 };
+}
+
+/** Takes a player out of their games, which stay for the opponents. All of it happens, or nothing. */
+export async function forgetPlayer(database: D1Database, playerId: string): Promise<void> {
+  await database.batch([
+    ...(["white", "black"] as const).map((color) =>
+      database
+        .prepare(
+          `UPDATE games SET record = json_set(record, '$.${color}Name', ?1)
+           WHERE id IN (SELECT game_id FROM game_players WHERE player_id = ?2 AND color = '${color}')`,
+        )
+        .bind(DELETED_NAME, playerId),
+    ),
+    database.prepare("DELETE FROM game_players WHERE player_id = ?").bind(playerId),
+  ]);
 }
 
 /** All finished games of a match, in order, without their moves. */

@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { WebSocket } from "ws";
 import { NEW_CODE_LENGTH } from "../src/api.js";
 import { isProven } from "../src/dice.js";
-import type { GameList, PlayedGame, SharedGames } from "../src/history.js";
+import type { GameList, PlayedGame, PlayerResults, SharedGames } from "../src/history.js";
 import { createAppServer } from "../src/index.js";
 import {
   ClientMessage,
@@ -187,7 +187,6 @@ describe("playing online", () => {
     await bob.closed;
     expect(await call("GET", path)).toMatchObject({ status: 410, body: { code: "MATCH_CLOSED" } });
     expect(await call("GET", "/matches/ZZZZZZ")).toMatchObject({ status: 404 });
-    expect(await call("POST", "/matches", { playerName: "Ann", matchLength: 4 }, annId)).toMatchObject({ status: 400 });
     ann.drop();
   });
 
@@ -259,7 +258,7 @@ describe("playing online", () => {
     for (const who of [undefined, impostor, { playerId: "nobody", secret: "x" }, { ...annId, playerId: crypto.randomUUID() }]) {
       expect(await call("GET", "/matches", undefined, who)).toMatchObject({ status: 401, body: { code: "UNKNOWN_PLAYER" } });
     }
-    expect(await call("POST", "/matches", { playerName: "Eve", matchLength: 1 })).toMatchObject({ status: 401 });
+    expect(await call("POST", "/matches/ABCD2345/join", { playerName: "Eve" })).toMatchObject({ status: 401 });
   });
 
   it("counts open games", async () => {
@@ -291,6 +290,11 @@ describe("playing online", () => {
     expect(forBob.body).toEqual({ ...forAnn.body, color: forAnn.body.color === "white" ? "black" : "white" });
     for (const { playerId } of [annId, bobId]) expect(JSON.stringify([list, forAnn.body, forBob.body])).not.toContain(playerId);
 
+    const { body: results } = await call<PlayerResults>("GET", "/profile", undefined, annId);
+    expect(results.matches).toBeGreaterThanOrEqual(1);
+    expect(results.games).toBeGreaterThanOrEqual(results.matches);
+    expect(await call("GET", "/profile")).toMatchObject({ status: 401 });
+
     // Whoever has the link sees the match's games, but not how to play in it.
     if (isShared) {
       expect(game.id).toBe(`${roomCode}:1`);
@@ -321,6 +325,31 @@ describe("playing online", () => {
         expect(await call("GET", path, undefined, who)).toMatchObject({ status: 401, body: { code: "UNKNOWN_PLAYER" } });
       }
     }
+  });
+});
+
+describe("deleting a profile", () => {
+  it("gives up the player's matches, and leaves their games to the opponent without the name", async () => {
+    const { body: carolId } = await call<PlayerCredentials>("POST", "/players");
+    const { body: annSeat } = await call<SeatGrant>("POST", "/matches", { playerName: "Ann", matchLength: 3 }, annId);
+    const { body: carolSeat } = await call<SeatGrant>("POST", `/matches/${annSeat.roomCode}/join`, { playerName: "Carol" }, carolId);
+    const [ann, carol] = [new Player(annSeat), new Player(carolSeat)];
+    await carol.next("match_started");
+    await ann.next("match_started");
+    carol.drop();
+
+    expect(await call("DELETE", "/players", undefined, { ...carolId, secret: annId.secret })).toMatchObject({ status: 401 });
+    expect(await call("DELETE", "/players", undefined, carolId)).toEqual({ status: 200, body: {} });
+    expect(await ann.next("match_closed")).toMatchObject({ opponentLeft: true, winner: "white" });
+    ann.drop();
+    for (const [method, path] of [["GET", "/matches"], ["GET", "/games"], ["GET", "/profile"], ["DELETE", "/players"]]) {
+      expect(await call(method, path, undefined, carolId)).toMatchObject({ status: 401, body: { code: "UNKNOWN_PLAYER" } });
+    }
+
+    expect((await matchesOf(annId)).find((match) => match.roomCode === annSeat.roomCode)).toMatchObject({ youWon: true, opponentName: "Deleted player" });
+    const shared = async () => (await call<SharedGames>("GET", `/matches/${annSeat.roomCode}/games`)).body.games;
+    while (!(await shared())) await new Promise((resolve) => setTimeout(resolve, 200)); // Some servers need a moment to store it.
+    expect(await shared()).toMatchObject([{ number: 1, record: { whiteName: "Ann", blackName: "Deleted player", endedBy: "left" } }]);
   });
 });
 

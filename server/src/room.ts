@@ -1,6 +1,7 @@
 import { type DiceProof, type DiceSeed, hashOf, isProven, prepareDice, type PreparedDice, rollerOf, type SavedDice } from "./dice.js";
 import { type SavedClock, TurnClock } from "./clock.js";
 import { Match, SavedMatch } from "./match.js";
+import { DELETED_NAME } from "./players.js";
 import { GameAction, ClockState, MatchInfo, MatchLength, MatchLoss, MatchSummary, Move, PlayerColor, SeatGrant, ServerMessage } from "./protocol.js";
 import { type GameEvent, createRecord, type GameRecord } from "./record.js";
 import { BackgammonGame, DieRoller, GameOverResult, opponentOf, RuleError, SavedGame } from "./rules.js";
@@ -242,6 +243,17 @@ export class MatchRoom {
   public leave(index: SeatIndex, now: number): void {
     if (this.data.bothArrived && !this.match.isOver) this.forfeit(index, "left", now);
     this.close(index, now);
+  }
+
+  /** The player deleted their profile: their name goes, and the match is given up if it's still on. */
+  public forgetPlayer(token: string, now: number): void {
+    const index = this.data.seats.findIndex((seat) => seat?.token === token) as SeatIndex | -1;
+    if (index === -1) return;
+    const seat = this.seat(index);
+    // First of all, because giving up can add one more game to the records.
+    seat.name = DELETED_NAME;
+    delete seat.playerId;
+    if (!this.data.isClosed) this.leave(index, now);
   }
 
   /** What to tell a player who comes back to a match that is gone, or null when there is nothing special to say. */

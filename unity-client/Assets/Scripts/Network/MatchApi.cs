@@ -49,6 +49,30 @@ namespace DoubleCube.Network
             return SendAsPlayer(server, $"matches/{code}/clear", new EmptyRequest(), done, failed);
         }
 
+        /// <summary>The player's results in finished online games.</summary>
+        public static IEnumerator LoadResults(string server, Action<PlayerResults> done, Action<string> failed)
+        {
+            return SendAsPlayer(server, "profile", null, done, failed);
+        }
+
+        /// <summary>Deletes the player from the server for good, and then from this device.</summary>
+        public static IEnumerator DeletePlayer(string server, Action done, Action<string> failed)
+        {
+            PlayerCredentials player = PlayerAccount.Load(server);
+            return Send<EmptyRequest>(server, "players", null, player, _ => Finish(), (code, message) =>
+            {
+                // Already gone, such as when the answer to an earlier try got lost
+                if (code == "UNKNOWN_PLAYER") Finish();
+                else failed(message);
+            }, "DELETE");
+
+            void Finish()
+            {
+                PlayerAccount.Forget(server);
+                done();
+            }
+        }
+
         /// <summary>The player's finished games, newest first and without their moves.</summary>
         /// <param name="after">The ID of the last game on the page before, or null for the first page.</param>
         public static IEnumerator ListGames(string server, string after, Action<OnlineGameList> done, Action<string> failed)
@@ -107,6 +131,12 @@ namespace DoubleCube.Network
                     if (!isUnknown) failed(message);
                 });
                 if (!isUnknown) yield break;
+                if (!PlayerAccount.Exists(server))
+                {
+                    // The player deleted their profile while this was on its way, so it mustn't make them a new one.
+                    failed("Your profile was deleted.");
+                    yield break;
+                }
 
                 // The server has never heard of this player, such as a local one that was restarted. Start over.
                 PlayerAccount.Forget(server);
@@ -116,9 +146,9 @@ namespace DoubleCube.Network
 
         /// <param name="failed">Gets the server's error code, or null when there was none, and words for the player.</param>
         private static IEnumerator Send<T>(string server, string path, object body, PlayerCredentials player,
-            Action<T> done, Action<string, string> failed) where T : class
+            Action<T> done, Action<string, string> failed, string method = null) where T : class
         {
-            using (var request = new UnityWebRequest($"{server}/api/{path}", body == null ? "GET" : "POST", new DownloadHandlerBuffer(), null))
+            using (var request = new UnityWebRequest($"{server}/api/{path}", method ?? (body == null ? "GET" : "POST"), new DownloadHandlerBuffer(), null))
             {
                 request.timeout = TimeoutSeconds;
                 if (player != null) request.SetRequestHeader("Authorization", $"Bearer {player.playerId}.{player.secret}");
