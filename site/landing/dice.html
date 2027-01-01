@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>How our dice work - DoubleCube</title>
+  <meta name="description" content="In online games on DoubleCube, every roll follows from numbers fixed before the game. How that works, how to check it, and what the check can't show.">
+  <meta name="theme-color" content="/* PAGE COLOR */">
+  <link rel="canonical" href="https://doublecube.gg/dice">
+  <link rel="icon" href="/icon.png">
+  <link rel="apple-touch-icon" href="/icon.png">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://doublecube.gg/dice">
+  <meta property="og:title" content="How our dice work">
+  <meta property="og:description" content="In online games, every roll follows from numbers fixed before the game, and you can check it afterwards.">
+  <meta property="og:image" content="https://doublecube.gg/emblem.jpg">
+  <style>
+    /* THE SHARED STYLES */
+    main { width: 100%; max-width: 720px; margin-inline: auto; padding: clamp(12px, 5vh, 40px) 20px 56px; }
+    main > p, li { color: var(--soft); }
+    main > p + p { margin-top: 12px; }
+    h1 + p { margin-top: 12px; font-size: 1.125rem; }
+    h2 { margin: 40px 0 8px; font-size: 1.375rem; font-weight: 750; letter-spacing: -.02em; line-height: 1.2; }
+    b { color: var(--ink); font-weight: 650; }
+    ol, ul { display: grid; gap: 12px; margin: 12px 0; padding-left: 1.5em; }
+    li::marker { color: var(--accent); font-weight: 700; }
+    code { padding: .1em .35em; border-radius: 5px; background: var(--shade); color: var(--ink); font: .9375em ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <header class="wrap">
+    <a class="name" href="/">DoubleCube</a>
+    <a class="puzzle" href="/board?mode=puzzle"><span><span class="wide">Daily puzzle</span><span class="narrow">Puzzle</span></span></a>
+    <a class="wide" href="/#learn">Learn</a>
+    <a href="/games">My games<span class="badge" id="waiting" role="img" hidden></span></a>
+    <a class="button" id="account" href="/sign-in" hidden></a>
+  </header>
+
+  <main>
+    <h1>How our dice work</h1>
+    <p>In online games, every roll follows from numbers that are fixed before the first move. Nobody can choose or change a roll, and afterwards you can check that yourself.</p>
+
+    <h2>In an online game</h2>
+    <ol>
+      <li><b>The server makes up a secret.</b> Before the game, it sends both players a fingerprint of that secret. The fingerprint doesn't give the secret away, but any other secret would have a different one. So the server can't swap it later.</li>
+      <li><b>Each player's device adds a random number.</b> The server has already fixed its secret by then, so it can't pick one that gives somebody good rolls.</li>
+      <li><b>All rolls are worked out from these numbers,</b> one after the other. The players don't see the secret, so they can't know what comes next.</li>
+      <li><b>After the game, the secret is shown.</b> Anyone can now work out every roll again and compare.</li>
+    </ol>
+
+    <h2>Check a game</h2>
+    <p>Open a finished online game from <a href="/games">My games</a>, then choose <b>Check these dice</b> in its menu. Your own device does the calculation, and looks whether it had the fingerprint before the game.</p>
+
+    <h2>What the check can't show</h2>
+    <ul>
+      <li><b>That nobody looked ahead.</b> The server works out the rolls, so it could know the next ones. It never shows or records them during a game, but the check can't prove that. You can read how it works in <a href="https://github.com/GarrettBeatty/doublecube.gg">the code</a>.</li>
+      <li><b>When the secret was fixed, if you weren't playing.</b> Only the devices of the two players had the fingerprint before the game. Each keeps those of its latest games.</li>
+      <li><b>That your number was used, if it came too late.</b> The game doesn't wait long for a slow connection. The secret was still fixed beforehand, and the check tells you that your number is missing.</li>
+      <li><b>That the luck was even.</b> Fair dice have streaks. Three doubles in a row happen about once in 216 tries.</li>
+    </ul>
+    <p>Online games from before this check existed, in January 2027, don't have it in their menu.</p>
+
+    <h2>Against the computer, and pass and play</h2>
+    <p>These games run on your device, with ordinary random dice from your browser, and there is no check for them. The computer uses the same dice as you at every level. It doesn't know the next roll. A higher level only chooses better moves.</p>
+
+    <h2 id="numbers">Check it with your own tools</h2>
+    <p><b>Check these dice</b> also copies the numbers of a game. With any program that can calculate SHA-256:</p>
+    <ul>
+      <li>The fingerprint is the SHA-256 of the secret's text, written as 64 hexadecimal digits.</li>
+      <li>The dice come from the SHA-256 of <code>secret:white's number:black's number:block</code>, with block 0, then 1, 2 and so on. A number that didn't arrive is left empty.</li>
+      <li>Go through the bytes of each result. A byte below 252 gives one die: its remainder when divided by 6, plus 1. Skip the others, because they would make some numbers come up more often.</li>
+      <li>Each roll takes the next two dice, and is listed with the higher one first. In the opening roll, the first die is White's and the second is Black's. Equal dice are thrown again.</li>
+    </ul>
+  </main>
+
+  <script>
+    /* THE SHARED SCRIPT */
+  </script>
+</body>
+</html>

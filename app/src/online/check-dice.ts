@@ -1,9 +1,11 @@
 import { type DiceProof, isProven } from "../../../server/src/dice";
 import { EventType, type GameRecord } from "../../../server/src/record";
+import { SITE } from "../settings";
 import { ask } from "../screen";
 import { findSeed } from "./dice-notes";
 
-const EXPLANATION = "https://github.com/GarrettBeatty/doublecube.gg/blob/main/docs/DESIGN.md#27-fair-dice";
+/** A page of the website (site/landing/dice.html). */
+const EXPLANATION = "https://doublecube.gg/dice";
 
 /** Works out on this device whether the rolls of a finished online game were fixed before it began. */
 export function checkDice({ events, dice }: GameRecord): void {
@@ -18,6 +20,7 @@ export function checkDice({ events, dice }: GameRecord): void {
       : "Your device's own random number didn't arrive in time to be added."}`;
   ask(title, text, [
     { label: "Close", act: () => {} },
+    { label: "How our dice work", act: () => location.assign(`${SITE}/dice`) },
     { label: "Copy the numbers", act: () => void navigator.clipboard.writeText(describe(events, dice!)) },
   ]);
 }
@@ -30,5 +33,5 @@ Secret: ${secret}
 White's number: ${whiteSeed}
 Black's number: ${blackSeed}
 Rolls: ${rolls.join(" ")}
-How to check them: ${EXPLANATION}`;
+How to check them: ${EXPLANATION}#numbers`;
 }

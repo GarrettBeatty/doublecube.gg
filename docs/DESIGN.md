@@ -162,6 +162,8 @@ Complaints about dice are the loudest ones in online backgammon, so we make them
 
 **Exists**, in online games that began after 2027-01-01. Neither the server nor a player can steer a roll without the check failing. The server does know the coming rolls, so it must never log, report or send the secret during a game. What the check can't show someone who only has the link is when the hash was published: that takes one of the two devices. Strangers who are paired get the hash when they open the match, and their first game waits up to three seconds for their numbers.
 
+The page `/dice` (`site/landing/dice.html`) explains all this to players, including what follows. When something here changes, change it there too.
+
 To check a game with other tools, press *Copy the numbers* and compute:
 
 - The hash is the SHA-256 of the secret's text, as 64 hexadecimal digits.

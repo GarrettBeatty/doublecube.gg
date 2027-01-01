@@ -24,7 +24,7 @@ writeFileSync(path.join(output, "board.html"), withAnalytics(withCrashReports(re
 cpSync(path.join(here, "crashes.js"), path.join(output, "crashes.js"));
 // play.html leads older links to the game.
 for (const file of ["play.html", "emblem.jpg", "icon.png"]) cpSync(path.join(here, "landing", file), path.join(output, file));
-for (const page of ["index.html", "new.html", "games.html", "profile.html", "sign-in.html"]) writeFileSync(path.join(output, page), landingPage(path.join(here, "landing", page)));
+for (const page of ["index.html", "new.html", "games.html", "profile.html", "sign-in.html", "dice.html"]) writeFileSync(path.join(output, page), landingPage(path.join(here, "landing", page)));
 cpSync(path.join(here, "_headers"), path.join(output, "_headers"));
 if (isStaging) appendFileSync(path.join(output, "_headers"), "\n/*\n  X-Robots-Tag: noindex\n");
 
