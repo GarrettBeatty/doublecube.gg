@@ -23,34 +23,51 @@
       margin: 0; color: var(--ink); font: 400 1rem/1.5 system-ui, sans-serif; overflow-x: clip;
       padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
     }
-    h1, h2 { margin: 0; font-weight: 800; letter-spacing: -.03em; line-height: 1.08; text-wrap: balance; }
-    h1 { font-size: clamp(2.375rem, 4vw, 2.875rem); }
-    h2 { font-size: 1.6875rem; margin-bottom: .5rem; }
-    .panel h2 { font-size: 1.1875rem; letter-spacing: -.01em; margin-bottom: 10px; }
-    p { margin: 0; max-width: 56ch; }
+    h1 { margin: 0; font-weight: 800; font-size: clamp(2.125rem, 4vw, 2.75rem); letter-spacing: -.03em; line-height: 1.08; }
+    p { margin: 0; }
     a { color: inherit; text-underline-offset: .2em; }
     button, input { font: 600 1rem/1.2 system-ui, sans-serif; color: inherit; }
     button { cursor: pointer; }
     :focus-visible, .chips input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 3px; }
     .wrap { max-width: 1240px; margin-inline: auto; padding-inline: clamp(20px, 4vw, 40px); }
-    .soft { color: var(--soft); }
 
-    header { display: flex; align-items: center; gap: 8px 22px; min-height: 68px; }
-    header a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; text-decoration: none; }
+    header, footer, .more { display: flex; flex-wrap: wrap; align-items: center; gap: 0 24px; }
+    header { min-height: 60px; }
+    header a, footer a, .more a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; text-decoration: none; }
     header a:hover, footer a:hover { text-decoration: underline; }
     header .name { margin-right: auto; font-size: 1.25rem; font-weight: 800; letter-spacing: -.02em; }
-    @media (max-width: 599px) { header .wide { display: none; } }
+    .more { justify-content: center; }
+    .more a { text-decoration: underline; }
+    footer { justify-content: center; padding-block: 12px 20px; }
+    footer a { font-size: .9375rem; font-weight: 400; color: var(--soft); }
 
-    .hero { display: grid; gap: 28px; padding-bottom: 48px; }
-    .hero h1 + p { margin: 6px 0 18px; }
-    .board { display: block; width: 100%; height: auto; border-radius: 12px; }
+    /* The board gives way on low screens, so that everything to press is in view. */
+    main { --rest: calc(446px + var(--unfinished)); --unfinished: 0px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+    main:has(.unfinished:not([hidden])) { --unfinished: 66px; }
+    main:has(#match:not([hidden])):has(#online:not([hidden])) { --unfinished: 132px; }
+    #players { display: inline-block; }
+    .title { text-align: center; }
+    .title p { margin-top: 4px; color: var(--soft); }
+    .board { display: block; width: 100%; max-width: clamp(200px, calc((100svh - var(--rest)) * 1.46), 880px); height: auto; border-radius: 12px; }
 
-    .unfinished { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; padding: 12px 16px; border: 1px solid var(--accent); border-radius: 12px; background: var(--shade); font-weight: 600; text-decoration: none; }
+    .unfinished { display: flex; align-items: center; gap: 12px; width: 100%; max-width: 480px; padding: 12px 16px; border: 1px solid var(--accent); border-radius: 12px; background: var(--shade); font-weight: 600; text-decoration: none; }
     .unfinished span { margin-right: auto; }
     .unfinished b { color: var(--accent); }
-    .unfinished[hidden] { display: none; }
 
-    .panel { padding: 18px; border-radius: 16px; background: var(--shade); }
+    .ways { display: grid; gap: 10px 14px; width: 100%; max-width: 420px; }
+    .ways > * { display: flex; flex-direction: column; }
+    .ways small { display: none; }
+    [hidden] { display: none !important; }
+    .go { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 54px; padding: 0 16px; border: 2px solid var(--accent); border-radius: 12px; background: transparent; color: var(--ink); font-size: 1.125rem; font-weight: 750; text-decoration: none; }
+    .go.main { background: var(--accent); color: #1B120B; }
+    .go:hover { filter: brightness(1.08); }
+    .ways small, .ways label[for=code], summary { min-height: 32px; align-items: center; justify-content: center; font-size: .9375rem; font-weight: 400; color: var(--soft); }
+    .ways label[for=code] { display: flex; justify-content: start; }
+
+    summary { display: flex; gap: .4em; min-height: 44px; cursor: pointer; list-style: none; }
+    summary::-webkit-details-marker { display: none; }
+    summary u { color: var(--ink); text-underline-offset: .2em; }
+    .choices { display: grid; gap: 12px; padding: 14px; border-radius: 12px; background: var(--shade); }
     fieldset { margin: 0; padding: 0; border: 0; }
     legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
     .chips { display: grid; gap: 6px; grid-template-columns: repeat(4, 1fr); }
@@ -59,47 +76,27 @@
     .chips input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
     .chips span { display: flex; align-items: center; justify-content: center; min-height: 44px; border-radius: 9px; background: var(--key); font-weight: 600; font-size: .9375rem; }
     .chips input:checked + span { background: var(--light); color: #1B120B; }
-    #about { min-height: 1.5em; margin: 8px 0 14px; font-size: .9375rem; }
-    .go { width: 100%; min-height: 56px; margin-top: 14px; border: 0; border-radius: 12px; background: var(--accent); color: #1B120B; font-weight: 750; font-size: 1.1875rem; }
-    .go:hover { filter: brightness(1.08); }
 
-    .ways { margin: 10px 0 0; padding: 0; list-style: none; }
-    .ways li:not([hidden]) ~ li { border-top: 1px solid var(--line); }
-    .ways a, .lessons a { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; align-content: center; min-height: 60px; padding: 10px 0; line-height: 1.35; text-decoration: none; }
-    .ways b, .lessons b { font-size: 1.0625rem; }
-    .ways small, .lessons small { grid-column: 1; font-size: .9375rem; color: var(--soft); }
-    .ways a::after { content: "›" / ""; grid-area: 1 / 2 / 3; align-self: center; color: var(--accent); font-size: 1.375rem; }
-    .ways a:hover b, .lessons a:hover b { text-decoration: underline; }
-
-    section { padding-block: 44px; }
-    section:nth-of-type(odd) { background: rgb(0 0 0 / .24); }
-    .pair { display: grid; gap: 40px 56px; }
-    form.code { display: flex; flex-wrap: wrap; gap: 8px; max-width: 420px; margin-top: 14px; }
-    .code input { flex: 1; min-height: 48px; padding: 0 14px; border: 1px solid var(--soft); border-radius: 10px; background: transparent; font-family: ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; }
-    .code input::placeholder { color: var(--soft); }
-    .code button { min-height: 48px; padding: 0 20px; border: 1px solid var(--accent); border-radius: 10px; background: transparent; color: var(--accent); font-weight: 700; }
-    #code-problem { width: 100%; }
+    .code { display: flex; gap: 8px; }
+    .code input { flex: 1; width: 0; min-height: 54px; padding: 0 12px; border: 1px solid var(--soft); border-radius: 12px; background: transparent; font-family: ui-monospace, monospace; letter-spacing: .1em; text-transform: uppercase; }
+    .code input::placeholder { color: var(--soft); opacity: .8; }
+    .code button { min-height: 54px; padding: 0 16px; border: 1px solid var(--accent); border-radius: 12px; background: transparent; color: var(--accent); font-weight: 700; }
+    #code-problem { padding-top: 6px; font-size: .9375rem; }
     #code-problem:empty { display: none; }
 
-    .lessons { display: grid; gap: 0 32px; margin: 16px 0 0; padding: 0; list-style: none; }
-    .lessons li { border-top: 1px solid var(--line); }
-
-    .themes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
-    .theme { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 5px 14px 5px 7px; border: 2px solid var(--line); border-radius: 11px; background: rgb(0 0 0 / .2); font-size: .9375rem; }
-    .theme[aria-pressed="true"] { border-color: var(--accent); }
-    .theme svg { width: 42px; height: 30px; border-radius: 5px; }
-
-    footer { display: flex; flex-wrap: wrap; gap: 0 28px; align-items: center; padding-block: 22px 32px; color: var(--soft); }
-    footer span { margin-right: auto; }
-    footer a { display: inline-flex; align-items: center; min-height: 44px; }
-
-    @media (min-width: 900px) {
-      .hero { grid-template-columns: minmax(360px, 410px) 1fr; gap: 48px; align-items: center; padding-bottom: 56px; }
-      .ways { display: grid; grid-template-columns: 1fr 1fr; column-gap: 22px; }
-      .ways li:nth-child(2) { border: 0; }
-      .ways small { font-size: .875rem; }
-      .pair { grid-template-columns: 1fr 1fr; }
-      .lessons { grid-template-columns: repeat(3, 1fr); }
+    @media (max-width: 799px) { header .wide { display: none; } }
+    @media (min-width: 800px) {
+      main { --rest: calc(340px + var(--unfinished)); gap: 18px; }
+      .ways { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: start; max-width: 1040px; }
+      .ways small { display: flex; }
+      .ways small, .ways label[for=code], summary { min-height: 40px; justify-content: center; }
+      .ways label[for=code] { order: 1; }
+      #join:has(#code-problem:not(:empty)) label { display: none; }
+      #code-problem { text-align: center; }
+      /* Opens over the board, because there is little room below. */
+      #computer { position: relative; }
+      .choices { position: absolute; bottom: calc(100% + 8px); left: 0; width: 100%; min-width: 300px; background: var(--frame); box-shadow: 0 0 0 1px var(--line), 0 8px 24px rgb(0 0 0 / .4); }
+      .more { display: none; }
     }
 
     @media (prefers-reduced-motion: no-preference) {
@@ -113,85 +110,62 @@
 <body>
   <header class="wrap">
     <a class="name" href="/">DoubleCube</a>
-    <a class="wide" href="/play?mode=learn">Learn</a>
     <a class="wide" href="/play?mode=puzzle">Daily puzzle</a>
+    <a class="wide" href="/play?mode=learn">Learn to play</a>
+    <a class="wide local" href="/play?mode=local">Pass and play</a>
     <a href="/play?mode=history">Past games</a>
   </header>
 
-  <main>
-    <div class="wrap hero">
-      <div>
-        <h1>Play backgammon.</h1>
-        <p class="soft">Free, in your browser, with no account.<span id="players"></span></p>
-        <!-- Filled in by the script with what the game has left unfinished in this browser. -->
-        <a class="unfinished" id="match" href="/play?mode=resume" hidden><span></span><b>Resume</b></a>
-        <a class="unfinished" id="online" href="/play?mode=friend" hidden><span></span><b>Open</b></a>
+  <main class="wrap">
+    <div class="title">
+      <h1>Play backgammon.</h1>
+      <p>Free, in your browser, with no account.<span id="players"></span></p>
+    </div>
+    <!-- BOARD -->
 
-        <div class="panel">
-          <form action="/play" id="computer">
-            <input type="hidden" name="mode" value="computer">
-            <h2>Play the computer</h2>
+    <!-- Filled in by the script with what the game has left unfinished in this browser. -->
+    <a class="unfinished" id="match" href="/play?mode=resume" hidden><span></span><b>Resume</b></a>
+    <a class="unfinished" id="online" href="/play?mode=friend" hidden><span></span><b>Open</b></a>
+
+    <div class="ways">
+      <form action="/play" id="computer">
+        <input type="hidden" name="mode" value="computer">
+        <button class="go main">Play the computer</button>
+        <details>
+          <summary><span id="chosen"></span><u>Change</u></summary>
+          <div class="choices">
             <fieldset>
               <legend>Difficulty</legend>
               <div class="chips levels"><!-- LEVELS --></div>
             </fieldset>
-            <p class="soft" id="about"></p>
             <fieldset>
               <legend>Match length in points</legend>
               <div class="chips"><!-- LENGTHS --></div>
             </fieldset>
-            <button class="go" id="go">Play</button>
-          </form>
-          <!-- The first one only shows where the server pairs strangers. -->
-          <ul class="ways">
-            <li id="opponent" hidden><a href="/play?mode=opponent"><b>Find an opponent</b><small>Play the computer while we look.</small></a></li>
-            <li><a href="/play?mode=friend"><b>Play a friend online</b><small>Send a link. No account needed.</small></a></li>
-            <li><a id="local" href="/play?mode=local"><b>Pass and play</b><small>Two players, one screen.</small></a></li>
-            <li><a href="/play?mode=puzzle"><b>Daily puzzle</b><small>One position a day. Find the best play.</small></a></li>
-            <li><a href="/play?mode=learn"><b>Learn to play</b><small>Six short lessons on the real board.</small></a></li>
-          </ul>
+          </div>
+        </details>
+      </form>
+      <!-- Only shows where the server pairs strangers. -->
+      <div id="opponent" hidden><a class="go" href="/play?mode=opponent">Find an opponent</a><small>Play the computer while we look.</small></div>
+      <div><a class="go" href="/play?mode=friend">Play a friend</a><small>Send a link. No account needed.</small></div>
+      <form id="join">
+        <label for="code">Got a code from a friend?</label>
+        <div class="code">
+          <input id="code" name="code" placeholder="ABCD2345" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="code-problem">
+          <button>Join</button>
         </div>
-      </div>
-      <!-- BOARD -->
+        <p id="code-problem" role="alert"></p>
+      </form>
     </div>
 
-    <section>
-      <div class="wrap pair">
-        <div>
-          <h2>Got a code from a friend?</h2>
-          <p class="soft"><label for="code">Type it here, or just open their link.</label></p>
-          <form class="code" id="join">
-            <input id="code" name="code" placeholder="ABCD2345" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="code-problem">
-            <button>Join</button>
-            <p id="code-problem" role="alert"></p>
-          </form>
-        </div>
-        <div>
-          <h2>Friends play at their own pace</h2>
-          <p class="soft">Matches stay open while you're away, and end after three days without a move. The server rolls the dice for both of you and checks every move.</p>
-        </div>
-      </div>
-    </section>
-
-    <section>
-      <div class="wrap">
-        <h2>New to the game?</h2>
-        <p class="soft">You make the moves, and a wrong one gets an explanation instead of a buzzer.</p>
-        <ul class="lessons"><!-- LESSONS --></ul>
-      </div>
-    </section>
-
-    <section>
-      <div class="wrap">
-        <h2>Make the board yours</h2>
-        <p class="soft">Try one here. In the game you'll find them under Settings, along with an editor for making your own.</p>
-        <div class="themes" role="group" aria-label="Themes"><!-- THEMES --></div>
-      </div>
-    </section>
+    <nav class="more" aria-label="More ways to play">
+      <a href="/play?mode=puzzle">Daily puzzle</a>
+      <a href="/play?mode=learn">Learn to play</a>
+      <a class="local" href="/play?mode=local">Pass and play</a>
+    </nav>
   </main>
 
   <footer class="wrap">
-    <span>DoubleCube is free and open source.</span>
     <a href="https://github.com/GarrettBeatty/doublecube.gg">Code on GitHub</a>
     <a href="/play?mode=support">Support the game</a>
     <a href="/play?mode=profile">Profile</a>
@@ -215,15 +189,19 @@
     }
     function showChoices() {
       const level = computer.querySelector("[name=level]:checked");
-      find("about").textContent = level.dataset.word;
-      find("go").textContent = "Play level " + level.value;
-      find("local").href = "/play?mode=local&length=" + computer.querySelector("[name=length]:checked").value;
+      const length = computer.querySelector("[name=length]:checked").value;
+      find("chosen").textContent = `Level ${level.value}, ${length === "1" ? "1 point" : length + " points"}.`;
+      for (const link of document.querySelectorAll(".local")) link.href = "/play?mode=local&length=" + length;
     }
     computer.addEventListener("change", (event) => {
       storage.set(event.target.name, event.target.value);
       showChoices();
     });
     showChoices();
+    document.addEventListener("click", (event) => {
+      const details = computer.querySelector("details");
+      if (!details.contains(event.target)) details.open = false;
+    });
 
     // What the game left unfinished. Also runs when the browser brings this page back from its memory.
     addEventListener("pageshow", () => {
@@ -236,14 +214,7 @@
       showChoices();
     });
 
-    for (const button of document.querySelectorAll(".theme")) {
-      button.addEventListener("click", () => {
-        document.querySelector('.theme[aria-pressed="true"]').setAttribute("aria-pressed", "false");
-        button.setAttribute("aria-pressed", "true");
-        document.documentElement.style.cssText = button.dataset.colors;
-      });
-    }
-
+    find("code").addEventListener("input", () => (find("code-problem").textContent = ""));
     find("join").addEventListener("submit", (event) => {
       event.preventDefault();
       // People paste whole links too.
@@ -255,7 +226,7 @@
     // An almost empty room isn't an invitation, so small numbers stay out of sight.
     fetch("/api/presence").then((response) => response.json()).then(({ playersOnline, findsOpponents }) => {
       find("opponent").hidden = !findsOpponents;
-      if (playersOnline >= 5) find("players").textContent = ` ${playersOnline} players online now.`;
+      if (playersOnline >= 5) find("players").textContent = `\u00a0${playersOnline} players online now.`;
     }).catch(() => {});
   </script>
 </body>

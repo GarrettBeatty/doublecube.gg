@@ -17,10 +17,11 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 
 ## In progress
 
-- Simpler home page (queue item D). Three drafts are with the owner, who has to pick one. Decided so far: no section about themes, and the code from a friend in view without scrolling, but not in the top bar. Nothing has changed in the repository yet.
+Nothing.
 
 ## Finished
 
+- **2027-01-01: Simpler home page.** One screen with the board first, chosen by the owner from three drafts. The code from a friend is in view at once. The lists of lessons and themes are gone from it: both are in the game. Tried in a desktop browser at sizes from a small phone to a large screen, with and without unfinished matches. On a phone 320 wide and 568 high, the code field is just below the edge.
 - **2027-01-01: Limits that keep spammers out.** New are a limit of 40 started matches an hour for each player, and one on how much a connection can send. An IPv6 network now counts as one visitor, which could get around every limit before by changing its address. Section 3.11 of `docs/DESIGN.md` lists all limits. Tried on both servers with a script that floods them, not against staging.
 - **2027-01-01: The game's part of signing in with Google, switched off.** YOUR PROFILE gets SIGN IN WITH GOOGLE where the server offers it, which says first that this device's matches join the account for good. Signing out takes them off the device. Players see nothing of it yet. Tried with a real build in a desktop browser, against the server's own code with players in memory and a stand-in for Google: two devices that became one player with the matches of both, signing out, a return that nobody asked for, and the profile while sign-in is off. In portrait only how it looks.
 - **2027-01-01: Online tests get 30 seconds each.** The release "Build the server's part of signing in with Google, switched off" failed before it reached staging, so nothing changed for players. Its test of finding an opponent plays a whole game of random length, which usually takes 3 to 4 seconds on Cloudflare's local runtime, and was cut off at 5. If such a test takes 30 seconds, something really hangs. Running the online tests more than once a minute against the local runtime also makes them fail or hang, because of the limit of 10 new players and matches a minute.
@@ -30,7 +31,6 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 - **2027-01-01: Chat with free text.** It replaces the six ready-made phrases. An icon beside the board opens a small box where players type anything. MUTE in the box hides the opponent's messages for this match. Tried in a desktop browser with two players, in all three layouts. A game that was open before the release shows no messages until it is reloaded.
 - **2027-01-01: Checkable dice.** CHECK THESE DICE in the replay of an online game recomputes every roll from numbers that were fixed before the game, and the player's device adds one of its own. Section 2.7 of `docs/DESIGN.md` explains it, also for checking with other tools. Older games have no such numbers.
 - **2027-01-01: Releases wait until the new version answers everywhere.** The release "Keep the computer from refusing a fair resignation" failed on staging and didn't reach the live site: its test began two seconds after publishing, and a match still ran the version before, which refused the new protocol version. Nothing was wrong with the game. The release's tests now wait first, on staging and on the live site. Tried against Cloudflare's local runtime, not yet in a real release.
-- **2026-12-31: One permanent link per match.** `/j/CODE` stays in the address bar and leads to the same match for good, and `/j/CODE/2` to its second game. After an online match, the result offers the replay and the review at once. New codes have eight characters. The version before already understood them, so that going back one version loses no match. Tried in a desktop browser, also at phone size, with two players.
 
 ## Not tested yet
 

@@ -1,4 +1,4 @@
-// Fills in the landing page with what the game itself has: its themes, difficulty levels and lessons, and a drawing of the board.
+// Fills in the landing page with what the game itself has: the colors of its first theme and its difficulty levels, and a drawing of the board.
 import { readFileSync } from "node:fs";
 
 const INK = "#FAF4E8";
@@ -6,23 +6,20 @@ const SLOTS = { table: "table", frame: "frame", board: "board", lightPoints: "li
 
 export function landingPage(templateFile, scriptsFolder) {
   const read = (file) => readFileSync(new URL(file, scriptsFolder), "utf8");
-  const themes = findThemes(read("Core/Themes/Themes.cs"));
+  const [theme] = findThemes(read("Core/Themes/Themes.cs"));
   const [[words]] = findAll(read("Core/ComputerLevel.cs"), / Words = \{([^}]+)\}/g, 1);
   const levels = JSON.parse(`[${words}]`);
-  const lessons = findAll(read("Core/Tutorial/Lessons.cs"), /new Lesson\("([^"]+)", "([^"]+)", "([^"]+)"/g, 6);
 
   const lengths = JSON.parse(`[${findAll(read("Core/MatchState.cs"), /SupportedLengths = \{([^}]+)\}/g, 1)[0][0]}]`);
   const [[usualLength]] = findAll(read("Core/MatchState.cs"), /DefaultLength = (\d+)/g, 1);
   const [[usualLevel]] = findAll(read("UI/GameHUD.cs"), /DefaultLevel = (\d+)/g, 1);
 
   const parts = {
-    "/* THEME */": variables(themes[0]),
-    "/* PAGE COLOR */": variables(themes[0]).match(/--page: ([^;]+)/)[1],
+    "/* THEME */": variables(theme),
+    "/* PAGE COLOR */": variables(theme).match(/--page: ([^;]+)/)[1],
     "<!-- BOARD -->": board(),
-    "<!-- LESSONS -->": lessons.map(lessonLink).join("\n          "),
     "<!-- LEVELS -->": levels.map((word, i) => levelChoice(word, i + 1, i === Number(usualLevel))).join("\n                "),
     "<!-- LENGTHS -->": lengths.map((length) => lengthChoice(length, length === Number(usualLength))).join("\n                "),
-    "<!-- THEMES -->": themes.map(themeButton).join("\n          "),
   };
   let page = readFileSync(templateFile, "utf8");
   for (const [marker, content] of Object.entries(parts)) {
@@ -41,15 +38,11 @@ function findAll(source, pattern, expected) {
 
 /** The numbers in the addresses are the ones the game reads (PlayRequest.cs). */
 function levelChoice(word, level, isUsual) {
-  return `<label><input type="radio" name="level" value="${level}" aria-label="${level}, ${escape(word)}" data-word="${escape(word)}"${isUsual ? " checked" : ""}><span>${level}</span></label>`;
+  return `<label><input type="radio" name="level" value="${level}" aria-label="${level}, ${escape(word)}"${isUsual ? " checked" : ""}><span>${level}</span></label>`;
 }
 
 function lengthChoice(length, isUsual) {
   return `<label><input type="radio" name="length" value="${length}"${isUsual ? " checked" : ""}><span>${length}</span></label>`;
-}
-
-function lessonLink([id, title, summary]) {
-  return `<li><a href="/play?mode=learn&amp;lesson=${id}"><b>${escape(title)}</b><small>${escape(summary)}</small></a></li>`;
 }
 
 function escape(text) {
@@ -73,15 +66,6 @@ function variables(theme) {
   const colors = Object.entries(SLOTS).map(([slot, name]) => `--${name}: ${theme[slot]};`);
   // The page is the color of the felt, dark enough for its light text and for links in the accent color.
   return [`--page: ${darkenFor(theme.accent, darkenFor(INK, theme.board, 11), 4.6)};`, ...colors].join(" ");
-}
-
-function themeButton(theme, index) {
-  const { board, lightPoints, darkPoints, frame, lightCheckers, darkCheckers } = theme;
-  const swatch =
-    `<svg viewBox="0 0 44 32" aria-hidden="true"><path fill="${frame}" d="M0 0h44v32H0z"/><path fill="${board}" d="M3 3h38v26H3z"/>` +
-    `<path fill="${lightPoints}" d="M5 3h10l-5 16z"/><path fill="${darkPoints}" d="M17 3h10l-5 16z"/>` +
-    `<circle cx="22" cy="22" r="5.5" fill="${darkCheckers}"/><circle cx="33" cy="22" r="5.5" fill="${lightCheckers}"/></svg>`;
-  return `<button class="theme" type="button" aria-pressed="${index === 0}" data-colors="${variables(theme)}">${swatch}${escape(theme.name)}</button>`;
 }
 
 /** The page's text is always light, so its background has to be dark enough for it, even in the lightest themes. */

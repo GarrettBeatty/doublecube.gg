@@ -57,7 +57,8 @@ Most people who want to play backgammon online meet the same three problems: the
 - While an online match, its invite or one of its games is on screen, the address bar shows its `/j/` link, and `/play` again afterwards. Unity keeps saves by the page's path, so the page moves a `/j/` link to `/play?invite=` before the game starts (`index.html` of the web template).
 - The link shows a finished match to whoever has it, both names included, but never lets anyone play as someone else. Finished matches aren't listed anywhere, and search engines are asked to leave them out. Codes with six letters, from before links were permanent, work until their match is closed.
 - The home page can't read the game's saves. The game leaves it short lines in the browser's `localStorage` under `doublecube.`: the unfinished match, the number of online matches, and the level and length chosen last (`GameController.Website.cs`). They hold no codes, tokens or names of other people.
-- *Find an opponent* shows up above *Play a friend online* once `/api/presence` says that the server pairs strangers. Room is left for online games under *Past games*, which nothing on the page mentions until they work.
+- The home page is one screen: the board, and below it *Play the computer*, *Play a friend* and a field for a friend's code. The board gets smaller on low screens, so that these stay in view. The level and length are behind *Change*. On 2027-01-01 the owner chose this over a longer page with the lessons and themes on it.
+- *Find an opponent* shows up before *Play a friend* once `/api/presence` says that the server pairs strangers.
 - `WebPage.HasHomePage` is the one switch between the two. The phone apps have no website around them, so they keep the full title screen. The rest of this section is the plan for it.
 
 
