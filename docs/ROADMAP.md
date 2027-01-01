@@ -38,6 +38,7 @@ Work from the top. On 2026-12-31 the owner put online play ahead of the remainin
 | 4 | **Online history, replay and review** | A player finishes an online game, reopens the game, and can replay and review it |
 | 6 | **Proper resigning** | A player can offer a single game, gammon or backgammon, and the other accepts or refuses, online and against the computer |
 | 7 | **Turn clock** | Running out of time loses the match, a player who was disconnected sees the right time on return, and matches between friends can go without a clock |
+| 7b | **Quick chat** | In an online match, a player can send one of a few ready-made phrases and reactions, such as "Nice roll", and the other player sees it on the board without it getting in the way. Either can mute the other for the match. The server accepts only phrases it knows, limits how often they are sent, and doesn't store them. It changes the match code, so it comes after leaving and the turn clock |
 | 8 | **Checkable dice** | "Check these dice" proves that a finished game's rolls were fixed before it began. They already come from secure random numbers |
 | 9 | **Player profiles and deletion** | A player can change their name, see their results, and delete their profile from inside the game |
 | 10 | **Sign in with Google or Apple** | Signing in on a second device shows the same matches and history. Stays off until the owner has added the credentials and approved the privacy policy |
@@ -63,7 +64,8 @@ Updating dependencies and fixing problems that players can see may go ahead of t
 |---|---|---|
 | ☐ Find an opponent | Matches you with a stranger while you play the computer. The server's part is done and switched off | M |
 | ☐ Online history, replay and review | The server already keeps the moves. They still have to reach the players | M |
-| ☐ Reactions | Six preset ones, such as "Nice roll", with a mute button | S |
+| ☐ Quick chat | Ready-made phrases and reactions, such as "Nice roll", with a mute button | S |
+| ☐ Typed chat between friends (**idea**) | Only in matches from an invite link, never stored, with mute and report. The owner chose quick chat first | M |
 | ☐ Player profiles | A page with your name, results and settings, on top of today's automatic ID | M |
 | ☐ Sign in with Apple or Google | Optional. Moves your matches between devices, and gets them back after clearing a browser | M |
 | ☐ Ratings | A visible number for rated matches | M |
@@ -127,4 +129,4 @@ Updating dependencies and fixing problems that players can see may go ahead of t
 
 ## Not planned
 
-Gambling or coins, energy timers, loot boxes, ads during play, and open text chat. Variants such as Nackgammon wait until the main game is excellent.
+Gambling or coins, energy timers, loot boxes, ads during play, and open text chat between strangers. Variants such as Nackgammon wait until the main game is excellent.
