@@ -3,8 +3,8 @@
 cd "$(dirname "$0")" || exit 1
 DOTNET=$(command -v dotnet)
 if [ -z "$DOTNET" ]; then
-  VERSION=$(sed -n 's/^m_EditorVersion: //p' ../unity-client/ProjectSettings/ProjectVersion.txt)
-  DOTNET="/Applications/Unity/Hub/Editor/$VERSION/Unity.app/Contents/Resources/Scripting/DotNetSdk/dotnet"
+  DOTNET=$(ls /Applications/Unity/Hub/Editor/*/Unity.app/Contents/Resources/Scripting/DotNetSdk/dotnet 2>/dev/null | tail -1)
+  [ -n "$DOTNET" ] || { echo "Install the .NET 10 SDK first: https://dotnet.microsoft.com/download"; exit 1; }
 fi
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 "$DOTNET" build -c Release -v quiet --nologo engine-trainer.csproj -o bin/trainer >bin.log 2>&1 || { cat bin.log; exit 1; }

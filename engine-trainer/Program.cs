@@ -12,7 +12,7 @@ namespace DoubleCube.Trainer
     public static class Program
     {
         /// <summary>The brain inside the game, relative to this folder.</summary>
-        public const string ShippedBrain = "../unity-client/Assets/Resources/Engine/brain.bytes";
+        public const string ShippedBrain = "../app/data/brain.bytes";
 
         /// <summary>For matches. Set DOUBLECUBE_THREADS to leave more of the computer free.</summary>
         private static readonly int Threads = int.TryParse(Environment.GetEnvironmentVariable("DOUBLECUBE_THREADS"), out int threads) ? threads : 12;

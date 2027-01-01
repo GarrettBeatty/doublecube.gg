@@ -5,7 +5,7 @@ export const OLD_THEME_KEY = "doublecube.board.theme";
 
 export interface Theme { id: string; name: string; table: string; frame: string; board: string; lightPoints: string; darkPoints: string; light: string; dark: string; accent: string }
 
-/** The same as in Themes.cs. */
+/** The website takes its colors from the first one (site/landing.mjs). */
 export const THEMES: Theme[] = [
   { id: "midnight", name: "Midnight", table: "#10131F", frame: "#1B2140", board: "#2A3566", lightPoints: "#A9B8E0", darkPoints: "#6A4FA3", light: "#EEF2FF", dark: "#171826", accent: "#C3CCE8" },
   { id: "walnut", name: "Walnut", table: "#261A12", frame: "#361B0C", board: "#1F5A3E", lightPoints: "#E2CAA0", darkPoints: "#923D30", light: "#F7F0E0", dark: "#28272A", accent: "#D4A543" },

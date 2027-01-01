@@ -10,7 +10,7 @@ import { judgePuzzle } from "../src/puzzle/judge";
 import { numberOn, puzzleNumber, readPlay, readPuzzles, setUpPuzzle, writePlay } from "../src/puzzle/puzzle";
 import { newAnalyst } from "./engine-cases";
 
-const puzzles = readPuzzles(readFileSync(new URL("../../unity-client/Assets/Resources/Puzzles/daily.txt", import.meta.url), "utf8"));
+const puzzles = readPuzzles(readFileSync(new URL("../data/daily.txt", import.meta.url), "utf8"));
 const analyst = newAnalyst();
 const judge = (number: number, played?: Move[]) => judgePuzzle(analyst, setUpPuzzle(puzzles[number - 1]), played);
 

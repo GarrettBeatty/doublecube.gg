@@ -1,4 +1,4 @@
-import puzzleFile from "../../unity-client/Assets/Resources/Puzzles/daily.txt?raw";
+import puzzleFile from "../data/daily.txt?raw";
 import type { Move } from "../../server/src/protocol";
 import { Board, indexOf, placeOf } from "./board";
 import { celebrate } from "./confetti";

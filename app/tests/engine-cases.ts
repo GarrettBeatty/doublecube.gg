@@ -16,7 +16,7 @@ export interface Case {
 export const cases: Case[] = JSON.parse(readFileSync(new URL("engine-cases.json", import.meta.url), "utf8"));
 
 export function newAnalyst(): Analyst {
-  const file = readFileSync(new URL("../../unity-client/Assets/Resources/Engine/brain.bytes", import.meta.url));
+  const file = readFileSync(new URL("../data/brain.bytes", import.meta.url));
   return new Analyst(new Brain(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer));
 }
 

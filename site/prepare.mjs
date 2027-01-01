@@ -31,8 +31,7 @@ cpSync(path.join(newGame, "assets"), path.join(output, "assets"), { recursive: t
 writeFileSync(path.join(output, "board.html"), withAnalytics(withCrashReports(readFileSync(path.join(newGame, "index.html"), "utf8"))));
 cpSync(path.join(here, "crashes.js"), path.join(output, "crashes.js"));
 for (const picture of ["emblem.jpg", "icon.png"]) cpSync(path.join(here, "landing", picture), path.join(output, picture));
-const scripts = new URL("../unity-client/Assets/Scripts/", import.meta.url);
-for (const page of ["index.html", "new.html", "games.html", "profile.html", "sign-in.html"]) writeFileSync(path.join(output, page), landingPage(path.join(here, "landing", page), scripts));
+for (const page of ["index.html", "new.html", "games.html", "profile.html", "sign-in.html"]) writeFileSync(path.join(output, page), landingPage(path.join(here, "landing", page)));
 cpSync(path.join(here, "_headers"), path.join(output, "_headers"));
 if (isStaging) appendFileSync(path.join(output, "_headers"), "\n/*\n  X-Robots-Tag: noindex\n");
 

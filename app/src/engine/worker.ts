@@ -1,6 +1,6 @@
 import type { SavedMatch } from "../../../server/src/match";
 import type { Move, PlayerColor, WinType } from "../../../server/src/protocol";
-import brainFile from "../../../unity-client/Assets/Resources/Engine/brain.bytes?url";
+import brainFile from "../../data/brain.bytes?url";
 import { judgePuzzle } from "../puzzle/judge";
 import { Analyst } from "./analyst";
 import type { Position } from "./cells";

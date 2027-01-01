@@ -2,22 +2,21 @@
 // difficulty levels and lessons, and a drawing of the board.
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { LESSONS } from "../app/src/lessons/lessons.ts";
+import { THEMES } from "../app/src/themes.ts";
 
 const INK = "#FAF4E8";
-const SLOTS = { table: "table", frame: "frame", board: "board", lightPoints: "light-points", darkPoints: "dark-points", lightCheckers: "light", darkCheckers: "dark", accent: "accent" };
+const SLOTS = { table: "table", frame: "frame", board: "board", lightPoints: "light-points", darkPoints: "dark-points", light: "light", dark: "dark", accent: "accent" };
+
+// What a level is called, for screen readers, and what "New game" starts with.
+const LEVELS = ["Beginner", "Casual", "Intermediate", "Advanced", "Expert"];
+const LENGTHS = [1, 3, 5, 7]; // MATCH_LENGTHS in server/src/protocol.ts
+const USUAL_LEVEL = 2;
+const USUAL_LENGTH = 3;
 
 /** Every page is one file, so that it shows at once. */
-export function landingPage(templateFile, scriptsFolder) {
-  const read = (file) => readFileSync(new URL(file, scriptsFolder), "utf8");
-  const [theme] = findThemes(read("Core/Themes/Themes.cs"));
-  const [[words]] = findAll(read("Core/ComputerLevel.cs"), / Words = \{([^}]+)\}/g, 1);
-  const levels = JSON.parse(`[${words}]`);
-  const lessons = findAll(readFileSync(new URL("../app/src/lessons/lessons.ts", import.meta.url), "utf8"), /\{ id: "([^"]+)", title: "([^"]+)", summary: "([^"]+)"/g, 6);
-
-  const lengths = JSON.parse(`[${findAll(read("Core/MatchState.cs"), /SupportedLengths = \{([^}]+)\}/g, 1)[0][0]}]`);
-  const [[usualLength]] = findAll(read("Core/MatchState.cs"), /DefaultLength = (\d+)/g, 1);
-  const [[usualLevel]] = findAll(read("UI/GameHUD.cs"), /DefaultLevel = (\d+)/g, 1);
-
+export function landingPage(templateFile) {
+  const [theme] = THEMES;
   const shared = {
     "/* THE SHARED STYLES */": readShared(templateFile, "base.css"),
     "/* THEME */": variables(theme),
@@ -27,11 +26,11 @@ export function landingPage(templateFile, scriptsFolder) {
   const own = {
     "index.html": {
       "<!-- BOARD -->": board(),
-      "<!-- LESSONS -->": lessons.map(lessonLink).join("\n          "),
+      "<!-- LESSONS -->": LESSONS.map(lessonLink).join("\n          "),
     },
     "new.html": {
-      "<!-- LEVELS -->": levels.map((word, i) => levelChoice(word, i + 1, i === Number(usualLevel))).join("\n          "),
-      "<!-- LENGTHS -->": lengths.map((length) => lengthChoice(length, length === Number(usualLength))).join("\n          "),
+      "<!-- LEVELS -->": LEVELS.map((word, i) => levelChoice(word, i + 1, i + 1 === USUAL_LEVEL)).join("\n          "),
+      "<!-- LENGTHS -->": LENGTHS.map((length) => lengthChoice(length, length === USUAL_LENGTH)).join("\n          "),
     },
   };
   let page = readFileSync(templateFile, "utf8");
@@ -46,14 +45,7 @@ function readShared(templateFile, name) {
   return readFileSync(path.join(path.dirname(templateFile), name), "utf8").trim().replaceAll("\n", "\n    ").replaceAll(/^ +$/gm, "");
 }
 
-/** Fails loudly if the game's code changes shape, rather than publishing a page with holes. */
-function findAll(source, pattern, expected) {
-  const found = [...source.matchAll(pattern)].map(([, ...groups]) => groups);
-  if (found.length !== expected) throw new Error(`Expected ${expected} matches of ${pattern}, but found ${found.length}`);
-  return found;
-}
-
-/** The numbers in the addresses are the ones the game reads (PlayRequest.cs). */
+/** The numbers in the addresses are the ones the game reads (app/src/play.ts). */
 function levelChoice(word, level, isUsual) {
   return `<label><input type="radio" name="level" value="${level}" aria-label="${level}, ${escape(word)}"${isUsual ? " checked" : ""}><span>${level}</span></label>`;
 }
@@ -62,7 +54,7 @@ function lengthChoice(length, isUsual) {
   return `<label><input type="radio" name="length" value="${length}"${isUsual ? " checked" : ""}><span>${length}</span></label>`;
 }
 
-function lessonLink([id, title, summary]) {
+function lessonLink({ id, title, summary }) {
   return `<li><a href="/board?mode=learn&amp;lesson=${id}"><b>${escape(title)}</b><small>${escape(summary)}</small></a></li>`;
 }
 
@@ -73,15 +65,6 @@ function escape(text) {
 // ------------------------------------------------------------------
 // Themes
 // ------------------------------------------------------------------
-
-function findThemes(source) {
-  const themes = [...source.matchAll(/Create\("\w+", "([^"]+)",([^)]+)\)/g)].map(([, name, colors]) => ({
-    name,
-    ...Object.fromEntries([...colors.matchAll(/(\w+): "(#\w{6})"/g)].map(([, slot, color]) => [slot, color])),
-  }));
-  if (themes.length === 0 || themes.some((theme) => Object.keys(SLOTS).some((slot) => !theme[slot]))) throw new Error("Couldn't read the game's themes");
-  return themes;
-}
 
 function variables(theme) {
   const colors = Object.entries(SLOTS).map(([slot, name]) => `--${name}: ${theme[slot]};`);

@@ -81,9 +81,9 @@ On 2027-01-01 the owner tried the board in `app/`, liked it, and decided that th
 - [x] Statistics only after a yes, with the same events (`app/src/statistics.ts`). The answer counts for both games while there are two
 - [x] *Settings* at the bottom of the home page opens the new game's menu
 - [x] The release tests and publishes `app/` with the website
-- [ ] The website's tools stop reading C# files: `site/landing.mjs` takes colors, levels and lengths from there
+- [x] The website's tools no longer read C# files. `site/landing.mjs` takes the colors and lessons from `app/`
 - [x] Old `/play` addresses lead to the same thing in the new game (`site/prepare.mjs`). Until Unity is removed, `/play?unity` still opens its game, to compare the two
-- [ ] The engine trainer uses C# code from the Unity project (`engine-trainer/`). It needs its own copy, or a port. The new game also takes `brain.bytes` from `unity-client/Assets/Resources/Engine`, and the cases for its tests come from the trainer
+- [x] The engine trainer has its own copy of the C# engine and rules (`engine-trainer/`), and gives the same answers as before. The brain and the puzzles are in `app/data/`. Unity keeps its own copies until it goes, so a new brain or new puzzles before then go to both places
 - [ ] Checked in Safari and Firefox on a computer
 - [x] A real iPhone and a real Android phone. The owner tried it on both on 2027-01-01, before the computer was added
 - [ ] Every mode has been live on the new version for a while without new crash reports

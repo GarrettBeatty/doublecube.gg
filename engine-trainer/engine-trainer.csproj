@@ -12,13 +12,4 @@
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
 
-  <!-- The game's own code, so what gets trained and measured is exactly what ships. -->
-  <ItemGroup>
-    <Compile Include="../unity-client/Assets/Scripts/Engine/*.cs" LinkBase="Engine" />
-    <Compile Include="../unity-client/Assets/Scripts/Engine/Review/*.cs" LinkBase="Engine/Review" />
-    <Compile Include="../unity-client/Assets/Scripts/Core/*.cs" LinkBase="Core"
-             Exclude="../unity-client/Assets/Scripts/Core/OnlineHistory.cs;../unity-client/Assets/Scripts/Core/SavedMatch.cs;../unity-client/Assets/Scripts/Core/Palette.cs" />
-    <Compile Include="../unity-client/Assets/Scripts/Core/Puzzles/*.cs" LinkBase="Core/Puzzles" />
-  </ItemGroup>
-
 </Project>
