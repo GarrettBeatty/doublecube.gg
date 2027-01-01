@@ -16,6 +16,7 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 
 | Item | Mostly changes |
 |---|---|
+| Keep release tests out of the live numbers (3b), branch `release-test-games` | `site/scripts`, `site/src`, the publish workflow |
 
 ## Finished
 
