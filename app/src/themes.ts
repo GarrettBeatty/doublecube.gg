@@ -1,7 +1,9 @@
 const INK = "#FAF4E8";
-const KEY = "doublecube.board.theme";
+export const THEMES_KEY = "doublecube.board.themes";
+/** The first version kept only the name of a theme. */
+export const OLD_THEME_KEY = "doublecube.board.theme";
 
-interface Theme { id: string; name: string; table: string; frame: string; board: string; lightPoints: string; darkPoints: string; light: string; dark: string; accent: string }
+export interface Theme { id: string; name: string; table: string; frame: string; board: string; lightPoints: string; darkPoints: string; light: string; dark: string; accent: string }
 
 /** The same as in Themes.cs. */
 export const THEMES: Theme[] = [
@@ -16,17 +18,94 @@ export const THEMES: Theme[] = [
   { id: "contrast", name: "High Contrast", table: "#000000", frame: "#1A1A1A", board: "#4B5560", lightPoints: "#8DB4EC", darkPoints: "#8A4A10", light: "#FFFFFF", dark: "#000000", accent: "#FFD400" },
 ];
 
-export function currentTheme(): Theme {
-  return THEMES.find(({ id }) => id === localStorage.getItem(KEY)) ?? THEMES[0];
+/** The colors a player can choose, in the order they are stored in. */
+export const SLOTS = [
+  ["table", "Tray"], ["frame", "Frame"], ["board", "Board"], ["lightPoints", "Light points"],
+  ["darkPoints", "Dark points"], ["light", "Light checkers"], ["dark", "Dark checkers"], ["accent", "Accent"],
+] as const;
+export const MOST_OWN = 6;
+export const LONGEST_NAME = 18;
+
+/** The player's own themes and which one is in use, in the form the Unity game also uses. */
+interface Saved { current: string; own: { id: string; name: string; colors: string[] }[] }
+
+/** Reads what it can. Damaged themes are left out, and a missing choice becomes the first theme. */
+export function readThemes(text: string | null, fallback: string | null = null): { own: Theme[]; current: Theme } {
+  let saved: Partial<Saved> = {};
+  try {
+    saved = JSON.parse(text ?? "null") ?? {};
+  } catch {
+    // Not JSON at all: start over.
+  }
+  const own: Theme[] = [];
+  for (const { id, name, colors } of Array.isArray(saved.own) ? saved.own : []) {
+    const isFine = typeof id === "string" && id.startsWith("own-") && Array.isArray(colors) && colors.length === SLOTS.length && colors.every((color) => parseColor(color));
+    if (!isFine || own.length === MOST_OWN || own.some((theme) => theme.id === id)) continue;
+    own.push({ id, name: cleanName(name), ...Object.fromEntries(SLOTS.map(([slot], i) => [slot, parseColor(colors[i])!])) } as Theme);
+  }
+  const wanted = saved.current ?? fallback;
+  return { own, current: [...THEMES, ...own].find(({ id }) => id === wanted) ?? THEMES[0] };
 }
 
-export function useTheme(id: string): void {
-  localStorage.setItem(KEY, id);
+export function writeThemes(own: Theme[], current: string): string {
+  const saved: Saved = { current, own: own.map((theme) => ({ id: theme.id, name: theme.name, colors: SLOTS.map(([slot]) => theme[slot]) })) };
+  return JSON.stringify(saved);
+}
+
+const load = () => readThemes(localStorage.getItem(THEMES_KEY), localStorage.getItem(OLD_THEME_KEY));
+
+function store(own: Theme[], current: string): void {
+  localStorage.setItem(THEMES_KEY, writeThemes(own, current));
   applyTheme();
 }
 
-export function applyTheme(): void {
-  const { table, frame, board, lightPoints, darkPoints, light, dark, accent } = currentTheme();
+export const ownThemes = () => load().own;
+export const currentTheme = () => load().current;
+export const isOwn = (theme: Theme) => theme.id.startsWith("own-");
+
+export function useTheme(id: string): void {
+  store(ownThemes(), id);
+}
+
+/** A copy to edit. It isn't kept until it is saved. */
+export function copyOf(theme: Theme): Theme {
+  const own = ownThemes();
+  let number = 1;
+  while (own.some(({ id }) => id === `own-${number}`)) number++;
+  return { ...theme, id: `own-${number}`, name: `My Theme ${number}` };
+}
+
+/** Adds or replaces one of the player's own themes, and starts using it. */
+export function saveTheme(theme: Theme): void {
+  const own = ownThemes();
+  const isNew = own.every(({ id }) => id !== theme.id);
+  const named = { ...theme, name: cleanName(theme.name) };
+  store(isNew ? [...own, named] : own.map((old) => (old.id === theme.id ? named : old)), theme.id);
+}
+
+export function deleteTheme(theme: Theme): void {
+  store(ownThemes().filter(({ id }) => id !== theme.id), THEMES[0].id);
+}
+
+function cleanName(name: unknown): string {
+  return String(name ?? "").trim().slice(0, LONGEST_NAME).trimEnd() || "My Theme";
+}
+
+/** Reads a color code with six digits, with or without the "#". */
+export function parseColor(text: unknown): string | null {
+  const digits = /^#?([0-9a-f]{6})$/i.exec(String(text).trim())?.[1];
+  return digits ? `#${digits.toUpperCase()}` : null;
+}
+
+/** Points out checkers that would be hard to play with. Empty when they're fine. */
+export function problemWith({ light, dark }: Theme): string {
+  const [a, b] = [light, dark].map((color) => luminance(channelsOf(color)) + 0.05);
+  if (Math.max(a, b) / Math.min(a, b) < 1.8) return "The two sides' checkers are hard to tell apart.";
+  return a < b ? "The light checkers are darker than the dark ones." : "";
+}
+
+export function applyTheme(theme = currentTheme()): void {
+  const { table, frame, board, lightPoints, darkPoints, light, dark, accent } = theme;
   // The same colors as the website works out for its pages (site/landing.mjs).
   const page = darkenFor(accent, darkenFor(INK, board, 11), 4.6);
   const colors = { table, frame, board, "light-points": lightPoints, "dark-points": darkPoints, light, dark, accent, page, number: luminance(channelsOf(frame)) > 0.3 ? "#000000" : accent };

@@ -3,7 +3,7 @@ import { SkillHistory, type Skill } from "./engine/skill";
 
 const KEY = "doublecube.board.games";
 const MATCH_KEY = "doublecube.board.match";
-const SKILL_KEY = "doublecube.board.skill";
+export const SKILL_KEY = "doublecube.board.skill";
 const KEPT = 20;
 
 export interface LocalRecord extends GameRecord {

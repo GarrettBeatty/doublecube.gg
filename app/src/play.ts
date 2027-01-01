@@ -1,6 +1,6 @@
 import { Match, type SavedMatch } from "../../server/src/match";
 import { MATCH_LENGTHS, type MatchLength, type Move, type PlayerColor, type WinType } from "../../server/src/protocol";
-import { createRecord } from "../../server/src/record";
+import { createRecord, EventType } from "../../server/src/record";
 import { BackgammonGame, opponentOf, RuleError, type GameOverResult, type SavedGame } from "../../server/src/rules";
 import { Board, indexOf, placeOf, type Place } from "./board";
 import { celebrate } from "./confetti";
@@ -10,7 +10,8 @@ import { feel } from "./feel";
 import { rememberMatch, saveGame } from "./history";
 import { isOff, pathsFrom, quickMove, resignChoices, swapDice, undoLast, withHits, type PlayedMove } from "./paths";
 import { ask, asStep, find, LEVEL_COUNT, percent, points, showPlayers, wait, type Answer } from "./screen";
-import { settings } from "./settings";
+import { askAboutStatistics, settings } from "./settings";
+import { statistics } from "./statistics";
 
 const SAVE_KEY = "doublecube.board.saved";
 const STEP_MS = 190;
@@ -30,6 +31,8 @@ interface Saved {
   level?: number | null;
   /** When the last game ended, which is how its replay is found. */
   finishedAt?: number;
+  /** Checkers moved in the finished games of this match, for the statistics. */
+  moveCount?: number;
 }
 
 const [main, undo, double, hint] = ["main", "undo", "double", "hint"].map((id) => find<HTMLButtonElement>(id));
@@ -37,6 +40,7 @@ const menu = find<HTMLDialogElement>("options");
 
 let level: number | null = null;
 let finishedAt = 0;
+let moveCount = 0;
 let match: Match;
 let game: BackgammonGame;
 /** This turn's moves so far, and the turn before it. */
@@ -216,7 +220,9 @@ async function finish(result: GameOverResult): Promise<void> {
   const names = { whiteName: nameOf("white"), blackName: nameOf("black"), ...(level === null ? {} : { opponentDetail: `level ${level}` }) };
   const events = game.getEvents();
   if (events) finishedAt = saveGame({ ...createRecord(events, result, match.save(), names, game.cubeEnabled, finishedAt), ...names });
+  moveCount += events?.filter(({ type }) => type === EventType.move).length ?? 0;
   match.recordResult(result);
+  if (match.isOver) statistics.matchEnded(level, result.winner, result.winType, moveCount);
   show();
   if (!isComputer(result.winner)) {
     feel.win();
@@ -229,9 +235,10 @@ async function finish(result: GameOverResult): Promise<void> {
 
 function announce(result: GameOverResult): void {
   const kind = result.winType === "normal" ? "" : ` with a ${result.winType}`;
+  const goOn = match.isOver ? askAboutStatistics : (next: () => void) => next();
   const score = `${nameOf("white")} ${match.whiteScore}, ${nameOf("black")} ${match.blackScore}`;
-  const replay: Answer[] = finishedAt ? [{ label: "Review", act: () => location.assign(`?mode=replay&game=${finishedAt}&from=game&review=1`) }] : [];
-  if (match.isOver) ask(`${does(result.winner, "win")} the match${kind}`, score, [{ label: "New match", act: () => startMatch(match.length, level) }, ...replay]);
+  const replay: Answer[] = finishedAt ? [{ label: "Review", act: () => goOn(() => location.assign(`?mode=replay&game=${finishedAt}&from=game&review=1`)) }] : [];
+  if (match.isOver) ask(`${does(result.winner, "win")} the match${kind}`, score, [{ label: "New match", act: () => goOn(() => startMatch(match.length, level)) }, ...replay]);
   else ask(`${does(result.winner, "win")} ${points(result.pointsAwarded)}${kind}`, `${score}, playing to ${match.length}`, [{ label: "Next game", act: () => { match.startNextGame(); startGame(); } }, ...replay]);
 }
 
@@ -349,6 +356,8 @@ async function giveHint(): Promise<void> {
 function startMatch(length: MatchLength, computerLevel: number | null): void {
   match = new Match(length);
   level = computerLevel;
+  moveCount = 0;
+  statistics.matchStarted(level);
   startGame();
 }
 
@@ -410,7 +419,7 @@ function refreshControls(news?: string): void {
 // ------------------------------------------------------------------
 
 function save(): void {
-  const saved: Saved = { match: match.save(), game: game.save(), moves, lastTurn, level, finishedAt };
+  const saved: Saved = { match: match.save(), game: game.save(), moves, lastTurn, level, finishedAt, moveCount };
   localStorage.setItem(SAVE_KEY, JSON.stringify(saved));
   rememberMatch(match.isOver ? null : `${level === null ? "Pass and play" : `vs Computer, level ${level}`}  \u00b7  ${match.whiteScore}-${match.blackScore}`);
 }
@@ -434,6 +443,7 @@ function resume(): boolean {
     lastTurn = saved.lastTurn ?? null;
     level = saved.level ?? null;
     finishedAt = saved.finishedAt ?? 0;
+    moveCount = saved.moveCount ?? 0;
   } catch {
     return false;
   }

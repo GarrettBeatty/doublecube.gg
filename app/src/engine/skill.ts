@@ -56,6 +56,11 @@ export class SkillHistory {
     this.games = new Map([...this.games].sort(([a], [b]) => a - b).slice(-MOST_GAMES));
   }
 
+  /** Adds the games of another history. */
+  include(other: SkillHistory): void {
+    for (const [finishedAt, skill] of other.games) this.add(finishedAt, skill);
+  }
+
   /** The scores of the most recent games, oldest first. */
   latestScores(count: number): number[] {
     return [...this.games.values()].slice(-count).map(scoreOfSkill);

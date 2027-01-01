@@ -28,7 +28,7 @@ cpSync(build, output, { recursive: true });
 writeFileSync(path.join(output, "play.html"), withAnalytics(withCrashReports(readFileSync(path.join(output, "index.html"), "utf8"))));
 // The game without Unity (docs/PARITY.md) is at /board. Its files have names of their own in assets/.
 cpSync(path.join(newGame, "assets"), path.join(output, "assets"), { recursive: true });
-writeFileSync(path.join(output, "board.html"), withCrashReports(readFileSync(path.join(newGame, "index.html"), "utf8")));
+writeFileSync(path.join(output, "board.html"), withAnalytics(withCrashReports(readFileSync(path.join(newGame, "index.html"), "utf8"))));
 cpSync(path.join(here, "crashes.js"), path.join(output, "crashes.js"));
 for (const picture of ["emblem.jpg", "icon.png"]) cpSync(path.join(here, "landing", picture), path.join(output, picture));
 const scripts = new URL("../unity-client/Assets/Scripts/", import.meta.url);
@@ -48,7 +48,7 @@ function withCrashReports(page) {
   return page.replace("<head>", () => `<head>\n  <script src="crashes.js" data-version="${version}"></script>`);
 }
 
-/** Adds analytics to the game's page if they are set up here. A copy of this project shouldn't report to our account. */
+/** Adds analytics to a game's page if they are set up here. A copy of this project shouldn't report to our account. */
 function withAnalytics(page) {
   if (isStaging) return page;
   const configFile = path.join(here, "firebase.config.json");

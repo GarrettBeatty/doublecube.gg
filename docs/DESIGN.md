@@ -338,6 +338,8 @@ A session accepts player actions and emits events. The presenter turns events in
 
 **Themes.** A `Theme` is eight colors. `Palette` names every color in the game by its job and works each one out from the current theme, keeping menus dark enough to read. Anything colored from the palette goes through `ThemePainter.Paint`, which recolors it when the theme changes. `Themes.Default`, Midnight, is used until the player picks one, on the website too; the loading page in `WebGLTemplates` repeats its colors. To make another one the default, change that entry and keep the old theme in the list, then copy the new colors to the loading page. The emblem (`title_emblem.jpg`, and `emblem.jpg` and `icon.png` in `site/landing/`) is a picture in Midnight's colors and has to be recolored separately. To add a built-in theme, add it to `Core/Themes/Themes.cs`; tests check that it can be read and played.
 
+**In the new game** the same eight colors are CSS variables (`app/src/themes.ts`), and the page behind the board gets its color from them. Own themes are stored in the same form as in Unity.
+
 ### 3.8 Keeping two rule books in agreement
 
 **Exists.** The rules are written in C# and TypeScript. `shared/rules-cases.json` holds 3,000 positions with their legal moves, 20 whole games, and cases for the value of a win and the score of a match. Both test suites run it, and a mismatch stops the release. After a deliberate change to the rules, `npm run make-rules-cases` in `server/` writes it again.

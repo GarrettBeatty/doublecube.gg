@@ -1,9 +1,11 @@
 import { Capacitor } from "@capacitor/core";
 import { feel, volume } from "./feel";
-import { applyTheme, currentTheme, THEMES, useTheme } from "./themes";
-import { find } from "./screen";
+import { ask, find } from "./screen";
+import { FLIP_KEY } from "./settings-keys";
+import { statistics } from "./statistics";
+import { listThemes, setUpThemeEditor } from "./theme-editor";
+import { applyTheme, useTheme } from "./themes";
 
-const FLIP_KEY = "doublecube.flip";
 
 /** The website's address where there is no website around the board: in the phone apps. */
 export const SITE = Capacitor.isNativePlatform() ? "https://doublecube.gg" : "";
@@ -28,11 +30,27 @@ export function setUpSettings(): void {
   loudness.addEventListener("change", () => { volume.value = Number(loudness.value) / 100; feel.move(); });
 
   const theme = find<HTMLSelectElement>("theme");
-  theme.append(...THEMES.map(({ id, name }) => new Option(name, id)));
-  theme.value = currentTheme().id;
-  theme.addEventListener("change", () => useTheme(theme.value));
+  listThemes();
+  theme.addEventListener("change", () => { useTheme(theme.value); listThemes(); });
+  setUpThemeEditor();
+
+  const sharing = find<HTMLInputElement>("share");
+  find("sharing").hidden = !statistics.isAvailable;
+  statistics.start();
+  sharing.addEventListener("change", () => { statistics.isShared = sharing.checked; });
+  find("menu").addEventListener("click", () => { sharing.checked = statistics.isShared; });
 
   const flip = find<HTMLInputElement>("flip");
   flip.checked = settings.flips;
   flip.addEventListener("change", () => { localStorage.setItem(FLIP_KEY, flip.checked ? "on" : "off"); settings.onFlip(); });
+}
+
+/** Asks about statistics if it's time to, and then goes on. */
+export function askAboutStatistics(andThen: () => void): void {
+  if (!statistics.shouldAsk) return andThen();
+  const answer = (isYes: boolean) => () => { statistics.isShared = isYes; andThen(); };
+  ask("Help improve DoubleCube?", "Share what you play, how matches end, and your type of device and country, using Google Analytics. You can change this in the menu.", [
+    { label: "Share", act: answer(true) },
+    { label: "No thanks", act: answer(false) },
+  ]);
 }

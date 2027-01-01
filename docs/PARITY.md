@@ -45,9 +45,9 @@ On 2027-01-01 the owner tried the board in `app/`, liked it, and decided that th
 
 ## 4. Themes and settings
 
-- [x] Nine themes, in the board's menu. The choice made in Unity doesn't come along yet, see section 8
-- [ ] The theme editor: own themes, color codes, deleting one
-- [ ] One place for settings, including sharing statistics
+- [x] Nine themes, in the board's menu, and the theme chosen in Unity comes along
+- [x] The theme editor: up to six own themes, color codes, deleting one. Colors are chosen with the browser's own picker instead of three sliders, and the board itself shows them
+- [x] One place for settings: the board's menu, including sharing statistics
 
 ## 5. Lessons
 
@@ -75,9 +75,11 @@ On 2027-01-01 the owner tried the board in `app/`, liked it, and decided that th
 
 ## 8. Before Unity can go
 
-- [ ] What players have on their devices moves over: unfinished match, local games, puzzle streak, lesson progress, themes, settings, skill trend, seats in online matches, dice notes. Unity keeps it in the browser's IndexedDB. Test it with data from the live version
+- [x] Themes, settings, the answer about statistics and the skill trend move over from Unity's IndexedDB (`app/src/import.ts`), tried with what the Unity game saved in a browser
+- [ ] The rest of what players have on their devices moves over the same way: unfinished match, local games, puzzle streak, lesson progress, seats in online matches, dice notes. Raise `LATEST` in `import.ts` for it, and let each part run once. Test it with data from the live version
 - [x] Crash reports to our own log
-- [ ] Statistics only after a yes, with the same events. Until then, pass and play and games against the computer on the new board aren't counted
+- [x] Statistics only after a yes, with the same events (`app/src/statistics.ts`). The answer counts for both games while there are two
+- [ ] *Settings* at the bottom of the home page opens the new game's menu. It still opens Unity's, which the modes there need
 - [x] The release tests and publishes `app/` with the website
 - [ ] The website's tools stop reading C# files: `site/landing.mjs` takes colors, levels, lengths and lessons from there
 - [ ] The engine trainer uses C# code from the Unity project (`engine-trainer/`). It needs its own copy, or a port. The new game also takes `brain.bytes` from `unity-client/Assets/Resources/Engine`, and the cases for its tests come from the trainer

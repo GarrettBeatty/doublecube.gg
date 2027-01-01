@@ -55,6 +55,19 @@
     <form method="dialog"><button class="quiet">Close</button></form>
   </dialog>
 
+  <dialog id="editor" aria-label="Your theme">
+    <form method="dialog">
+      <label class="switch">Name <input id="theme-name" autocomplete="off"></label>
+      <div id="colors"></div>
+      <p id="theme-problem" role="status"></p>
+      <div class="buttons">
+        <button class="go">Save</button>
+        <button type="button" class="quiet" id="cancel-theme">Cancel</button>
+        <button type="button" class="quiet" id="delete-theme">Delete</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="options">
     <h2>Menu</h2>
     <div id="match">
@@ -63,7 +76,9 @@
     </div>
     <label class="switch">Sound <input type="range" id="volume" min="0" max="100"></label>
     <label class="switch">Theme <select id="theme"></select></label>
+    <button class="quiet" id="edit-theme"></button>
     <label class="switch" id="flipping"><input type="checkbox" id="flip"> Turn the board to Black's side on Black's turn</label>
+    <label class="switch" id="sharing" hidden><input type="checkbox" id="share"> Share usage statistics to help improve the game</label>
     <button class="danger" id="resign">Resign this game</button>
     <a class="button" id="others" href="/new">Other ways to play</a>
     <button class="quiet" value="close">Close</button>

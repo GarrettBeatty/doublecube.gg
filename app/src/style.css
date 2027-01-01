@@ -69,7 +69,7 @@ main:has(#replay:not([hidden])) .player.turn { animation: none; }
 @media (max-width: 799px) { main:has(#replay:not([hidden])) #news { min-height: 3em; } }
 .buttons { display: flex; gap: 8px; }
 .buttons .go { flex: 2; min-height: 54px; font-size: 1.1875rem; }
-.buttons .quiet { flex: 1; min-height: 54px; }
+.buttons .quiet, .buttons .danger { flex: 1; min-height: 54px; }
 
 dialog { width: min(92vw, 400px); padding: 22px; border: 0; border-radius: 18px; background: color-mix(in srgb, var(--page) 72%, #000); color: var(--ink); box-shadow: 0 20px 60px rgb(0 0 0 / .5); }
 dialog[open] { display: grid; gap: 14px; }
@@ -131,3 +131,25 @@ input[type=range] { flex: 1; accent-color: var(--accent); }
   #controls .quiet { min-height: 44px; padding: 0 2px; font-size: .9375rem; }
 }
 @media (prefers-reduced-motion: reduce) { :root { --slide: 1ms; } .die.rolling, .player.turn { animation: none; } }
+
+/* The editor leaves the board in view, because that is where its colors show. */
+#editor { --page: #1b1f2b; --accent: #C3CCE8; margin: auto 0 0 auto; width: 340px; height: fit-content; max-height: 100dvh; overflow: auto; border-radius: 18px 0 0 0; background: #1b1f2b; }
+#editor::backdrop { background: none; }
+#editor form { display: grid; gap: 10px; }
+#editor .buttons { position: sticky; bottom: -22px; margin: 0 -22px -22px; padding: 10px 22px 22px; background: #1b1f2b; }
+#editor input:not([type=color]) { min-width: 0; min-height: 38px; padding: 0 10px; border: 0; border-radius: 8px; background: var(--key); color: inherit; font: 600 1rem/1.2 system-ui, sans-serif; }
+#theme-name { flex: 1; }
+#colors { display: grid; gap: 6px; }
+#colors div { display: grid; grid-template-columns: 44px 1fr 6.2em; align-items: center; gap: 10px; }
+#colors input[type=color] { width: 44px; height: 38px; padding: 0; border: 0; border-radius: 8px; background: none; }
+#theme-problem { min-height: 1.5em; font-size: .875rem; }
+@media (max-width: 599px) {
+  #editor .buttons { bottom: -14px; margin: 0 -14px -14px; padding: 8px 14px 14px; }
+  #editor .buttons > * { min-height: 46px; }
+  #editor { width: 100%; max-width: none; max-height: 58dvh; padding: 14px; border-radius: 18px 18px 0 0; }
+  #colors { grid-template-columns: 1fr 1fr; }
+  #colors div { grid-template-columns: 40px 1fr; gap: 2px 8px; }
+  #colors div input[type=color] { grid-row: 1 / 3; width: 40px; height: 52px; }
+  #colors span { font-size: .8125rem; }
+  #colors input:not([type=color]) { min-height: 30px; }
+}

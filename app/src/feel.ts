@@ -1,7 +1,7 @@
 import { Capacitor } from "@capacitor/core";
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
 
-const VOLUME_KEY = "doublecube.volume";
+export const VOLUME_KEY = "doublecube.volume";
 const RATE = 44100;
 const TAU = 2 * Math.PI;
 
