@@ -125,20 +125,26 @@ input[type=range] { flex: 1; accent-color: var(--accent); }
 .practicing :is(#replay, #chances, #moves, #coach > .buttons) { display: none; }
 .replaying #learning > * { padding: 0 6px; white-space: nowrap; }
 .practicing #coach { min-height: 150px; }
-#chances > div { --inset: 10px; position: relative; height: 84px; margin: 10px 0 2px 34px; }
-#chances > div::before, #chances > div::after { position: absolute; right: calc(100% + 2px); color: var(--soft); font-size: .75rem; line-height: 1; }
-#chances > div::before { content: "100%"; top: -1px; }
-#chances > div::after { content: "0%"; bottom: -1px; }
+#chances header { display: flex; min-height: 0; padding: 0; align-items: baseline; justify-content: space-between; gap: 10px; }
+#chances header span { font-weight: 700; font-variant-numeric: tabular-nums; }
+/* White's side is above the middle and Black's below, each with a checker in front. */
+#chances > div { --inset: 12px; position: relative; height: 84px; margin: 10px 0 2px 24px; }
+#chances > div::before, #chances > div::after { content: ""; position: absolute; right: calc(100% + 4px); width: 16px; height: 16px; border: 1.5px solid rgb(255 255 255 / .45); border-radius: 50%; }
+#chances > div::before { top: 13px; background: var(--light); }
+#chances > div::after { bottom: 13px; background: var(--dark); }
 #chances > div:focus-within:has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
-#chances svg { position: absolute; left: var(--inset); width: calc(100% - 2 * var(--inset)); height: 100%; overflow: visible; }
+#chances svg { position: absolute; left: var(--inset); width: calc(100% - 2 * var(--inset)); height: 100%; border-radius: 4px; background: rgb(255 255 255 / .07); overflow: visible; }
 #chances path { fill: none; vector-effect: non-scaling-stroke; }
-#chances .area { fill: color-mix(in srgb, var(--accent) 24%, transparent); }
-#chances .half { stroke: rgb(255 255 255 / .4); stroke-width: 1; }
-#chances .line { stroke: #fff; stroke-width: 2.5; stroke-linejoin: round; }
-#chances .mark { position: absolute; left: calc(var(--inset) + (100% - 2 * var(--inset)) * var(--x)); top: calc(100% * var(--y)); width: 13px; height: 13px; translate: -50% -50%; border: 1.5px solid #10131F; border-radius: 50%; background: var(--verdict); }
-#chances .mark.blunder { border-radius: 2px; rotate: 45deg; }
-#chances i { position: absolute; top: -4px; bottom: -4px; left: calc(var(--inset) + (100% - 2 * var(--inset)) * var(--at)); width: 2px; margin-left: -1px; background: #fff; }
-#chances i::after { content: ""; position: absolute; top: -5px; left: -4px; width: 10px; height: 10px; border-radius: 50%; background: #fff; }
+#chances .white { fill: color-mix(in srgb, var(--light) 78%, transparent); }
+#chances .black { fill: #05060B; }
+#chances .half { stroke: rgb(255 255 255 / .75); stroke-width: 1.5; }
+#chances .line { stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+#chances .mark { position: absolute; left: calc(var(--inset) + (100% - 2 * var(--inset)) * var(--x)); top: calc(100% * var(--y)); width: 12px; height: 12px; translate: -50% -50%; border: 1.5px solid #10131F; border-radius: 50%; background: var(--verdict); transition: scale .12s; }
+#chances .mark.blunder { z-index: 1; width: 16px; height: 16px; border-radius: 3px; rotate: 45deg; }
+#chances .mark.turn { width: 16px; height: 16px; border: 4px solid #4FA8FF; background: #fff; box-shadow: 0 0 0 1.5px #10131F; }
+#chances :is(.near, .here) { z-index: 1; scale: 1.4; }
+#chances i { position: absolute; top: -4px; bottom: -4px; left: calc(var(--inset) + (100% - 2 * var(--inset)) * var(--at)); width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / .5); }
+#chances i::after { content: ""; position: absolute; top: -5px; left: -4px; width: 10px; height: 10px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / .5); }
 #chances input { position: absolute; inset: -8px 0; z-index: 2; width: 100%; height: calc(100% + 16px); margin: 0; opacity: 0; cursor: pointer; }
 #chances input::-webkit-slider-thumb { width: 20px; }
 #chances input::-moz-range-thumb { width: 20px; border: 0; }

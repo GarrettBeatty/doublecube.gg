@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import type { GameRecord } from "../../server/src/record";
-import { chancesOf, costOf, highlight, luckOf, mistakesOf, reviewGame, verdictOf, type Decision } from "../src/engine/review";
+import { chancesOf, costOf, highlight, luckOf, mistakesOf, reviewGame, turningPointsOf, verdictOf, type Decision } from "../src/engine/review";
 import { scoreOfSkill, SkillHistory, skillOf } from "../src/engine/skill";
-import { choicesOf, describeCost, differenceOf, summarize, titleOf } from "../src/review-words";
+import { choicesOf, describeCost, describeTurn, differenceOf, summarize, titleOf, whoLeads } from "../src/review-words";
 import { timelineOf } from "../src/timeline";
 import { newAnalyst } from "./engine-cases";
 
@@ -73,6 +73,18 @@ test("follows the chance to win through the game", () => {
     expect(stop).toBeGreaterThanOrEqual(white[Math.max(0, i - 1)].stop);
   });
 }, 60_000);
+
+test("finds the turns that changed the game", () => {
+  const points = [0.5, 0.52, 0.3, 0.35, 0.6, 0.9, 0.1, 0.25, 0.9, 1].map((win, i) => ({ stop: 3 * i, win }));
+  // The four biggest changes, each at the roll it came with, and not the end of the game.
+  expect(turningPointsOf(points)).toEqual([
+    { stop: 9, before: 0.35, after: 0.6 }, { stop: 12, before: 0.6, after: 0.9 }, { stop: 15, before: 0.9, after: 0.1 }, { stop: 21, before: 0.25, after: 0.9 },
+  ]);
+  expect(turningPointsOf([{ stop: 0, win: 0.5 }, { stop: 4, win: 0.58 }, { stop: 9, win: 0 }])).toEqual([]);
+  expect(describeTurn({ stop: 15, before: 0.9, after: 0.1 }, "white", name)).toBe("With this turn, your chance to win went from 90% to 10%.");
+  expect(describeTurn({ stop: 15, before: 0.9, after: 0.1 }, "black", name)).toBe("With this turn, Computer's chance to win went from 10% to 90%.");
+  expect([0.63, 0.28, 0.502].map((win) => whoLeads(win, name))).toEqual(["You 63%", "Computer 72%", "Even"]);
+});
 
 test("says what sets the better move apart, as far as it can be seen", () => {
   const points = Array(24).fill(0);

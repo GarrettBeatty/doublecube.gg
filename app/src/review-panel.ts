@@ -1,15 +1,19 @@
 import type { PlayerColor } from "../../server/src/protocol";
 import { EventType, type GameRecord } from "../../server/src/record";
 import { describePlay } from "./engine/notation";
-import { chancesOf, highlight, mistakesOf, verdictOf, type Decision, type Review, type Verdict } from "./engine/review";
+import { chancesOf, highlight, mistakesOf, turningPointsOf, verdictOf, type Decision, type Review, type TurningPoint, type Verdict } from "./engine/review";
 import { exercisesOf } from "./exercises";
 import { find } from "./screen";
-import { choicesOf, describeCost, differenceOf, summarize, titleOf, type NameOf } from "./review-words";
+import { choicesOf, describeCost, describeTurn, differenceOf, summarize, titleOf, whoLeads, type NameOf } from "./review-words";
 import type { Stop } from "./timeline";
 
 const SIGNS: Record<Verdict, string> = { best: "\u2713", fine: "\u2713", mistake: "?", blunder: "??" };
-/** How close to a mistake a finger has to land on the line to get there, as a part of the whole game. */
-const NEAR = 0.012;
+/** How close to a mark on the line a mouse has to come to get there, in pixels. Fingers get more. */
+const REACH = { major: 18, minor: 10 };
+const FINGER = 1.5;
+
+/** A place on the line that it's easy to get to. */
+interface Mark { stop: number; isMajor: boolean; element: HTMLElement }
 
 interface Row {
   stop: number;
@@ -28,7 +32,12 @@ export class ReviewPanel {
   private review: Review | null = null;
   private trend: Node[] = [];
   private mistakes: number[] = [];
-  private isDragging = false;
+  /** White's chance to win, from roll to roll. */
+  private points: { stop: number; win: number }[] = [];
+  private turns: TurningPoint[] = [];
+  private marks: Mark[] = [];
+  /** How far a mark reaches while the line is touched, or null when it is moved by the keyboard. */
+  private touch: number | null = null;
   private at = 0;
 
   /** @param viewer The one person who played, or null when two shared this device, or a stranger is watching. */
@@ -38,17 +47,20 @@ export class ReviewPanel {
   ) {
     this.last = stops.length - 1;
     for (const id of ["side", "chances"]) find(id).hidden = false;
-    const side = viewer ?? "white";
-    const name = nameOf(side);
-    find("chances").querySelector("h2")!.textContent = `${name === "You" ? "Your" : `${name}'s`} chance to win${record.matchLength > 1 ? " this game" : ""}`;
     this.rows = this.listMoves();
     this.position.max = String(this.last);
-    this.position.addEventListener("pointerdown", () => { this.isDragging = true; });
-    for (const end of ["pointerup", "pointercancel"]) addEventListener(end, () => { this.isDragging = false; });
+    this.position.addEventListener("pointerdown", ({ pointerType }) => { this.touch = pointerType === "touch" ? FINGER : 1; });
+    for (const end of ["pointerup", "pointercancel"]) addEventListener(end, () => { this.touch = null; });
+    // A mouse sees where a click would lead.
+    this.position.addEventListener("pointermove", ({ clientX, pointerType }) => {
+      if (pointerType === "touch") return;
+      const { left, width } = find("chances").querySelector("svg")!.getBoundingClientRect();
+      this.point(this.markNear(((clientX - left) / width) * this.last, 1));
+    });
+    this.position.addEventListener("pointerleave", () => this.point(undefined));
     this.position.addEventListener("input", () => {
       const stop = Number(this.position.value);
-      const near = this.isDragging ? this.mistakes.find((mistake) => Math.abs(mistake - stop) <= this.last * NEAR) : undefined;
-      goTo(near ?? stop);
+      goTo((this.touch && this.markNear(stop, this.touch)?.stop) ?? stop);
     });
     const { before, practice, next } = this.ways();
     practice.addEventListener("click", practise);
@@ -76,7 +88,11 @@ export class ReviewPanel {
   show(at: number, words: string, isPlaying: boolean): Decision | undefined {
     this.at = at;
     this.position.value = String(at);
-    this.position.setAttribute("aria-valuetext", words);
+    const win = this.winAt(at);
+    const lead = win === undefined ? "" : whoLeads(win, this.nameOf);
+    find("chances").querySelector("header span")!.textContent = lead;
+    this.position.setAttribute("aria-valuetext", lead ? `${words} ${lead}` : words);
+    for (const { stop, element } of this.marks) element.classList.toggle("here", stop === at);
     find("chances").style.setProperty("--at", String(at / this.last));
     this.showRow();
     const decision = isPlaying ? undefined : this.decisionAt(at);
@@ -85,7 +101,7 @@ export class ReviewPanel {
     sign.hidden = !decision;
     if (decision) setSign(sign, verdictOf(decision));
     this.coach.querySelector("h2")!.textContent = decision ? titleOf(decision) : words;
-    this.coach.querySelector(".body")!.replaceChildren(...(decision ? this.explain(decision) : isSummary ? this.sumUp() : []));
+    this.coach.querySelector(".body")!.replaceChildren(...(decision ? this.explain(decision) : isSummary ? this.sumUp() : []), ...(isPlaying ? [] : this.turnAt(at)));
     if (this.review) this.showWay(at);
     return decision;
   }
@@ -166,20 +182,50 @@ export class ReviewPanel {
   // The chance to win
   // ------------------------------------------------------------------
 
-  /** The line is as wide as the slider on top of it, so a finger on the line moves through the game. */
+  /**
+   * White's side is above the middle and Black's below, as chess players know it. The line is as wide as the slider on
+   * top of it, so a finger on the line moves through the game.
+   */
   private drawLine(): void {
     const plot = find("chances").querySelector("div")!;
-    const side = this.viewer ?? "white";
-    const points = this.review ? chancesOf(this.review, side, this.last, (this.record.winner === 0) === (side === "white")) : [];
-    const line = points.map(({ stop, win }) => `${((100 * stop) / this.last).toFixed(2)} ${(100 - 100 * win).toFixed(1)}`).join("L");
-    plot.querySelector("svg")!.outerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${line && `<path class="area" d="M0 50L${line}L100 50z"/>`}<path class="half" d="M0 50H100"/>${line && `<path class="line" d="M${line}"/>`}</svg>`;
-    for (const mark of plot.querySelectorAll(".mark")) mark.remove();
-    for (const stop of this.mistakes) {
-      const mark = made("span", `mark ${verdictOf(this.decisionAt(stop)!)}`);
-      const win = points.filter((point) => point.stop <= stop).at(-1)!.win;
-      mark.style.cssText = `--x: ${stop / this.last}; --y: ${1 - win}`;
-      plot.insertBefore(mark, this.position);
+    this.points = this.review ? chancesOf(this.review, "white", this.last, this.record.winner === 0) : [];
+    // A mistake says more than the change that came with it.
+    this.turns = turningPointsOf(this.points).filter(({ stop }) => !this.mistakes.includes(stop));
+    const line = this.points.map(({ stop, win }) => `${((100 * stop) / this.last).toFixed(2)} ${(100 - 100 * win).toFixed(1)}`).join("L");
+    const area = (side: string, top: number) => `<clipPath id="${side}-side"><rect y="${top}" width="100" height="50"/></clipPath><path class="${side}" clip-path="url(#${side}-side)" d="M0 50L${line}L100 50z"/>`;
+    plot.querySelector("svg")!.outerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${line && area("white", 0) + area("black", 50)}<path class="half" d="M0 50H100"/>${line && `<path class="line" d="M${line}"/>`}</svg>`;
+    for (const { element } of this.marks) element.remove();
+    this.marks = [
+      ...this.turns.map(({ stop }) => ({ stop, isMajor: true, element: made("span", "mark turn") })),
+      ...this.mistakes.map((stop) => {
+        const verdict = verdictOf(this.decisionAt(stop)!);
+        return { stop, isMajor: verdict === "blunder", element: made("span", `mark ${verdict}`) };
+      }),
+    ];
+    for (const { stop, element } of this.marks) {
+      element.style.cssText = `--x: ${stop / this.last}; --y: ${1 - this.winAt(stop)!}`;
+      plot.insertBefore(element, this.position);
     }
+  }
+
+  private winAt(stop: number): number | undefined {
+    return this.points.filter((point) => point.stop <= stop).at(-1)?.win;
+  }
+
+  /** The mark that a touch of the line means, if it is close to one. @param reach How much further than a mouse. */
+  private markNear(stop: number, reach: number): Mark | undefined {
+    const pixels = find("chances").querySelector("svg")!.getBoundingClientRect().width / this.last;
+    const distance = (mark: Mark) => (Math.abs(mark.stop - stop) * pixels) / (reach * (mark.isMajor ? REACH.major : REACH.minor));
+    return this.marks.filter((mark) => distance(mark) <= 1).sort((a, b) => distance(a) - distance(b))[0];
+  }
+
+  private point(mark: Mark | undefined): void {
+    for (const { element } of this.marks) element.classList.toggle("near", element === mark?.element);
+  }
+
+  private turnAt(stop: number): Node[] {
+    const turn = this.turns.find((turn) => turn.stop === stop);
+    return turn ? [made("p", "", made("b", "", "Turning point."), ` ${describeTurn(turn, this.viewer ?? "white", this.nameOf)}`)] : [];
   }
 
   // ------------------------------------------------------------------

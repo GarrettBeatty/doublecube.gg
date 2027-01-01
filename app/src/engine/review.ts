@@ -179,6 +179,24 @@ export function chancesOf({ rolls }: Review, player: PlayerColor, last: number, 
   return [{ stop: 0, win: 0.5 }, ...rolls.map((roll) => ({ stop: roll.stop, win: roll.player === player ? roll.win : 1 - roll.win })), { stop: last, win: hasWon ? 1 : 0 }];
 }
 
+/** From how big a change in the chance to win a roll counts as a turning point, and how many of them are worth showing. */
+const SWING = 0.1;
+const MOST_TURNS = 4;
+
+export interface TurningPoint { stop: number; before: number; after: number }
+
+/**
+ * The turns that changed the game the most, in order. Each point is from just before a roll, so the change up to the
+ * next one came with that roll and how it was played. The end of the game is none: everyone knows about it.
+ */
+export function turningPointsOf(points: { stop: number; win: number }[]): TurningPoint[] {
+  return points.slice(0, -2).map(({ stop, win }, i) => ({ stop, before: win, after: points[i + 1].win }))
+    .filter(({ before, after }) => Math.abs(after - before) >= SWING)
+    .sort((a, b) => Math.abs(b.after - b.before) - Math.abs(a.after - a.before))
+    .slice(0, MOST_TURNS)
+    .sort((a, b) => a.stop - b.stop);
+}
+
 /** The best play that stood out the most from the alternatives, if there is one. */
 export function highlight({ decisions }: Review): Decision | undefined {
   return decisions.filter((decision) => decision.kind === "play" && verdictOf(decision) === "best").sort((a, b) => b.lead - a.lead)[0];

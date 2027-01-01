@@ -3,7 +3,7 @@ import type { GameRecord } from "../../server/src/record";
 import { afterMoves } from "./engine/analyst";
 import type { Position } from "./engine/cells";
 import { describePlay } from "./engine/notation";
-import { costOf, luckOf, verdictOf, type Decision, type Review, type Verdict } from "./engine/review";
+import { costOf, luckOf, verdictOf, type Decision, type Review, type TurningPoint, type Verdict } from "./engine/review";
 import { scoreOfSkill, skillOf, type SkillHistory } from "./engine/skill";
 import type { PlayedMove } from "./paths";
 
@@ -106,4 +106,16 @@ export function describeTrend(history: SkillHistory): string {
   return earlier !== null ? `Last ${games} games: ${recent}. The ${games} before: ${earlier}.`
     : games === 1 ? "" // One game says nothing about a trend.
     : `Average over ${games} games: ${recent}.`;
+}
+
+/** Who is more likely to win the game. @param win White's chance. */
+export function whoLeads(win: number, nameOf: NameOf): string {
+  const percent = Math.round(100 * Math.max(win, 1 - win));
+  return percent === 50 ? "Even" : `${nameOf(win > 0.5 ? "white" : "black")} ${percent}%`;
+}
+
+/** Such as "With this turn, your chance to win went from 62% to 31%." @param turn With White's chances. */
+export function describeTurn({ before, after }: TurningPoint, side: PlayerColor, nameOf: NameOf): string {
+  const [from, to] = [before, after].map((win) => `${Math.round(100 * (side === "white" ? win : 1 - win))}%`);
+  return `With this turn, ${nameOf(side) === "You" ? "your" : `${nameOf(side)}'s`} chance to win went from ${from} to ${to}.`;
 }
