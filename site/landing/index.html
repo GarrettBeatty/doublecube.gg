@@ -45,13 +45,6 @@
       .scene { flex: 1; display: flex; justify-content: flex-end; }
       .board { max-width: max(320px, calc((100svh - 170px) * 1.46)); }
     }
-
-    @media (prefers-reduced-motion: no-preference) {
-      .board .play { animation: play .7s cubic-bezier(.3, .7, .2, 1) backwards; }
-      .board .play.first { animation-delay: .7s; }
-      .board .play.second { animation-delay: 1.5s; }
-      @keyframes play { from { transform: translate(var(--from-x), var(--from-y)); } }
-    }
   </style>
 </head>
 <body>

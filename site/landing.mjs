@@ -107,30 +107,96 @@ const HEIGHT = 640;
 const WIDTH = 2 * EDGE + 12 * POINT + BAR;
 const RADIUS = 27;
 
-/** White to play an opening 3-1, who makes the 5-point: one checker from the 8 and one from the 6. */
+/**
+ * The first turns of a game, as the engine at its best plays them, with one checker hit. The points are White's for both
+ * players, so Black's numbers go up. "bar" is where a checker comes from after a hit.
+ */
+const TURNS = [
+  { side: "light", dice: [3, 1], moves: [[8, 5], [6, 5]] },
+  { side: "dark", dice: [5, 3], moves: [[17, 22], [19, 22]] },
+  { side: "light", dice: [5, 3], moves: [[13, 8], [24, 21]] },
+  { side: "dark", dice: [4, 2], moves: [[17, 21], [19, 21]] },
+  { side: "light", dice: [6, 5], moves: [["bar", 20], [20, 14]] },
+  { side: "dark", dice: [4, 3], moves: [[12, 16], [12, 15]] },
+  { side: "light", dice: [4, 2], moves: [[8, 4], [6, 4]] },
+  { side: "dark", dice: [3, 3], moves: [[12, 15], [15, 18], [15, 18], [16, 19]] },
+];
+// In seconds: a look at the dice, a checker on its way, a short rest after it, and a longer one after the turn.
+const TIMES = { look: 0.8, move: 0.55, rest: 0.1, turn: 0.55 };
+
+/** The board plays these turns once and keeps the last position, which is all that shows where motion isn't wanted. */
 function board() {
-  const white = { 24: 2, 13: 5, 8: 2, 6: 4 };
-  const black = { 1: 2, 12: 5, 17: 3, 19: 5 };
+  const { checkers, rolls, length } = playTurns();
+  const percent = (time) => `${((100 * time) / length).toFixed(2)}%`;
+  const rules = [];
+  const animate = (name, frames) => {
+    rules.push(`@keyframes ${name} { ${frames} }`, `.board .${name} { animation: ${name} ${length.toFixed(2)}s linear both; }`);
+    return ` class="${name}"`;
+  };
+
+  // Those that move last are drawn last, on top of the others.
+  const drawn = checkers.sort((a, b) => a.trips.length - b.trips.length || (a.trips.at(-1)?.end ?? 0) - (b.trips.at(-1)?.end ?? 0)).map(({ side, place, trips }, i) => {
+    const end = spotOf(place);
+    const shift = (at) => `transform: translate(${spotOf(at)[0] - end[0]}px, ${spotOf(at)[1] - end[1]}px)`;
+    const frames = trips.map(({ start, end: stop, from, to }) => `${percent(start)} { ${shift(from)}; animation-timing-function: cubic-bezier(.3, .7, .2, 1); } ${percent(stop)} { ${shift(to)}; }`);
+    return checker(end, side, trips.length > 0 ? animate(`c${i}`, `0% { ${shift(trips[0].from)}; } ${frames.join(" ")}`) : "");
+  });
+  const dice = rolls.map(({ side, dice: [first, second], start, end }, i) => {
+    const isLast = i === rolls.length - 1;
+    const middle = EDGE + 3 * POINT + (side === "light" ? 6 * POINT + BAR : 0);
+    const shown = `${percent(start)} { opacity: 1; } ${isLast ? "100%" : percent(end - 0.01)} { opacity: 1; }`;
+    const frames = `${i > 0 ? `0%, ${percent(start - 0.01)} { opacity: 0; } ` : ""}${shown}${isLast ? "" : ` ${percent(end)}, 100% { opacity: 0; }`}`;
+    return `<g${animate(`d${i}`, frames)}${isLast ? "" : ' opacity="0"'}>${die(middle - 38, first)}${die(middle + 38, second)}</g>`;
+  });
+
   const points = Array.from({ length: 24 }, (_, i) => i + 1).map((point) => {
     const x = centerOf(point);
     const [base, tip] = point > 12 ? [EDGE, EDGE + 245] : [HEIGHT - EDGE, HEIGHT - EDGE - 245];
     return `<path fill="var(--${point % 2 === 0 ? "dark" : "light"}-points)" d="M${x - POINT / 2 + 2} ${base}h${POINT - 4}L${x} ${tip}z"/>`;
   });
-  const checkers = [
-    ...stacks(white, "light"),
-    ...stacks(black, "dark"),
-    checker(5, 0, "light", { from: [8, 2], order: "first" }),
-    checker(5, 1, "light", { from: [6, 4], order: "second" }),
-  ];
   const half = 6 * POINT;
   const inner = HEIGHT - 2 * EDGE;
-  return `<svg class="board" viewBox="0 0 ${WIDTH} ${HEIGHT}" role="img" aria-label="A backgammon board. White has rolled 3 and 1, and makes the 5-point.">
+  return `<svg class="board" viewBox="0 0 ${WIDTH} ${HEIGHT}" role="img" aria-label="A backgammon board, on which the first turns of a game are played.">
+        <style>@media (prefers-reduced-motion: no-preference) {
+          ${rules.join("\n          ")}
+        }</style>
         <path fill="var(--frame)" d="M0 0h${WIDTH}v${HEIGHT}H0z"/>
         <g fill="var(--board)" stroke="var(--accent)" stroke-width="2"><rect x="${EDGE}" y="${EDGE}" width="${half}" height="${inner}"/><rect x="${EDGE + half + BAR}" y="${EDGE}" width="${half}" height="${inner}"/></g>
         ${points.join("")}
-        ${checkers.join("\n        ")}
-        ${die(EDGE + half + BAR + 2.5 * POINT, 3)}${die(EDGE + half + BAR + 3.6 * POINT, 1)}
+        ${dice.join("")}
+        ${drawn.join("\n        ")}
       </svg>`;
+}
+
+/** Follows every checker through the turns: where it ends, and its trips there with their times. */
+function playTurns() {
+  const start = { light: { 24: 2, 13: 5, 8: 3, 6: 5 }, dark: { 1: 2, 12: 5, 17: 3, 19: 5 } };
+  const checkers = Object.entries(start).flatMap(([side, position]) =>
+    Object.entries(position).flatMap(([point, count]) => Array.from({ length: count }, (_, level) => ({ side, place: [Number(point), level], trips: [] }))));
+  const on = (point) => checkers.filter(({ place }) => place[0] === point);
+  const send = (checker, point, from, to) => {
+    const place = [point, on(point).length];
+    checker.trips.push({ start: from, end: to, from: checker.place, to: place });
+    checker.place = place;
+  };
+
+  let time = 0;
+  const rolls = TURNS.map(({ side, dice, moves }) => {
+    const begin = time;
+    time += TIMES.look;
+    for (const [from, to] of moves) {
+      const mover = on(from).filter((checker) => checker.side === side).sort((a, b) => b.place[1] - a.place[1])[0];
+      const others = on(to).filter((checker) => checker.side !== side);
+      if (!mover || others.length > 1) throw new Error(`The home page's board can't play ${from}/${to} for ${side}`);
+      const arrival = time + TIMES.move;
+      for (const hit of others) send(hit, "bar", arrival - 0.1, arrival + 0.35);
+      send(mover, to, time, arrival);
+      time = arrival + TIMES.rest;
+    }
+    time += TIMES.turn;
+    return { side, dice, start: begin, end: time };
+  });
+  return { checkers, rolls, length: time };
 }
 
 function centerOf(point) {
@@ -138,26 +204,28 @@ function centerOf(point) {
   return EDGE + (column + 0.5) * POINT + (column >= 6 ? BAR : 0);
 }
 
-function heightOf(point, level) {
+function spotOf([point, level]) {
+  if (point === "bar") return [WIDTH / 2, HEIGHT / 2];
   const fromEdge = EDGE + RADIUS + 2 + level * (2 * RADIUS + 1);
-  return point > 12 ? fromEdge : HEIGHT - fromEdge;
+  return [centerOf(point), point > 12 ? fromEdge : HEIGHT - fromEdge];
 }
 
-function stacks(position, side) {
-  return Object.entries(position).flatMap(([point, count]) => Array.from({ length: count }, (_, level) => checker(Number(point), level, side)));
-}
-
-function checker(point, level, side, move) {
-  const [x, y] = [centerOf(point), heightOf(point, level)];
-  const animation = move
-    ? ` class="play ${move.order}" style="--from-x:${centerOf(move.from[0]) - x}px;--from-y:${heightOf(...move.from) - y}px"`
-    : "";
+function checker([x, y], side, animation) {
   const ring = side === "light" ? "rgb(0 0 0 / .28)" : "rgb(255 255 255 / .3)";
   return `<g${animation}><circle cx="${x}" cy="${y}" r="${RADIUS}" fill="var(--${side})" stroke="rgb(0 0 0 / .55)" stroke-width="2"/><circle cx="${x}" cy="${y}" r="${RADIUS * 0.62}" fill="none" stroke="${ring}" stroke-width="2"/></g>`;
 }
 
+/** Where a die has its pips, counted from its middle. */
+const PIPS = {
+  1: [[0, 0]],
+  2: [[-1, -1], [1, 1]],
+  3: [[-1, -1], [0, 0], [1, 1]],
+  4: [[-1, -1], [1, 1], [-1, 1], [1, -1]],
+  5: [[-1, -1], [1, 1], [-1, 1], [1, -1], [0, 0]],
+  6: [[-1, -1], [1, 1], [-1, 1], [1, -1], [-1, 0], [1, 0]],
+};
+
 function die(x, value) {
   const y = HEIGHT / 2;
-  const pips = value === 3 ? [-15, 0, 15] : [0];
-  return `<rect x="${x - 29}" y="${y - 29}" width="58" height="58" rx="11" fill="#F7F0E0" stroke="#5D3820" stroke-width="2"/>${pips.map((d) => `<circle cx="${x + d}" cy="${y + d}" r="5.5" fill="#28272A"/>`).join("")}`;
+  return `<rect x="${x - 29}" y="${y - 29}" width="58" height="58" rx="11" fill="#F7F0E0" stroke="#5D3820" stroke-width="2"/>${PIPS[value].map(([dx, dy]) => `<circle cx="${x + 15 * dx}" cy="${y + 15 * dy}" r="5.5" fill="#28272A"/>`).join("")}`;
 }
