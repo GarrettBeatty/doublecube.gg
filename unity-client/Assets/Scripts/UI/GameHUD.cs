@@ -271,7 +271,7 @@ namespace DoubleCube.UI
             if (_supportModal != null) _supportModal.SetActive(false);
         }
 
-        public void ShowGameOver(WinInfo win, MatchState match, string winnerName, string whiteName, string blackName, bool canReplay, bool isWatching)
+        public void ShowGameOver(WinInfo win, MatchState match, string winnerName, string whiteName, string blackName, bool canReplay, bool isWatching, string matchLoss)
         {
             BuildUIIfNeeded();
             string verb = winnerName == "You" ? "WIN" : "WINS";
@@ -286,7 +286,7 @@ namespace DoubleCube.UI
                              : "Single game";
             int cube = win.Points / (win.Type == WinType.Backgammon ? 3 : win.Type == WinType.Gammon ? 2 : 1);
             string cubeLabel = cube > 1 ? $"  ·  Cube {cube}×" : "";
-            _gameOverSubtitle.text = $"{typeLabel}{cubeLabel}  ·  {win.Points} point{(win.Points == 1 ? "" : "s")}";
+            _gameOverSubtitle.text = matchLoss ?? $"{typeLabel}{cubeLabel}  ·  {win.Points} point{(win.Points == 1 ? "" : "s")}";
             _watchReplayButton.gameObject.SetActive(canReplay);
             _reviewGameButton.gameObject.SetActive(canReplay);
             _gameOverLowerGroup.anchoredPosition = new Vector2(0f, canReplay ? 0f : 72f);
@@ -633,6 +633,7 @@ namespace DoubleCube.UI
             _gameOverScore = CreateText(card, "GameOverScore", "White 0  -  0 Black", 21, FontStyle.Bold, Palette.HighlightSelect,
                 new Vector2(0f, 123f), new Vector2(560f, 38f), TextAnchor.MiddleCenter);
             ShrinkToFit(_gameOverTitle, 16);
+            ShrinkToFit(_gameOverSubtitle, 13);
             ShrinkToFit(_gameOverScore, 12);
 
             CreateDivider(card, "GameOverDivider", new Vector2(0f, 85f), 460f);

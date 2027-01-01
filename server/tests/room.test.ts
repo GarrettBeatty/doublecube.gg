@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { ClientMessage, MatchLength, parseClientMessage, parseMatchLength, parsePlayerName, PROTOCOL_VERSION, ServerMessage } from "../src/protocol.js";
+import { BANK_PER_POINT_MS, FREE_MS } from "../src/clock.js";
+import { ClientMessage, ClockState, MatchLength, parseClientMessage, parseMatchLength, parsePlayerName, PROTOCOL_VERSION, ServerMessage } from "../src/protocol.js";
 import { EventType } from "../src/record.js";
 import { reportOn } from "../src/report.js";
-import { CLOSED_MEMORY_MS, IDLE_LIMIT_MS, INVITE_LIMIT_MS, type KeptGame, MatchRoom, Place, SavedRoom } from "../src/room.js";
+import { CLOSED_MEMORY_MS, IDLE_LIMIT_MS, INVITE_LIMIT_MS, type KeptGame, MatchRoom, NEXT_GAME_MS, Place, SavedRoom } from "../src/room.js";
+import { BackgammonGame } from "../src/rules.js";
 import { Connection, MAX_WATCHERS, receive, release } from "../src/table.js";
 
 class Client implements Connection {
@@ -49,8 +51,8 @@ class TestHost {
   public readonly games: KeptGame[] = [];
   public room: MatchRoom;
 
-  constructor(length: MatchLength = 3) {
-    this.room = MatchRoom.create("ABC234", "Ann", length, this.now, this.options);
+  constructor(length: MatchLength = 3, hasClock = false) {
+    this.room = MatchRoom.create("ABC234", "Ann", length, this.now, this.options, hasClock);
   }
 
   private get options() {
@@ -106,7 +108,7 @@ describe("an invite", () => {
     const host = new TestHost(5);
     const ann = host.connect(host.room.hostGrant().seatToken);
     expect(ann.last("waiting")).toEqual({ type: "waiting", roomCode: "ABC234", matchLength: 5 });
-    expect(host.room.info()).toEqual({ roomCode: "ABC234", hostName: "Ann", matchLength: 5, isOpen: true, guestName: "" });
+    expect(host.room.info()).toEqual({ roomCode: "ABC234", hostName: "Ann", matchLength: 5, isOpen: true, guestName: "", hasClock: false });
 
     const bob = host.connect(host.join("Bob"));
     expect(ann.last("match_started")).toMatchObject({ playerColor: "white", opponentName: "Bob", match: { length: 5 } });
@@ -257,7 +259,7 @@ describe("a match", () => {
     expect(bob.types()).not.toContain("match_closed");
     expect(host.room.isClosed).toBe(true);
     expect(host.room.summary(tokens.get(bob)!)).toBeNull();
-    expect(host.room.summary(tokens.get(ann)!)).toMatchObject({ status: "closed", opponentLeft: true, youWon: true, opponentName: "Bob" });
+    expect(host.room.summary(tokens.get(ann)!)).toMatchObject({ status: "closed", opponentLeft: true, endedBy: "left", youWon: true, opponentName: "Bob" });
     expect(comeBack(ann).last("error").message).toBe("Bob left the match, so you win it.");
     expect(comeBack(bob).last("error").message).toBe("That match has ended.");
 
@@ -479,6 +481,183 @@ describe("reading what clients send", () => {
   });
 });
 
+describe("the turn clock", () => {
+  const BANK = 3 * BANK_PER_POINT_MS;
+  let host: TestHost;
+  let ann: Client;
+  let bob: Client;
+  let annToken: string;
+  let bobToken: string;
+
+  beforeEach(() => {
+    host = new TestHost(3, true);
+    annToken = host.room.hostGrant().seatToken;
+    bobToken = host.join("Bob");
+    [ann, bob] = [host.connect(annToken), host.connect(bobToken)];
+  });
+
+  const state = () => host.room.save().game!.state;
+  const mover = () => (state().turn === "white" ? ann : bob);
+  const waiting = () => (mover() === ann ? bob : ann);
+  const clockFor = (client: Client) => (client.messages.filter((m) => "clock" in m).pop() as { clock: ClockState }).clock;
+  /** Plays until the other player has to roll. */
+  const finishTurn = () => {
+    const { turn } = state();
+    const client = mover();
+    while (state().turn === turn) {
+      const game = BackgammonGame.restore(host.room.save().game!);
+      const [move] = game.getLegalMoves();
+      client.say(game.turnPhase === "roll" ? { type: "roll_dice" } : move ? { type: "make_move", ...move } : { type: "end_turn" });
+    }
+  };
+
+  it("gives every turn some free time, and then uses up that player's bank", () => {
+    const { turn } = state();
+    const other = turn === "white" ? "black" : "white";
+    const full = { whiteBankMs: BANK, blackBankMs: BANK };
+    for (const client of [ann, bob]) expect(clockFor(client)).toEqual({ running: turn, freeMs: FREE_MS, ...full });
+
+    host.now += FREE_MS - 1000;
+    finishTurn();
+    expect(clockFor(ann)).toEqual({ running: other, freeMs: FREE_MS, ...full });
+
+    // Moves within a turn don't start it over.
+    host.now += FREE_MS + 5000;
+    mover().say({ type: "roll_dice" });
+    if (state().turn === other) expect(clockFor(ann)).toEqual({ running: other, freeMs: 0, ...full, [`${other}BankMs`]: BANK - 5000 });
+    host.now += 2000;
+    if (state().turn === other) finishTurn();
+    expect(clockFor(bob)).toMatchObject({ running: turn, [`${turn}BankMs`]: BANK });
+    expect(clockFor(bob)[`${other}BankMs`]).toBeLessThanOrEqual(BANK - 5000);
+  });
+
+  it("gives the whole match to the other player when time runs out, even with nobody there", () => {
+    const watcher = host.watch();
+    const loser = state().turn;
+    const winner = loser === "white" ? "black" : "white";
+    bob.drop();
+    host.wait(FREE_MS + BANK - 1);
+    expect(ann.types()).not.toContain("game_over");
+    host.wait(1);
+    for (const client of [ann, watcher]) {
+      expect(client.last("game_over")).toMatchObject({ winner, winType: "normal", pointsAwarded: 3, endedBy: "time", match: { [`${winner}Score`]: 3 } });
+      expect(clockFor(client).running).toBe("none");
+    }
+    expect(host.games.map((game) => game.record)).toMatchObject([{ endedBy: "time", points: 3, winner: winner === "white" ? 0 : 1 }]);
+    expect(host.connect(bobToken).last("game_over").endedBy).toBe("time");
+    expect(host.room.summary(bobToken)).toMatchObject({ status: "finished", endedBy: "time", youWon: winner === "black" });
+
+    // It is over like any other match, so they can play again with fresh clocks.
+    const back = host.connect(bobToken);
+    for (const client of [ann, back]) client.say({ type: "rematch" });
+    expect(clockFor(ann)).toMatchObject({ freeMs: FREE_MS, whiteBankMs: BANK, blackBankMs: BANK });
+    expect(host.room.summary(bobToken)).not.toHaveProperty("endedBy");
+    host.wait(FREE_MS + BANK);
+    expect(host.games).toHaveLength(2);
+    ann.say({ type: "leave_match" });
+    expect(host.room.summary(bobToken)).toBeNull();
+  });
+
+  it("doesn't count a move that arrives after the deadline, before the host woke up", () => {
+    host.now += FREE_MS + BANK;
+    const late = mover();
+    late.say({ type: "end_turn" });
+    expect(late.last("game_over").endedBy).toBe("time");
+    expect(late.types()).not.toContain("error");
+
+    const other = new TestHost(1, true);
+    const host2Token = other.room.hostGrant().seatToken;
+    const [a, b] = [other.connect(host2Token), other.connect(other.join("Bob"))];
+    const slow = other.room.save().game!.state.turn === "white" ? a : b;
+    other.now += FREE_MS + BANK_PER_POINT_MS;
+    slow.say({ type: "leave_match" }); // Too late to be lost by leaving as well
+    expect((slow === a ? b : a).last("game_over").endedBy).toBe("time");
+    expect(other.games).toHaveLength(1);
+  });
+
+  it("keeps running while a player is away, and shows the right time on return", () => {
+    const { turn } = state();
+    const away = mover();
+    away.drop();
+    host.wait(FREE_MS + 20_000);
+    host.reload();
+    const back = host.connect(away === ann ? annToken : bobToken);
+    const expected = { running: turn, freeMs: 0, [`${turn}BankMs`]: BANK - 20_000 };
+    expect(back.last("match_resumed").clock).toMatchObject(expected);
+    expect(host.watch().last("watching").clock).toMatchObject(expected);
+    expect(host.room.nextDeadline).toBe(host.now + BANK - 20_000);
+  });
+
+  it("runs for the player who has to answer a double", () => {
+    finishTurn();
+    const { turn } = state();
+    host.now += 1000;
+    mover().say({ type: "offer_double" });
+    expect(clockFor(ann)).toMatchObject({ running: turn === "white" ? "black" : "white", freeMs: FREE_MS });
+    waiting().say({ type: "respond_double", accept: true });
+    expect(clockFor(ann)).toMatchObject({ running: turn, freeMs: FREE_MS, whiteBankMs: BANK, blackBankMs: BANK });
+  });
+
+  it("waits until both players have been there", () => {
+    const early = new TestHost(1, true);
+    const { seatToken } = early.room.hostGrant();
+    const guest = early.connect(early.join("Bob"));
+    const watcher = early.watch();
+    expect(guest.last("match_started").clock).toEqual({ running: "none", freeMs: 0, whiteBankMs: BANK_PER_POINT_MS, blackBankMs: BANK_PER_POINT_MS });
+    early.wait(IDLE_LIMIT_MS / 2);
+    const late = early.connect(seatToken);
+    const { turn } = early.room.save().game!.state;
+    expect(late.last("match_started").clock).toMatchObject({ running: turn, freeMs: FREE_MS });
+    for (const client of [guest, watcher]) expect(client.last("clock").clock).toMatchObject({ running: turn, freeMs: FREE_MS });
+  });
+
+  it("stands still between games, and begins the next one by itself", () => {
+    bob.say({ type: "resign" });
+    expect(clockFor(ann)).toMatchObject({ running: "none", nextGameMs: NEXT_GAME_MS });
+    host.now += 10_000;
+    bob.say({ type: "next_game" });
+    expect(clockFor(ann)).toMatchObject({ nextGameMs: NEXT_GAME_MS - 10_000 });
+    bob.drop();
+    host.wait(NEXT_GAME_MS - 10_000);
+    expect(ann.last("match_started")).toMatchObject({ match: { gameNumber: 2 }, clock: { running: state().turn, freeMs: FREE_MS } });
+    expect(ann.last("match_started").clock).not.toHaveProperty("nextGameMs");
+  });
+
+  it("costs nobody the match when the owner closes it", () => {
+    host.room.end(host.now);
+    host.reload();
+    expect(host.wait(CLOSED_MEMORY_MS - 1)).toBe(true);
+    expect(host.games).toEqual([]);
+    expect(ann.last("match_closed")).toEqual({ type: "match_closed", opponentLeft: false });
+  });
+
+  it("isn't there in matches between friends without one, or in older matches", () => {
+    const friends = new TestHost();
+    const a = friends.connect(friends.room.hostGrant().seatToken);
+    friends.connect(friends.join("Bob"));
+    expect(friends.room.save()).not.toHaveProperty("clock");
+    expect(a.last("match_started")).not.toHaveProperty("clock");
+    friends.wait(IDLE_LIMIT_MS - 1);
+    expect(friends.room.isClosed).toBe(false);
+
+    // As it was stored before there were clocks
+    const { bothArrived: _, nextGameAt: __, ...old } = friends.room.save();
+    friends.restore(old);
+    a.say({ type: "resign" });
+    friends.wait(NEXT_GAME_MS);
+    expect(a.last("game_over")).not.toHaveProperty("clock");
+    expect(friends.room.save().game!.state.turnPhase).toBe("game_over");
+    expect(friends.room.info().hasClock).toBe(false);
+  });
+
+  it("can't be stopped by someone watching", () => {
+    const watcher = host.watch();
+    const before = JSON.stringify(host.room.save());
+    for (const type of ["roll_dice", "end_turn", "leave_match"] as const) watcher.say({ type });
+    expect(JSON.stringify(host.room.save())).toBe(before);
+  });
+});
+
 describe("watching", () => {
   const start = (length: MatchLength = 3) => {
     const host = new TestHost(length);
@@ -591,13 +770,13 @@ describe("the owner's dashboard", () => {
   it("can replace a name, in the match and in its next records", () => {
     const host = new TestHost(1);
     const ann = host.connect(host.room.hostGrant().seatToken);
-    expect(host.room.replaceName("Ann", "Anna")).toBe(true);
+    expect(host.room.replaceName("Ann", "Anna", host.now)).toBe(true);
     expect(ann.types()).toEqual(["waiting"]);
 
     const bob = host.connect(host.join("Rude"));
     const watcher = host.watch();
-    expect(host.room.replaceName("rude", "Player")).toBe(false);
-    expect(host.room.replaceName("Rude", "Player")).toBe(true);
+    expect(host.room.replaceName("rude", "Player", host.now)).toBe(false);
+    expect(host.room.replaceName("Rude", "Player", host.now)).toBe(true);
     host.reload();
     expect(ann.last("match_resumed").opponentName).toBe("Player");
     expect(bob.last("match_resumed").opponentName).toBe("Anna");

@@ -104,6 +104,9 @@ namespace DoubleCube.Network
         /// <summary>Whether both players have been in this match. From then on, whoever leaves it loses it.</summary>
         public bool BothArrived { get; private set; }
 
+        /// <summary>The time both players have left, or null in a match without a clock.</summary>
+        public MatchClock Clock { get; private set; }
+
         /// <summary>How many people are watching this match, including this one if it is.</summary>
         public int WatcherCount { get; private set; }
 
@@ -112,7 +115,8 @@ namespace DoubleCube.Network
         public event Action<string, SerializedBoardState, SerializedMatchState> OnMatchStarted;
         public event Action<SerializedBoardState, string, SerializedMove> OnStateUpdated;
         public event Action<PlayerColor, int> OnDoubleOffered;
-        public event Action<PlayerColor, string, int, SerializedBoardState, SerializedMatchState> OnGameOver;
+        /// <summary>Passes who won, how, for how many points, and whether the loser lost the whole match by running out of time.</summary>
+        public event Action<PlayerColor, string, int, bool, SerializedBoardState, SerializedMatchState> OnGameOver;
         /// <summary>The match is over for good. Passes whether that's because the opponent left it, and who won it that way.</summary>
         public event Action<bool, PlayerColor?> OnMatchClosed;
         /// <summary>The connection to a running match dropped and is being retried.</summary>
@@ -279,6 +283,7 @@ namespace DoubleCube.Network
         {
             IsReconnecting = false;
             _isQuiet = false;
+            Clock = null;
             if (_seat == null) return;
             _seat = null;
             if (keepOnDisk) return;
@@ -487,8 +492,13 @@ namespace DoubleCube.Network
                 return;
             }
 
+            Clock = SerializedClock.Read(envelope.clock, Time.realtimeSinceStartup) ?? Clock;
+
             switch (envelope.type)
             {
+                case "clock":
+                    break; // Nothing else to do
+
                 case "waiting":
                     ConfirmSeat(envelope);
                     OnInviteChanged?.Invoke();
@@ -525,7 +535,7 @@ namespace DoubleCube.Network
 
                 case "game_over":
                     PlayerColor winner = NetProtocol.ParsePlayerColor(envelope.winner, PlayerColor.White);
-                    OnGameOver?.Invoke(winner, envelope.winType, envelope.pointsAwarded, envelope.state, envelope.match);
+                    OnGameOver?.Invoke(winner, envelope.winType, envelope.pointsAwarded, envelope.endedBy == "time", envelope.state, envelope.match);
                     break;
 
                 case "opponent_presence":

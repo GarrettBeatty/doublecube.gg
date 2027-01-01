@@ -3,8 +3,8 @@ export type CubeOwner = "none" | "white" | "black";
 export type TurnPhase = "roll" | "move" | "double_response" | "game_over";
 export type WinType = "normal" | "gammon" | "backgammon";
 
-/** Ways to lose a whole match without playing it out: leaving it on purpose. */
-export type MatchLoss = "left";
+/** Ways to lose a whole match without playing it out: leaving it on purpose, or running out of time. */
+export type MatchLoss = "left" | "time";
 
 /**
  * Board coordinate convention shared between server and Unity client:
@@ -59,6 +59,21 @@ export interface SerializedMatchState {
 }
 
 /**
+ * The time both players have left, in milliseconds from when the message was sent, because the clocks of two devices
+ * never agree. Messages of a match without a clock leave it out.
+ */
+export interface ClockState {
+  /** Whose time is running. Nobody's before both players have been there, and between games. */
+  running: PlayerColor | "none";
+  /** What is left of this turn's free time. After that, the bank runs. */
+  freeMs: number;
+  whiteBankMs: number;
+  blackBankMs: number;
+  /** How long until the next game begins by itself. Only there between two games. */
+  nextGameMs?: number;
+}
+
+/**
  * Joining a match happens over HTTP (see api.ts), which hands out a seat token. Playing happens over a
  * WebSocket at /ws/match/{code}, where the first message has to be a hello with that token.
  */
@@ -98,8 +113,11 @@ export interface MatchSummary extends SeatGrant {
   opponentIsHere: boolean;
   /** Closed because the opponent left, instead of by standing still for too long. */
   opponentLeft: boolean;
-  /** Closed because the opponent left a match that counted, so this player won it. Older servers don't send it. */
+  /** Set when the match was lost without being played out. */
+  endedBy?: MatchLoss;
+  /** Whether the match is over and this player won it. */
   youWon?: boolean;
+  hasClock?: boolean;
   isYourTurn: boolean;
   yourScore: number;
   opponentScore: number;
@@ -120,6 +138,7 @@ export interface MatchInfo {
   isOpen: boolean;
   /** Empty while the second seat is free. */
   guestName: string;
+  hasClock: boolean;
 }
 
 export interface ApiError {
@@ -172,10 +191,12 @@ export type ServerMessage =
       bothArrived?: boolean;
       state: SerializedBoardState;
       match: SerializedMatchState;
+      clock?: ClockState;
     }
   | {
       type: "state_update";
       state: SerializedBoardState;
+      clock?: ClockState;
       lastEvent?: string;
       /** The checker move that caused this update, when there was one. */
       move?: Move;
@@ -190,6 +211,7 @@ export type ServerMessage =
       match: SerializedMatchState;
       /** Set when the loser lost the whole match without playing it out. */
       endedBy?: MatchLoss;
+      clock?: ClockState;
     }
   /** What someone watching gets instead of match_started and match_resumed: when they come, and for every new game. */
   | {
@@ -200,7 +222,10 @@ export type ServerMessage =
       isNewGame: boolean;
       state: SerializedBoardState;
       match: SerializedMatchState;
+      clock?: ClockState;
     }
+  /** The clock has started, because both players have been there now. Other messages bring the time along. */
+  | { type: "clock"; clock: ClockState }
   /** How many people are watching, sent to everyone in the match. */
   | { type: "watchers"; count: number }
   /** The opponent opened the match, or closed it or lost the connection. Their seat stays theirs either way. */

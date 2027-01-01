@@ -20,13 +20,15 @@ namespace DoubleCube.Sessions
         public override PlayerColor Resigner => Net.LocalColor;
         public override int OtherWatchers => Net.WatcherCount;
 
-        public override string Notice => IsOpponentAway
-            ? $"{_opponentName} isn't here right now. The match is saved, so you can come back later."
-            : null;
+        public override string Notice => base.Notice ?? (!IsOpponentAway ? null
+            : Clock == null ? $"{_opponentName} isn't here right now. The match is saved, so you can come back later."
+            : Net.BothArrived ? $"{_opponentName} isn't here right now. The clock keeps running."
+            : $"{_opponentName} isn't here yet. The clock starts when they are.");
 
-        public override string ReconnectingMessage => Net.IsReconnecting
-            ? "Reconnecting...\nYour match is saved, so you can also come back later."
-            : null;
+        public override string ReconnectingMessage => !Net.IsReconnecting ? null
+            : Clock == null ? "Reconnecting...\nYour match is saved, so you can also come back later."
+            : Net.BothArrived ? "Reconnecting...\nThe clock keeps running."
+            : "Reconnecting...";
 
         private bool IsOpponentAway => _opponentAwayTime >= AwayNoticeDelay && !Match.IsOver;
 
@@ -41,6 +43,9 @@ namespace DoubleCube.Sessions
             if (Match != null && Match.IsOver) Net.Leave();
             else Net.Disconnect();
         }
+
+        /// <summary>Whether a player who goes away now could run out of time.</summary>
+        public bool IsTimed => Clock != null && Net.BothArrived && !Match.IsOver;
 
         /// <summary>Whether leaving now gives the match to the opponent.</summary>
         public bool IsLostByLeaving => Net.BothArrived && !Match.IsOver;
@@ -107,7 +112,9 @@ namespace DoubleCube.Sessions
             if (match.gameNumber == 1)
             {
                 string color = Net.LocalColor == PlayerColor.White ? "White (light checkers)" : "Black (dark checkers)";
-                message = $"{match.length}-point match vs {_opponentName} started! You are {color}.";
+                message = Clock == null
+                    ? $"{match.length}-point match vs {_opponentName} started! You are {color}."
+                    : $"You are {color}. Each turn has {MatchClock.FreeSecondsPerTurn} free seconds, then your own time runs.";
             }
             else
             {

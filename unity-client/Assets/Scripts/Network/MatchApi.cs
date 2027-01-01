@@ -16,9 +16,9 @@ namespace DoubleCube.Network
     {
         private const int TimeoutSeconds = 12;
 
-        public static IEnumerator Create(string server, string playerName, int matchLength, Action<SeatGrant> done, Action<string> failed)
+        public static IEnumerator Create(string server, string playerName, int matchLength, bool hasClock, Action<SeatGrant> done, Action<string> failed)
         {
-            return SendAsPlayer(server, "matches", new CreateMatchRequest { playerName = playerName, matchLength = matchLength }, done, failed);
+            return SendAsPlayer(server, "matches", new CreateMatchRequest { playerName = playerName, matchLength = matchLength, hasClock = hasClock }, done, failed);
         }
 
         public static IEnumerator LookUp(string server, string code, Action<MatchInfo> done, Action<string> failed)

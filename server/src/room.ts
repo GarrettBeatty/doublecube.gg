@@ -1,5 +1,6 @@
+import { type SavedClock, TurnClock } from "./clock.js";
 import { Match, SavedMatch } from "./match.js";
-import { GameAction, MatchInfo, MatchLength, MatchLoss, MatchSummary, Move, PlayerColor, SeatGrant, ServerMessage } from "./protocol.js";
+import { GameAction, ClockState, MatchInfo, MatchLength, MatchLoss, MatchSummary, Move, PlayerColor, SeatGrant, ServerMessage } from "./protocol.js";
 import { createRecord, type GameRecord } from "./record.js";
 import { BackgammonGame, DieRoller, GameOverResult, RuleError, SavedGame } from "./rules.js";
 
@@ -9,6 +10,8 @@ const DAY = 24 * 60 * 60_000;
 export const INVITE_LIMIT_MS = DAY;
 /** How long a match may stand still. Players come and go in the meantime, and may have other matches going. */
 export const IDLE_LIMIT_MS = 3 * DAY;
+/** With a clock, the next game begins by itself after this, so that nobody has to wait for an opponent who is away. */
+export const NEXT_GAME_MS = 30_000;
 /** How long a closed match is remembered, so its players and its link can be told what became of it. */
 export const CLOSED_MEMORY_MS = 3 * DAY;
 
@@ -46,6 +49,10 @@ export interface SavedRoom {
   leftBy: SeatIndex | null;
   /** Whether both players have been in this match, so that leaving it is a loss. Missing in older matches. */
   bothArrived?: boolean;
+  /** Missing in matches without a clock, and in older ones. */
+  clock?: SavedClock;
+  /** When the next game begins by itself, in a match with a clock. */
+  nextGameAt?: number | null;
   /** How many games have been recorded, rematches included. Missing in older matches. */
   recorded?: number;
   /** Never used again, unlike the code. Older matches get one when they need it. */
@@ -84,6 +91,7 @@ export interface RoomOptions {
 export class MatchRoom {
   private match: Match;
   private game: BackgammonGame | null;
+  private clock: TurnClock | null;
 
   private constructor(
     private readonly data: SavedRoom,
@@ -91,9 +99,17 @@ export class MatchRoom {
   ) {
     this.match = Match.restore(data.match);
     this.game = data.game && BackgammonGame.restore(data.game, options.rollDie);
+    this.clock = data.clock ? TurnClock.restore(data.clock) : null;
   }
 
-  public static create(code: string, hostName: string, length: MatchLength, now: number, options: RoomOptions): MatchRoom {
+  public static create(
+    code: string,
+    hostName: string,
+    length: MatchLength,
+    now: number,
+    options: RoomOptions,
+    hasClock = false,
+  ): MatchRoom {
     return new MatchRoom(
       {
         code,
@@ -106,6 +122,7 @@ export class MatchRoom {
         isClosed: false,
         leftBy: null,
         id: crypto.randomUUID(),
+        ...(hasClock ? { clock: TurnClock.forMatch(length).save() } : {}),
       },
       options,
     );
@@ -119,7 +136,8 @@ export class MatchRoom {
   }
 
   public save(): SavedRoom {
-    return structuredClone({ ...this.data, match: this.match.save(), game: this.game?.save() ?? null });
+    const clock = this.clock ? { clock: this.clock.save() } : {};
+    return structuredClone({ ...this.data, match: this.match.save(), game: this.game?.save() ?? null, ...clock });
   }
 
   public get isClosed(): boolean {
@@ -138,6 +156,7 @@ export class MatchRoom {
       matchLength: this.match.length,
       isOpen: this.data.seats[1] === null,
       guestName: this.data.seats[1]?.name ?? "",
+      hasClock: this.clock !== null,
     };
   }
 
@@ -168,21 +187,24 @@ export class MatchRoom {
     return index === -1 ? null : (index as SeatIndex);
   }
 
-  public connect(index: SeatIndex): void {
+  public connect(index: SeatIndex, now: number): void {
     this.seat(index).connected = true;
     if (!this.game) {
       this.options.send(index, { type: "waiting", roomCode: this.data.code, matchLength: this.match.length });
       return;
     }
-    this.describeMatch(index);
-    this.sendResult(index);
+    const hadArrived = this.data.bothArrived;
+    this.describeMatch(index, now);
+    this.sendResult(index, now);
     this.announcePresence(index);
+    const { clock } = this.timeLeft(now);
+    if (clock && !hadArrived && this.data.bothArrived) this.broadcast({ type: "clock", clock });
   }
 
   /** Everything that someone who starts watching needs to see. */
-  public describeToWatcher(): ServerMessage[] {
-    const result = this.describeResult();
-    return [this.describeGame(false), ...(result ? [result] : [])];
+  public describeToWatcher(now: number): ServerMessage[] {
+    const result = this.describeResult(now);
+    return [this.describeGame(false, now), ...(result ? [result] : [])];
   }
 
   /** The player closed the match or lost the connection. The seat stays theirs. */
@@ -212,16 +234,16 @@ export class MatchRoom {
   }
 
   /** Gives everyone here with that name another one, and shows it to whoever is connected. Returns whether anyone had it. */
-  public replaceName(from: string, to: string): boolean {
+  public replaceName(from: string, to: string, now: number): boolean {
     const seats = this.data.seats.filter((seat) => seat?.name === from) as Seat[];
     for (const seat of seats) seat.name = to;
     if (seats.length === 0 || !this.game || this.data.isClosed) return seats.length > 0;
     for (const index of [0, 1] as const) {
       if (!this.seat(index).connected) continue;
-      this.describeMatch(index);
-      this.sendResult(index);
+      this.describeMatch(index, now);
+      this.sendResult(index, now);
     }
-    for (const message of this.describeToWatcher()) this.options.send("watchers", message);
+    for (const message of this.describeToWatcher(now)) this.options.send("watchers", message);
     return true;
   }
 
@@ -235,6 +257,7 @@ export class MatchRoom {
     const { color } = this.seat(index);
     const opponent = this.data.seats[other(index)];
     const { whiteScore, blackScore } = this.match;
+    const endedBy = this.game?.getGameOverResult()?.endedBy;
     return {
       roomCode: this.data.code,
       seatToken: token,
@@ -243,7 +266,9 @@ export class MatchRoom {
       opponentName: opponent?.name ?? "",
       opponentIsHere: opponent?.connected ?? false,
       opponentLeft: this.data.leftBy === other(index),
-      youWon: this.wasLeft,
+      ...(endedBy ? { endedBy } : {}),
+      youWon: this.match.pointsToWin(color) === 0,
+      hasClock: this.clock !== null,
       isYourTurn: !this.data.isClosed && this.isWaitingFor(index),
       yourScore: color === "white" ? whiteScore : blackScore,
       opponentScore: color === "white" ? blackScore : whiteScore,
@@ -260,21 +285,52 @@ export class MatchRoom {
   private isWaitingFor(index: SeatIndex): boolean {
     if (!this.game) return false;
     if (this.game.turnPhase === "game_over") return !this.match.isOver && !this.data.votes.includes(index);
-    const isOnRoll = this.game.turn === this.seat(index).color;
-    return this.game.turnPhase === "double_response" ? !isOnRoll : isOnRoll;
+    return this.playerToAct() === this.seat(index).color;
+  }
+
+  /** Who has to roll, move or answer a double, or null when the game is over. */
+  private playerToAct(): PlayerColor | null {
+    if (!this.game || this.game.turnPhase === "game_over") return null;
+    const { turn } = this.game;
+    if (this.game.turnPhase !== "double_response") return turn;
+    return turn === "white" ? "black" : "white";
   }
 
   /** The next time that {@link tick} has something to do. */
   public get nextDeadline(): number {
-    return this.data.expiresAt;
+    return Math.min(this.data.expiresAt, this.clock?.deadline ?? Infinity, this.data.nextGameAt ?? Infinity);
   }
 
   /** Acts on the deadlines that have passed. Returns false once the match can be forgotten altogether. */
   public tick(now: number): boolean {
     if (now < this.nextDeadline) return true;
     if (this.data.isClosed) return false;
-    this.close(null, now);
+    if (!this.keepTime(now)) this.close(null, now);
     return true;
+  }
+
+  /** Ends the match of a player whose time is up, or begins the next game when that is due. Returns whether it did either. */
+  public keepTime(now: number): boolean {
+    const loser = this.clock?.loserAt(now);
+    if (loser) {
+      this.forfeit(this.data.seats.findIndex((seat) => seat?.color === loser) as SeatIndex, "time", now);
+      this.announceResult(now);
+    } else if (now >= (this.data.nextGameAt ?? Infinity)) {
+      this.match.startNextGame();
+      this.startGame(now);
+    } else {
+      return false;
+    }
+    this.touch(now);
+    return true;
+  }
+
+  /** The time both players have left, to be sent along with a message. Notes whose turn it has become. */
+  private timeLeft(now: number): { clock?: ClockState } {
+    if (!this.clock) return {};
+    this.clock.runFor(this.data.bothArrived && !this.data.isClosed ? this.playerToAct() : null, now);
+    const { nextGameAt } = this.data;
+    return { clock: { ...this.clock.describe(now), ...(nextGameAt ? { nextGameMs: Math.max(0, nextGameAt - now) } : {}) } };
   }
 
   // ------------------------------------------------------------------
@@ -301,38 +357,38 @@ export class MatchRoom {
     const player = this.seat(index).color;
     switch (action.type) {
       case "roll_dice":
-        this.broadcastState(game.rollDice(player).autoEnded ? `${player}_rolled_no_moves` : `${player}_rolled`);
+        this.broadcastState(game.rollDice(player).autoEnded ? `${player}_rolled_no_moves` : `${player}_rolled`, now);
         return;
 
       case "make_move": {
         const { from, to } = action;
         const { gameOver } = game.makeMove(player, from, to);
         if (gameOver) this.finishGame(gameOver, now);
-        else this.broadcastState(`${player}_moved`, { from, to });
+        else this.broadcastState(`${player}_moved`, now, { from, to });
         return;
       }
 
       case "undo_turn":
         game.undoTurn(player);
-        this.broadcastState(`${player}_undid_turn`);
+        this.broadcastState(`${player}_undid_turn`, now);
         return;
 
       case "end_turn":
         game.endTurn(player);
-        this.broadcastState(`${player}_ended_turn`);
+        this.broadcastState(`${player}_ended_turn`, now);
         return;
 
       case "offer_double": {
         const { newValue } = game.offerDouble(player);
         this.broadcast({ type: "double_offered", by: player, newValue });
-        this.broadcastState(`${player}_offered_double`);
+        this.broadcastState(`${player}_offered_double`, now);
         return;
       }
 
       case "respond_double": {
         const { gameOver } = game.respondDouble(player, action.accept);
         if (gameOver) this.finishGame(gameOver, now);
-        else this.broadcastState(`${player}_accepted_double`);
+        else this.broadcastState(`${player}_accepted_double`, now);
         return;
       }
 
@@ -346,7 +402,7 @@ export class MatchRoom {
         }
         if (this.match.isOver) throw new RuleError("MATCH_OVER", "The match is over. Request a rematch instead.");
         if (!this.vote(index)) {
-          this.broadcastState(`${player}_ready_for_next_game`);
+          this.broadcastState(`${player}_ready_for_next_game`, now);
           return;
         }
         this.match.startNextGame();
@@ -358,12 +414,13 @@ export class MatchRoom {
           throw new RuleError("MATCH_IN_PROGRESS", "Cannot request a rematch before the match ends.");
         }
         if (!this.vote(index)) {
-          this.broadcastState(`${player}_requested_rematch`);
+          this.broadcastState(`${player}_requested_rematch`, now);
           return;
         }
         // Swap colors for the rematch and start a fresh match
         [this.seat(0).color, this.seat(1).color] = [this.seat(1).color, this.seat(0).color];
         this.match = new Match(this.match.length);
+        if (this.clock) this.clock = TurnClock.forMatch(this.match.length);
         this.startGame(now);
         return;
     }
@@ -378,12 +435,13 @@ export class MatchRoom {
   private startGame(now: number): void {
     this.game = new BackgammonGame(this.options.rollDie, false, this.match.isCubeInPlay);
     this.data.votes = [];
+    this.data.nextGameAt = null;
     this.touch(now);
     for (const index of [0, 1] as const) {
       this.seat(index).sawStart = false;
-      if (this.seat(index).connected) this.describeMatch(index);
+      if (this.seat(index).connected) this.describeMatch(index, now);
     }
-    this.options.send("watchers", this.describeGame(true));
+    this.options.send("watchers", this.describeGame(true, now));
   }
 
   /** Gives the whole match to the other player. */
@@ -405,9 +463,12 @@ export class MatchRoom {
     this.recordGame(result, now);
     this.match.recordResult(result);
     this.data.votes = [];
-    this.sendResult(0);
-    this.sendResult(1);
-    this.sendResult("watchers");
+    if (this.clock && !this.match.isOver) this.data.nextGameAt = now + NEXT_GAME_MS;
+    this.announceResult(now);
+  }
+
+  private announceResult(now: number): void {
+    for (const place of [0, 1, "watchers"] as const) this.sendResult(place, now);
   }
 
   /** Has to come before the result changes the score. */
@@ -431,6 +492,8 @@ export class MatchRoom {
     this.data.leftBy = leaver;
     this.data.updatedAt = now;
     this.data.expiresAt = now + CLOSED_MEMORY_MS;
+    this.data.nextGameAt = null;
+    this.clock?.runFor(null, now);
     const winner = this.wasLeft ? this.game?.getGameOverResult()?.winner : undefined;
     const message: ServerMessage = { type: "match_closed", opponentLeft: leaver !== null, ...(winner ? { winner } : {}) };
     this.data.seats.forEach((seat, index) => {
@@ -456,7 +519,7 @@ export class MatchRoom {
   }
 
   /** Tells a player everything about the match: as a new game the first time, and as one to return to after that. */
-  private describeMatch(index: SeatIndex): void {
+  private describeMatch(index: SeatIndex, now: number): void {
     if (!this.game) throw new Error("The match hasn't started.");
     const seat = this.seat(index);
     const opponent = this.seat(other(index));
@@ -472,23 +535,24 @@ export class MatchRoom {
       bothArrived: this.data.bothArrived ?? false,
       state: this.game.serialize(),
       match: this.match.serialize(),
+      ...this.timeLeft(now),
     });
   }
 
   /** Repeats how the current game ended, if it has. */
-  private sendResult(to: Place): void {
-    const result = this.describeResult();
+  private sendResult(to: Place, now: number): void {
+    const result = this.describeResult(now);
     if (result) this.options.send(to, result);
   }
 
-  private describeResult(): ServerMessage | null {
+  private describeResult(now: number): ServerMessage | null {
     const result = this.game?.getGameOverResult();
     if (!this.game || !result) return null;
-    return { type: "game_over", ...result, state: this.game.serialize(), match: this.match.serialize() };
+    return { type: "game_over", ...result, state: this.game.serialize(), match: this.match.serialize(), ...this.timeLeft(now) };
   }
 
   /** The current game from no one's side. */
-  private describeGame(isNewGame: boolean): ServerMessage {
+  private describeGame(isNewGame: boolean, now: number): ServerMessage {
     if (!this.game) throw new Error("The match hasn't started.");
     return {
       type: "watching",
@@ -498,6 +562,7 @@ export class MatchRoom {
       isNewGame,
       state: this.game.serialize(),
       match: this.match.serialize(),
+      ...this.timeLeft(now),
     };
   }
 
@@ -507,9 +572,9 @@ export class MatchRoom {
     this.options.send(other(index), { type: "opponent_presence", isHere: this.seat(index).connected });
   }
 
-  private broadcastState(lastEvent: string, move?: Move): void {
+  private broadcastState(lastEvent: string, now: number, move?: Move): void {
     if (!this.game) return;
-    this.broadcast({ type: "state_update", state: this.game.serialize(), lastEvent, ...(move ? { move } : {}) });
+    this.broadcast({ type: "state_update", state: this.game.serialize(), lastEvent, ...(move ? { move } : {}), ...this.timeLeft(now) });
   }
 
   private broadcast(message: ServerMessage): void {

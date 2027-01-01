@@ -33,6 +33,7 @@ namespace DoubleCube.Presentation
         // Moves made this turn, for showing the next player what changed
         private readonly List<Move> _movesThisTurn = new List<Move>();
         private Coroutine _gameOverCoroutine;
+        private bool _wasToldToHurry;
 
         public BoardState State => _session?.State ?? _idleState;
 
@@ -92,6 +93,18 @@ namespace DoubleCube.Presentation
             ShowTitleScreen();
             if (wasReplay) _hud.ShowHistory(LocalGameStore.LoadGames());
             if (wasLesson) ShowLessonList();
+        }
+
+        /// <summary>Going to the main menu is harmless, except while the clock runs.</summary>
+        private void HandleLeaveRequested()
+        {
+            if (!(_session is OnlineSession online) || !online.IsTimed)
+            {
+                HandleReturnToMenu();
+                return;
+            }
+            _hud.ShowConfirm("LEAVE THE BOARD?", "The clock keeps running while you're away, and running out of time loses the match.",
+                "MAIN MENU", HandleReturnToMenu);
         }
 
         private void HandleWatchLastGame()
@@ -302,7 +315,7 @@ namespace DoubleCube.Presentation
         {
             WinInfo win = State.Winner.Value;
             _hud.ShowGameOver(win, _session.Match, _session.NameOf(win.Winner),
-                _session.NameOf(PlayerColor.White), _session.NameOf(PlayerColor.Black), canReplay: _session.LastRecord != null, isWatching: _session is WatchSession);
+                _session.NameOf(PlayerColor.White), _session.NameOf(PlayerColor.Black), canReplay: _session.LastRecord != null, isWatching: _session is WatchSession, matchLoss: _session.MatchLoss);
         }
 
         private void StopGameOverDelay()
@@ -600,8 +613,24 @@ namespace DoubleCube.Presentation
             if (!(_session is ReplaySession) || !_hud.IsAnyModalOpen()) _session.Tick(Time.unscaledDeltaTime);
 
             _hud.SetNotice(_reviewNotice ?? _session.Notice);
+            ShowClock();
             string reconnecting = _session.ReconnectingMessage;
             if (reconnecting != null) _hud.ShowConnectionDialog("CONNECTION LOST", reconnecting, "MAIN MENU");
+        }
+
+        private void ShowClock()
+        {
+            MatchClock clock = _session.Clock;
+            float now = Time.realtimeSinceStartup;
+            _hud.ShowClock(clock, now);
+
+            bool mustHurry = clock != null && clock.IsShort(now) && _session.IsLocalPlayer(clock.Running.Value);
+            if (mustHurry && !_wasToldToHurry)
+            {
+                _audio.PlayTurnChime();
+                _hud.ShowToast("You're almost out of time!", 4f);
+            }
+            _wasToldToHurry = mustHurry;
         }
 
         /// <summary>Redraws the board from the side of whoever should be sitting at the bottom.</summary>

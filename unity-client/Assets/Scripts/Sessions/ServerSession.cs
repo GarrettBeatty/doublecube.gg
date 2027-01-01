@@ -16,6 +16,16 @@ namespace DoubleCube.Sessions
 
         public string RoomCode { get; }
         public override BoardState State => _state;
+        public override MatchClock Clock => Net.Clock;
+
+        public override string Notice
+        {
+            get
+            {
+                float? nextGame = State.Phase == TurnPhase.GameOver ? Clock?.NextGameIn(Time.realtimeSinceStartup) : null;
+                return nextGame.HasValue ? $"The next game starts in {MatchClock.Format(MatchClock.WholeSeconds(nextGame.Value))}." : null;
+            }
+        }
 
         /// <summary>How many others are watching.</summary>
         public abstract int OtherWatchers { get; }
@@ -83,6 +93,7 @@ namespace DoubleCube.Sessions
         private void Load(SerializedBoardState serialized, SerializedMatchState match)
         {
             Match = match.ToMatchState();
+            MatchLoss = null;
             serialized.ApplyTo(_state);
             _state.PutHighDieFirst();
         }
@@ -157,7 +168,7 @@ namespace DoubleCube.Sessions
             Raise(SessionEventType.DoubleOffered, by, DescribeDoubleOffer(by, newValue));
         }
 
-        private void HandleGameOver(PlayerColor winner, string winType, int points, SerializedBoardState serialized, SerializedMatchState match)
+        private void HandleGameOver(PlayerColor winner, string winType, int points, bool ranOutOfTime, SerializedBoardState serialized, SerializedMatchState match)
         {
             serialized?.ApplyTo(_state);
             WinType type = NetProtocol.ParseWinType(winType);
@@ -165,6 +176,7 @@ namespace DoubleCube.Sessions
             _state.Winner = new WinInfo(winner, type, Mathf.Max(1, points));
             _state.Phase = TurnPhase.GameOver;
             Match = match.ToMatchState();
+            MatchLoss = ranOutOfTime ? $"{NameOf(winner.Opponent())} ran out of time, which loses the match." : null;
 
             // Sent again after a reconnect; don't celebrate twice.
             bool repeated = _resultAnnounced;

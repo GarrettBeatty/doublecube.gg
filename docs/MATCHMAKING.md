@@ -73,7 +73,7 @@ Built without *Find an opponent*, which joins later:
 - **Closed the app:** it opens the match that was on screen.
 - **Leaving loses the match (built).** Whoever gives up a match loses it, and the other player gets all the points that were left to win. Both are told so, at once or in their list of matches. It counts from the moment both players have been in the match. So cancelling an invite, or giving up on a friend who never showed up, costs nothing, and neither does leaving a match that is over. Losing the connection or closing the page isn't leaving.
 - **Several matches at a time (built).** A match against a friend stays open when either player leaves the screen, and ends after three days without a move. *Online matches* lists up to 20, with your turns first. Going to the main menu never ends a match; *Give up match* does.
-- **Matches against strangers** need a clock instead. Both players expect to finish those in one sitting.
+- **Matches against strangers** always have a turn clock (section 8). Both players expect to finish those in one sitting.
 
 ## 5. How it works on Cloudflare
 
@@ -100,7 +100,7 @@ Built without *Find an opponent*, which joins later:
 3. Matchmaker (done), the search bar, playing the computer while waiting, and cancelling when someone found is away (section 3, step 5).
 4. Rematch, new opponent, and reviewing online games.
 
-The turn clock and forfeits (phase 5 in DESIGN.md) should come before *Find an opponent* opens to the public. Friends can manage without them; strangers can't.
+The turn clock and forfeits, which had to come before *Find an opponent* opens to the public, are built.
 
 ## 7. To decide
 
@@ -120,3 +120,19 @@ The invite link also becomes the watch link: once both seats are taken, opening 
 - **Compatibility:** only additions, so the protocol version and stored matches stay as they are.
 - **HTTP:** `MatchInfo` gains `guestName`, empty while the seat is free.
 - **Game:** a `WatchSession` that shares its message handling with `OnlineSession` through a common base class. Nobody is local, so all actions are off. The invite stays in the address bar while watching, so reloading returns to the match.
+
+## 8. The turn clock
+
+**Built.** Matches between friends have no clock unless whoever invites switches *Turn clock* on. Matches from *Find an opponent* always have one. A match keeps what it began with, rematches included.
+
+- **Time:** every turn has 12 free seconds. After that the player's bank runs: 2 minutes for every point the match is played to, for the whole match. Running out loses the match, and the winner gets all the points that were left.
+- **Whose time runs:** whoever has to roll, move or answer a double. Each time that changes, the next player gets new free seconds. Taking moves back doesn't.
+- **When it starts:** once both players have been in the match. Until then nobody loses anything, by leaving or by time.
+- **Being away doesn't stop it.** Losing the connection, closing the page or going to the main menu leaves the clock running. The game warns before going to the menu, and shows the right time on return.
+- **Between two games** nobody's time runs. The next game begins by itself after 30 seconds, or at once when both are ready, so nobody can stall there.
+- **After running out of time** the match stays open for a rematch, with full clocks, like any match that was played to the end.
+- **The server decides,** by its own time (`server/src/clock.ts`). It wakes up at the deadline even when nobody is connected, and a move that arrives later doesn't count. A release or a restart in the middle of a turn changes nothing, because what is stored is when the turn began.
+- **Messages** carry what is left, in milliseconds, instead of a time of day, since two devices never agree on that. The game counts down from there for display only. Matches without a clock leave the field out.
+- **On screen:** each player's card shows the bank, with the free seconds beside it. It is gray at first, gold once the bank runs, and red from 20 seconds left, when the player also hears a chime and sees a warning. People watching see the same, and can't touch it.
+
+Still to come with the game's part of *Find an opponent*: cancelling a match when the person who was found never shows up (section 3, step 5). Until then such a match simply waits, with the clock standing still.

@@ -9,11 +9,11 @@ const SECRET = crypto.randomUUID();
 /** Keeps players and makes matches, and can be told to wait or fail while making one. */
 class FakeDirectory implements Partial<Directory> {
   public readonly players = new Map<string, PlayerRecord>();
-  public readonly made: { host: string; guest: string; length: MatchLength }[] = [];
+  public readonly made: { host: string; guest: string; length: MatchLength; hasClock: boolean }[] = [];
   public beforeJoining: () => void = () => {};
 
-  createMatch = async (code: string, host: string, length: MatchLength): Promise<SeatGrant> => {
-    this.made.push({ host, guest: "", length });
+  createMatch = async (code: string, host: string, length: MatchLength, hasClock: boolean): Promise<SeatGrant> => {
+    this.made.push({ host, guest: "", length, hasClock });
     return { roomCode: code, seatToken: `${host}'s token` };
   };
   joinMatch = async (code: string, guest: string): Promise<SeatGrant> => {
@@ -78,7 +78,7 @@ describe("finding an opponent", () => {
     expect(ann.received).toEqual([{ type: "searching" }]);
     const bob = await search("Bob", [1, 5, 7], 2, bobId);
 
-    expect(directory.made).toEqual([{ host: "Ann", guest: "Bob", length: 5 }]);
+    expect(directory.made).toEqual([{ host: "Ann", guest: "Bob", length: 5, hasClock: true }]);
     expect(ann.last).toMatchObject({ type: "opponent_found", seatToken: "Ann's token", opponentName: "Bob", matchLength: 5 });
     expect(bob.last).toMatchObject({ type: "opponent_found", seatToken: "Bob's token", opponentName: "Ann", matchLength: 5 });
     expect([ann.isOpen, bob.isOpen]).toEqual([false, false]);

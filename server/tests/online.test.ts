@@ -112,7 +112,7 @@ describe("playing online", () => {
     await ann.next("pong");
 
     const info = await call("GET", `/matches/${host.roomCode.toLowerCase()}`);
-    expect(info.body).toEqual({ roomCode: host.roomCode, hostName: "Ann", matchLength: 3, isOpen: true, guestName: "" });
+    expect(info.body).toEqual({ roomCode: host.roomCode, hostName: "Ann", matchLength: 3, isOpen: true, guestName: "", hasClock: false });
     expect((await call("POST", `${path}/join`, { playerName: "Ann" }, annId)).body).toEqual(host);
     const { body: guest } = await call<SeatGrant>("POST", `${path}/join`, { playerName: "Bob" }, bobId);
     expect((await ann.next("match_started")).opponentName).toBe("Bob");
@@ -127,6 +127,28 @@ describe("playing online", () => {
     expect(await call("GET", path)).toMatchObject({ status: 410, body: { code: "MATCH_CLOSED" } });
     expect(await call("GET", "/matches/ZZZZZZ")).toMatchObject({ status: 404 });
     expect(await call("POST", "/matches", { playerName: "Ann", matchLength: 4 }, annId)).toMatchObject({ status: 400 });
+    ann.drop();
+  });
+
+  it("keeps the time in a match with a clock, also for someone who comes back", async () => {
+    const { body: host } = await call<SeatGrant>("POST", "/matches", { playerName: "Ann", matchLength: 1, hasClock: true }, annId);
+    expect((await call("GET", `/matches/${host.roomCode}`)).body).toMatchObject({ hasClock: true });
+    const { body: guest } = await call<SeatGrant>("POST", `/matches/${host.roomCode}/join`, { playerName: "Bob" }, bobId);
+    const ann = new Player(host);
+    expect((await ann.next("match_started")).clock).toMatchObject({ running: "none", whiteBankMs: 120_000 });
+    const bob = new Player(guest);
+    const { state, clock } = await bob.next("match_started");
+    expect(clock).toMatchObject({ running: state.turn, whiteBankMs: 120_000, blackBankMs: 120_000 });
+    expect((await ann.next("clock")).clock.running).toBe(state.turn);
+
+    bob.drop();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const back = new Player(guest);
+    const later = (await back.next("match_resumed")).clock!;
+    expect(later.freeMs).toBeGreaterThan(0);
+    expect(later.freeMs).toBeLessThanOrEqual(clock!.freeMs - 300);
+    back.send({ type: "leave_match" });
+    expect((await ann.next("match_closed")).winner).toBe("white");
     ann.drop();
   });
 
@@ -267,6 +289,7 @@ describe("finding an opponent", () => {
     if (forAnn.type !== "opponent_found" || forBob.type !== "opponent_found") return;
 
     expect(forAnn.roomCode).toBe(forBob.roomCode);
+    expect((await call("GET", `/matches/${forAnn.roomCode}`)).body).toMatchObject({ hasClock: true });
     expect((await matchesOf(annId)).map((match) => match.seatToken)).toContain(forAnn.seatToken);
     expect((await matchesOf(bobId)).map((match) => match.seatToken)).toContain(forBob.seatToken);
     await playGame(forAnn, forBob);

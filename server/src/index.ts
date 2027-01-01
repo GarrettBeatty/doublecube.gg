@@ -61,10 +61,10 @@ export function createAppServer(heartbeatIntervalMs = HEARTBEAT_INTERVAL_MS): Ap
   };
   const presence = new PresenceCounter();
   const directory: Directory = {
-    async createMatch(code, hostName, length) {
+    async createMatch(code, hostName, length, hasClock) {
       if (tables.has(code)) return null;
       const table = new Table(
-        (send) => MatchRoom.create(code, hostName, length, Date.now(), { send }),
+        (send) => MatchRoom.create(code, hostName, length, Date.now(), { send }, hasClock),
         () => tables.delete(code),
       );
       tables.set(code, table);

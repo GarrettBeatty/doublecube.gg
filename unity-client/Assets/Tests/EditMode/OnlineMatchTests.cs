@@ -31,7 +31,14 @@ namespace DoubleCube.Tests
             match.opponentLeft = true;
             Assert.AreEqual("Robin left the match", match.Describe(0));
             match.youWon = true;
+            match.endedBy = "left";
             Assert.AreEqual("Robin left, so you won the match", match.Describe(0));
+
+            match = Match("ABC234", "finished");
+            match.endedBy = "time";
+            Assert.AreEqual("5 points  ·  You ran out of time", match.Describe(0));
+            match.youWon = true;
+            Assert.AreEqual("5 points  ·  Robin ran out of time", match.Describe(0));
         }
 
         [Test]

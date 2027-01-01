@@ -193,7 +193,8 @@ namespace DoubleCube.Presentation
             string effect = isLoss ? $"You lose it, and {opponent} wins."
                           : session.Match.IsOver ? "It's already decided, so this only closes it."
                           : $"{opponent} hasn't been here yet, so nobody loses.";
-            _hud.ShowConfirm("GIVE UP THIS MATCH?", $"{effect}\nTo just take a break, go to the main menu instead.", "GIVE UP", () =>
+            string advice = session.IsTimed ? "" : "\nTo just take a break, go to the main menu instead.";
+            _hud.ShowConfirm("GIVE UP THIS MATCH?", effect + advice, "GIVE UP", () =>
             {
                 if (_session != session) return;
                 if (session.IsLostByLeaving != isLoss)
@@ -235,7 +236,7 @@ namespace DoubleCube.Presentation
         {
             _audio.PlayUiClick();
             int length = _hud.SelectedMatchLength;
-            RunOnlineRequest("Making your invite...", MatchApi.Create(_net.ServerUrl, playerName, length,
+            RunOnlineRequest("Making your invite...", MatchApi.Create(_net.ServerUrl, playerName, length, _hud.WantsClock,
                 grant => TakeSeat(grant, hasStarted: false), HandleRequestFailed));
         }
 
@@ -269,7 +270,7 @@ namespace DoubleCube.Presentation
             yield return MatchApi.LookUp(_net.ServerUrl, code, info =>
             {
                 FinishOnlineRequest();
-                if (info.isOpen) _hud.ShowInvitation(info.roomCode, info.hostName, info.matchLength);
+                if (info.isOpen) _hud.ShowInvitation(info.roomCode, info.hostName, info.matchLength, info.hasClock);
                 else _hud.ShowWatchOffer(info.roomCode, info.hostName, info.guestName, info.matchLength);
             }, HandleRequestFailed);
         }

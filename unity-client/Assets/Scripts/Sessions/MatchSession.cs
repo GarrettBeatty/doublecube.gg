@@ -87,6 +87,12 @@ namespace DoubleCube.Sessions
         public abstract BoardState State { get; }
         public MatchState Match { get; protected set; }
 
+        /// <summary>The time both players have left, or null when nobody has to hurry.</summary>
+        public virtual MatchClock Clock => null;
+
+        /// <summary>Why the whole match was lost without being played out, as a sentence, or null when it wasn't.</summary>
+        public string MatchLoss { get; protected set; }
+
         /// <summary>Checker moves made since the match began.</summary>
         public int MoveCount { get; protected set; }
 

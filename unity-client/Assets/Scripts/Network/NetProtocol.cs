@@ -218,6 +218,7 @@ namespace DoubleCube.Network
     {
         public string playerName;
         public int matchLength;
+        public bool hasClock;
     }
 
     [Serializable]
@@ -250,6 +251,7 @@ namespace DoubleCube.Network
         public bool isOpen;
         /// <summary>Empty while the second seat is free.</summary>
         public string guestName;
+        public bool hasClock;
     }
 
     [Serializable]
@@ -288,6 +290,8 @@ namespace DoubleCube.Network
         public string winner;
         public string winType;
         public int pointsAwarded;
+        public string endedBy;
+        public SerializedClock clock;
         public string code;
         public string message;
     }

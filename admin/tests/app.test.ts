@@ -43,7 +43,7 @@ function openMatch(database: D1Database) {
   const stub = {
     report: async () => reportOn(room.save()),
     end: async () => room.end(Date.now()),
-    replaceName: async (from: string, to: string) => room.replaceName(from, to),
+    replaceName: async (from: string, to: string) => room.replaceName(from, to, 1_000_000),
   };
   const matches = { getByName: (code: string) => (code === "ABC234" ? stub : { report: async () => null }) };
   /** Finishes a game and stores it. */

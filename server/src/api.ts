@@ -31,7 +31,7 @@ const STATUS: Record<string, number> = {
 /** What the HTTP API needs from whoever keeps the matches and players. Problems are thrown as {@link RoomError}. */
 export interface Directory {
   /** Returns null when the code is taken. */
-  createMatch(code: string, hostName: string, length: MatchLength): Promise<SeatGrant | null>;
+  createMatch(code: string, hostName: string, length: MatchLength, hasClock: boolean): Promise<SeatGrant | null>;
   matchInfo(code: string): Promise<MatchInfo>;
   joinMatch(code: string, name: string): Promise<SeatGrant>;
   /** Returns null when the match has nothing more to tell this player. */
@@ -67,7 +67,7 @@ export function parseCode(text: string): string | null {
  *     POST /api/presence                { session }                  ->  PresenceInfo
  *     POST /api/players                                              ->  PlayerCredentials
  *     GET  /api/matches              *                               ->  MatchList, the player's own
- *     POST /api/matches              *  { playerName, matchLength }  ->  SeatGrant
+ *     POST /api/matches              *  { playerName, matchLength }  ->  SeatGrant, and with hasClock: true the match has a clock
  *     GET  /api/matches/{code}                                       ->  MatchInfo
  *     POST /api/matches/{code}/join  *  { playerName }               ->  SeatGrant
  *     POST /api/matches/{code}/clear *                               ->  MatchList, without that match if it was closed
@@ -114,7 +114,7 @@ async function route(request: Request, directory: Directory): Promise<PresenceIn
       const length = parseMatchLength(body.matchLength);
       if (length === null) throw new RoomError("INVALID_REQUEST", "That match length isn't supported.");
       await requireRoom(directory, player);
-      const grant = await createMatch(directory, parsePlayerName(body.playerName), length);
+      const grant = await createMatch(directory, parsePlayerName(body.playerName), length, body.hasClock === true);
       await directory.addSeat(player.id, grant);
       return grant;
     }
@@ -208,9 +208,9 @@ export async function requireRoom(directory: Directory, player: Player): Promise
 // ------------------------------------------------------------------
 
 /** Makes a match with a code of its own, and returns the first seat. */
-export async function createMatch(directory: Directory, hostName: string, length: MatchLength): Promise<SeatGrant> {
+export async function createMatch(directory: Directory, hostName: string, length: MatchLength, hasClock: boolean): Promise<SeatGrant> {
   for (let attempt = 0; attempt < 5; attempt++) {
-    const grant = await directory.createMatch(randomCode(), hostName, length);
+    const grant = await directory.createMatch(randomCode(), hostName, length, hasClock);
     if (grant) return grant;
   }
   throw new Error("Couldn't find a free code.");

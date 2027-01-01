@@ -70,9 +70,9 @@ export class MatchObject extends DurableObject {
   // ------------------------------------------------------------------
 
   /** Returns null when this code is already in use. */
-  async create(code: string, hostName: string, length: MatchLength): Promise<SeatGrant | null> {
+  async create(code: string, hostName: string, length: MatchLength, hasClock: boolean): Promise<SeatGrant | null> {
     if (this.room) return null;
-    this.room = MatchRoom.create(code, hostName, length, Date.now(), this.options);
+    this.room = MatchRoom.create(code, hostName, length, Date.now(), this.options, hasClock);
     await this.settle();
     return this.room.hostGrant();
   }
@@ -115,7 +115,7 @@ export class MatchObject extends DurableObject {
       if (game.record.blackName === from) game.record.blackName = to;
       this.ctx.storage.kv.put(`${UNSENT_KEY}${game.id}`, game);
     }
-    const isFound = this.room?.replaceName(from, to) ?? false;
+    const isFound = this.room?.replaceName(from, to, Date.now()) ?? false;
     await this.settle();
     return isFound;
   }
@@ -217,9 +217,9 @@ export class MatchObject extends DurableObject {
     let next = this.room?.nextDeadline ?? Infinity;
     if (this.unsent.size > 0) {
       this.ctx.waitUntil(this.sendGames());
-      // A match that could be forgotten waits for its games.
+      // A closed match that could be forgotten waits for its games.
       const retry = Date.now() + RETRY_MS;
-      next = next <= Date.now() ? retry : Math.min(next, retry);
+      next = this.room?.isClosed && next <= Date.now() ? retry : Math.min(next, retry);
     }
     const needsCheck = this.connections().some((connection) => connection.place === null || this.room?.hasStarted);
     if (needsCheck) next = Math.min(next, Date.now() + CHECK_INTERVAL_MS);

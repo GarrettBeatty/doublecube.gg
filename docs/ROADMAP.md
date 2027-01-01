@@ -14,6 +14,7 @@ What could come next, as of 2026-12-31. [DESIGN.md](DESIGN.md) and [MATCHMAKING.
 - Several online matches at once, kept open while you are away
 - A player ID made automatically, with no sign-up
 - Giving up a match counts as losing it
+- A turn clock, as an option against friends: 12 free seconds a turn, then a time bank
 - Watching a match live, by the same link that invited the players
 - A live count of players online
 - Save and resume, a history of the last 20 local games, replays and game review
@@ -37,15 +38,14 @@ Work from the top. On 2026-12-31 the owner put online play ahead of the remainin
 | 3 | **Crash reports from browsers** | A crash or error in the browser version, also one while it loads, shows up in `npm run errors` with the game's version and the kind of browser. Reports go to our own server, limited in number and size, without names, invite codes, tokens or addresses. No outside service and no added cost: the owner decided against Firebase here, because its web version needs a paid plan |
 | 4 | **Online history, replay and review** | A player finishes an online game, reopens the game, and can replay and review it |
 | 6 | **Proper resigning** | A player can offer a single game, gammon or backgammon, and the other accepts or refuses, online and against the computer |
-| 7 | **Turn clock** | Running out of time loses the match, a player who was disconnected sees the right time on return, and matches between friends can go without a clock |
 | 7b | **Quick chat** | In an online match, a player can send one of a few ready-made phrases and reactions, such as "Nice roll", and the other player sees it on the board without it getting in the way. Either can mute the other for the match. The server accepts only phrases it knows, limits how often they are sent, and doesn't store them. It changes the match code, so it comes after leaving and the turn clock |
 | 8 | **Checkable dice** | "Check these dice" proves that a finished game's rolls were fixed before it began. They already come from secure random numbers |
 | 9 | **Player profiles and deletion** | A player can change their name, see their results, and delete their profile from inside the game |
 | 10 | **Sign in with Google or Apple** | Signing in on a second device shows the same matches and history. Stays off until the owner has added the credentials and approved the privacy policy |
-| 11 | **Find an opponent, the game's part** | Two strangers are paired while they play the computer, as in [MATCHMAKING.md](MATCHMAKING.md), section 3. Someone who was found but is away costs nobody a loss. The server already pairs people; `FIND_OPPONENT` in `site/cloudflare.config.ts` switches it on for doublecube.gg, once leaving counts as a loss and the turn clock works |
+| 11 | **Find an opponent, the game's part** | Two strangers are paired while they play the computer, as in [MATCHMAKING.md](MATCHMAKING.md), section 3. Someone who was found but is away costs nobody a loss. The server already pairs people; `FIND_OPPONENT` in `site/cloudflare.config.ts` switches it on for doublecube.gg |
 | 12 | **Ratings** | Rated matches change both ratings once, and searching prefers similar ones |
 
-Work that touches different files can go on at the same time, in sessions of its own. Recording games, leaving, resigning, the clock and checkable dice all change the same match code, so they go one after another. Work in progress is listed in [STATUS.md](STATUS.md).
+Work that touches different files can go on at the same time, in sessions of its own. Resigning, quick chat and checkable dice all change the same match code, so they go one after another. Work in progress is listed in [STATUS.md](STATUS.md).
 
 Updating dependencies and fixing problems that players can see may go ahead of the queue.
 
@@ -53,7 +53,6 @@ Updating dependencies and fixing problems that players can see may go ahead of t
 
 | Feature | What it does | Size |
 |---|---|---|
-| ☐ Turn clock | 12 free seconds a turn, then a time bank. Running out loses the match | M |
 | ☐ Proper resigning | Offer a single game, gammon or backgammon, which the opponent accepts or refuses. Today resigning always costs a single game, so it's a way out of a gammon. This affects computer games too | M |
 | ☐ Checkable dice | A "Check these dice" screen proves that nobody steered the rolls | M |
 | ☐ Dice statistics | Your real roll distribution, to settle "the dice are rigged" | S |

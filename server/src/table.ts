@@ -18,13 +18,15 @@ export interface Connection {
 export function receive(room: MatchRoom | null, all: Iterable<Connection>, from: Connection, raw: string, now: number): void {
   const message = raw.length <= MAX_MESSAGE_LENGTH ? parseClientMessage(raw) : null;
   try {
+    // Hosts wake the room at its deadlines, but a message can come in just before that.
+    const wasTooLate = room?.keepTime(now) ?? false;
     if (!message) throw new RoomError("INVALID_MESSAGE", "Malformed or unsupported message payload.");
     if (message.type === "ping") {
       from.send({ type: "pong" });
     } else if (message.type === "hello") {
-      takeSeat(room, all, from, message);
+      takeSeat(room, all, from, message, now);
     } else if (message.type === "watch") {
-      startWatching(room, all, from, message.protocol);
+      startWatching(room, all, from, message.protocol, now);
     } else if (from.place === null || from.place === "watchers" || !room || room.isClosed) {
       throw new RoomError("NOT_SEATED", "You are not playing in this match.");
     } else if (message.type === "leave_match") {
@@ -32,7 +34,7 @@ export function receive(room: MatchRoom | null, all: Iterable<Connection>, from:
       from.place = null;
       room.leave(seat, now);
       from.close();
-    } else {
+    } else if (!wasTooLate) {
       room.act(from.place, message, now);
     }
   } catch (error) {
@@ -60,6 +62,7 @@ function takeSeat(
   all: Iterable<Connection>,
   from: Connection,
   hello: { protocol: number; seatToken: string },
+  now: number,
 ): void {
   if (from.place !== null) return;
   if (hello.protocol !== PROTOCOL_VERSION) return refuseOldVersion(from);
@@ -73,19 +76,19 @@ function takeSeat(
     refuse(connection, "SEAT_TAKEN_OVER", "This match was opened somewhere else.");
   }
   from.place = seat;
-  room.connect(seat);
+  room.connect(seat, now);
   const count = countWatchers(all);
   if (count > 0) from.send({ type: "watchers", count });
 }
 
-function startWatching(room: MatchRoom | null, all: Iterable<Connection>, from: Connection, protocol: number): void {
+function startWatching(room: MatchRoom | null, all: Iterable<Connection>, from: Connection, protocol: number, now: number): void {
   if (from.place !== null) return;
   if (protocol !== PROTOCOL_VERSION) return refuseOldVersion(from);
   if (!room || room.isClosed) return refuse(from, "REJOIN_FAILED", "That match has ended.");
   if (!room.hasStarted) return refuse(from, "REJOIN_FAILED", "That match hasn't started yet.");
   if (countWatchers(all) >= MAX_WATCHERS) return refuse(from, "REJOIN_FAILED", "Too many people are watching that match already.");
   from.place = "watchers";
-  for (const message of room.describeToWatcher()) from.send(message);
+  for (const message of room.describeToWatcher(now)) from.send(message);
   announceWatchers(all);
 }
 

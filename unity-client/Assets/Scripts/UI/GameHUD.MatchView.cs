@@ -67,6 +67,11 @@ namespace DoubleCube.UI
             public Text Name;
             public Text Stats;
             public Text Score;
+            /// <summary>The time left for the match, and beside it what is left of the turn's free time.</summary>
+            public Text Clock;
+            public Text FreeTime;
+            public int ShownClock = -1;
+            public int ShownFreeTime = -1;
         }
 
         private ScreenLayout _layout;
@@ -180,7 +185,11 @@ namespace DoubleCube.UI
                 Stats = CreateTextAnchored(rect, "Stats", "", 15, FontStyle.Normal, Palette.TextMuted,
                     left, left, left, new Vector2(60f, -12f), new Vector2(230f, 22f), TextAnchor.MiddleLeft),
                 Score = CreateTextAnchored(rect, "Score", "", 25, FontStyle.Bold, Palette.AccentBright,
-                    right, right, right, new Vector2(-20f, 0f), new Vector2(ScoreWidth - 20f, 40f), TextAnchor.MiddleRight)
+                    right, right, right, new Vector2(-20f, 0f), new Vector2(ScoreWidth - 20f, 40f), TextAnchor.MiddleRight),
+                Clock = CreateTextAnchored(rect, "Clock", "", 23, FontStyle.Bold, Palette.TextMuted,
+                    right, right, right, new Vector2(-20f, 0f), new Vector2(70f, 30f), TextAnchor.MiddleRight),
+                FreeTime = CreateTextAnchored(rect, "FreeTime", "", 16, FontStyle.Bold, Palette.HighlightValid,
+                    right, right, right, new Vector2(-90f, 0f), new Vector2(40f, 26f), TextAnchor.MiddleRight)
             };
             ShrinkToFit(card.Name, 11);
             return card;
@@ -449,6 +458,44 @@ namespace DoubleCube.UI
             bool active = state.CurrentTurn == color && state.Phase != TurnPhase.GameOver;
             card.Outline.Paint(active ? Palette.HighlightSelect : Palette.ButtonMid);
             card.Outline.effectDistance = active ? new Vector2(3f, -3f) : new Vector2(1.2f, -1.2f);
+        }
+
+        /// <summary>Shows the time both players have left. Call it all the time, with null in a match without a clock.</summary>
+        public void ShowClock(MatchClock clock, float now)
+        {
+            ShowClock(_whiteCard, PlayerColor.White, clock, now);
+            ShowClock(_blackCard, PlayerColor.Black, clock, now);
+
+            float? nextGame = clock?.NextGameIn(now);
+            if (nextGame.HasValue && _gameOverModal.activeSelf && !_lastModel.IsWatching)
+            {
+                _continueButtonLabel.text = $"NEXT GAME  ·  {MatchClock.WholeSeconds(nextGame.Value)}";
+            }
+        }
+
+        private void ShowClock(PlayerCard card, PlayerColor color, MatchClock clock, float now)
+        {
+            int bank = clock == null ? -1 : MatchClock.WholeSeconds(clock.BankOf(color, now));
+            int free = clock == null ? -1 : MatchClock.WholeSeconds(clock.FreeOf(color, now));
+
+            // Quiet until the player's own time runs, and red when little of it is left.
+            bool isRunning = clock != null && clock.Running == color;
+            card.Clock.Paint(isRunning && clock.IsShort(now) ? Palette.HighlightDanger
+                             : isRunning && free == 0 ? Palette.HighlightSelect
+                             : Palette.TextMuted);
+            if (bank == card.ShownClock && free == card.ShownFreeTime) return;
+
+            card.ShownClock = bank;
+            card.ShownFreeTime = free;
+            card.Clock.text = clock == null ? "" : MatchClock.Format(bank);
+            card.FreeTime.text = free > 0 ? $"+{free}" : "";
+
+            // The score makes room for the clock below it, if there is one.
+            bool hasBoth = clock != null && _lastModel != null && _lastModel.Match.Length > 1;
+            card.Score.rectTransform.anchoredPosition = new Vector2(-20f, hasBoth ? 15f : 0f);
+            card.Score.fontSize = hasBoth ? 18 : 25;
+            card.Clock.rectTransform.anchoredPosition = new Vector2(-20f, hasBoth ? -12f : 0f);
+            card.FreeTime.rectTransform.anchoredPosition = new Vector2(-90f, hasBoth ? -12f : 0f);
         }
 
         private void UpdateTurnBanner(MatchHudModel model)

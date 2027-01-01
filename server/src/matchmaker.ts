@@ -102,7 +102,8 @@ export class Matchmaker {
   private async startMatch(first: Waiting, second: Waiting, length: MatchLength): Promise<void> {
     const [a, b] = [first.searcher, second.searcher];
     try {
-      const seatA = await createMatch(this.directory, a.name, length);
+      // Strangers always play with a clock. Both expect to finish in one sitting.
+      const seatA = await createMatch(this.directory, a.name, length, true);
       const seatB = await this.directory.joinMatch(seatA.roomCode, b.name);
       // If one has gone in the meantime, the other keeps their place in line. Nobody hears of that match, and it runs out.
       if (isSearching(first) && isSearching(second)) {

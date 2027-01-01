@@ -140,7 +140,7 @@ namespace DoubleCube.Presentation
                     _hud.OnEndTurnClicked += HandleEndTurnClicked;
                     _hud.OnDoubleClicked += HandleDoubleClicked;
                     _hud.OnHintClicked += HandleHintClicked;
-                    _hud.OnLeaveMatchRequested += HandleReturnToMenu;
+                    _hud.OnLeaveMatchRequested += HandleLeaveRequested;
                     _hud.OnConnectionDialogDismissed += HandleReturnToMenu;
                     _hud.OnResignRequested += HandleResignRequested;
 
@@ -180,7 +180,7 @@ namespace DoubleCube.Presentation
                     _hud.OnEndTurnClicked -= HandleEndTurnClicked;
                     _hud.OnDoubleClicked -= HandleDoubleClicked;
                     _hud.OnHintClicked -= HandleHintClicked;
-                    _hud.OnLeaveMatchRequested -= HandleReturnToMenu;
+                    _hud.OnLeaveMatchRequested -= HandleLeaveRequested;
                     _hud.OnConnectionDialogDismissed -= HandleReturnToMenu;
                     _hud.OnResignRequested -= HandleResignRequested;
 

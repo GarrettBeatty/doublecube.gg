@@ -33,7 +33,7 @@ namespace DoubleCube.Core
         public WinType winType;
         public int points;
 
-        /// <summary>"left" when the loser gave up the whole match by leaving it. Empty for every other game.</summary>
+        /// <summary>"left" or "time" when the loser lost the whole match, by leaving it or running out of time. Empty for every other game.</summary>
         public string endedBy;
 
         public List<GameEvent> events = new List<GameEvent>();
@@ -46,9 +46,10 @@ namespace DoubleCube.Core
         /// <summary>How the match was lost without being played out, as a sentence, or null when it wasn't.</summary>
         public string DescribeMatchLoss()
         {
-            if (endedBy != "left") return null;
+            string how = endedBy == "left" ? "left the match" : endedBy == "time" ? "ran out of time" : null;
+            if (how == null) return null;
             string winnerName = NameOf(winner);
-            return $"{NameOf(winner.Opponent())} left the match, so {(winnerName == "You" ? "you win" : $"{winnerName} wins")} it.";
+            return $"{NameOf(winner.Opponent())} {how}, so {(winnerName == "You" ? "you win" : $"{winnerName} wins")} the match.";
         }
 
         public MatchState ToMatchState()

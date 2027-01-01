@@ -2,6 +2,7 @@ using System;
 using UnityEngine;
 using UnityEngine.UI;
 using DoubleCube.Core;
+using DoubleCube.Presentation;
 
 namespace DoubleCube.UI
 {
@@ -34,7 +35,11 @@ namespace DoubleCube.UI
         private GameObject _onlineNameGroup;
         private InputField _onlineName;
 
+        private const string ClockPrefKey = "DoubleCube.TurnClock";
+
         private GameObject _onlineMenu;
+        private Button _clockButton;
+        private Text _inviteHelp;
         private InputField _onlineCode;
 
         private GameObject _invitation;
@@ -48,6 +53,9 @@ namespace DoubleCube.UI
         private Text _openInviteLink;
         private RectTransform _copyInviteButton;
         private GameObject _shareInviteButton;
+
+        /// <summary>Whether the player wants a turn clock in matches against friends.</summary>
+        public bool WantsClock { get; private set; }
 
         public bool IsShowingOpenInvite => _onlinePanel.activeSelf && _openInvite.activeSelf;
 
@@ -93,13 +101,19 @@ namespace DoubleCube.UI
             _onlineMenu = group.gameObject;
 
             CreateText(group, "LblMatchLength", "MATCH LENGTH (POINTS)", 14, FontStyle.Bold, Palette.TextMuted,
-                new Vector2(0f, 138f), new Vector2(540f, 24f), TextAnchor.MiddleLeft);
-            BuildMatchLengthSelector(group, new Vector2(0f, 102f), 540f);
+                new Vector2(-95f, 138f), new Vector2(350f, 24f), TextAnchor.MiddleLeft);
+            BuildMatchLengthSelector(group, new Vector2(-95f, 102f), 350f);
+            CreateText(group, "LblClock", "TURN CLOCK", 14, FontStyle.Bold, Palette.TextMuted,
+                new Vector2(180f, 138f), new Vector2(180f, 24f), TextAnchor.MiddleLeft);
+            _clockButton = CreateButton(group, "BtnClock", "", new Vector2(180f, 102f), new Vector2(180f, 44f),
+                Palette.ButtonMid, Palette.TextCream, 18, () => SetWantsClock(!WantsClock), outlineColor: Palette.ButtonLight);
 
             CreateButton(group, "BtnInviteFriend", "INVITE A FRIEND", new Vector2(0f, 30f), new Vector2(540f, 62f),
                 Palette.Accent, Palette.PanelCard, 22, () => OnInviteClicked?.Invoke(SavePlayerName()), outlineColor: Palette.AccentBright);
-            CreateText(group, "InviteHelp", "You get a link to send. No account needed.", 16, FontStyle.Italic, Palette.TextMuted,
+            _inviteHelp = CreateText(group, "InviteHelp", "", 16, FontStyle.Italic, Palette.TextMuted,
                 new Vector2(0f, -18f), new Vector2(540f, 24f), TextAnchor.MiddleCenter);
+
+            SetWantsClock(PlayerPrefs.GetInt(ClockPrefKey, 0) == 1);
 
             CreateDivider(group, "MenuDivider", new Vector2(0f, -52f), 540f);
             CreateText(group, "LblCode", "GOT A CODE FROM A FRIEND?", 14, FontStyle.Bold, Palette.TextMuted,
@@ -107,6 +121,17 @@ namespace DoubleCube.UI
             _onlineCode = CreateInputField(group, "InputCode", "", "Like ABC234", new Vector2(-95f, -126f), new Vector2(350f, 54f));
             CreateButton(group, "BtnOpenCode", "OPEN", new Vector2(180f, -126f), new Vector2(180f, 54f),
                 Palette.ButtonGo, Palette.TextCream, 20, () => OnCodeEntered?.Invoke(_onlineCode.text), outlineColor: Palette.ButtonGoEdge);
+        }
+
+        private void SetWantsClock(bool wanted)
+        {
+            WantsClock = wanted;
+            PlayerPrefs.SetInt(ClockPrefKey, wanted ? 1 : 0);
+            _clockButton.GetComponentInChildren<Text>().text = wanted ? "ON" : "OFF";
+            _clockButton.image.Paint(wanted ? Palette.ButtonGo : Palette.ButtonMid);
+            _inviteHelp.text = wanted
+                ? $"{MatchClock.FreeSecondsPerTurn} free seconds a turn, then {MatchClock.BankMinutesPerPoint} minutes each per point of the match."
+                : "You get a link to send. No account needed.";
         }
 
         private void BuildInvitation(RectTransform parent)
@@ -161,12 +186,12 @@ namespace DoubleCube.UI
             ShowOnlineView(_onlineMenu, "PLAY A FRIEND", status);
         }
 
-        public void ShowInvitation(string code, string hostName, int matchLength)
+        public void ShowInvitation(string code, string hostName, int matchLength, bool hasClock)
         {
             _isWatchOffer = false;
             _invitationButtonLabel.text = "JOIN THE MATCH";
             _invitationCode = code;
-            _invitationText.text = $"{hostName} invited you to a match\nto {matchLength} point{(matchLength == 1 ? "" : "s")}.";
+            _invitationText.text = $"{hostName} invited you to a match\nto {matchLength} point{(matchLength == 1 ? "" : "s")}{(hasClock ? ", with a turn clock" : "")}.";
             ShowOnlineView(_invitation, "YOU'RE INVITED", "");
         }
 

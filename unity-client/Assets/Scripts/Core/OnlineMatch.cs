@@ -16,8 +16,10 @@ namespace DoubleCube.Core
         public string opponentName;
         public bool opponentIsHere;
         public bool opponentLeft;
-        /// <summary>The opponent lost the match by leaving it.</summary>
+        /// <summary>"left" or "time" when the match was lost that way. Empty for every other one.</summary>
+        public string endedBy;
         public bool youWon;
+        public bool hasClock;
         public bool isYourTurn;
         public int yourScore;
         public int opponentScore;
@@ -39,9 +41,11 @@ namespace DoubleCube.Core
 
         public string Describe(long now)
         {
-            if (IsClosed && youWon) return $"{opponentName} left, so you won the match";
+            if (IsClosed && youWon && endedBy == "left") return $"{opponentName} left, so you won the match";
             if (IsClosed) return opponentLeft ? $"{opponentName} left the match" : "Ended because nobody played for three days";
             string length = matchLength == 1 ? "1 point" : $"{matchLength} points";
+            if (endedBy == "time") return $"{length}  ·  {(youWon ? opponentName : "You")} ran out of time";
+            if (hasClock) length += " with a clock";
             if (IsWaiting) return $"{length}  ·  Waiting for your friend to join";
             string score = matchLength > 1 ? $"  ·  {yourScore}-{opponentScore}" : "";
             string activity = opponentIsHere ? "Here now" : Ago(now - updatedAt);
