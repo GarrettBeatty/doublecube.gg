@@ -18,6 +18,19 @@ interface RankedEntry {
   score: number;
 }
 
+interface GnubgPlay {
+  rank: number;
+  ply: number;
+  notation: string;
+  equity: number;
+  diff: number;
+  chances?: Chances;
+}
+
+type GnubgResult =
+  | { engine: "gnubg"; plies: number; kind: "play"; plays: GnubgPlay[] }
+  | { engine: "gnubg"; plies: number; kind: "cube"; action: string; rows: { label: string; equity: number; diff: number }[]; chances?: Chances };
+
 interface Snapshot {
   game: SavedGame;
   match: SavedMatch;
@@ -57,6 +70,20 @@ export function start(request: URLSearchParams): void {
   let selectedPlay = 0;
   let testVerdict: { loss: number; best: Move[]; played: Move[] } | null = null;
   let testHintShown = false;
+  let hasGnubg = false;
+  let gnubgLoading = false;
+  let gnubgError = "";
+  let gnubgResult: GnubgResult | null = null;
+
+  void fetch("/api/presence")
+    .then((r) => (r.ok ? r.json() : null))
+    .then((info: { hasGnubg?: boolean } | null) => {
+      if (info?.hasGnubg) {
+        hasGnubg = true;
+        renderSidePanel();
+      }
+    })
+    .catch(() => {});
 
   // Configure shared page chrome for Analysis mode
   for (const id of ["playing", "match", "flipping", "automatic", "resign", "news", "replay", "lesson", "chances", "coach", "moves"]) {
@@ -255,6 +282,9 @@ export function start(request: URLSearchParams): void {
     const id = ++evalId;
     isThinking = true;
     evalError = "";
+    gnubgResult = null;
+    gnubgError = "";
+    gnubgLoading = false;
     renderSidePanel();
     try {
       if (game.turnPhase === "roll") {
@@ -284,6 +314,9 @@ export function start(request: URLSearchParams): void {
     const id = ++evalId;
     isThinking = true;
     evalError = "";
+    gnubgResult = null;
+    gnubgError = "";
+    gnubgLoading = false;
     renderSidePanel();
     try {
       const played = [...moves];
@@ -610,6 +643,68 @@ export function start(request: URLSearchParams): void {
       card.append(...buildRankedCard());
     }
     panelEl.append(card);
+    if (hasGnubg && mode === "live") panelEl.append(buildGnubgCard());
+  }
+
+  async function askGnubg(): Promise<void> {
+    const id = evalId;
+    const src = game.turnPhase === "move" && turnStartGame ? turnStartGame.save().state : game.save().state;
+    const xgid = encodeXgid(src, match);
+    gnubgLoading = true;
+    gnubgError = "";
+    renderSidePanel();
+    try {
+      const response = await fetch("/api/analyze/gnubg", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ xgid, plies: 2 }),
+      });
+      const data = (await response.json()) as GnubgResult & { message?: string; error?: string };
+      if (id !== evalId) return;
+      if (!response.ok) throw new Error(data.message ?? data.error ?? "GNU Backgammon analysis failed.");
+      gnubgResult = data;
+    } catch (error) {
+      if (id !== evalId) return;
+      gnubgError = error instanceof Error ? error.message : "GNU Backgammon didn't answer.";
+    } finally {
+      if (id === evalId) {
+        gnubgLoading = false;
+        renderSidePanel();
+      }
+    }
+  }
+
+  function buildGnubgCard(): HTMLElement {
+    const card = el("section", "analyze-card");
+    const head = el("div", "analyze-head", el("h2", "", "GNU Backgammon (2-ply)"), el("span", "", gnubgLoading ? "Waking container..." : ""));
+    card.append(head);
+    if (gnubgError) card.append(el("p", "analyze-note", gnubgError));
+    if (gnubgResult?.kind === "play") {
+      const list = el("ol", "play-list");
+      for (const play of gnubgResult.plays) {
+        const diffText = play.rank === 1 ? `${play.equity >= 0 ? "+" : ""}${play.equity.toFixed(3)}` : `${play.diff.toFixed(3)}`;
+        const row = el("div", `play-row ${play.rank === 1 ? "selected" : ""}`,
+          el("span", `play-rank ${play.rank === 1 ? "top" : ""}`, String(play.rank)),
+          el("b", "play-notation", play.notation),
+          el("span", "play-stats",
+            el("em", play.rank === 1 ? "top" : "", diffText),
+            el("small", "", play.chances ? `${percent(play.chances.win)} win` : `${play.ply}-ply`),
+          ),
+        );
+        list.append(el("li", "", row));
+      }
+      card.append(list);
+    } else if (gnubgResult?.kind === "cube") {
+      const rows = el("div", "cube-rows");
+      gnubgResult.rows.forEach((row, i) => {
+        const diffText = i === 0 ? "" : ` (${row.diff >= 0 ? "+" : ""}${row.diff.toFixed(3)})`;
+        rows.append(el("div", `cube-row ${i === 0 ? "best" : ""}`, el("span", "", row.label), el("b", "", `${row.equity >= 0 ? "+" : ""}${row.equity.toFixed(3)}${diffText}`)));
+      });
+      card.append(el("p", "analyze-note hint-line", gnubgResult.action), rows);
+    } else if (!gnubgLoading) {
+      card.append(btn("Ask GNU Backgammon", "quiet", () => void askGnubg()));
+    }
+    return card;
   }
 
   function currentChances(): Chances | null {

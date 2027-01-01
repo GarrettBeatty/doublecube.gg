@@ -127,6 +127,8 @@ export interface PresenceInfo {
   findsOpponents?: boolean;
   /** What players can sign in with here, such as "google". Missing where they can't. */
   signInWith?: string[];
+  /** Whether the server offers optional GNU Backgammon deep analysis (/api/analyze/gnubg). */
+  hasGnubg?: boolean;
 }
 
 /** The answer to asking for a sign-in (see sign-in.ts). */

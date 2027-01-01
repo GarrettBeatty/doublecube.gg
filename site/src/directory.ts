@@ -18,6 +18,9 @@ export interface DirectoryEnv {
   SIGN_IN?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
+  /** Optional GNU Backgammon container Worker URL and shared secret. */
+  GNUBG_URL?: string;
+  GNUBG_KEY?: string;
 }
 
 /** Where things are kept on Cloudflare: matches and players each in an object of their own, finished games in a database. */
@@ -38,6 +41,7 @@ export function directory(env: DirectoryEnv): Directory {
     joinMatch: async (code, name, diceSeed) => unwrap(await env.MATCHES.getByName(code).join(name, diceSeed)),
     matchSummary: ({ roomCode, seatToken }) => env.MATCHES.getByName(roomCode).summary(seatToken),
     findsOpponents: env.FIND_OPPONENT === "on",
+    hasGnubg: Boolean(env.GNUBG_URL && env.GNUBG_KEY),
     playersOnline: () => env.LOBBY.getByName("everyone").count(),
     checkIn: (session) => env.LOBBY.getByName("everyone").checkIn(session),
     createPlayer: (id, secretHash) => env.PLAYERS.getByName(id).create(secretHash),

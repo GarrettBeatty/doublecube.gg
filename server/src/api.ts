@@ -50,6 +50,8 @@ export interface Directory {
 
   /** Whether strangers are paired here. */
   readonly findsOpponents: boolean;
+  /** Whether optional GNU Backgammon analysis is configured. */
+  readonly hasGnubg?: boolean;
   /** How many games are open. */
   playersOnline(): Promise<number>;
   /** Notes that a game is open, and returns how many are. */
@@ -272,8 +274,8 @@ async function route(request: Request, directory: Directory): Promise<Answer> {
   }
 }
 
-function presence({ findsOpponents, accounts }: Directory, playersOnline: number): PresenceInfo {
-  return { playersOnline, findsOpponents, ...(accounts && { signInWith: ["google"] }) };
+function presence({ findsOpponents, accounts, hasGnubg }: Directory, playersOnline: number): PresenceInfo {
+  return { playersOnline, findsOpponents, ...(accounts && { signInWith: ["google"] }), ...(hasGnubg && { hasGnubg: true }) };
 }
 
 /** Where nobody can sign in, it's as if there was no such thing. */

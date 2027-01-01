@@ -43,7 +43,44 @@ async function api(request: Request, env: Env): Promise<Response> {
   if (!(await isAllowed(request, env))) {
     return errorResponse(new RoomError("TOO_MANY_REQUESTS", "Too many tries. Please wait a minute."));
   }
+  if (request.method === "POST" && new URL(request.url).pathname === "/api/analyze/gnubg") {
+    return analyzeWithGnubg(request, env);
+  }
   return (await removeTestGame(request, env.RELEASE_KEY_HASH, directory(env), env.DATABASE)) ?? handleApi(request, directory(env));
+}
+
+const XGID_PATTERN = /^(?:XGID=)?[-A-Oa-o]{26}:[0-6]:(?:-1|0|1):(?:-1|1):(?:00|[1-6]{2}|D|B|R):\d{1,2}:\d{1,2}:[01]:\d{1,2}:\d{1,2}$/;
+
+/** Forwards a validated XGID to the separate GNU Backgammon container Worker, when configured. */
+async function analyzeWithGnubg(request: Request, env: Env): Promise<Response> {
+  if (!env.GNUBG_URL || !env.GNUBG_KEY) return errorResponse(new RoomError("NOT_FOUND", "Not found."));
+  let body: { xgid?: unknown; plies?: unknown };
+  try {
+    const text = await request.text();
+    if (text.length > 256) throw new Error("Too large");
+    body = JSON.parse(text) as { xgid?: unknown; plies?: unknown };
+  } catch {
+    return errorResponse(new RoomError("INVALID_REQUEST", "The request couldn't be read."));
+  }
+  const xgid = typeof body.xgid === "string" ? body.xgid.trim() : "";
+  if (!XGID_PATTERN.test(xgid)) return errorResponse(new RoomError("INVALID_REQUEST", "That XGID isn't valid."));
+  const plies = body.plies === 0 || body.plies === 1 || body.plies === 2 ? body.plies : 2;
+
+  try {
+    const upstream = await fetch(`${env.GNUBG_URL.replace(/\/$/, "")}/analyze`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Gnubg-Key": env.GNUBG_KEY },
+      body: JSON.stringify({ xgid, plies }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    const payload = await upstream.text();
+    return new Response(payload, {
+      status: upstream.ok ? 200 : 502,
+      headers: { "Content-Type": "application/json", "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" },
+    });
+  } catch {
+    return errorResponse(new RoomError("INTERNAL_ERROR", "GNU Backgammon didn't answer in time. Please try again."));
+  }
 }
 
 /**
@@ -71,6 +108,7 @@ function limitFor(request: Request, env: Env): RateLimit {
     case "POST /api/matches":
     case "POST /api/players":
     case "POST /api/sign-in":
+    case "POST /api/analyze/gnubg":
       return env.CREATE_LIMIT;
     case "GET /api/profile":
     case "GET /api/rolls":
