@@ -275,7 +275,7 @@ A session accepts player actions and emits events. The presenter turns events in
 
 ### 3.8 Keeping two rule books in agreement
 
-The rules exist in C# and TypeScript. Add `shared/rules-vectors.json`: several thousand positions with every legal move sequence, plus scoring and dice-check cases. Both test suites run it, and a mismatch fails the build.
+**Exists.** The rules are written in C# and TypeScript. `shared/rules-cases.json` holds 3,000 positions with their legal moves, 20 whole games, and cases for the value of a win and the score of a match. Both test suites run it, and a mismatch stops the release. After a deliberate change to the rules, `npm run make-rules-cases` in `server/` writes it again.
 
 ### 3.9 Accounts
 
@@ -294,7 +294,7 @@ The FIBS formula, backgammon's long-standing standard. It accounts for match len
 | Risk | Answer |
 |---|---|
 | Illegal moves, forged dice | Server decides both. **Exists** |
-| Predictable dice | Replace `Math.random()` with the scheme in 2.7 |
+| Predictable dice | Secure random numbers. **Exists.** The scheme in 2.7 will let players check them |
 | Stalling, quitting, dodging a gammon | Clock, forfeits, resignation offers |
 | Using an engine | Compare error rate with rating; review by hand before acting |
 | Farming rating with a second account | Limit rated games against the same opponent |
@@ -326,7 +326,7 @@ Each phase ends with something playable. Sizes are relative to each other, not c
 | 2 | **Engine** (done, except timing on a real phone) | Training tool, five opponents, hints | L | Beats today's Hard AI convincingly, and answers quickly on a phone |
 | 3 | **Learning** (started) | Game review (done), tutorial (done), daily puzzle, skill trend (done) | L | A new player can go from the rules to a reviewed game |
 | | **→ Public beta, without online play** | | | |
-| 4 | **Cloudflare** (friends can play; matchmaker and shared rule vectors to do) | Worker, Match and Matchmaker objects, new connection flow, shared rule vectors | L | An online match survives a deploy mid-game |
+| 4 | **Cloudflare** (friends can play; matchmaker to do) | Worker, Match and Matchmaker objects, new connection flow, shared rule vectors | L | An online match survives a deploy mid-game |
 | 5 | **Fair play** | Turn clock, forfeits, resignation offers, checkable dice | M | Nobody can stall, dodge a loss, or steer a roll |
 | 6 | **Identity** | Anonymous players, D1, online history | M | Finish an online game, reopen the app, replay and review it |
 | | **→ Online beta** | | | |

@@ -7,12 +7,12 @@ A backgammon game at [doublecube.gg](https://doublecube.gg). `README.md` covers 
 
 ## How work gets done
 
-1. Work on one queue item at a time, in a worktree of its own made from `origin/main`. Other sessions may be using the main folder: don't switch its branch, commit there, or touch changes you didn't make.
+1. Look at "In progress" in `docs/STATUS.md`, and add your item there when you start. Leave files that another item in progress is changing. Work on one queue item at a time, in a worktree of its own made from `origin/main`. Other sessions may be using the main folder: don't switch its branch, commit there, or touch changes you didn't make.
 2. Build the smallest version that meets the item's "Done when". Split an item that is too big for one session in the roadmap, and finish the first part.
 3. Add tests for new rules, server messages and stored data. Run the checks below.
 4. Update the roadmap, `docs/STATUS.md`, and any part of the README or design document that is no longer true.
 5. Rebase on `origin/main`, commit, and push to `main`. No pull requests. Before committing, check that no secret is included: this repository is public.
-6. Follow the release until it ends. It publishes to staging, plays online there, publishes to doublecube.gg, checks it, and goes back to the previous version if the check fails. **A task isn't done until its release has succeeded**, or, for documents only, until it is pushed. If a release fails, fixing it comes before anything new. Releases that leave `unity-client/` and `shared/` alone skip Unity and are much quicker, so push server work on its own when it can stand alone. If the game starts reading files from anywhere else, add them to the build's cache key in `publish.yml`.
+6. Follow the release until it ends. If a newer push takes the place of your waiting release, follow that one, which includes your work. Check that the Publish job really ran: it is skipped when a secret is missing. It publishes to staging, plays online there, publishes to doublecube.gg, checks it, and goes back to the previous version if the check fails. **A task isn't done until its release has succeeded**, or, for documents only, until it is pushed. If a release fails, fixing it comes before anything new. Releases that leave `unity-client/` and `shared/` alone skip Unity and are much quicker, so push server work on its own when it can stand alone. If the game starts reading files from anywhere else, add them to the build's cache key in `publish.yml`.
 
 Write commit messages, documents and the game's text in plain language, the way the existing ones are.
 
@@ -35,7 +35,7 @@ cp -Rc <main folder>/unity-client/Library unity-client/Library
 
 ## Rules that must hold
 
-- The server decides dice and legal moves. The rules exist twice, in C# (`unity-client/Assets/Scripts/Core`) and TypeScript (`server/src/rules.ts`): change both together.
+- The server decides dice and legal moves. The rules exist twice, in C# (`unity-client/Assets/Scripts/Core`) and TypeScript (`server/src/rules.ts`): change both together, then run `npm run make-rules-cases` in `server/` and both test suites.
 - `server/src` stays free of Cloudflare imports, so that self-hosting keeps working. Cloudflare code goes in `site/src`.
 - Matches in progress survive a release. Stored data and messages only gain optional fields. Anything else needs a converter and a test with data in the old form, and a raised `PROTOCOL_VERSION` if older games would misunderstand it.
 - A rollback brings back code, not data. So the previous version must be able to read what the new one stores.

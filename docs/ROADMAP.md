@@ -17,6 +17,7 @@ What could come next, as of 2026-12-31. [DESIGN.md](DESIGN.md) and [MATCHMAKING.
 - A live count of players online
 - Save and resume, a history of the last 20 local games, replays and game review
 - A score, a luck meter and a skill trend in game review
+- Shared rule tests, which keep the game and the server in agreement
 - Nine color themes, and a theme editor for making your own
 - Layouts for desktop, phone portrait and phone landscape
 - Browser version on Cloudflare, with a landing page
@@ -28,19 +29,20 @@ Work from the top. On 2026-12-31 the owner put online play ahead of the remainin
 
 | # | Item | Done when |
 |---|---|---|
-| 1 | **Shared rule tests** | The game's and the server's tests both run the same file of positions, moves and scores, and a mismatch stops the release |
 | 2 | **Record online games** | The server keeps each game's moves, in a form the game can replay, and matches already in progress still finish |
 | 3 | **Store finished games** | Results and moves of finished matches are in a D1 database, written once even if a write is retried, and staging has a database of its own |
 | 4 | **Online history, replay and review** | A player finishes an online game, reopens the game, and can replay and review it |
 | 5 | **Leaving counts as a loss** | Whoever leaves a match that has started loses it, both players see why, and the stored result says so |
 | 6 | **Proper resigning** | A player can offer a single game, gammon or backgammon, and the other accepts or refuses, online and against the computer |
 | 7 | **Turn clock** | Running out of time loses the match, a player who was disconnected sees the right time on return, and matches between friends can go without a clock |
-| 8 | **Checkable dice** | "Check these dice" proves a finished game's rolls, and `Math.random()` no longer decides any online roll |
+| 8 | **Checkable dice** | "Check these dice" proves that a finished game's rolls were fixed before it began. They already come from secure random numbers |
 | 9 | **Player profiles and deletion** | A player can change their name, see their results, and delete their profile from inside the game |
 | 10 | **Sign in with Google or Apple** | Signing in on a second device shows the same matches and history. Stays off until the owner has added the credentials and approved the privacy policy |
 | 11 | **Find an opponent** | Two strangers are paired while they play the computer, as in [MATCHMAKING.md](MATCHMAKING.md), section 3 |
 | 12 | **Ratings** | Rated matches change both ratings once, and searching prefers similar ones |
 | 13 | **Daily puzzle** | Everyone gets the same position each day, with a streak and a result to share |
+
+Work that touches different files can go on at the same time, in sessions of its own. Recording games, leaving, resigning, the clock and checkable dice all change the same match code, so they go one after another. Work in progress is listed in [STATUS.md](STATUS.md).
 
 Updating dependencies and fixing problems that players can see may go ahead of the queue.
 
@@ -118,7 +120,6 @@ Updating dependencies and fixing problems that players can see may go ahead of t
 
 | Task | Why | Size |
 |---|---|---|
-| ☐ Shared rule tests | Checks that the game and the server agree on every legal move | M |
 | ☐ Crash reports from browsers | The server logs its errors, and Cloudflare warns about spending. Crashes inside the game still go unseen | S |
 | ☐ Update dependencies | Two Dependabot pull requests are open, including Node 20 to 26 | S |
 | ☐ Stronger engine | Measure it against established programs, then train further | L |

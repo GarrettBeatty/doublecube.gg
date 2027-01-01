@@ -238,6 +238,12 @@ function applySingleStep(pos: BoardPosition, player: PlayerColor, move: Move): B
   return next;
 }
 
+/** How many dice a turn can use if it starts with the step that led here. Taking off the last checker wins, so it's always enough. */
+function diceUsedFrom(next: BoardPosition, player: PlayerColor, remainingDice: number[], die: number, memo: Map<string, number>): number {
+  if ((player === "white" ? next.whiteOff : next.blackOff) === 15) return remainingDice.length;
+  return 1 + findMaxDicePlayable(next, player, removeOneDie(remainingDice, die), memo);
+}
+
 function findMaxDicePlayable(
   pos: BoardPosition,
   player: PlayerColor,
@@ -254,12 +260,8 @@ function findMaxDicePlayable(
   const uniqueDice = Array.from(new Set(remainingDice));
 
   for (const die of uniqueDice) {
-    const moves = getSingleDieMoves(pos, player, die);
-    const nextRemaining = removeOneDie(remainingDice, die);
-
-    for (const move of moves) {
-      const nextPos = applySingleStep(pos, player, move);
-      const count = 1 + findMaxDicePlayable(nextPos, player, nextRemaining, memo);
+    for (const move of getSingleDieMoves(pos, player, die)) {
+      const count = diceUsedFrom(applySingleStep(pos, player, move), player, remainingDice, die, memo);
       if (count > best) {
         best = count;
         if (best === remainingDice.length) {
@@ -289,13 +291,8 @@ function computeLegalMoveOptions(
   const uniqueDice = Array.from(new Set(remainingDice));
 
   for (const die of uniqueDice) {
-    const moves = getSingleDieMoves(pos, player, die);
-    const nextRemaining = removeOneDie(remainingDice, die);
-
-    for (const move of moves) {
-      const nextPos = applySingleStep(pos, player, move);
-      const followUp = findMaxDicePlayable(nextPos, player, nextRemaining, memo);
-      if (1 + followUp === maxDice) {
+    for (const move of getSingleDieMoves(pos, player, die)) {
+      if (diceUsedFrom(applySingleStep(pos, player, move), player, remainingDice, die, memo) === maxDice) {
         options.push({ from: move.from, to: move.to, die });
       }
     }
