@@ -33,7 +33,7 @@ Work from the top. On 2026-12-31 the owner put online play ahead of the remainin
 | # | Item | Done when |
 |---|---|---|
 | 1 | **Firebase in the phone apps** | Analytics and crash reports from test builds for iPhone and Android arrive in the Firebase console, and nothing is sent before the player agrees. The browser version, its download size and a fresh copy of the repository without the SDK must keep building. See "Keep in mind" in STATUS.md |
-| 3 | **Crash reports from browsers** | Waits until the owner chooses between our own server and Firebase, see STATUS.md. With our own server: A crash or error in the browser version, also one while it loads, shows up in `npm run errors` with the game's version and the kind of browser. Reports go to our own server, limited in number and size, without names, invite codes, tokens or addresses. No outside service and no added cost |
+| 3 | **Crash reports from browsers**, with Firebase | A crash or error in the browser version, also one while it loads, shows up in Firebase's Crashlytics with the game's version. Nothing is sent before the player agrees, as with analytics, and a test shows that reports hold no names, invite codes, tokens or page addresses with codes in them. The number of reports is limited. Waits until the Firebase project is on the Blaze plan |
 | 4 | **Online history, replay and review** | A player finishes an online game, reopens the game, and can replay and review it |
 | 5 | **Leaving counts as a loss** | Whoever leaves a match that has started loses it, both players see why, and the stored result says so |
 | 6 | **Proper resigning** | A player can offer a single game, gammon or backgammon, and the other accepts or refuses, online and against the computer |
