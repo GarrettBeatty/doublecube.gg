@@ -17,7 +17,7 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 
 ## In progress
 
-Nothing.
+- **Sign in with Google: the game's part** (queue item 10a), started 2027-01-01 by an automatic run, on the branch `google-sign-in-game`. Changes the profile screen, `PlayerAccount.cs`, `MatchApi.cs` and `WebPage.cs`, and adds a draft of the privacy policy. Stays switched off
 
 ## Finished
 
