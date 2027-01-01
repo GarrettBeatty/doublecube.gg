@@ -16,7 +16,7 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 
 ## In progress
 
-Nothing.
+- The new game: reviewing games, and then *New game* opening the computer in it (queue item P3). On the branch `autonomy`. Changes `app/`, `engine-trainer/` and `site/landing/`.
 
 ## Finished
 
