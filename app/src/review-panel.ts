@@ -2,6 +2,7 @@ import type { PlayerColor } from "../../server/src/protocol";
 import { EventType, type GameRecord } from "../../server/src/record";
 import { describePlay } from "./engine/notation";
 import { chancesOf, highlight, mistakesOf, verdictOf, type Decision, type Review, type Verdict } from "./engine/review";
+import { exercisesOf } from "./exercises";
 import { find } from "./screen";
 import { choicesOf, describeCost, differenceOf, summarize, titleOf, type NameOf } from "./review-words";
 import type { Stop } from "./timeline";
@@ -33,7 +34,7 @@ export class ReviewPanel {
   /** @param viewer The one person who played, or null when two shared this device, or a stranger is watching. */
   constructor(
     private readonly record: GameRecord, private readonly stops: Stop[], private readonly viewer: PlayerColor | null,
-    private readonly nameOf: NameOf, private readonly goTo: (stop: number) => void,
+    private readonly nameOf: NameOf, private readonly goTo: (stop: number) => void, practise: () => void,
   ) {
     this.last = stops.length - 1;
     for (const id of ["side", "chances"]) find(id).hidden = false;
@@ -49,9 +50,8 @@ export class ReviewPanel {
       const near = this.isDragging ? this.mistakes.find((mistake) => Math.abs(mistake - stop) <= this.last * NEAR) : undefined;
       goTo(near ?? stop);
     });
-    const { before, best, next } = this.ways();
-    best.textContent = viewer ? "My best move" : "The best move";
-    best.addEventListener("click", () => goTo(highlight(this.review!)?.stop ?? this.at));
+    const { before, practice, next } = this.ways();
+    practice.addEventListener("click", practise);
     before.addEventListener("click", () => goTo(this.mistakes.filter((stop) => stop < this.at).at(-1) ?? this.at));
     next.addEventListener("click", () => goTo(this.nextStop()));
     this.drawLine();
@@ -90,6 +90,18 @@ export class ReviewPanel {
     return decision;
   }
 
+  /** The words of the practice, in the same place. @param results What became of each exercise so far. */
+  practise(title: string, verdict: Verdict | null, count: string, words: string, results: (boolean | null)[]): void {
+    const sign = this.coach.querySelector<HTMLElement>(".top i")!;
+    sign.hidden = !verdict;
+    if (verdict) setSign(sign, verdict);
+    this.coach.querySelector("h2")!.textContent = title;
+    this.say(count);
+    const steps = made("div", "steps", ...results.map((result) => made("i", result === null ? "" : result ? "found" : "missed")));
+    steps.setAttribute("aria-hidden", "true");
+    this.coach.querySelector(".body")!.replaceChildren(steps, made("p", "", words));
+  }
+
   /** Two decisions can share a position. The one that cost more is the one to talk about. */
   private decisionAt(stop: number): Decision | undefined {
     return this.review?.decisions.filter((decision) => decision.stop === stop).sort((a, b) => b.loss - a.loss)[0];
@@ -101,13 +113,12 @@ export class ReviewPanel {
   }
 
   private showWay(at: number): void {
-    const { before, best, next } = this.ways();
+    const { before, practice, next } = this.ways();
     const isEnd = at === this.last;
-    best.parentElement!.hidden = false;
-    best.hidden = !isEnd || !highlight(this.review!);
-    before.hidden = isEnd || this.mistakes.length === 0;
+    practice.parentElement!.hidden = this.mistakes.length === 0;
+    practice.hidden = !isEnd || exercisesOf(this.review!).length === 0;
+    before.hidden = isEnd;
     before.disabled = !this.mistakes.some((stop) => stop < at);
-    next.hidden = isEnd && this.mistakes.length === 0;
     const isLast = !this.mistakes.some((stop) => stop > at);
     next.textContent = isEnd ? (this.viewer ? "Show my mistakes" : "Show the mistakes") : isLast ? "Summary" : "Next mistake";
     const number = this.mistakes.indexOf(at);
@@ -115,8 +126,8 @@ export class ReviewPanel {
   }
 
   private ways() {
-    const [before, best, next] = this.coach.querySelectorAll<HTMLButtonElement>(":scope > .buttons button");
-    return { before, best, next };
+    const [before, practice, next] = this.coach.querySelectorAll<HTMLButtonElement>(":scope > .buttons button");
+    return { before, practice, next };
   }
 
   private explain(decision: Decision): Node[] {
@@ -142,6 +153,12 @@ export class ReviewPanel {
       return made("li", "", sign, `${number} ${thing}${number === 1 ? "" : "s"}`);
     };
     const list = made("ul", "counts", count("best", counts.good, "good move"), count("mistake", counts.mistake, "mistake"), count("blunder", counts.blunder, "blunder"));
+    const best = highlight(review);
+    if (best) {
+      const link = made("button", "link", "See the best");
+      link.addEventListener("click", () => this.goTo(best.stop));
+      list.append(made("li", "", link));
+    }
     return [made("div", "result", mark, list), made("p", "", made("b", "", dice), ` ${details}`.trimEnd()), ...this.trend];
   }
 

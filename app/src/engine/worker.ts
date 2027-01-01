@@ -1,7 +1,7 @@
 import type { SavedMatch } from "../../../server/src/match";
 import type { Move, PlayerColor, WinType } from "../../../server/src/protocol";
 import brainFile from "../../data/brain.bytes?url";
-import { judgePuzzle } from "../puzzle/judge";
+import { judgePlay, judgePuzzle } from "../puzzle/judge";
 import { Analyst } from "./analyst";
 import type { Position } from "./cells";
 import { adviseCube } from "./cube";
@@ -26,6 +26,7 @@ const answers = {
     const chances = analyst.judge(position, match, 2);
     return { chances, advice: adviseCube(position, match, chances) };
   },
+  play: (analyst: Analyst, position: Position, match: SavedMatch, { played }: Details) => judgePlay(analyst, position, match, played),
   puzzle: (analyst: Analyst, position: Position, _: SavedMatch, { played }: Details) => judgePuzzle(analyst, position, played),
 };
 export type Answers = typeof answers;

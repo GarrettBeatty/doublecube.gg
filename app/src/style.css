@@ -117,6 +117,14 @@ input[type=range] { flex: 1; accent-color: var(--accent); }
 .trend i { display: block; width: 8px; min-height: 3px; margin-left: -8px; background: var(--key); }
 .trend i:last-child { background: var(--accent); }
 
+.link { min-height: 32px; padding: 0; border: 0; background: none; color: var(--accent); font-size: .9375rem; text-decoration: underline; text-underline-offset: .2em; }
+.steps { display: flex; gap: 5px; }
+.steps i { flex: 1; height: 7px; border-radius: 4px; background: rgb(255 255 255 / .2); }
+.steps .found { background: #6FCF97; }
+.steps .missed { background: #F2C14E; }
+.practicing :is(#replay, #chances, #moves, #coach > .buttons) { display: none; }
+.replaying #learning > * { padding: 0 6px; white-space: nowrap; }
+.practicing #coach { min-height: 150px; }
 #chances > div { --inset: 10px; position: relative; height: 84px; margin: 10px 0 2px 34px; }
 #chances > div::before, #chances > div::after { position: absolute; right: calc(100% + 2px); color: var(--soft); font-size: .75rem; line-height: 1; }
 #chances > div::before { content: "100%"; top: -1px; }
@@ -231,7 +239,7 @@ input[type=range] { flex: 1; accent-color: var(--accent); }
   .replaying #score { grid-area: 1 / 1; }
   .replaying #table { grid-area: 2 / 1 / 4 / 2; aspect-ratio: auto; }
   .replaying #controls { grid-area: 4 / 1; }
-  .replaying #replay .buttons { max-width: 520px; margin-inline: auto; }
+  .replaying #replay .buttons, .replaying #learning { max-width: 520px; margin-inline: auto; }
   .replaying #side { grid-area: 1 / 2 / 3 / 3; }
   .replaying #chances { grid-area: 3 / 2 / 5 / 3; }
   #side { display: flex; flex-direction: column; gap: 10px; }
@@ -254,6 +262,8 @@ input[type=range] { flex: 1; accent-color: var(--accent); }
   .replaying main > :not(#table), #side > * { grid-column: 2; }
   .replaying #controls .go { order: 0; flex: 1 0 40%; }
   .replaying #controls .arrow { flex: none; }
+  .practicing #score { display: none; }
+  .practicing #coach { min-height: 0; }
 }
 @media (prefers-reduced-motion: reduce) { :root { --slide: 1ms; } .die.rolling, .player.turn { animation: none; } }
 

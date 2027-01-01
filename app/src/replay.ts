@@ -2,11 +2,13 @@ import type { MatchLength, PlayerColor } from "../../server/src/protocol";
 import { EventType, type GameRecord } from "../../server/src/record";
 import { Board, placeOf } from "./board";
 import { feel } from "./feel";
-import { verdictOf } from "./engine/review";
+import { matchOf, verdictOf, type Decision } from "./engine/review";
 import { skillOf, type SkillHistory } from "./engine/skill";
 import { review as reviewGame } from "./engine/think";
 import { finishedGames, saveSkill, type LocalRecord } from "./history";
 import { isOff } from "./paths";
+import { exercisesOf } from "./exercises";
+import { practise, type Practice } from "./practice";
 import { ask, asStep, find, points, showPlayers } from "./screen";
 import { ReviewPanel } from "./review-panel";
 import { describeTrend } from "./review-words";
@@ -55,14 +57,22 @@ export function startShared(record: GameRecord, color: PlayerColor | null, code:
 function replay(record: LocalRecord, leave: () => void, startsReview: boolean, viewer: PlayerColor | null): void {
   const stops = timelineOf(record);
   const nameOf = (color: PlayerColor) => (color === "white" ? record.whiteName : record.blackName);
-  const nothing = () => {};
-  const board = new Board(find("board"), find("table"), { pickUp: () => [], drop: nothing, quickMove: nothing, tapDice: nothing, tapCube: nothing });
+  let practice: Practice | null = null;
+  // The checkers only move by hand while practising.
+  const board = new Board(find("board"), find("table"), {
+    pickUp: (from) => practice?.events.pickUp(from) ?? [],
+    drop: (from, to) => practice?.events.drop(from, to),
+    quickMove: (from) => practice?.events.quickMove(from),
+    tapDice: () => practice?.events.tapDice(),
+    tapCube() {},
+  });
   const run = find<HTMLButtonElement>("run");
   let at = 0;
   let timer = 0;
   board.flip(viewer === "black");
   const summary = find<HTMLButtonElement>("summary");
-  const panel = new ReviewPanel(record, stops, viewer, nameOf, (stop) => { stopPlaying(); goTo(stop); });
+  const panel = new ReviewPanel(record, stops, viewer, nameOf, (stop) => { stopPlaying(); goTo(stop); }, startPractice);
+  let exercises: Decision[] = [];
 
   for (const id of ["playing", "match", "flipping", "resign", "news"]) find(id).hidden = true;
   document.body.classList.add("replaying");
@@ -93,6 +103,18 @@ function replay(record: LocalRecord, leave: () => void, startsReview: boolean, v
     if (!isForward || !event) return;
     if (event.type === EventType.roll) feel.roll();
     else if (event.type === EventType.move) (isOff(event.b) ? feel.off : stops[at - 1].position.points[event.b] === (event.player === 0 ? -1 : 1) ? feel.hit : feel.move)();
+  }
+
+  /** Ends back at the summary, where it began. */
+  function startPractice(): void {
+    stopPlaying();
+    practice = practise(exercises, {
+      board, nameOf, match: matchOf(record),
+      positionAt: (stop) => stops[stop].position,
+      say: (...words) => panel.practise(...words),
+      showPlayers: (position) => showPlayers(position, { length: record.matchLength as MatchLength, whiteScore: record.whiteScore, blackScore: record.blackScore }, { white: record.whiteName, black: record.blackName }, true),
+      onEnd() { practice = null; goTo(stops.length - 1); },
+    });
   }
 
   function stopPlaying(): void {
@@ -129,6 +151,7 @@ function replay(record: LocalRecord, leave: () => void, startsReview: boolean, v
     try {
       const review = await reviewGame(record, viewer ? [viewer] : ["white", "black"], (done) => panel.say(`Reviewing ${Math.floor(done * 100)}%`));
       const history = viewer && saveSkill(record.finishedAt, skillOf(review, viewer));
+      exercises = exercisesOf(review);
       panel.fill(review, history ? showTrend(history) : []);
       summary.hidden = false;
       show();
@@ -155,6 +178,7 @@ function replay(record: LocalRecord, leave: () => void, startsReview: boolean, v
   find("menu").addEventListener("click", () => find<HTMLDialogElement>("options").showModal());
   addEventListener("keydown", (event) => {
     if (document.querySelector("dialog[open]")) return;
+    if (practice) return practice.onKey(event);
     // The bar moves by the arrow keys on its own.
     const isOnLine = event.target === find("position");
     if (!isOnLine && event.key === "ArrowLeft") step(-1);
