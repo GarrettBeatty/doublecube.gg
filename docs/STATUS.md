@@ -18,6 +18,7 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 |---|---|
 | Online history, replay and review, then the rest of the match queue in order | `server/src/room.ts`, `protocol.ts`, `site/src/match-object.ts`, online sessions in the game |
 | Find an opponent, the server's part, switched off | New matchmaker files in `server/src` and `site/src`, the route in `worker.ts` |
+| A new home page, and a game page without the main menu. The design waits for the owner's approval before it is built | `site/landing/`, `site/landing.mjs`, the title screen and menus in `unity-client/Assets/Scripts/UI` |
 | A private dashboard for the owner | New `admin/` folder, small additions to `server/src/room.ts` and `site/src/match-object.ts`, migration `0002` |
 
 ## Finished
