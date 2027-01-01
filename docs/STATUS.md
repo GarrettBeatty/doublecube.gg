@@ -7,7 +7,7 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 | What | Why | Blocks |
 |---|---|---|
 | Start the iPhone app in the Simulator once, or ask Claude to while you are at the computer: `npm run ios` in `app/`, then run it in Xcode | The Simulator tools refuse to work when nobody is there | The last part of queue item 1 |
-| Try signing in with Google on staging (`https://doublecube-staging.beatty.workers.dev/sign-in`), with the developer account, which is a test user. Others have to be added first, in the Google Cloud project `doublecube-c9208` under Google Auth Platform, Audience. Before players can sign in, that project also has to be published there, which needs its Branding page filled in | It is on for staging since 2027-01-01, as the owner decided, and both Workers have `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, as secrets. For the live site, `SIGN_IN` in `site/cloudflare.config.ts` stays "off" until the privacy policy, below, is approved | Sign-in with Google (queue items 10a and 10b) |
+| Open signing in with Google to players: publish the Google Cloud project `doublecube-c9208` under Google Auth Platform, Audience, which needs its Branding page filled in, the privacy policy's address included. Until then only its test users can sign in, which so far is the developer account | It works on staging since 2027-01-01. Both Workers have `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, as secrets. For the live site, `SIGN_IN` in `site/cloudflare.config.ts` stays "off" until the privacy policy, below, is approved | Sign-in with Google (queue items 10a and 10b) |
 | Apple Developer membership and sign-in key | Costs money, and only the owner can create them | Sign-in with Apple (queue item 10c), App Store |
 | Read and approve a privacy policy. The draft is `docs/PRIVACY.md`, with gaps in [brackets] that only the owner can fill. It also needs a page on the site, and a link to it in the game and in Google's settings | It's a legal text. It has to say that finished online games are kept for good, with the players' names, and that the browser version and the phone apps report crashes to our own server, also when statistics are off. Statistics are sent without asking since 2027-01-01, so until the policy is published only the switch in the menu tells players about them. Also that anyone with the link to a match can see its games, names included, and that chat messages pass through our server to everyone in the match and aren't kept. And that a player can delete their profile: their finished games then stay for the opponents without the name, and backups hold the old data for up to 30 days. And that for players who sign in, we keep Google's ID for them, but neither their e-mail address nor their name. | Opening sign-in to players. Also telling players fully about the statistics, which are already on |
 | Delete what is left of Google Analytics, if you like: the repository variable `FIREBASE_CONFIG` on GitHub, and the old numbers in Google Analytics. **Keep the DoubleCube project itself** (`doublecube-c9208`): signing in with Google is being set up in it | Nothing uses them since 2027-01-01. Deleting the numbers can't be undone | Nothing |
@@ -18,7 +18,6 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 
 ## In progress
 
-- Queue item 10a: signing in with Google on staging (2027-01-01). It is switched on there since `483fe36`, and the owner is about to try it.
 
 
 ## Finished
@@ -42,7 +41,7 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 - A whole match at level 5 on the real Cloudflare. Every release plays four turns of it on staging, and the first one passed.
 - Matches against the computer on a real phone, in Safari and Firefox, and when the connection is lost in the middle of one.
 - The new game review and its practice on a real phone, in Safari and Firefox, and how long a review takes on a slow phone now that every replay starts one. Also dragging a finger along its line.
-- Signing in with the real Google. It is on for staging since 2027-01-01, but nobody has gone all the way through it yet. Also on a real phone, and in Safari and Firefox.
+- Signing in with the real Google. On 2027-01-01 the owner signed in on staging, in a browser on a computer, and the server stored it. In the Claude app's built-in browser the owner didn't get through, and it isn't known why. Left: a second device that gets the same matches, signing out, deleting a profile that signed in, and someone who isn't a test user. Also on a real phone, and in Safari and Firefox.
 - Typing a name with a real Chinese, Japanese or Korean input method, and typing any name on a real phone. Names were typed in a desktop browser with a test tool.
 - *My games* on a real phone, and in Safari and Firefox. Also its list after deleting a profile.
 - The new home page and the addresses that open the game were tried in a desktop browser at desktop and phone sizes, not on a real phone.
