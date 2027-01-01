@@ -18,6 +18,8 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 
 ## In progress
 
+- Queue item 10a: signing in with Google on staging (2027-01-01).
+
 
 ## Finished
 

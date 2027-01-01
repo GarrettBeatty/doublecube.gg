@@ -262,7 +262,7 @@ DO = Durable Object: a small single-threaded server with its own database. Each 
 | Your results | `GET /api/profile` → finished games and decided matches, and how many of each you won |
 | Your dice | `GET /api/rolls` → how often each number came up in your latest 500 games, for you and for your opponents |
 | Delete your profile | `DELETE /api/players` → the player is gone for good, see 3.9 |
-| Sign in, switched off | `POST /api/sign-in` → an address to open and a ticket. `POST /api/sign-in/finish` with the ticket and the code from the browser → player ID and secret, see 3.9 |
+| Sign in, only on staging so far | `POST /api/sign-in` → an address to open and a ticket. `POST /api/sign-in/finish` with the ticket and the code from the browser → player ID and secret, see 3.9 |
 | Your matches | `GET /api/matches` → each match with its score, whose turn it is, and your seat token |
 | Invite a friend | `POST /api/matches` → code and seat token |
 | Look up a code | `GET /api/matches/{code}` → host, length and whether a seat is free |
@@ -349,7 +349,7 @@ Rules, match score and dice come straight from `server/src`. What the game keeps
 ### 3.9 Accounts
 
 1. **First online match (exists):** the server creates a player ID and a secret, kept on the device. No screen, no typing. The server stores only a hash of the secret.
-2. **Optional sign-in** with Apple or Google links to that ID, so progress moves between devices. For Google in the browser version it **exists**, switched off.
+2. **Optional sign-in** with Apple or Google links to that ID, so progress moves between devices. For Google in the browser version it **exists**, and so far is only switched on for staging.
 3. **Deletion** from inside the app removes the profile and how the player signed in. Finished games stay for the opponent, showing "Deleted player". **Exists.**
 
 **The profile (exists)** is a page of the website, with the player's name and online results. The name is kept on the device and sent with each new match, so a new one counts from the next match on. Results are counted from the stored games each time. A match counts once it is decided, also when someone left it.
