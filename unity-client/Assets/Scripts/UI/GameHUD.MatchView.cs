@@ -283,7 +283,8 @@ namespace DoubleCube.UI
             float dockWidth = _offersHints ? 800f : 660f;
             Place(_actionDock, 0.5f, 0f, 0f, 12f, dockWidth, 72f);
             LayoutDockAsRow(dockWidth, 52f, 290f);
-            Place(_chatButton, 0.5f, 0f, (dockWidth + 112f) * 0.5f + 14f, 22f, 112f, 52f);
+            Place(_chatButton, 0.5f, 0f, (dockWidth + ChatButtonWidth) * 0.5f + 14f, 22f, ChatButtonWidth, 52f);
+            Place(_chatBox, 1f, 0f, -22f, 96f, 356f, 340f);
             Place(_replaySlider, 1f, 0f, -34f, 28f, 490f, 40f);
             SetInsets(_boardArea, left: 12f, right: 12f, top: 132f, bottom: 94f);
         }
@@ -293,9 +294,14 @@ namespace DoubleCube.UI
         {
             const float w = WideColumnWidth;
             Place(TopCard, 1f, 1f, -8f, -10f, w, 66f);
-            float menuWidth = _offersChat ? (w - 10f) * 0.5f : w;
+            float menuWidth = _offersChat ? w - 10f - ChatButtonWidth : w;
             Place(_menuButton, 1f, 1f, -8f, -88f, menuWidth, 50f);
-            Place(_chatButton, 1f, 1f, -18f - menuWidth, -88f, menuWidth, 50f);
+            Place(_chatButton, 1f, 1f, -18f - menuWidth, -88f, ChatButtonWidth, 50f);
+            // Over the turn and the notices, which leaves the board and the buttons free.
+            _chatBox.anchorMin = new Vector2(1f, 0f);
+            _chatBox.anchorMax = Vector2.one;
+            _chatBox.offsetMin = new Vector2(-8f - w, 266f);
+            _chatBox.offsetMax = new Vector2(-8f, -148f);
             Place(_turnPill, 1f, 1f, -8f, -150f, w, 72f);
             Place(_toastPanel, 1f, 1f, -8f, -234f, w, 72f);
             Place(_actionDock, 1f, 0f, -8f, 88f, w, 168f);
@@ -318,8 +324,8 @@ namespace DoubleCube.UI
             const float gap = 12f;
             float w = safeSize.x - 2f * margin;
 
-            Place(_turnPill, 0f, 1f, margin, -12f, w - (_offersChat ? 244f : 132f), 56f);
-            Place(_chatButton, 1f, 1f, -margin - 132f, -12f, 100f, 56f);
+            Place(_turnPill, 0f, 1f, margin, -12f, w - (_offersChat ? 144f + ChatButtonWidth : 132f), 56f);
+            Place(_chatButton, 1f, 1f, -margin - 132f, -12f, ChatButtonWidth, 56f);
             Place(_menuButton, 1f, 1f, -margin, -12f, 120f, 56f);
             Place(_toastPanel, 0.5f, 1f, 0f, -80f, w, 52f);
             Place(_actionDock, 0.5f, 0f, 0f, 16f, w, dockHeight);
@@ -336,6 +342,10 @@ namespace DoubleCube.UI
             float cardOffset = (boardHeight + cardHeight) * 0.5f + gap;
             Place(TopCard, 0.5f, 0.5f, 0f, centerY + cardOffset, w, cardHeight);
             Place(BottomCard, 0.5f, 0.5f, 0f, centerY - cardOffset, w, cardHeight);
+
+            // Between the lower card and the buttons, so that the board stays free.
+            float cardBottom = safeSize.y * 0.5f + centerY - cardOffset - cardHeight * 0.5f;
+            Place(_chatBox, 0.5f, 0f, 0f, bottomUsed, w, Mathf.Clamp(cardBottom - gap - bottomUsed, 260f, 460f));
         }
 
         private void LayoutDockAsRow(float width, float height, float primaryWidth)

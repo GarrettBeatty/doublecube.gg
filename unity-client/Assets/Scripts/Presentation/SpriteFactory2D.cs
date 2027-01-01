@@ -190,6 +190,41 @@ namespace DoubleCube.Presentation
             return sprite;
         }
 
+        /// <summary>A speech bubble with three dots in it (white fill for tinting).</summary>
+        public static Sprite GetChatSprite()
+        {
+            const int size = 128;
+            const string key = "Chat";
+            if (SpriteCache.TryGetValue(key, out Sprite cached) && cached != null)
+                return cached;
+
+            var tex = CreateTexture(size, size, key);
+            var pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float px = x + 0.5f - 64f;
+                    float py = y + 0.5f - 74f;
+                    float body = SdfRoundedBox(Mathf.Abs(px) - 32f, Mathf.Abs(py) - 18f, 24f);
+                    // The tail is the triangle between the lower edge and a tip at the bottom left.
+                    float tail = Mathf.Max(-(px + 34f), (py + 62f) * -0.77f + (px + 34f) * 0.64f, py + 30f);
+                    float dots = Mathf.Min(Mathf.Min(Length(px + 26f, py), Length(px, py)), Length(px - 26f, py)) - 7.5f;
+                    float dist = Mathf.Max(Mathf.Min(body, tail), -dots);
+                    pixels[y * size + x] = ToColor32(WithAlpha(Palette.WhiteTint, SmoothAlpha(-dist, 2f)));
+                }
+            }
+            tex.SetPixels32(pixels);
+            tex.Apply(false, false);
+
+            Sprite sprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size, 0, SpriteMeshType.FullRect);
+            sprite.name = key;
+            SpriteCache[key] = sprite;
+            return sprite;
+        }
+
+        private static float Length(float x, float y) => Mathf.Sqrt(x * x + y * y);
+
         /// <summary>
         /// Smooth anti-aliased glowing highlight ring sprite (white fill for tinting).
         /// </summary>

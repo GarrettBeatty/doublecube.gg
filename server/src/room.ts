@@ -1,7 +1,7 @@
 import { type DiceProof, type DiceSeed, hashOf, isProven, prepareDice, type PreparedDice, rollerOf, type SavedDice } from "./dice.js";
 import { type SavedClock, TurnClock } from "./clock.js";
 import { Match, SavedMatch } from "./match.js";
-import { ChatPhrase, GameAction, ClockState, MatchInfo, MatchLength, MatchLoss, MatchSummary, Move, PlayerColor, SeatGrant, ServerMessage } from "./protocol.js";
+import { GameAction, ClockState, MatchInfo, MatchLength, MatchLoss, MatchSummary, Move, PlayerColor, SeatGrant, ServerMessage } from "./protocol.js";
 import { type GameEvent, createRecord, type GameRecord } from "./record.js";
 import { BackgammonGame, DieRoller, GameOverResult, opponentOf, RuleError, SavedGame } from "./rules.js";
 
@@ -75,7 +75,7 @@ export interface KeptGame {
 }
 
 /** How often a player can say something: this many times in this many milliseconds. */
-const CHAT_LIMIT = 3;
+const CHAT_LIMIT = 5;
 const CHAT_LIMIT_MS = 10_000;
 
 /** Codes of this length are never used again, so their links lead to the same match for good. Older ones have six characters. */
@@ -373,14 +373,14 @@ export class MatchRoom {
     this.touch(now);
   }
 
-  /** Passes a phrase on to everyone in the match. It doesn't count as playing, so it doesn't keep the match open. */
-  public chat(index: SeatIndex, phrase: ChatPhrase, now: number): void {
+  /** Passes what a player typed on to everyone in the match, and keeps none of it. It doesn't count as playing, so it doesn't keep the match open. */
+  public chat(index: SeatIndex, text: string, now: number): void {
     if (!this.game) throw new RoomError("MATCH_NOT_STARTED", "Waiting for an opponent to join.");
     const times = (this.data.chatTimes ??= [[], []]);
     const recent = times[index].filter((time) => now - time < CHAT_LIMIT_MS);
     if (recent.length >= CHAT_LIMIT) throw new RoomError("CHAT_TOO_FAST", "One moment before you say more.");
     times[index] = [...recent, now];
-    this.broadcast({ type: "chat", by: this.seat(index).color, phrase });
+    this.broadcast({ type: "chat", by: this.seat(index).color, text });
   }
 
   private touch(now: number): void {

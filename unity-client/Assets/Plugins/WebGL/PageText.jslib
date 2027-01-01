@@ -101,7 +101,8 @@ mergeInto(LibraryManager.library, {
 
   // Opens a text field of the page's own on top of the game's, because Unity's knows nothing of input
   // methods for Chinese, Japanese and Korean, or of text from right to left. The place is in fractions of the game's size.
-  OB_OpenTextField: function (objectPtr, valuePtr, maxLength, left, top, width, height, fontSize, colorPtr) {
+  // When it sends, Enter hands over the text and leaves the field open for more. Otherwise Enter closes it.
+  OB_OpenTextField: function (objectPtr, valuePtr, maxLength, left, top, width, height, fontSize, colorPtr, sends) {
     var objectName = UTF8ToString(objectPtr);
     if (window.__obTextField) window.__obTextField.remove();
     var canvas = document.getElementById("canvas");
@@ -127,7 +128,12 @@ mergeInto(LibraryManager.library, {
     });
     field.addEventListener("keydown", function (event) {
       // While an input method is open, Enter chooses a suggestion.
-      if (!event.isComposing && (event.key === "Enter" || event.key === "Escape")) field.blur();
+      if (event.isComposing) return;
+      if (event.key === "Enter" && sends) {
+        var typed = field.value;
+        field.value = "";
+        SendMessage(objectName, "HandlePageInputSent", typed);
+      } else if (event.key === "Enter" || event.key === "Escape") field.blur();
     });
     // Otherwise the game would take the keys for itself.
     ["keydown", "keypress", "keyup"].forEach(function (type) {

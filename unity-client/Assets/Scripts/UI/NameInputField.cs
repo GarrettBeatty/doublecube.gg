@@ -13,10 +13,32 @@ namespace DoubleCube.UI
     /// </summary>
     public sealed class NameInputField : InputField
     {
+        /// <summary>Enter calls <c>onSubmit</c> and empties the page's field, which stays open for more.</summary>
+        public bool SendsOnEnter;
+
 #if UNITY_WEBGL && !UNITY_EDITOR
+        public bool IsTyping => _isOpen || isFocused;
+
+        /// <summary>Does nothing on phones, where the keyboard would cover half of the screen.</summary>
+        public void StartTyping()
+        {
+            if (UsesPageField && !_isOpen) Open();
+        }
+
+        public void StopTyping()
+        {
+            if (!_isOpen)
+            {
+                if (isFocused) DeactivateInputField();
+                return;
+            }
+            OB_CloseTextField();
+            HandlePageInputClosed();
+        }
+
         [DllImport("__Internal")]
         private static extern void OB_OpenTextField(string objectName, string value, int maxLength,
-            float left, float top, float width, float height, float fontSize, string color);
+            float left, float top, float width, float height, float fontSize, string color, bool sends);
 
         [DllImport("__Internal")]
         private static extern void OB_CloseTextField();
@@ -51,7 +73,7 @@ namespace DoubleCube.UI
                 corners[0].x / Screen.width, 1f - corners[1].y / Screen.height,
                 (corners[2].x - corners[0].x) / Screen.width, height / Screen.height,
                 textComponent.fontSize * height / textComponent.rectTransform.rect.height / Screen.height,
-                "#" + ColorUtility.ToHtmlStringRGB(textComponent.color));
+                "#" + ColorUtility.ToHtmlStringRGB(textComponent.color), SendsOnEnter);
             ShowText(false);
         }
 
@@ -68,6 +90,12 @@ namespace DoubleCube.UI
             text = value;
         }
 
+        private void HandlePageInputSent(string value)
+        {
+            text = value;
+            onSubmit.Invoke(value);
+        }
+
         private void HandlePageInputClosed()
         {
             if (!_isOpen) return;
@@ -78,12 +106,20 @@ namespace DoubleCube.UI
 
         protected override void OnDisable()
         {
-            if (_isOpen)
-            {
-                OB_CloseTextField();
-                HandlePageInputClosed();
-            }
+            if (_isOpen) StopTyping();
             base.OnDisable();
+        }
+#else
+        public bool IsTyping => isFocused;
+
+        public void StartTyping()
+        {
+            if (!UnityEngine.TouchScreenKeyboard.isSupported) ActivateInputField();
+        }
+
+        public void StopTyping()
+        {
+            if (isFocused) DeactivateInputField();
         }
 #endif
     }

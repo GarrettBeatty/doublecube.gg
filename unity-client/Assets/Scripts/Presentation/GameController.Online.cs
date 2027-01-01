@@ -464,6 +464,7 @@ namespace DoubleCube.Presentation
             _lastOpened = _net.RoomCode;
             var session = new OnlineSession(_net);
             OpenSession(session);
+            _hud.ClearChat();
             return session;
         }
     }

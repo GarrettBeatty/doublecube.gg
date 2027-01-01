@@ -17,7 +17,7 @@ What could come next, as of 2026-12-31. [DESIGN.md](DESIGN.md) and [MATCHMAKING.
 - Resigning a single game, gammon or backgammon, which the opponent or the computer can refuse
 - A turn clock, as an option against friends: 12 free seconds a turn, then a time bank
 - One link per match for good, which afterwards opens its replays and reviews
-- Quick chat in online matches: six ready-made phrases, and a way to mute the opponent
+- Chat in online matches, where players can type anything, and a way to mute the opponent
 - Dice in online games that anyone can check after the game
 - Watching a match live, by the same link that invited the players
 - A live count of players online
@@ -65,8 +65,6 @@ Updating dependencies and fixing problems that players can see may go ahead of t
 | Feature | What it does | Size |
 |---|---|---|
 | ☐ Find an opponent | Matches you with a stranger while you play the computer. The server's part is done and switched off | M |
-| ☐ Quick chat | Ready-made phrases and reactions, such as "Nice roll", with a mute button | S |
-| ☐ Typed chat between friends (**idea**) | Only in matches from an invite link, never stored, with mute and report. The owner chose quick chat first | M |
 | ☐ Player profiles | A page with your name, results and settings, on top of today's automatic ID | M |
 | ☐ Sign in with Apple or Google | Optional. Moves your matches between devices, and gets them back after clearing a browser | M |
 | ☐ Ratings | A visible number for rated matches | M |
@@ -117,6 +115,7 @@ Updating dependencies and fixing problems that players can see may go ahead of t
 |---|---|---|
 | ☐ Real iPhone and Android tests | Neither has been tried, including the engine's speed | M |
 | ☐ A closed test with real people | TestFlight and Google Play internal testing for a few weeks before the store pages go up. Fix what the testers report | M |
+| ☐ Chat that the stores accept | Players can type anything to each other. Both stores then ask for a filter, a way to report and block people, and someone who acts on reports. The owner put this off until the apps are due | M |
 | ☐ Invite links that open the app | Today they always open the browser | M |
 | ☐ Analytics in the phone apps | The browser version has it, and asks first. The phone apps still need the Firebase SDK | S |
 | ☐ Privacy policy and account deletion | Stores require a policy, and deletion once there are accounts | S |
@@ -135,4 +134,4 @@ Updating dependencies and fixing problems that players can see may go ahead of t
 
 ## Not planned
 
-Gambling or coins, energy timers, loot boxes, ads during play, and open text chat between strangers. Variants such as Nackgammon wait until the main game is excellent.
+Gambling or coins, energy timers, loot boxes, and ads during play. Variants such as Nackgammon wait until the main game is excellent.

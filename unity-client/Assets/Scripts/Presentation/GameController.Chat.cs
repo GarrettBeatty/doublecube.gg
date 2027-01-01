@@ -6,7 +6,7 @@ using DoubleCube.Sessions;
 
 namespace DoubleCube.Presentation
 {
-    /// <summary>Saying ready-made phrases in an online match, and not hearing the opponent's.</summary>
+    /// <summary>Talking in an online match, and not hearing the opponent's.</summary>
     public partial class GameController
     {
         private const string MutedKey = "obg_muted_matches";
@@ -17,14 +17,14 @@ namespace DoubleCube.Presentation
             if (subscribe)
             {
                 _hud.OnChatClicked += HandleChatClicked;
-                _hud.OnChatPhraseClicked += HandleChatPhrase;
+                _hud.OnChatTyped += HandleChatTyped;
                 _hud.OnMuteClicked += HandleMuteClicked;
                 _hud.OnCheckDiceClicked += HandleCheckDice;
             }
             else
             {
                 _hud.OnChatClicked -= HandleChatClicked;
-                _hud.OnChatPhraseClicked -= HandleChatPhrase;
+                _hud.OnChatTyped -= HandleChatTyped;
                 _hud.OnMuteClicked -= HandleMuteClicked;
                 _hud.OnCheckDiceClicked -= HandleCheckDice;
             }
@@ -34,13 +34,12 @@ namespace DoubleCube.Presentation
         {
             if (!(_session is OnlineSession online)) return;
             _audio.PlayUiClick();
-            _hud.ShowChatPhrases(online.NameOf(online.NearSide.Opponent()), LoadMuted().Contains(online.RoomCode));
+            _hud.ToggleChat(LoadMuted().Contains(online.RoomCode));
         }
 
-        private void HandleChatPhrase(QuickChat phrase)
+        private void HandleChatTyped(string text)
         {
-            _audio.PlayUiClick();
-            (_session as OnlineSession)?.Say(phrase);
+            (_session as OnlineSession)?.Say(text);
         }
 
         /// <summary>Only this device knows about it, and only for this match.</summary>
@@ -55,7 +54,7 @@ namespace DoubleCube.Presentation
             PlayerPrefs.SetString(MutedKey, string.Join(",", muted));
             PlayerPrefs.Save();
             string name = online.NameOf(online.NearSide.Opponent());
-            if (isMuted) _hud.HideChatBubbles();
+            _hud.ShowMuted(isMuted);
             _hud.ShowToast(isMuted ? $"You won't see what {name} says in this match." : $"You see what {name} says again.");
         }
 
@@ -63,7 +62,7 @@ namespace DoubleCube.Presentation
         {
             bool isOpponent = _session is OnlineSession && !_session.IsLocalPlayer(by);
             if (isOpponent && LoadMuted().Contains(((OnlineSession)_session).RoomCode)) return;
-            _hud.ShowChatBubble(by, text);
+            _hud.ShowChatMessage(by, _session is OnlineSession online && !isOpponent ? "You" : _session.NameOf(by), text, isOpponent);
             if (isOpponent) _audio.PlayUiClick();
         }
 

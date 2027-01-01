@@ -42,7 +42,7 @@ export default defineConfig(({ mode }) => {
         RELEASE_KEY_HASH: bindings.text(process.env.RELEASE_KEY_HASH ?? ""),
         // Per visitor address and minute
         CREATE_LIMIT: bindings.rateLimit({ namespace: `${limits}1`, simple: { limit: 10, period: 60 } }),
-        LOOKUP_LIMIT: bindings.rateLimit({ namespace: `${limits}2`, simple: { limit: 40, period: 60 } }),
+        LOOKUP_LIMIT: bindings.rateLimit({ namespace: `${limits}2`, simple: { limit: 80, period: 60 } }),
         ROUTINE_LIMIT: bindings.rateLimit({ namespace: `${limits}3`, simple: { limit: 600, period: 60 } }),
         HISTORY_LIMIT: bindings.rateLimit({ namespace: `${limits}4`, simple: { limit: 120, period: 60 } }),
         CRASH_LIMIT: bindings.rateLimit({ namespace: `${limits}5`, simple: { limit: 10, period: 60 } }),

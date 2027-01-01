@@ -651,7 +651,9 @@ namespace DoubleCube.Presentation
         private void HandleKeyboardShortcuts()
         {
             Keyboard kb = Keyboard.current;
-            if (kb == null) return;
+            if (kb == null || _hud.IsTypingChat) return;
+
+            if (kb.escapeKey.wasPressedThisFrame && _hud.CloseChat()) return;
 
             if (kb.escapeKey.wasPressedThisFrame && _hud.IsAnyModalOpen())
             {

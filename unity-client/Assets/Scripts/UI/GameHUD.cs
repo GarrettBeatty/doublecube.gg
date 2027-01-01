@@ -317,6 +317,12 @@ namespace DoubleCube.UI
 
         public bool IsAnyModalOpen()
         {
+            return IsMatchCovered() || (_gameOverModal != null && _gameOverModal.activeSelf);
+        }
+
+        /// <summary>By a dialog that also lies above the chat.</summary>
+        private bool IsMatchCovered()
+        {
             return (_settingsModal != null && _settingsModal.activeSelf)
                 || (_pauseModal != null && _pauseModal.activeSelf)
                 || (_confirmModal != null && _confirmModal.activeSelf)
@@ -327,9 +333,7 @@ namespace DoubleCube.UI
                 || (_reviewModal != null && _reviewModal.activeSelf)
                 || IsTutorialModalOpen
                 || (_doubleModal != null && _doubleModal.activeSelf)
-                || (_chatModal != null && _chatModal.activeSelf)
-                || (_choiceModal != null && _choiceModal.activeSelf)
-                || (_gameOverModal != null && _gameOverModal.activeSelf);
+                || (_choiceModal != null && _choiceModal.activeSelf);
         }
 
         /// <summary>What the Escape key does while something is open.</summary>
@@ -349,7 +353,6 @@ namespace DoubleCube.UI
             HidePauseMenu();
             HideConfirm();
             HideChoices();
-            HideChatPhrases();
         }
 
         // ------------------------------------------------------------------

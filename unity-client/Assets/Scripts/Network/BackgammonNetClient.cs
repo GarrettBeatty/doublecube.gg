@@ -126,7 +126,7 @@ namespace DoubleCube.Network
         public event Action<string, SerializedBoardState, SerializedMatchState> OnMatchResumed;
         /// <summary>A match to watch: when getting to it, and for every new game. Passes who plays White and Black, and whether the game is new.</summary>
         public event Action<string, string, bool, SerializedBoardState, SerializedMatchState> OnWatching;
-        /// <summary>A player said something. Passes who, and the phrase's ID.</summary>
+        /// <summary>A player said something. Passes who, and the text.</summary>
         public event Action<PlayerColor, string> OnChat;
         /// <summary><see cref="WatcherCount"/> changed.</summary>
         public event Action OnWatchersChanged;
@@ -442,9 +442,9 @@ namespace DoubleCube.Network
             SendJson(new RespondResignRequest { accept = accept });
         }
 
-        public void SendChat(string phrase)
+        public void SendChat(string text)
         {
-            SendJson(new ChatRequest { phrase = phrase });
+            SendJson(new ChatRequest { text = text });
         }
 
         public void SendNextGame()
@@ -542,7 +542,7 @@ namespace DoubleCube.Network
                     break;
 
                 case "chat":
-                    OnChat?.Invoke(NetProtocol.ParsePlayerColor(envelope.by, PlayerColor.White), envelope.phrase);
+                    OnChat?.Invoke(NetProtocol.ParsePlayerColor(envelope.by, PlayerColor.White), envelope.text);
                     break;
 
                 case "watchers":

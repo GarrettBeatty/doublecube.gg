@@ -84,12 +84,8 @@ export interface ClockState {
   nextGameMs?: number;
 }
 
-/**
- * What players can say to each other, by ID. There is no free text, so there is nothing to moderate. The game has the
- * same list with the words (QuickChat.cs).
- */
-export const CHAT_PHRASES = ["good_luck", "nice_roll", "well_played", "oops", "thanks", "good_game"] as const;
-export type ChatPhrase = (typeof CHAT_PHRASES)[number];
+/** The longest thing a player can say at once. The game has the same limit (GameHUD.Chat.cs). */
+export const CHAT_MAX_LENGTH = 200;
 
 /**
  * Joining a match happens over HTTP (see api.ts), which hands out a seat token. Playing happens over a
@@ -183,7 +179,7 @@ export type ClientMessage =
    */
   | { type: "leave_match" }
   /** Says one of the ready-made phrases. */
-  | { type: "chat"; phrase: ChatPhrase }
+  | { type: "chat"; text: string }
   /** Adds this player's random number to the dice of the next game. Only the first one counts. */
   | ({ type: "dice_seed" } & DiceSeed)
   | GameAction
@@ -260,7 +256,7 @@ export type ServerMessage =
   /** The clock has started, because both players have been there now. Other messages bring the time along. */
   | { type: "clock"; clock: ClockState }
   /** A player said something. Sent to everyone in the match, the player included, and not stored. */
-  | { type: "chat"; by: PlayerColor; phrase: ChatPhrase }
+  | { type: "chat"; by: PlayerColor; text: string }
   /** How many people are watching, sent to everyone in the match. */
   | { type: "watchers"; count: number }
   /** The opponent opened the match, or closed it or lost the connection. Their seat stays theirs either way. */
@@ -290,6 +286,16 @@ export function parseMatchLength(value: unknown): MatchLength | null {
 export function parsePlayerName(value: unknown): string {
   if (typeof value !== "string") return "Player";
   return [...value.replace(/[\p{C}\s]+/gu, " ").trim()].slice(0, 24).join("").trim() || "Player";
+}
+
+/**
+ * One line of what a player typed, or "" if nothing is left of it. Takes out what could turn around or break up the text
+ * beside it, but keeps the invisible characters that join letters and emoji.
+ */
+export function parseChatText(value: unknown): string {
+  if (typeof value !== "string") return "";
+  const line = value.replace(/[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\u202A-\u202E\u2066-\u2069\s]+/gu, " ").trim();
+  return /[^\p{C}\p{Z}]/u.test(line) ? [...line].slice(0, CHAT_MAX_LENGTH).join("").trim() : "";
 }
 
 /**
@@ -325,9 +331,10 @@ export function parseClientMessage(raw: string): ClientMessage | null {
     case "leave_match":
       return { type: "leave_match" };
 
-    case "chat":
-      if (!CHAT_PHRASES.includes(msg.phrase as ChatPhrase)) return null;
-      return { type: "chat", phrase: msg.phrase as ChatPhrase };
+    case "chat": {
+      const text = parseChatText(msg.text);
+      return text ? { type: "chat", text } : null;
+    }
 
     case "dice_seed": {
       const seed = parseDiceSeed(msg.hash, msg.seed);

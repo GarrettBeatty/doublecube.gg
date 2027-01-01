@@ -21,7 +21,7 @@ Most people who want to play backgammon online meet the same three problems: the
 3. **The learner** who has seen a board but never knew the rules.
 4. **Friends** who want to play each other without making accounts.
 
-**Not doing:** gambling or coin stakes, energy timers, loot boxes, open text chat, or variants (Nackgammon, Acey-Deucey) before the main game is excellent.
+**Not doing:** gambling or coin stakes, energy timers, loot boxes, or variants (Nackgammon, Acey-Deucey) before the main game is excellent.
 
 ## 2. The player's experience
 
@@ -98,7 +98,7 @@ How inviting a friend and finding an opponent should work in detail: [MATCHMAKIN
 - **Proper resigning** (**exists**). You offer to lose a single game, a gammon or a backgammon, and the opponent accepts or plays on. Nothing else happens until they answer, and the clock runs for them. You can take the offer back. An offer that the opponent couldn't improve on ends the game at once: a backgammon, whatever wins them the match, or a single game once you have borne off a checker. What was refused or taken back can't be offered again in the same turn, so offers can't be used to stall. A double has to be answered first. The computer plays on when that is worth clearly more to it.
 - **Leaving counts.** Giving up a match on purpose loses it (**exists**). Losing the connection or closing the page isn't leaving: the seat stays taken.
 - **Less waiting.** Automatic rolling when doubling isn't possible, forced moves played for you (optional), and an offer to finish races that can no longer change.
-- **Quick chat** (**exists**). Six ready-made phrases, such as "Nice roll!" and "Good game!", in online matches. What someone says shows on their card for four seconds, also for people watching, and leaves the score and the clock free. Each player can mute the other for the match, which only their own device knows. The server passes on known phrases only, three in ten seconds at most, and stores none. No free text, so there's nothing to moderate.
+- **Chat** (**exists**). In online matches, an icon beside the board opens a small box where players type anything, up to 200 characters at once. The game goes on beside it. While the box is closed, what someone says shows on their card for some seconds, and the icon gets a dot. People watching see those bubbles, but can't write. Each player can mute the other for the match, which only their own device knows. The server passes messages on, five in ten seconds at most, and neither stores nor logs them, so the box is empty again after reloading. Nothing filters the words. The owner decided on free text on 2027-01-01, for the website first. What the app stores ask of it is in the [roadmap](ROADMAP.md).
 - **Feel.** Checker weight and landing sounds, haptics on phones, and a dice cup shake.
 - **Accessibility.** Scalable text, reduced motion, patterns as well as color for highlights, and full keyboard play.
 

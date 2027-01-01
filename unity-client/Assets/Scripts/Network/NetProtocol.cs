@@ -330,7 +330,7 @@ namespace DoubleCube.Network
         public int pointsAwarded;
         public string endedBy;
         public int number;
-        public string phrase;
+        public string text;
         public string nextDiceHash;
         public SerializedClock clock;
         public string code;
@@ -420,7 +420,7 @@ namespace DoubleCube.Network
     public class ChatRequest
     {
         public string type = "chat";
-        public string phrase;
+        public string text;
     }
 
     [Serializable]

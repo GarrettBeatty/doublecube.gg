@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 import { BANK_PER_POINT_MS, FREE_MS } from "../src/clock.js";
-import { CHAT_PHRASES, ClientMessage, ClockState, MatchLength, parseClientMessage, parseMatchLength, parsePlayerName, PROTOCOL_VERSION, ServerMessage } from "../src/protocol.js";
+import { CHAT_MAX_LENGTH, ClientMessage, ClockState, MatchLength, parseClientMessage, parseMatchLength, parsePlayerName, PROTOCOL_VERSION, ServerMessage } from "../src/protocol.js";
 import { EventType } from "../src/record.js";
 import { reportOn } from "../src/report.js";
 import { CLOSED_MEMORY_MS, IDLE_LIMIT_MS, INVITE_LIMIT_MS, type KeptGame, MatchRoom, NEXT_GAME_MS, Place, SavedRoom } from "../src/room.js";
@@ -782,7 +782,7 @@ describe("watching", () => {
   });
 });
 
-describe("quick chat", () => {
+describe("chat", () => {
   const start = () => {
     const host = new TestHost();
     const ann = host.connect(host.room.hostGrant().seatToken);
@@ -792,17 +792,17 @@ describe("quick chat", () => {
   it("reaches everyone in the match, and isn't stored", () => {
     const { host, ann, bob } = start();
     const eve = host.watch();
-    bob.say({ type: "chat", phrase: "nice_roll" });
-    for (const client of [ann, bob, eve]) expect(client.last("chat")).toEqual({ type: "chat", by: "black", phrase: "nice_roll" });
-    expect(JSON.stringify(host.room.save())).not.toContain("nice_roll");
+    bob.say({ type: "chat", text: "nice roll 🎲" });
+    for (const client of [ann, bob, eve]) expect(client.last("chat")).toEqual({ type: "chat", by: "black", text: "nice roll 🎲" });
+    expect(JSON.stringify(host.room.save())).not.toContain("nice roll");
   });
 
-  it("can't be used by someone watching, or with other words", () => {
+  it("can't be used by someone watching, or to say nothing", () => {
     const { host, ann, bob } = start();
     const eve = host.watch();
-    eve.say({ type: "chat", phrase: "nice_roll" });
+    eve.say({ type: "chat", text: "nice roll 🎲" });
     expect(eve.last("error").code).toBe("NOT_SEATED");
-    bob.say({ type: "chat", phrase: "you are bad" } as unknown as ClientMessage);
+    bob.say({ type: "chat", text: " \n\u200d" });
     expect(bob.last("error").code).toBe("INVALID_MESSAGE");
     expect(ann.types()).not.toContain("chat");
   });
@@ -811,20 +811,27 @@ describe("quick chat", () => {
     const { host, ann, bob } = start();
     const { expiresAt } = host.room.save();
     host.wait(1000);
-    for (let i = 0; i < 4; i++) bob.say({ type: "chat", phrase: "oops" });
-    expect(ann.types().filter((type) => type === "chat")).toHaveLength(3);
+    for (let i = 0; i < 6; i++) bob.say({ type: "chat", text: "oops" });
+    expect(ann.types().filter((type) => type === "chat")).toHaveLength(5);
     expect(bob.last("error").code).toBe("CHAT_TOO_FAST");
-    ann.say({ type: "chat", phrase: "thanks" });
-    expect(bob.last("chat").phrase).toBe("thanks");
+    ann.say({ type: "chat", text: "thanks" });
+    expect(bob.last("chat").text).toBe("thanks");
     host.wait(10_000);
-    bob.say({ type: "chat", phrase: "good_luck" });
-    expect(ann.last("chat").phrase).toBe("good_luck");
+    bob.say({ type: "chat", text: "good luck" });
+    expect(ann.last("chat").text).toBe("good luck");
     expect(host.room.save().expiresAt).toBe(expiresAt);
   });
 
-  it("has the same phrases in the game", () => {
-    const source = readFileSync(new URL("../../unity-client/Assets/Scripts/Core/QuickChat.cs", import.meta.url), "utf8");
-    expect([...source.matchAll(/new QuickChat\("(\w+)"/g)].map(([, id]) => id)).toEqual([...CHAT_PHRASES]);
+  it("passes on one line of any script, without what could disturb the text around it", () => {
+    const { ann, bob } = start();
+    const said = (text: string) => {
+      bob.say({ type: "chat", text });
+      return ann.last("chat").text;
+    };
+    expect(said("  two\r\nlines\u2028here\t")).toBe("two lines here");
+    expect(said("שלום \u202Eevil\u2069 你好")).toBe("שלום evil 你好");
+    expect(said("👩‍👧 نمی‌دانم")).toBe("👩‍👧 نمی‌دانم");
+    expect([...said("🎲".repeat(CHAT_MAX_LENGTH + 5))]).toHaveLength(CHAT_MAX_LENGTH);
   });
 });
 

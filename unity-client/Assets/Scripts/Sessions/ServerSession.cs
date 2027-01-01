@@ -212,10 +212,9 @@ namespace DoubleCube.Sessions
             Raise(new SessionEvent { Type = SessionEventType.GameOver, Player = winner, Repeated = repeated });
         }
 
-        private void HandleChat(PlayerColor by, string phrase)
+        private void HandleChat(PlayerColor by, string text)
         {
-            string text = QuickChat.TextOf(phrase);
-            if (text != null) Raise(SessionEventType.ChatReceived, by, text);
+            if (!string.IsNullOrEmpty(text)) Raise(SessionEventType.ChatReceived, by, text);
         }
 
         private void HandleWatchersChanged()
