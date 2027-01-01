@@ -15,7 +15,7 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 
 ## In progress
 
-Nothing.
+- **Find an opponent, the game's part** (queue item 11), on the branch `find-opponent`, started 2027-01-01 by an automatic run. It changes the match code on the server and in the game, and the online screen.
 
 ## Finished
 
