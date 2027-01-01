@@ -19,6 +19,7 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 |---|---|
 | A new home page, and a game page without the main menu. The design waits for the owner's approval before it is built | `site/landing/`, `site/landing.mjs`, the title screen and menus in `unity-client/Assets/Scripts/UI` |
 | A private dashboard for the owner | New `admin/` folder, small additions to `server/src/room.ts` and `site/src/match-object.ts`, migration `0002` |
+| Leaving counts as a loss, then the turn clock | `room.ts`, `protocol.ts`, `record.ts` and `rules.ts` in `server/src`, `site/src/match-object.ts`, the online session and match screen in `unity-client` |
 | Online history, replay and review | `server/src/api.ts`, `server/src/index.ts`, `site/src/directory.ts`, `site/src/archive.ts`, `GameHUD.History.cs` and `GameController.Review.cs` in `unity-client` |
 
 ## Finished
