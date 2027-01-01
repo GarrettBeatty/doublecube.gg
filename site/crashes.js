@@ -1,8 +1,11 @@
-// Tells our own server when the game crashes or logs an error, also while it loads. prepare.mjs puts this on the game's
-// page, before everything that could fail. The server takes out whatever could identify someone (server/src/crashes.ts).
+// Tells our own server when the game crashes or logs an error, also while it loads. The game's build (app/vite.config.ts)
+// puts this on its page, before everything that could fail, for the website and the phone apps. The server takes out whatever could identify someone (server/src/crashes.ts).
 (() => {
   const MAX_REPORTS = 5; // For each time the page is opened
-  const { version } = document.currentScript.dataset;
+  // Capacitor is there before the page in the phone apps, whose own address has no server behind it.
+  const isApp = !!globalThis.Capacitor?.isNativePlatform?.();
+  const server = isApp ? "https://doublecube.gg" : "";
+  const version = (isApp ? "app" : "board") + document.currentScript.dataset.commit;
   const sent = new Set();
   let isLeaving = false;
 
@@ -21,7 +24,7 @@
     sent.add(key);
     const isLoading = !document.getElementById("board")?.firstChild; // The board draws itself.
     const body = JSON.stringify({ message: shorten(message, 400), stack: shorten(stack, 2000), version, isLoading });
-    fetch("/api/crashes", { method: "POST", body, keepalive: true }).catch(() => {});
+    fetch(`${server}/api/crashes`, { method: "POST", body, keepalive: true }).catch(() => {});
   }
 
   function reportValue(value) {
@@ -41,8 +44,9 @@
     "error",
     (event) => {
       if (event.target instanceof HTMLScriptElement) {
-        const { origin, pathname } = new URL(event.target.src);
-        if (origin === location.origin) report(`Couldn't load ${pathname.split("/").pop()}`);
+        // Not by the origin in a URL: Safari has none for the iPhone app's capacitor:// addresses.
+        const { src } = event.target;
+        if (src.startsWith(`${location.origin}/`)) report(`Couldn't load ${new URL(src).pathname.split("/").pop()}`);
       } else if (event.error) {
         reportValue(event.error);
       } else if (event.filename?.startsWith(location.origin)) {

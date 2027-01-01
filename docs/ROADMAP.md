@@ -29,7 +29,8 @@ What could come next, as of 2026-12-31. [DESIGN.md](DESIGN.md) and [MATCHMAKING.
 - Dice that roll by themselves when doubling isn't possible, and forced moves played for you, each with a switch in the menu
 - Save and resume, a history of online games and the last 50 local ones, replays and game review
 - A score, a luck meter and a skill trend in game review
-- Crash reports from browsers, in our own server's log
+- Crash reports from browsers and the phone apps, in our own server's log
+- An Android app for testing, from the same files as the website
 - Releases take their own test games out of the database again
 - Finished online games stored for good, with every move, in the form that replays use
 - One set of rules for the game and the server
@@ -47,7 +48,7 @@ Work from the top. The phone apps are the ones made with Capacitor from `app/`. 
 
 | # | Item | Done when |
 |---|---|---|
-| 1 | **Statistics and crash reports in the phone apps** | The owner chose Traks over Firebase on 2027-01-01. Statistics are built in and need no setup. Left: events from a test build for iPhone and one for Android show up in Traks, and the script for crash reports (`site/crashes.js`) is in the apps too, which so far only the website has. The Android app has to be made first |
+| 1 | **Statistics and crash reports in the phone apps** | The owner chose Traks over Firebase on 2027-01-01. Statistics and crash reports are in both apps, and for Android both have arrived from a test build. Left: start the iPhone app in the Simulator, which needs someone at the computer, and see its events in Traks (`platform` is `ios`) and a test error in `npm run errors` in `site/` (the version begins with `app+`) |
 | 10a | **Sign in with Google: switch it on** | Players sign in from YOUR PROFILE in the browser version, and a second device shows the same matches and history. It is built, see [DESIGN.md](DESIGN.md), section 3.9, and a draft of the privacy policy is in [PRIVACY.md](PRIVACY.md). **Waits for the owner**, see [STATUS.md](STATUS.md) |
 | 10b | **Sign in with Google in the phone apps** | The same in test builds for iPhone and Android, where the browser has to lead back to the app |
 | 10c | **Sign in with Apple** | The same with Apple. Deleting a profile also tells Apple to end the sign-in, which Apple asks for. **Waits for the owner**, see [STATUS.md](STATUS.md) |

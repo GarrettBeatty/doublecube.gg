@@ -50,25 +50,28 @@ describe("the script on the game's page", () => {
     constructor(public src: string) {}
   }
 
-  function openPage() {
+  function openPage(origin = "https://doublecube.gg", globals = {}) {
     const listeners: Record<string, (event: object) => void> = {};
     const reports: { message: string; stack: string; version: string; isLoading: boolean }[] = [];
+    const addresses: string[] = [];
     const board: { firstChild: object | null } = { firstChild: null };
     const page = {
       HTMLScriptElement,
       URL,
       Error,
-      location: { origin: "https://doublecube.gg" },
-      document: { currentScript: { dataset: { version: "0.1.0+abc" } }, getElementById: () => board },
+      location: { origin },
+      document: { currentScript: { dataset: { commit: "+abc" } }, getElementById: () => board },
       console: { error: () => {} } as { error(...values: unknown[]): void },
       addEventListener: (name: string, listener: (event: object) => void) => (listeners[name] = listener),
-      fetch: async (_: string, { body }: { body: string }) => {
+      fetch: async (address: string, { body }: { body: string }) => {
         expect(body.length).toBeLessThanOrEqual(MAX_CRASH_BYTES);
+        addresses.push(address);
         reports.push(JSON.parse(body));
       },
+      ...globals,
     };
     runInNewContext(readFileSync(new URL("../../site/crashes.js", import.meta.url), "utf8"), page);
-    return { page, listeners, reports, board };
+    return { page, listeners, reports, addresses, board };
   }
 
   it("reports errors while loading and while playing", () => {
@@ -77,9 +80,21 @@ describe("the script on the game's page", () => {
     board.firstChild = {};
     page.console.error("TypeError: Oops\n  at update (board.js:1:20)\n");
     expect(reports).toMatchObject([
-      { message: "Couldn't load board-1a2b.js", version: "0.1.0+abc", isLoading: true },
+      { message: "Couldn't load board-1a2b.js", version: "board+abc", isLoading: true },
       { message: "TypeError: Oops", stack: "  at update (board.js:1:20)", isLoading: false },
     ]);
+  });
+
+  it("reports to doublecube.gg from the phone apps, which have no server at their own address", () => {
+    for (const origin of ["capacitor://localhost", "https://localhost"]) {
+      const { listeners, reports, addresses } = openPage(origin, { Capacitor: { isNativePlatform: () => true } });
+      listeners.error({ target: new HTMLScriptElement(`${origin}/assets/board-1a2b.js`) });
+      expect(reports).toMatchObject([{ message: "Couldn't load board-1a2b.js", version: "app+abc" }]);
+      expect(addresses).toEqual(["https://doublecube.gg/api/crashes"]);
+    }
+    const { page, addresses } = openPage();
+    page.console.error("Oops");
+    expect(addresses).toEqual(["/api/crashes"]);
   });
 
   it("never sends the part of an address that holds an invite code", () => {

@@ -1,6 +1,6 @@
 import { RoomError } from "./room.js";
 
-/** What a game's page sends when something goes wrong in it, as JSON. The page is site/crashes.js. */
+/** What a game's page sends when something goes wrong in it, as JSON, from browsers and phone apps. See site/crashes.js. */
 export const MAX_CRASH_BYTES = 4096;
 const MAX_MESSAGE = 300;
 const MAX_STACK = 1500;

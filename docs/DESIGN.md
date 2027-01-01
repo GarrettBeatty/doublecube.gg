@@ -340,7 +340,7 @@ Rules, match score and dice come straight from `server/src`. What the game keeps
 
 **Themes.** A theme is eight colors, in `app/src/themes.ts`. They are CSS variables, and the page behind the board gets its color from them. The first one in the list, Midnight, is used until the player picks one, and the website takes its colors from the same list. To make another one the default, move it to the front. The emblem (`emblem.jpg` and `icon.png` in `site/landing/`) is a picture in Midnight's colors and has to be recolored separately. Tests check that every built-in theme can be read and played.
 
-**The iPhone app.** `npm run ios` puts the current version into the project in `app/ios`, which Xcode builds.
+**The phone apps.** `npm run ios` puts the current version into the project in `app/ios`, which Xcode builds, and `npm run android` into the one in `app/android`, which Android Studio or Gradle builds. Both have the same files as the website and use doublecube.gg for online play.
 
 ### 3.8 Keeping the rules as they are
 
@@ -394,7 +394,7 @@ The FIBS formula, backgammon's long-standing standard. It accounts for match len
 - **`www.doublecube.gg`** sends everyone to the same page on `doublecube.gg`, because browsers keep saved games separately for every address. It is a redirect rule and a DNS record in the Cloudflare zone, not part of this repository.
 - **On every change:** the tests of the server and of the game, and a scripted online match.
 - **Watch:** matches started and finished, reconnect success, rule rejections (should be near zero; a rise means the client and server disagree), failed D1 writes, and crashes.
-- **Crashes in browsers.** **Exists.** `site/crashes.js`, on the game's page, sends errors to `POST /api/crashes`, and the server writes each as one line in its log, where `npm run errors` finds it. It catches what the page itself throws, scripts that can't be loaded, and what the game logs as an error.
+- **Crashes in browsers and phone apps.** **Exists.** `site/crashes.js`, which the game's build puts on its page (`app/vite.config.ts`), sends errors to `POST /api/crashes`, and the server writes each as one line in its log, where `npm run errors` finds it. It catches what the page itself throws, scripts that can't be loaded, and what the game logs as an error.
   - The report holds the message, the places in the code, the commit it was built from, and whether the game was still loading. The server adds the kind of browser and system. No player ID goes with it.
   - The server takes out addresses, invite codes, IDs, tokens, email addresses and everything in quotes, which could be a name (`server/src/crashes.ts`). It does this itself, because anyone can send it anything.
   - At most 5 reports for each time the page is opened, 10 a minute from one visitor, 60 a minute altogether at each Cloudflare location, and 4 KB each.
@@ -476,4 +476,4 @@ Why this order:
 
 - On the self-hosted server, matches and players are lost when it restarts.
 - A player who clears their browser data loses their online matches, because nothing else says who they are until there is a sign-in.
-- The browser build works, and the iPhone build works in the Simulator. Neither a real phone nor Android has been tried.
+- The browser build works, and the iPhone build works in the Simulator. The Android build works in the emulator. No real phone has been tried.

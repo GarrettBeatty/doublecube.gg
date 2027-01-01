@@ -33,7 +33,7 @@ An open-source backgammon game for the browser, written in **TypeScript**. Its m
 
 ```
 doublecube/
-├── app/              # The game: board, computer opponent, lessons, puzzles, and the iPhone project (Capacitor)
+├── app/              # The game: board, computer opponent, lessons, puzzles, and the iPhone and Android projects (Capacitor)
 ├── server/           # The match server: rules, seats and API, plus the self-hosted Node.js version
 ├── engine-trainer/   # Trains and measures the backgammon engine, and finds the daily puzzles (C#, with its own copy of the engine and the rules)
 ├── site/             # doublecube.gg on Cloudflare: the website's pages, the game and the same match server
@@ -94,9 +94,17 @@ npm run check
 npx vite --port 5199
 ```
 
-### 3. Build the iPhone App
+### 3. Build the Phone Apps
 
 `npm run ios` in `app/` puts the current version into the Xcode project in `app/ios`. Open that in Xcode and run it.
+
+`npm run android` does the same for the Android Studio project in `app/android`. To build it without opening Android Studio (on a Mac, with the Android SDK in its usual place):
+
+```bash
+cd app && npm run android && cd android
+export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ANDROID_HOME=~/Library/Android/sdk
+./gradlew assembleDebug     # makes app/build/outputs/apk/debug/app-debug.apk
+```
 
 ### 4. Publish to doublecube.gg
 

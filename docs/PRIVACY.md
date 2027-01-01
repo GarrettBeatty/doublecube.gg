@@ -29,7 +29,7 @@ Signing out takes your online matches and games off the device. They stay in you
 
 ## When something goes wrong
 
-If the game crashes in your browser, it tells our own server what happened, in which version of the game, and in which browser and system. This also happens when statistics are off. Before we store it, we take out what could say who you are, as far as a program can recognize it. [How long these reports are kept]
+If the game crashes, in your browser or in a phone app, it tells our own server what happened, in which version of the game, and in which browser and system. This also happens when statistics are off. Before we store it, we take out what could say who you are, as far as a program can recognize it. [How long these reports are kept]
 
 ## Statistics
 

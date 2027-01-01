@@ -6,9 +6,11 @@
     "dev": "vite --port 5210",
     "check": "tsc --noEmit && vitest run",
     "build": "tsc --noEmit && vite build",
-    "ios": "npm run build && cap sync ios"
+    "ios": "npm run build && cap sync ios",
+    "android": "npm run build && cap sync android"
   },
   "dependencies": {
+    "@capacitor/android": "^9.2.1",
     "@capacitor/core": "^9.2.1",
     "@capacitor/haptics": "^9.0.0",
     "@capacitor/ios": "^9.2.1"

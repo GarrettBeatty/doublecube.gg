@@ -1,6 +1,5 @@
 // Gathers the files to publish: the website's pages and the game.
-import { execFileSync } from "node:child_process";
-import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { HOUSE_RULES } from "../app/src/house-rules.ts";
@@ -21,8 +20,8 @@ rmSync(output, { recursive: true, force: true });
 mkdirSync(output);
 // The game is at /board. Its files have names of their own in assets/.
 cpSync(path.join(game, "assets"), path.join(output, "assets"), { recursive: true });
-writeFileSync(path.join(output, "board.html"), withCrashReports(readFileSync(path.join(game, "index.html"), "utf8")));
-cpSync(path.join(here, "crashes.js"), path.join(output, "crashes.js"));
+cpSync(path.join(game, "index.html"), path.join(output, "board.html"));
+cpSync(path.join(game, "crashes.js"), path.join(output, "crashes.js"));
 // play.html leads older links to the game.
 for (const file of ["play.html", "emblem.jpg", "icon.png"]) cpSync(path.join(here, "landing", file), path.join(output, file));
 const pages = ["index.html", "new.html", "games.html", "profile.html", "sign-in.html", "dice.html", "your-dice.html"];
@@ -33,18 +32,6 @@ if (HOUSE_RULES.isApproved) {
 for (const page of pages) writeFileSync(path.join(output, page), landingPage(path.join(here, "landing", page)));
 cpSync(path.join(here, "_headers"), path.join(output, "_headers"));
 if (isStaging) appendFileSync(path.join(output, "_headers"), "\n/*\n  X-Robots-Tag: noindex\n");
-
-/** Adds crash reports to the game's page. They say which commit was published. */
-function withCrashReports(page) {
-  let version = "board";
-  try {
-    version += `+${execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: here, encoding: "utf8" }).trim()}`;
-  } catch {
-    // Not every copy of the project is a Git repository.
-  }
-  // First, because it has to be there before anything that could fail.
-  return page.replace("<head>", () => `<head>\n  <script src="crashes.js" data-version="${version}"></script>`);
-}
 
 const files = readdirSync(output, { recursive: true, withFileTypes: true })
   .filter((entry) => entry.isFile())

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">DoubleCube Trial</string>
+    <string name="title_activity_main">DoubleCube Trial</string>
+    <string name="package_name">codes.beatty.doublecube.trial</string>
+    <string name="custom_url_scheme">codes.beatty.doublecube.trial</string>
+</resources>

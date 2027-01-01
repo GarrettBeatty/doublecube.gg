@@ -5,6 +5,9 @@ const config: CapacitorConfig = {
   appName: "DoubleCube Trial",
   webDir: "dist",
   ios: { contentInset: "never", backgroundColor: "#283362" },
+  android: { backgroundColor: "#283362" },
+  // Light text, for a dark page
+  plugins: { SystemBars: { style: "DARK" } },
 };
 
 export default config;
