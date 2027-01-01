@@ -303,7 +303,7 @@ The FIBS formula, backgammon's long-standing standard. It accounts for match len
 
 ### 3.12 Running it
 
-- **Environments:** local, preview per pull request, production.
+- **Environments:** local, staging (a separate copy with its own matches and players) and production. Every release goes through staging.
 - **On every change:** server tests, shared rule vectors, Unity EditMode tests, and a scripted online match.
 - **Watch:** matches started and finished, reconnect success, rule rejections (should be near zero; a rise means the client and server disagree), failed D1 writes, and crashes.
 - **Product numbers:** finished first games, players returning after a day and a week, and how often reviews are opened. Analytics are off until the player agrees.
@@ -336,7 +336,8 @@ Each phase ends with something playable. Sizes are relative to each other, not c
 
 Why this order:
 
-- **Learning first** (decided 2026-12-31). It works for a single player from day one, while online play needs enough people around to find a match.
+- **Online play now comes first** (changed 2026-12-31). The rest of phase 3, the daily puzzle, waits until after phase 7. The queue in [ROADMAP.md](ROADMAP.md) has the current order. The original reasoning was:
+- **Learning first.** It works for a single player from day one, while online play needs enough people around to find a match.
 - **Foundations before the engine**, because review and replay both read the event log.
 - **The first beta barely needs a server.** Games, reviews and the skill trend are kept on the device, and puzzles ship with the app, chosen by date. Only playing a friend uses the server, and that works without a crowd.
 - **Fair play before matching strangers.** Stalling and dodged gammons would drive off the first players.
@@ -346,7 +347,7 @@ Why this order:
 
 | Decision | Recommendation |
 |---|---|
-| Lead with online play or with learning? | **Decided: learning first.** |
+| Lead with online play or with learning? | **Decided:** learning first, and since 2026-12-31 online play. |
 | Which platform launches first? | WebGL beta, since a link is the easiest way to invite someone. It's only static files, so it can go on Cloudflare before the server does. Then iOS and Android. |
 | Ads? | Leave them off. |
 | Self-hosting? | The README promises a Node and Docker server. **Done:** the rules and match code are free of Cloudflare imports, and both hosts pass the same tests. |

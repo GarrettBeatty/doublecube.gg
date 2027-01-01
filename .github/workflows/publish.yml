@@ -1,5 +1,6 @@
-# Tests the server on every pull request. On main it also tests and builds the game, and publishes the site if all of
-# that worked. README.md lists the secrets it needs; until they are there, the game's part is skipped with a warning.
+# Tests the server on every pull request. On main it also tests and builds the game, tries both together on the staging
+# site, and only then publishes. If the live site then fails its check, the version before comes back.
+# README.md lists the secrets it needs; until they are there, the game's part is skipped with a warning.
 name: Test and publish
 
 on:
@@ -132,7 +133,10 @@ jobs:
     name: Publish
     needs: [server, game]
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
+    env:
+      STAGING_URL: https://doublecube-staging.beatty.workers.dev
+      LIVE_URL: https://doublecube.gg
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -141,13 +145,29 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: site/package-lock.json
+          cache-dependency-path: |
+            server/package-lock.json
+            site/package-lock.json
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: webgl
           path: unity-client/Builds/WebGL
       - run: npm ci
+        working-directory: server
+      - run: npm ci
         working-directory: site
+      - name: Publish to staging
+        run: npm run deploy:staging
+        working-directory: site
+        env: &cloudflare
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Check staging
+        run: node check-live.mjs "$STAGING_URL"
+        working-directory: site
+      - name: Play online on staging
+        run: SERVER_URL="$STAGING_URL" npx vitest run tests/online.test.ts --testTimeout 90000
+        working-directory: server
       # Not a secret: every visitor's browser gets these settings. Without them the site has no analytics.
       - name: Add the analytics settings
         if: vars.FIREBASE_CONFIG != ''
@@ -155,8 +175,31 @@ jobs:
         env:
           FIREBASE_CONFIG: ${{ vars.FIREBASE_CONFIG }}
         run: printf '%s' "$FIREBASE_CONFIG" > firebase.config.json
-      - run: npm run deploy
+      - name: Remember the live version
+        id: before
+        run: |
+          version=$(npx cf workers deployments list --worker doublecube --per-page 1 | jq -er '.deployments[0].versions[0].version_id')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+        working-directory: site
+        env: *cloudflare
+      - name: Publish
+        run: npm run deploy
+        working-directory: site
+        env: *cloudflare
+      - name: Check the live site
+        id: live
+        run: |
+          sleep 15
+          node check-live.mjs "$LIVE_URL"
+          cd ../server
+          SERVER_URL="$LIVE_URL" npx vitest run tests/online.test.ts -t "plays a whole game" --testTimeout 90000
+        working-directory: site
+      # The job still fails, so the problem gets noticed.
+      - name: Bring back the version before
+        if: failure() && steps.live.outcome == 'failure'
+        run: npm run roll-back -- "$VERSION"
         working-directory: site
         env:
+          VERSION: ${{ steps.before.outputs.version }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

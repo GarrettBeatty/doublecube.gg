@@ -95,12 +95,15 @@ cd site
 npm install
 npx cf auth login     # once per computer
 npm run check         # prepares and checks the files without publishing
+npm run deploy:staging   # a separate copy, to try things out
 npm run deploy
 ```
 
 #### Automatically
 
-`.github/workflows/publish.yml` does the same on every push to `main`: it tests the server and the game, builds the game with Unity, and publishes only if everything worked. It needs these repository secrets (**Settings → Secrets and variables → Actions**), and skips the game until they are all there:
+`.github/workflows/publish.yml` does the same on every push to `main`: it tests the server and the game, and builds the game with Unity. Then it publishes to a staging site, `doublecube-staging` on workers.dev, and plays online matches there. Only if that works does it publish to doublecube.gg. If the live site then fails its check, the previous version comes back. `.github/workflows/watch.yml` checks the live site every hour.
+
+For a copy of your own, change the two addresses in the workflow. It needs these repository secrets (**Settings → Secrets and variables → Actions**), and skips the game until they are all there:
 
 | Secret | What it is |
 |---|---|

@@ -5,7 +5,11 @@
   "scripts": {
     "prepare-files": "node prepare.mjs",
     "check": "npm run prepare-files && cf deploy --dry-run",
-    "deploy": "npm run prepare-files && cf deploy"
+    "deploy": "npm run prepare-files && cf deploy",
+    "deploy:staging": "SITE=staging npm run prepare-files && cf deploy --mode staging",
+    "check-live": "node check-live.mjs",
+    "roll-back": "node roll-back.mjs",
+    "errors": "node errors.mjs"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^2.2.3",

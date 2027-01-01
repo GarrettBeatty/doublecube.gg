@@ -1,5 +1,5 @@
 // Gathers the files to publish: the landing page, and Unity's WebGL build with the headers it needs.
-import { cpSync, existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { landingPage } from "./landing.mjs";
@@ -7,6 +7,7 @@ import { landingPage } from "./landing.mjs";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const build = path.join(here, "../unity-client/Builds/WebGL");
 const output = path.join(here, "public");
+const isStaging = process.env.SITE === "staging";
 const MAX_FILE_BYTES = 25 * 1024 * 1024; // Cloudflare's limit for one static file
 
 if (!existsSync(path.join(build, "index.html"))) {
@@ -22,9 +23,11 @@ cpSync(path.join(here, "landing"), output, { recursive: true });
 const scripts = new URL("../unity-client/Assets/Scripts/", import.meta.url);
 writeFileSync(path.join(output, "index.html"), landingPage(path.join(here, "landing/index.html"), scripts));
 cpSync(path.join(here, "_headers"), path.join(output, "_headers"));
+if (isStaging) appendFileSync(path.join(output, "_headers"), "\n/*\n  X-Robots-Tag: noindex\n");
 
 /** Adds analytics to the game's page if they are set up here. A copy of this project shouldn't report to our account. */
 function withAnalytics(page) {
+  if (isStaging) return page;
   const configFile = path.join(here, "firebase.config.json");
   if (!existsSync(configFile)) {
     console.log("No firebase.config.json, so this site won't have analytics.");
