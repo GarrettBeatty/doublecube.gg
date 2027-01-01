@@ -43,6 +43,9 @@ export default defineConfig(({ mode }) => {
         LOOKUP_LIMIT: bindings.rateLimit({ namespace: `${limits}2`, simple: { limit: 40, period: 60 } }),
         ROUTINE_LIMIT: bindings.rateLimit({ namespace: `${limits}3`, simple: { limit: 600, period: 60 } }),
         HISTORY_LIMIT: bindings.rateLimit({ namespace: `${limits}4`, simple: { limit: 120, period: 60 } }),
+        CRASH_LIMIT: bindings.rateLimit({ namespace: `${limits}5`, simple: { limit: 10, period: 60 } }),
+        // For all visitors together, at each of Cloudflare's locations
+        ALL_CRASHES_LIMIT: bindings.rateLimit({ namespace: `${limits}6`, simple: { limit: 60, period: 60 } }),
       },
     },
   };

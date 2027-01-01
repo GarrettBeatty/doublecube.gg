@@ -1,6 +1,6 @@
 // Lists what the live match server logged in the last day: npm run errors [-- hours]
 // For staging: WORKER=doublecube-staging npm run errors
-// It logs problems only, so an empty list is good news. Needs npx cf auth login.
+// It logs problems only, crashes in players' browsers included, so an empty list is good news. Needs npx cf auth login.
 import { spawnSync } from "node:child_process";
 
 const hours = Number(process.argv[2] ?? 24);

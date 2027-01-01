@@ -18,6 +18,8 @@ interface Env extends DirectoryEnv {
   LOOKUP_LIMIT: RateLimit;
   ROUTINE_LIMIT: RateLimit;
   HISTORY_LIMIT: RateLimit;
+  CRASH_LIMIT: RateLimit;
+  ALL_CRASHES_LIMIT: RateLimit;
 }
 
 // Cloudflare serves the site's files by itself. Only these paths come through here (see cloudflare.config.ts).
@@ -50,12 +52,19 @@ async function api(request: Request, env: Env): Promise<Response> {
 async function isAllowed(request: Request, env: Env): Promise<boolean> {
   if (request.method === "OPTIONS") return true;
   const key = request.headers.get("CF-Connecting-IP") ?? "unknown";
-  return (await limitFor(request, env).limit({ key })).success;
+  if (!(await limitFor(request, env).limit({ key })).success) return false;
+  // Every report is a line in the log, which has a daily allowance, so there is also a limit for everyone together.
+  return !isCrash(request) || (await env.ALL_CRASHES_LIMIT.limit({ key: "everyone" })).success;
+}
+
+function isCrash(request: Request): boolean {
+  return new URL(request.url).pathname === "/api/crashes";
 }
 
 function limitFor(request: Request, env: Env): RateLimit {
   const { pathname } = new URL(request.url);
   if (/^\/api\/games(\/|$)/.test(pathname)) return env.HISTORY_LIMIT;
+  if (isCrash(request)) return env.CRASH_LIMIT;
   switch (`${request.method} ${pathname}`) {
     case "POST /api/matches":
     case "POST /api/players":

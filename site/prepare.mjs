@@ -1,4 +1,5 @@
 // Gathers the files to publish: the landing page, and Unity's WebGL build with the headers it needs.
+import { execFileSync } from "node:child_process";
 import { appendFileSync, cpSync, existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,12 +19,24 @@ if (!existsSync(path.join(build, "index.html"))) {
 rmSync(output, { recursive: true, force: true });
 cpSync(build, output, { recursive: true });
 // The game's page is at /play, and the landing page takes its place.
-writeFileSync(path.join(output, "play.html"), withAnalytics(readFileSync(path.join(output, "index.html"), "utf8")));
+writeFileSync(path.join(output, "play.html"), withAnalytics(withCrashReports(readFileSync(path.join(output, "index.html"), "utf8"))));
+cpSync(path.join(here, "crashes.js"), path.join(output, "crashes.js"));
 cpSync(path.join(here, "landing"), output, { recursive: true });
 const scripts = new URL("../unity-client/Assets/Scripts/", import.meta.url);
 writeFileSync(path.join(output, "index.html"), landingPage(path.join(here, "landing/index.html"), scripts));
 cpSync(path.join(here, "_headers"), path.join(output, "_headers"));
 if (isStaging) appendFileSync(path.join(output, "_headers"), "\n/*\n  X-Robots-Tag: noindex\n");
+
+/** Adds crash reports to the game's page. They say which commit was published, because the version number rarely changes. */
+function withCrashReports(page) {
+  let version = /productVersion: "([\w.-]+)"/.exec(page)?.[1] ?? "unknown";
+  try {
+    version += `+${execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: here, encoding: "utf8" }).trim()}`;
+  } catch {
+    // Not every copy of the project is a Git repository.
+  }
+  return page.replace("</head>", () => `  <script src="crashes.js" data-version="${version}"></script>\n</head>`);
+}
 
 /** Adds analytics to the game's page if they are set up here. A copy of this project shouldn't report to our account. */
 function withAnalytics(page) {

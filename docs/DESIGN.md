@@ -337,6 +337,11 @@ The FIBS formula, backgammon's long-standing standard. It accounts for match len
 - **Environments:** local, staging (a separate copy with its own matches and players) and production. Every release goes through staging.
 - **On every change:** server tests, shared rule vectors, Unity EditMode tests, and a scripted online match.
 - **Watch:** matches started and finished, reconnect success, rule rejections (should be near zero; a rise means the client and server disagree), failed D1 writes, and crashes.
+- **Crashes in browsers.** **Exists.** `site/crashes.js`, on the game's page, sends errors to `POST /api/crashes`, and the server writes each as one line in its log, where `npm run errors` finds it. It catches what the page itself throws, scripts that can't be loaded, and what Unity logs as an error.
+  - The report holds the message, the places in the code, the game's version with its commit, and whether the game was still loading. The server adds the kind of browser and system. No player ID goes with it.
+  - The server takes out addresses, invite codes, IDs, tokens, email addresses and everything in quotes, which could be a name (`server/src/crashes.ts`). It does this itself, because anyone can send it anything.
+  - At most 5 reports for each time the page is opened, 10 a minute from one visitor, 60 a minute altogether at each Cloudflare location, and 4 KB each.
+  - Reports don't wait for the player's answer about statistics, because they aren't statistics, and a crash while loading comes before the question.
 - **Product numbers:** finished first games, players returning after a day and a week, and how often reviews are opened. Analytics are off until the player agrees.
 - **Backups:** D1 can be restored to any minute in the last 30 days on the paid plan, 7 on free.
 

@@ -1,3 +1,4 @@
+import { describeCrash, MAX_CRASH_BYTES } from "./crashes.js";
 import { GameList, GAMES_PER_PAGE, ListedGame, PlayedGame } from "./history.js";
 import { hashSecret, MAX_MATCHES, unknownPlayer } from "./players.js";
 import {
@@ -78,6 +79,7 @@ export function parseCode(text: string): string | null {
  *     GET  /api/matches/{code}                                       ->  MatchInfo
  *     POST /api/matches/{code}/join  *  { playerName }               ->  SeatGrant
  *     POST /api/matches/{code}/clear *                               ->  MatchList, without that match if it was closed
+ *     POST /api/crashes                 { message, stack, version, isLoading }  ->  {}, and the server logs it
  *     GET  /api/games                *                               ->  GameList, the player's latest finished games
  *     GET  /api/games?after={id}     *                               ->  GameList, the ones before that game
  *     GET  /api/games/{id}           *                               ->  PlayedGame, with its moves
@@ -97,7 +99,7 @@ export function errorResponse(error: RoomError): Response {
   return withCors(Response.json({ code: error.code, message: error.message }, { status: STATUS[error.code] ?? 400 }));
 }
 
-type Answer = PresenceInfo | PlayerCredentials | MatchList | SeatGrant | MatchInfo | GameList | PlayedGame;
+type Answer = PresenceInfo | PlayerCredentials | MatchList | SeatGrant | MatchInfo | GameList | PlayedGame | Record<string, never>;
 
 async function route(request: Request, directory: Directory): Promise<Answer> {
   const { pathname, searchParams } = new URL(request.url);
@@ -114,6 +116,10 @@ async function route(request: Request, directory: Directory): Promise<Answer> {
       if (typeof session !== "string" || !ID_PATTERN.test(session)) throw new RoomError("INVALID_REQUEST", "The request couldn't be read.");
       return { playersOnline: await directory.checkIn(session) };
     }
+
+    case "POST crashes":
+      console.error(describeCrash(await readBody(request, MAX_CRASH_BYTES), request.headers.get("User-Agent") ?? ""));
+      return {};
 
     case "POST players":
       return createPlayer(directory);
@@ -253,11 +259,11 @@ function randomCode(): string {
   return code;
 }
 
-async function readBody(request: Request): Promise<Record<string, unknown>> {
+async function readBody(request: Request, maxBytes = MAX_BODY_BYTES): Promise<Record<string, unknown>> {
   const invalid = new RoomError("INVALID_REQUEST", "The request couldn't be read.");
-  if (Number(request.headers.get("Content-Length") ?? 0) > MAX_BODY_BYTES) throw invalid;
+  if (Number(request.headers.get("Content-Length") ?? 0) > maxBytes) throw invalid;
   const text = await request.text();
-  if (text.length > MAX_BODY_BYTES) throw invalid;
+  if (text.length > maxBytes) throw invalid;
   try {
     const body: unknown = JSON.parse(text);
     if (typeof body === "object" && body !== null) return body as Record<string, unknown>;

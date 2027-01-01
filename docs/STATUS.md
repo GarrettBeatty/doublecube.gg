@@ -8,7 +8,7 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 |---|---|---|
 | Google sign-in credentials, made with the garrettbdev account | Only the owner can create them | Sign-in with Google |
 | Apple Developer membership and sign-in key | Costs money, and only the owner can create them | Sign-in with Apple, App Store |
-| Read and approve a privacy policy | It's a legal text. It has to say that finished online games are kept for good, with the players' names. A draft will come with the accounts work | Opening sign-in to players |
+| Read and approve a privacy policy | It's a legal text. It has to say that finished online games are kept for good, with the players' names, and that the browser version reports crashes to our own server, also when statistics are off. A draft will come with the accounts work | Opening sign-in to players |
 | The Firebase configuration files for the phone apps: in the DoubleCube project of the Firebase console (garrettbdev account), add an iPhone app and an Android app, both named `codes.beatty.doublecube`, and download `GoogleService-Info.plist` and `google-services.json` to `~/Downloads/doublecube-firebase/` | It needs a sign-in to the console. Checked on 2026-12-31: the files on the Mac belong to other games | Firebase in the phone apps (queue item 1) |
 | Try the game on a real iPhone and Android phone | Nothing has been tested on one | App store releases |
 
@@ -16,10 +16,10 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 
 | Item | Mostly changes |
 |---|---|
-| Crash reports from browsers (queue item 3, automatic run, since 2026-12-31) | A new address in `site/src`, the game's page in `site/`, `npm run errors` |
 
 ## Finished
 
+- **2027-01-01: Crash reports from browsers.** When the game crashes, logs an error or can't load in a browser, its page tells our own server, and `npm run errors` lists it with the game's version and commit, the browser and the system. What goes into the log and what is taken out is in section 3.12 of `docs/DESIGN.md`. Tried with a real build in a desktop browser, in which loading failed and then errors were set off by hand.
 - **2027-01-01: Levels 1 to 5 instead of named computer opponents.** Players choose a number, and the computer is just called Computer. The strengths are the same. Matches in progress go on, older games in the history show their level, and older links work. Statistics still call the levels by their former names, so that the numbers stay comparable.
 - **2027-01-01: A new home page that is the main menu.** Its buttons open the game directly in every mode, such as `/play?mode=puzzle`, and `/play` shows only the board and its menu. Unfinished matches are offered at the top of the page. Menus now have the color of the board, and Midnight is the default theme everywhere. Players who picked a theme keep theirs. The website's icon, the picture in shared links and the emblem in the phone apps have Midnight's colors too. The phone apps keep their title screen. The owner approved the design.
 - **2027-01-01: Online games can be replayed and reviewed.** The history screen lists them beside the games against the computer. The list loads when the history is opened, older games follow page by page, and a game that was opened once opens again without a connection. Matches that began before 2027-01-01 may be missing, because nobody noted who played them.
@@ -37,6 +37,8 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 - The new home page and the addresses that open the game were tried in a desktop browser at desktop and phone sizes, not on a real phone.
 - The SHARE WATCH LINK button in the match menu has never been pressed in a test.
 - Sharing a daily puzzle through a phone's share sheet. Copying the result was tested with a stand-in for the clipboard.
+- No crash report has been read back from Cloudflare's log yet, only from a local copy's. Every release sends one to staging, so after the next release `WORKER=doublecube-staging npm run errors` in `site/` should list "Test of the crash reports".
+- Crash reports from Safari, Firefox and phones. Their stacks look different from Chrome's.
 - No analytics event has been seen arriving from the live site, only from a local copy.
 
 ## Keep in mind
@@ -47,4 +49,4 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 
 ## Problems seen
 
-None yet.
+- The local site (`npx vite --port 5199` in `site/`) can't serve Unity's `.br` files: Cloudflare's local runtime fails in its own Brotli code, and the game doesn't start there. The matches and the API work. Seen on 2026-12-31 on a Mac. doublecube.gg isn't affected. Until it is solved, try a build with `unity-client/Tools/serve-webgl.mjs`.

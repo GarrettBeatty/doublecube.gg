@@ -332,6 +332,15 @@ describe("finding an opponent", () => {
   });
 });
 
+describe("crash reports", () => {
+  it("are accepted without signing in, and only in a small size", async () => {
+    const crash = { message: "Test of the crash reports", stack: "", version: "test", isLoading: false };
+    expect(await call("POST", "/crashes", crash)).toEqual({ status: 200, body: {} });
+    expect(await call("POST", "/crashes", { ...crash, stack: "x".repeat(5000) })).toMatchObject({ status: 400 });
+    expect(await call("POST", "/crashes", {})).toMatchObject({ status: 400 });
+  });
+});
+
 describe.skipIf(process.env.SERVER_URL)("heartbeat", () => {
   it("notices a connection that went silent, and leaves healthy ones alone", async () => {
     const { server, wss } = createAppServer(40);
