@@ -69,6 +69,7 @@ function limitFor(request: Request, env: Env): RateLimit {
   switch (`${request.method} ${pathname}`) {
     case "POST /api/matches":
     case "POST /api/players":
+    case "POST /api/sign-in":
       return env.CREATE_LIMIT;
     case "GET /api/profile":
       return env.HISTORY_LIMIT;

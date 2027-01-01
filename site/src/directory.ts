@@ -1,5 +1,6 @@
 import type { Directory } from "../../server/src/api.js";
 import { RoomError } from "../../server/src/room.js";
+import { accounts } from "./accounts.js";
 import { forgetPlayer, gameInMatch, gamesInMatch, listGames, readGame, readResults } from "./archive.js";
 import type { LobbyObject } from "./lobby-object.js";
 import type { MatchObject, Result } from "./match-object.js";
@@ -12,10 +13,21 @@ export interface DirectoryEnv {
   DATABASE: D1Database;
   /** "on" where strangers can be paired. */
   FIND_OPPONENT?: string;
+  /** "on" where players can sign in. It also takes the two below. */
+  SIGN_IN?: string;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
 }
 
 /** Where things are kept on Cloudflare: matches and players each in an object of their own, finished games in a database. */
 export function directory(env: DirectoryEnv): Directory {
+  // While this is null, nothing touches the tables for signing in, which may not be there yet.
+  const signIns =
+    env.SIGN_IN === "on" && env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
+      ? accounts(env.DATABASE, { id: env.GOOGLE_CLIENT_ID, secret: env.GOOGLE_CLIENT_SECRET }, (id, secretHash) =>
+          env.PLAYERS.getByName(id).addDevice(secretHash),
+        )
+      : null;
   return {
     createMatch: (code, hostName, length, hasClock, isForStrangers) => env.MATCHES.getByName(code).create(code, hostName, length, hasClock, isForStrangers),
     matchInfo: async (code) => unwrap(await env.MATCHES.getByName(code).info()),
@@ -34,8 +46,10 @@ export function directory(env: DirectoryEnv): Directory {
     forgetSeat: (id, { roomCode, seatToken }) => env.MATCHES.getByName(roomCode).forgetPlayer(seatToken, id),
     deletePlayer: async (id) => {
       await forgetPlayer(env.DATABASE, id);
+      await signIns?.unlink(id);
       await env.PLAYERS.getByName(id).delete();
     },
+    accounts: signIns,
     resultsOf: (id) => readResults(env.DATABASE, id),
     gamesOf: (id, after, count) => listGames(env.DATABASE, id, after, count),
     gameOf: (id, gameId) => readGame(env.DATABASE, id, gameId),

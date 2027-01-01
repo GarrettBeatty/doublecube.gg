@@ -239,6 +239,7 @@ DO = Durable Object: a small single-threaded server with its own database. Each 
 | First time online | `POST /api/players` → player ID and secret |
 | Your results | `GET /api/profile` → finished games and decided matches, and how many of each you won |
 | Delete your profile | `DELETE /api/players` → the player is gone for good, see 3.9 |
+| Sign in, switched off | `POST /api/sign-in` → an address to open and a ticket. `POST /api/sign-in/finish` with the ticket and the code from the browser → player ID and secret, see 3.9 |
 | Your matches | `GET /api/matches` → each match with its score, whose turn it is, and your seat token |
 | Invite a friend | `POST /api/matches` → code and seat token |
 | Look up a code | `GET /api/matches/{code}` → host, length and whether a seat is free |
@@ -258,7 +259,7 @@ Every connection starts with `{ "type": "hello", "protocol": 4, "seatToken": "�
 
 ### 3.5 Shared data (D1)
 
-**Exists:** `games` and `game_players`, in one database for the live site and one for staging. `site/migrations/` has the exact tables. Each game is one row with its whole record as JSON, which names both players and holds the score and every move. `game_players` finds a player's games.
+**Exists:** `games` and `game_players`, and for signing in `identities` and `sign_ins`, in one database for the live site and one for staging. `site/migrations/` has the exact tables. Each game is one row with its whole record as JSON, which names both players and holds the score and every move. `game_players` finds a player's games.
 
 **Reading them.** Players only get games they played in, with the color they had. Any other game gets the same answer as one that doesn't exist, and the opponent's ID is never sent. The list leaves out the moves, which a game asks for when someone opens it. The device remembers the newest 100 in the list and the moves of up to 20 opened games, so those open without a connection. A self-hosted Node server keeps the last 1,000 games in memory.
 
@@ -266,7 +267,6 @@ The match keeps a finished game itself until the database has it, and tries agai
 
 ```sql
 players        (id, display_name, secret_hash, created_at, deleted_at)
-identities     (provider, subject, player_id)            -- Apple or Google, optional
 ratings        (player_id, rating, experience, updated_at)
 matches        (id, length, rated, winner_color, ended_reason, ended_at)
 match_players  (match_id, color, player_id, score, rating_before, rating_after, error_rate)
@@ -327,8 +327,8 @@ A session accepts player actions and emits events. The presenter turns events in
 ### 3.9 Accounts
 
 1. **First online match (exists):** the server creates a player ID and a secret, kept on the device. No screen, no typing. The server stores only a hash of the secret.
-2. **Optional sign-in** with Apple or Google links to that ID, so progress moves between devices.
-3. **Deletion** from inside the app removes the profile and, once there are any, the identities. Finished games stay for the opponent, showing "Deleted player". **Exists.**
+2. **Optional sign-in** with Apple or Google links to that ID, so progress moves between devices. The server's part for Google **exists**, switched off.
+3. **Deletion** from inside the app removes the profile and how the player signed in. Finished games stay for the opponent, showing "Deleted player". **Exists.**
 
 **The profile (exists)** is a screen under Settings with the player's name and online results. The name is kept on the device and sent with each new match, so a new one counts from the next match on. Results are counted from the stored games each time. A match counts once it is decided, also when someone left it.
 
@@ -337,6 +337,15 @@ A session accepts player actions and emits events. The presenter turns events in
 - Cloudflare's backups of the database, for up to 30 days.
 - `admin_log`, if the owner once replaced the player's name.
 - Games from matches that began before 2027-01-01, where nobody noted who played.
+
+**How signing in works.** It goes through the browser, on every kind of device. The game gets a ticket and an address at Google, and opens the address. Google sends the browser back to the server, which asks Google who it was and sends the browser on to the game with a code. Only ticket and code together finish the sign-in, once and within ten minutes. So nobody can talk someone else into signing in for them: the code arrives in that person's browser, and the ticket stays in the game that asked.
+
+- **What is kept:** Google's own ID for the person. The server doesn't ask for the e-mail address or the name.
+- **The first time,** the player stays who they are, and the identity is linked to them.
+- **On another device,** the device becomes that player with a secret of its own. Its matches and finished games move over, and the player it was before is deleted. This can't be undone, so the game has to say so before. If that player signs in with something else, they stay as they are instead.
+- **Up to ten devices** can be signed in besides the first. After that, the one that signed in first has to do it again.
+
+A match that ends while the database can't be reached, in the same moment as its player moves over, can be missing from their history.
 
 A player who never signs in and loses their phone loses their history. The app should say so once, after they have something worth keeping.
 

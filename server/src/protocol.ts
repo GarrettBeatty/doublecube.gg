@@ -122,6 +122,16 @@ export interface PresenceInfo {
   playersOnline: number;
   /** Whether this server pairs strangers (see /ws/queue). */
   findsOpponents?: boolean;
+  /** What players can sign in with here, such as "google". Missing where they can't. */
+  signInWith?: string[];
+}
+
+/** The answer to asking for a sign-in (see sign-in.ts). */
+export interface SignInStart {
+  /** The provider's page, to open in the browser. */
+  url: string;
+  /** Kept by the game, and handed in with the code that comes back through the browser. */
+  ticket: string;
 }
 
 /** One of a player's own matches. */

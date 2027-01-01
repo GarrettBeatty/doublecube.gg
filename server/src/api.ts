@@ -12,9 +12,11 @@ import {
   PlayerCredentials,
   PresenceInfo,
   SeatGrant,
+  SignInStart,
 } from "./protocol.js";
 import { GameRecord } from "./record.js";
 import { isPermanent, PERMANENT_CODE_LENGTH, RoomError } from "./room.js";
+import { type Accounts, createPlayer, finishSignIn, returnFromGoogle, startSignIn } from "./sign-in.js";
 
 // Without 0/O, 1/I/L, which are easy to mix up when read aloud.
 const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -63,6 +65,9 @@ export interface Directory {
   /** Takes the player out of their finished games, which stay for the opponents, and then deletes the player. */
   deletePlayer(id: string): Promise<void>;
 
+  /** For signing in, or null where nobody can. */
+  readonly accounts: Accounts | null;
+
   /** A player's finished games, newest first, beginning after the game with the ID given. */
   gamesOf(id: string, after: string | null, count: number): Promise<ListedGame[]>;
   resultsOf(id: string): Promise<PlayerResults>;
@@ -92,6 +97,10 @@ export function parseCode(text: string): string | null {
  *     POST /api/presence                { session }                  ->  PresenceInfo
  *     POST /api/players                                              ->  PlayerCredentials
  *     DELETE /api/players            *                               ->  {}, and the player is gone for good
+ *     POST /api/sign-in                                              ->  SignInStart
+ *     GET  /api/sign-in/google/callback                              ->  the way back to the game, for the browser
+ *     POST /api/sign-in/finish          { ticket, code }             ->  PlayerCredentials, who this device is from now on.
+ *                                                                        A device that has a player sends it along
  *     GET  /api/profile              *                               ->  PlayerResults
  *     GET  /api/matches              *                               ->  MatchList, the player's own
  *     POST /api/matches              *  { playerName, matchLength }  ->  SeatGrant, and with hasClock: true the match has a clock
@@ -108,7 +117,8 @@ export function parseCode(text: string): string | null {
 export async function handleApi(request: Request, directory: Directory): Promise<Response> {
   if (request.method === "OPTIONS") return withCors(new Response(null, { status: 204 }));
   try {
-    return withCors(Response.json(await route(request, directory)));
+    const answer = await route(request, directory);
+    return withCors(answer instanceof Response ? answer : Response.json(answer));
   } catch (error) {
     if (error instanceof RoomError) return errorResponse(error);
     console.error(error);
@@ -120,7 +130,7 @@ export function errorResponse(error: RoomError): Response {
   return withCors(Response.json({ code: error.code, message: error.message }, { status: STATUS[error.code] ?? 400 }));
 }
 
-type Answer = PresenceInfo | PlayerResults | PlayerCredentials | MatchList | SeatGrant | MatchInfo | GameList | PlayedGame | SharedGames | { record: GameRecord } | Record<string, never>;
+type Answer = Response | SignInStart | PresenceInfo | PlayerResults | PlayerCredentials | MatchList | SeatGrant | MatchInfo | GameList | PlayedGame | SharedGames | { record: GameRecord } | Record<string, never>;
 
 async function route(request: Request, directory: Directory): Promise<Answer> {
   const { pathname, searchParams } = new URL(request.url);
@@ -130,12 +140,12 @@ async function route(request: Request, directory: Directory): Promise<Answer> {
 
   switch (endpoint) {
     case "GET presence":
-      return { playersOnline: await directory.playersOnline(), findsOpponents: directory.findsOpponents };
+      return presence(directory, await directory.playersOnline());
 
     case "POST presence": {
       const { session } = await readBody(request);
       if (typeof session !== "string" || !ID_PATTERN.test(session)) throw new RoomError("INVALID_REQUEST", "The request couldn't be read.");
-      return { playersOnline: await directory.checkIn(session), findsOpponents: directory.findsOpponents };
+      return presence(directory, await directory.checkIn(session));
     }
 
     case "POST crashes":
@@ -153,8 +163,26 @@ async function route(request: Request, directory: Directory): Promise<Answer> {
       return {};
     }
 
-    case "GET profile":
-      return directory.resultsOf((await identify(request, directory)).id);
+    case "POST sign-in":
+      return startSignIn(requireAccounts(directory), new URL(request.url).origin, Date.now());
+
+    case "GET sign-in/code/callback":
+      if (codeText !== "google") throw new RoomError("NOT_FOUND", "Not found.");
+      return returnFromGoogle(requireAccounts(directory), request, Date.now());
+
+    case "POST sign-in/code": {
+      const accounts = requireAccounts(directory);
+      if (codeText !== "finish") throw new RoomError("NOT_FOUND", "Not found.");
+      const device = request.headers.has("Authorization") ? await identify(request, directory) : null;
+      const { ticket, code } = await readBody(request);
+      return finishSignIn(accounts, directory, device && { playerId: device.id, ...device }, ticket, code, Date.now());
+    }
+
+    case "GET profile": {
+      const { id } = await identify(request, directory);
+      const results = await directory.resultsOf(id);
+      return directory.accounts ? { ...results, signedInWith: await directory.accounts.providersOf(id) } : results;
+    }
 
     case "GET matches":
       return { matches: await openMatches(directory, await identify(request, directory)) };
@@ -228,6 +256,16 @@ async function route(request: Request, directory: Directory): Promise<Answer> {
   }
 }
 
+function presence({ findsOpponents, accounts }: Directory, playersOnline: number): PresenceInfo {
+  return { playersOnline, findsOpponents, ...(accounts && { signInWith: ["google"] }) };
+}
+
+/** Where nobody can sign in, it's as if there was no such thing. */
+function requireAccounts({ accounts }: Directory): Accounts {
+  if (!accounts) throw new RoomError("NOT_FOUND", "Not found.");
+  return accounts;
+}
+
 /** Older codes can be used again, so they say nothing about which finished games are meant. */
 export async function sharedGames(directory: Directory, code: string): Promise<SharedGame[]> {
   return isPermanent(code) ? directory.gamesIn(code) : [];
@@ -245,16 +283,12 @@ function requireCode(text: string): string {
 
 export interface Player {
   id: string;
+  /** The one this device uses. */
+  secret: string;
   seats: SeatGrant[];
 }
 
 const ID_PATTERN = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
-
-async function createPlayer(directory: Directory): Promise<PlayerCredentials> {
-  const credentials = { playerId: crypto.randomUUID(), secret: crypto.randomUUID() };
-  await directory.createPlayer(credentials.playerId, await hashSecret(credentials.secret));
-  return credentials;
-}
 
 /** Throws when the request doesn't come from a player. */
 export async function identify(request: Request, directory: Directory): Promise<Player> {
@@ -268,7 +302,7 @@ export async function identifyPlayer(directory: Directory, id: string, secret: s
   if (!ID_PATTERN.test(id) || !ID_PATTERN.test(secret)) throw unknownPlayer();
   const seats = await directory.seatsOf(id, await hashSecret(secret));
   if (!seats) throw unknownPlayer();
-  return { id, seats };
+  return { id, secret, seats };
 }
 
 /** Asks each of the player's matches how it's going, and forgets the ones that are over. */

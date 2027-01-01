@@ -102,6 +102,8 @@ export function createAppServer(heartbeatIntervalMs = HEARTBEAT_INTERVAL_MS): Ap
       games.forget(id);
       players.delete(id);
     },
+    // Signing in needs a provider and a database, which this server has neither of.
+    accounts: null,
     resultsOf: async (id) => games.results(id),
     gamesOf: async (id, after, count) => games.list(id, after, count),
     gameOf: async (id, gameId) => games.get(id, gameId),

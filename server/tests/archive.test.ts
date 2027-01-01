@@ -1,5 +1,3 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import { archiveGame, forgetPlayer, gameInMatch, gamesInMatch, listGames, readGame, readResults } from "../../site/src/archive.js";
 import { removeTestGame } from "../../site/src/release-tests.js";
@@ -8,22 +6,7 @@ import { GameShelf } from "../src/history.js";
 import { hashSecret } from "../src/players.js";
 import { createRecord, gameEvent } from "../src/record.js";
 import type { KeptGame } from "../src/room.js";
-
-/** The little of Cloudflare's database that is used here, on top of the same SQLite. */
-function openDatabase() {
-  const sqlite = new DatabaseSync(":memory:");
-  const folder = new URL("../../site/migrations/", import.meta.url);
-  for (const file of readdirSync(folder).sort()) sqlite.exec(readFileSync(new URL(file, folder), "utf8"));
-  const prepare = (sql: string) => ({
-    bind: (...values: (string | number)[]) => ({
-      run: () => sqlite.prepare(sql).run(...values),
-      all: async () => ({ results: sqlite.prepare(sql).all(...values) }),
-      first: async () => sqlite.prepare(sql).get(...values) ?? null,
-    }),
-  });
-  const batch = async (statements: { run: () => void }[]) => statements.forEach((statement) => statement.run());
-  return { sqlite, database: { prepare, batch } as never };
-}
+import { openDatabase } from "./database.js";
 
 function finishedGame(id: string, finishedAt: number, white = "ann-id", black = "bob-id"): KeptGame {
   const match = { length: 3, whiteScore: 0, blackScore: 0, gameNumber: 1, isCrawfordGame: false, crawfordPlayed: false } as const;

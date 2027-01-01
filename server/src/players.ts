@@ -4,12 +4,17 @@ import { RoomError } from "./room.js";
 /** How many matches someone can have at once, invites included. */
 export const MAX_MATCHES = 20;
 
+/** How many devices can be signed in as one player, besides the one where the player was made. */
+export const MAX_SIGNED_IN_DEVICES = 10;
+
 /** What stands in matches and stored games in place of the name of someone who deleted their profile. */
 export const DELETED_NAME = "Deleted player";
 
 /** Plain data, so a host can store it. */
 export interface SavedPlayer {
   secretHash: string;
+  /** The secrets of the other devices that signed in as this player, oldest first. */
+  deviceHashes?: string[];
   createdAt: number;
   /** The seats this player holds, oldest first. What happens in those matches is only known by the matches. */
   seats: SeatGrant[];
@@ -29,10 +34,17 @@ export class PlayerRecord {
 
   /** Null when the secret is wrong. */
   public seats(secretHash: string): SeatGrant[] | null {
-    return secretHash === this.data.secretHash ? structuredClone(this.data.seats) : null;
+    const isKnown = secretHash === this.data.secretHash || this.data.deviceHashes?.includes(secretHash);
+    return isKnown ? structuredClone(this.data.seats) : null;
+  }
+
+  /** Lets one more device play as this player. Beyond the limit, the one that signed in first has to do it again. */
+  public addDevice(secretHash: string): void {
+    this.data.deviceHashes = [...(this.data.deviceHashes ?? []), secretHash].slice(-MAX_SIGNED_IN_DEVICES);
   }
 
   public addSeat(seat: SeatGrant): void {
+    if (this.data.seats.some(({ seatToken }) => seatToken === seat.seatToken)) return;
     this.data.seats.push({ roomCode: seat.roomCode, seatToken: seat.seatToken });
   }
 

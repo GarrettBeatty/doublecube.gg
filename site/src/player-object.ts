@@ -31,6 +31,12 @@ export class PlayerObject extends DurableObject {
     this.store();
   }
 
+  addDevice(secretHash: string): void {
+    if (!this.player) throw unknownPlayer();
+    this.player.addDevice(secretHash);
+    this.store();
+  }
+
   dropSeats(seatTokens: string[]): void {
     this.player?.dropSeats(seatTokens);
     this.store();

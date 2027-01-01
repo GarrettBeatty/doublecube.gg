@@ -45,6 +45,8 @@ export interface PlayerResults {
   /** Matches that were decided. */
   matches: number;
   matchesWon: number;
+  /** What the player signs in with, such as "google". Missing where nobody can sign in. */
+  signedInWith?: string[];
 }
 
 /** The most games of a match that its link lists, the latest ones. */
