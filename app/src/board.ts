@@ -18,6 +18,9 @@ export interface Step {
   hits: boolean;
 }
 
+/** The dotted lines of one turn. */
+interface Trail { color: PlayerColor; steps: Step[]; look: string }
+
 export interface BoardEvents {
   /** The places that a checker can go to, or nothing when it can't be picked up. */
   pickUp(from: Place): Target[];
@@ -65,7 +68,7 @@ export class Board {
   private held: { checker: Checker; targets: Target[]; start: [number, number]; isDragging: boolean; wasHeld: boolean } | null = null;
   private pointer: number | null = null;
   private isFlipped = false;
-  private trail: { color: PlayerColor; steps: Step[]; isHint: boolean } | null = null;
+  private trails: Trail[] = [];
 
   constructor(private readonly root: HTMLElement, private readonly space: HTMLElement, private readonly events: BoardEvents) {
     for (const color of ["white", "black"] as const) {
@@ -100,7 +103,13 @@ export class Board {
 
   /** Dotted lines for the moves that someone made, or should make, until told otherwise. */
   showTrail(color: PlayerColor, steps: Step[], isHint = false): void {
-    this.trail = { color, steps, isHint };
+    this.trails = [{ color, steps, look: isHint ? "hint" : "" }];
+    this.drawTrail();
+  }
+
+  /** Draws the best play in gold, and over it the one that was made in red, unless that was the best. */
+  compare(color: PlayerColor, best: Step[], played: Step[] | null): void {
+    this.trails = [{ color, steps: best, look: "best hint" }, ...(played ? [{ color, steps: played, look: "hits" }] : [])];
     this.drawTrail();
   }
 
@@ -416,18 +425,17 @@ export class Board {
   private drawTrail(): void {
     const drawing = this.root.querySelector(".trail");
     if (!drawing) return;
-    const { trail } = this;
-    if (!trail || this.held) {
-      drawing.innerHTML = "";
-      return;
-    }
+    drawing.innerHTML = this.held ? "" : this.trails.map((trail) => this.trailOf(trail)).join("");
+  }
+
+  private trailOf(trail: Trail): string {
     const topAt = (place: Place): [number, number] => {
       const count = this.countAt(place, trail.color);
       return this.centerOf({ place, color: trail.color, level: Math.max(0, count - 1) }, count);
     };
-    drawing.innerHTML = trail.steps.map(({ from, to, hits }, i) => {
+    return trail.steps.map(({ from, to, hits }, i) => {
       const goesOn = trail.steps[i + 1]?.from === to;
-      return `<g class="${hits ? "hits" : trail.isHint ? "hint" : ""}">${this.line(topAt(from), topAt(to), goesOn)}</g>`;
+      return `<g class="${hits && !trail.look.startsWith("best") ? "hits" : trail.look}">${this.line(topAt(from), topAt(to), goesOn)}</g>`;
     }).join("");
   }
 

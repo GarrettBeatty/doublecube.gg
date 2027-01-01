@@ -1,7 +1,9 @@
 import type { GameRecord } from "../../server/src/record";
+import { SkillHistory, type Skill } from "./engine/skill";
 
 const KEY = "doublecube.board.games";
 const MATCH_KEY = "doublecube.board.match";
+const SKILL_KEY = "doublecube.board.skill";
 const KEPT = 20;
 
 export interface LocalRecord extends GameRecord {
@@ -24,6 +26,14 @@ export function saveGame(record: LocalRecord): number {
   while (games.some(({ finishedAt }) => finishedAt === record.finishedAt)) record.finishedAt++;
   localStorage.setItem(KEY, JSON.stringify({ games: [record, ...games].slice(0, KEPT) }));
   return record.finishedAt;
+}
+
+/** Adds a reviewed game's result, and returns all of them. They are kept longer than the games themselves. */
+export function saveSkill(finishedAt: number, skill: Skill): SkillHistory {
+  const history = SkillHistory.fromText(localStorage.getItem(SKILL_KEY));
+  history.add(finishedAt, skill);
+  localStorage.setItem(SKILL_KEY, history.toText());
+  return history;
 }
 
 /** A line about the unfinished match, for the website's list. */

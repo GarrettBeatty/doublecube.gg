@@ -135,6 +135,12 @@
     const gamesFrom = (key, address) => (stored(key)?.games ?? []).map((record) => ({ record, color: record.whiteName === "You" ? "white" : null, address: address + record.finishedAt }));
     const localGames = [...gamesFrom("games", "/play?mode=history&game="), ...gamesFrom("board.games", "/board?mode=replay&game=")];
     let onlineGames = [];
+
+    /** Scores from 0 to 100 of the games reviewed on the new board, as in app/src/engine/skill.ts. By when they finished. */
+    const scores = new Map((storage.get("board.skill") ?? "").split(";").map((game) => {
+      const [finishedAt, decisions, loss] = game.split(":").map(Number);
+      return [finishedAt, Math.round(100 * Math.exp((-15 * loss * 0.0001) / decisions))];
+    }));
     let hasOlder = false;
 
     /** The last part of an online game's link is its number in the match. */
@@ -172,7 +178,8 @@
       const link = add(add(list, "li"), "a", "", { href: address });
       add(link, "b", who);
       add(link, "span", result, { className: "result" });
-      add(link, "span", day(record.finishedAt), { className: "when" });
+      const score = address.startsWith("/board") && scores.has(record.finishedAt) ? `. You scored ${scores.get(record.finishedAt)}` : "";
+      add(link, "span", day(record.finishedAt) + score, { className: "when" });
       add(link, "span", ending ?? (record.matchLength > 1 ? `${first}\u2013${second}, match to ${record.matchLength}` : ""), { className: "score" });
     }
 

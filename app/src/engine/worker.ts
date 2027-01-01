@@ -6,6 +6,7 @@ import type { Position } from "./cells";
 import { adviseCube } from "./cube";
 import { Brain } from "./network";
 import { Opponent } from "./opponent";
+import { reviewGame } from "./review";
 
 export interface Details { level?: number; winType?: WinType; me?: PlayerColor }
 
@@ -27,8 +28,12 @@ const answers = {
 };
 export type Answers = typeof answers;
 
-addEventListener("message", async ({ data: { id, question, position, match, details } }) => {
+addEventListener("message", async ({ data: { id, question, position, match, details, record, players } }) => {
   try {
+    if (question === "review") {
+      const answer = reviewGame(record, players, await loading, (progress) => postMessage({ id, progress }));
+      return postMessage({ id, answer });
+    }
     postMessage({ id, answer: answers[question as keyof Answers](await loading, position, match, details) });
   } catch (error) {
     postMessage({ id, problem: String(error) });

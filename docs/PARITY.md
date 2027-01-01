@@ -26,7 +26,7 @@ On 2027-01-01 the owner tried the board in `app/`, liked it, and decided that th
 - [x] Starting from *New game* with the chosen length, and the warning about an unfinished match there
 - [ ] The board read aloud and played by keyboard. Unity never had it, but a web page can
 
-## 2. The computer: built. *New game* still opens it in Unity until games can be reviewed (section 3)
+## 2. The computer: on the website at `/board`
 
 - [x] The engine in TypeScript (`app/src/engine`, with `brain.bytes` as it is), in a worker so that the board never stutters. `app/tests/engine-cases.json` has what the C# engine decides in 150 positions, written by `engine-trainer/run.sh cases`, and the tests hold this one to it
 - [x] Five levels with the same settings, and the same pauses between its moves
@@ -38,9 +38,10 @@ On 2027-01-01 the owner tried the board in `app/`, liked it, and decided that th
 
 - [x] The last 20 local games are kept, and *My games* lists them
 - [x] Replay of games from this device: play, pause, step, drag the bar, arrow keys
-- [ ] Review: each mistake with the better play drawn on the board, a score, the luck meter, the skill trend
-- [ ] Review right after a game (the replay is there), and replay and review for online games by their link
-- [ ] CHECK THESE DICE
+- [x] Review: each mistake with the better play drawn on the board, a score, the luck meter, the skill trend
+- [x] Review right after a game
+- [ ] Replay and review for online games by their link (with section 7)
+- [ ] CHECK THESE DICE, which only online games have (with section 7)
 
 ## 4. Themes and settings
 
@@ -76,7 +77,7 @@ On 2027-01-01 the owner tried the board in `app/`, liked it, and decided that th
 
 - [ ] What players have on their devices moves over: unfinished match, local games, puzzle streak, lesson progress, themes, settings, skill trend, seats in online matches, dice notes. Unity keeps it in the browser's IndexedDB. Test it with data from the live version
 - [x] Crash reports to our own log
-- [ ] Statistics only after a yes, with the same events. Until then, pass and play on the new board isn't counted
+- [ ] Statistics only after a yes, with the same events. Until then, pass and play and games against the computer on the new board aren't counted
 - [x] The release tests and publishes `app/` with the website
 - [ ] The website's tools stop reading C# files: `site/landing.mjs` takes colors, levels, lengths and lessons from there
 - [ ] The engine trainer uses C# code from the Unity project (`engine-trainer/`). It needs its own copy, or a port. The new game also takes `brain.bytes` from `unity-client/Assets/Resources/Engine`, and the cases for its tests come from the trainer

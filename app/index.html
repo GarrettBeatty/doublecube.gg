@@ -31,9 +31,10 @@
       <div id="replay" hidden>
         <input type="range" id="position" min="0" aria-label="Where in the game">
         <div class="buttons">
-          <button id="back" class="quiet" aria-label="One step back">&#9664;&#xFE0E;</button>
+          <button id="back" class="quiet arrow" aria-label="One step back">&#9664;&#xFE0E;</button>
           <button id="run" class="go"></button>
-          <button id="on" class="quiet" aria-label="One step on">&#9654;&#xFE0E;</button>
+          <button id="on" class="quiet arrow" aria-label="One step on">&#9654;&#xFE0E;</button>
+          <button id="judge" class="quiet">Review</button>
           <button id="leave" class="quiet">Close</button>
         </div>
       </div>
@@ -41,6 +42,18 @@
   </main>
 
   <dialog id="question" closedby="none"><h2></h2><p></p><div class="buttons"></div></dialog>
+
+  <dialog id="review" aria-labelledby="review-title">
+    <h2 id="review-title">Game review</h2>
+    <div class="result">
+      <div><strong></strong><small></small></div>
+      <p><b></b><span></span></p>
+    </div>
+    <p class="details"></p>
+    <div id="trend"><span></span></div>
+    <ul id="decisions"></ul>
+    <form method="dialog"><button class="quiet">Close</button></form>
+  </dialog>
 
   <dialog id="options">
     <h2>Menu</h2>

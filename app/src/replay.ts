@@ -2,24 +2,30 @@ import type { MatchLength, PlayerColor } from "../../server/src/protocol";
 import { EventType } from "../../server/src/record";
 import { Board, placeOf } from "./board";
 import { feel } from "./feel";
-import { finishedGames, type LocalRecord } from "./history";
+import { costliest, highlight, verdictOf, type Decision, type Review } from "./engine/review";
+import { skillOf } from "./engine/skill";
+import { review as reviewGame } from "./engine/think";
+import { finishedGames, saveSkill, type LocalRecord } from "./history";
 import { isOff } from "./paths";
 import { ask, asStep, find, points, showPlayers } from "./screen";
+import { describeDecision, describeTrend, describeVerdict, summarize, titleOf } from "./review-words";
 import { SITE } from "./settings";
 import { timelineOf, type Stop } from "./timeline";
 
 const PAUSES: Partial<Record<number, number>> = { [EventType.roll]: 1250, [EventType.double]: 1800, [EventType.take]: 1800 };
 const MOVE_PAUSE = 800;
+const MISTAKES_SHOWN = 3;
+const TREND_BARS = 12;
 
 /** Plays a finished game back, forwards or backwards, at the viewer's pace. */
 export function start(request: URLSearchParams): void {
   const leave = () => (request.get("from") === "game" ? location.replace(location.pathname) : location.assign(`${SITE}/games`));
   const record = finishedGames().find(({ finishedAt }) => String(finishedAt) === request.get("game"));
   if (!record) return ask("This game isn't here any more", "Only the last 20 games stay on this device.", [{ label: "My games", act: () => location.assign(`${SITE}/games`) }]);
-  replay(record, leave);
+  replay(record, leave, request.has("review"));
 }
 
-function replay(record: LocalRecord, leave: () => void): void {
+function replay(record: LocalRecord, leave: () => void, startsReview: boolean): void {
   const stops = timelineOf(record);
   const nameOf = (color: PlayerColor) => (color === "white" ? record.whiteName : record.blackName);
   const nothing = () => {};
@@ -27,6 +33,12 @@ function replay(record: LocalRecord, leave: () => void): void {
   const [position, run] = [find<HTMLInputElement>("position"), find<HTMLButtonElement>("run")];
   let at = 0;
   let timer = 0;
+  // Only the person's own decisions are judged, or both sides' when two shared this device.
+  const viewer: PlayerColor | null = record.whiteName === "You" ? "white" : null;
+  const [judge, summary] = [find<HTMLButtonElement>("judge"), find<HTMLDialogElement>("review")];
+  let review: Review | null = null;
+  /** What to say while the review isn't ready. */
+  let notice = "";
 
   for (const id of ["playing", "match", "flipping", "resign"]) find(id).hidden = true;
   find("replay").hidden = false;
@@ -49,7 +61,9 @@ function replay(record: LocalRecord, leave: () => void): void {
       whiteScore: Math.min(record.matchLength, record.whiteScore + (whiteWon ? record.points : 0)),
       blackScore: Math.min(record.matchLength, record.blackScore + (blackWon ? record.points : 0)),
     }, { white: record.whiteName, black: record.blackName }, !isOver);
-    find("news").textContent = isOver ? describeResult(record) : describe(stop, nameOf);
+    const decision = timer ? undefined : decisionAt(at);
+    find("news").textContent = notice || (decision ? describeVerdict(decision, nameOf) : isOver ? describeResult(record) : describe(stop, nameOf));
+    if (decision?.kind === "play") board.compare(decision.player, decision.best.map(asStep), verdictOf(decision) === "best" ? null : decision.played.map(asStep));
     position.value = String(at);
     run.textContent = timer ? "Pause" : isOver ? "Play again" : "Play";
     find<HTMLButtonElement>("back").disabled = at === 0;
@@ -87,6 +101,69 @@ function replay(record: LocalRecord, leave: () => void): void {
     show();
   }
 
+  /** Two decisions can share a position. The one that cost more is the one to talk about. */
+  function decisionAt(stop: number): Decision | undefined {
+    return review?.decisions.filter((decision) => decision.stop === stop).sort((a, b) => b.loss - a.loss)[0];
+  }
+
+  async function showReview(): Promise<void> {
+    if (judge.disabled) return;
+    stopPlaying();
+    judge.disabled = true;
+    try {
+      const say = (text: string) => { notice = text; find("news").textContent = text; };
+      if (!review) say("Reviewing the game...");
+      review ??= await reviewGame(record, viewer ? [viewer] : ["white", "black"], (done) => say(`Reviewing the game... ${Math.floor(done * 100)}%`));
+      stopPlaying();
+      notice = "";
+      fillSummary(review);
+      summary.showModal();
+    } catch (error) {
+      console.error(error);
+      notice = "The review didn't load. Please try again.";
+    }
+    judge.disabled = false;
+    show();
+    notice = "";
+  }
+
+  function fillSummary(review: Review): void {
+    const { score, whose, dice, decisions, details } = summarize(review, record, viewer, nameOf);
+    const set = (selector: string, text: string) => { summary.querySelector(selector)!.textContent = text; };
+    set(".result strong", score);
+    set(".result small", whose);
+    set(".result b", dice);
+    set(".result span", decisions);
+    set(".details", details);
+
+    const trend = find("trend");
+    const history = viewer && saveSkill(record.finishedAt, skillOf(review, viewer));
+    const words = history ? describeTrend(history) : "";
+    trend.hidden = !words;
+    const text = Object.assign(document.createElement("span"), { textContent: words });
+    // One bar alone says nothing.
+    const bars = history && history.count > 1 ? history.latestScores(TREND_BARS) : [];
+    trend.replaceChildren(text, ...bars.map((score) => {
+      const bar = document.createElement("i");
+      bar.style.height = `${score * 0.32}px`;
+      return bar;
+    }));
+
+    // One thing to improve is enough for somebody's very first game.
+    const best = highlight(review);
+    const rows = [...costliest(review, finishedGames().length === 1 ? 1 : MISTAKES_SHOWN), ...(best ? [best] : [])];
+    find("decisions").replaceChildren(...rows.map((decision) => {
+      const item = document.createElement("li");
+      const button = Object.assign(document.createElement("button"), { className: verdictOf(decision) });
+      const title = Object.assign(document.createElement("b"), { textContent: titleOf(decision, decision === best) });
+      button.append(title, describeDecision(decision, nameOf));
+      button.addEventListener("click", () => { summary.close(); goTo(decision.stop); });
+      item.append(button);
+      return item;
+    }));
+  }
+
+  judge.addEventListener("click", () => void showReview());
   run.addEventListener("click", toggle);
   const step = (by: number) => { stopPlaying(); goTo(at + by, by > 0); };
   find("back").addEventListener("click", () => step(-1));
@@ -102,7 +179,10 @@ function replay(record: LocalRecord, leave: () => void): void {
     else if (event.key === " " && !(event.target instanceof HTMLButtonElement)) { event.preventDefault(); toggle(); }
     else if (event.key === "Escape") leave();
   });
-  toggle();
+  if (startsReview) {
+    show();
+    void showReview();
+  } else toggle();
 }
 
 function describe({ event, position }: Stop, nameOf: (color: PlayerColor) => string): string {

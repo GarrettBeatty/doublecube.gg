@@ -230,7 +230,7 @@ async function finish(result: GameOverResult): Promise<void> {
 function announce(result: GameOverResult): void {
   const kind = result.winType === "normal" ? "" : ` with a ${result.winType}`;
   const score = `${nameOf("white")} ${match.whiteScore}, ${nameOf("black")} ${match.blackScore}`;
-  const replay: Answer[] = finishedAt ? [{ label: "Replay", act: () => location.assign(`?mode=replay&game=${finishedAt}&from=game`) }] : [];
+  const replay: Answer[] = finishedAt ? [{ label: "Review", act: () => location.assign(`?mode=replay&game=${finishedAt}&from=game&review=1`) }] : [];
   if (match.isOver) ask(`${does(result.winner, "win")} the match${kind}`, score, [{ label: "New match", act: () => startMatch(match.length, level) }, ...replay]);
   else ask(`${does(result.winner, "win")} ${points(result.pointsAwarded)}${kind}`, `${score}, playing to ${match.length}`, [{ label: "Next game", act: () => { match.startNextGame(); startGame(); } }, ...replay]);
 }
@@ -254,7 +254,7 @@ async function asComputer(act: (isCurrent: () => boolean) => Promise<void>): Pro
 
 function takeComputerTurn(): Promise<void> {
   return asComputer(async (isCurrent) => {
-    refreshControls("Computer's turn.");
+    refreshControls();
     await wait(550);
     if (!isCurrent()) return;
     if (game.turnPhase === "roll") {
@@ -397,8 +397,12 @@ function refreshControls(news?: string): void {
   double.hidden = !game.cubeEnabled;
   double.disabled = isBusy || !canDouble();
   hint.disabled = isBusy || isDone || (turnPhase !== "roll" && !isMoving);
-  const usual = isDone ? (game.remainingDice.length > 0 ? "No more moves. End your turn." : "") : level !== null ? (turnPhase === "game_over" ? "" : isComputer(turn) ? "Computer's turn." : "Your turn.") : isMoving ? `${nameOf(turn)} to move.` : turnPhase === "roll" ? `${nameOf(turn)}'s turn.` : "";
-  find("news").textContent = news ?? usual;
+  const turnText = level === null ? `${nameOf(turn)}'s turn.` : isComputer(turn) ? "Computer's turn." : "Your turn.";
+  const problem = isDone && game.remainingDice.length > 0 ? "No more moves. End your turn." : "";
+  const line = find("news");
+  line.textContent = news || problem || (turnPhase === "game_over" ? "" : turnText);
+  // The boxes at the top show whose turn it is, so that is only said to those who can't see them.
+  line.classList.toggle("unseen", !news && !problem);
 }
 
 // ------------------------------------------------------------------

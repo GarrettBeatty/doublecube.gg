@@ -156,6 +156,11 @@ export function valuesFor(position: Position, match: SavedMatch, player: PlayerC
   return mathFor(match, player, noChances()).values(position.doublingCube);
 }
 
+/** The match chance that a difference of 1 in a play's score is worth to a player. */
+export function scoreUnitFor(position: Position, match: SavedMatch, player: PlayerColor): number {
+  return mathFor(match, player, noChances()).unit(position.doublingCube);
+}
+
 /** The ways a doubling decision can go, each as the doubling player's chance of winning the match. */
 export interface CubeAdvice {
   noDouble: number;
