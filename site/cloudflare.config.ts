@@ -21,12 +21,14 @@ export default defineConfig(({ mode }) => {
         MatchObject: exports.durableObject({ storage: "sqlite" }),
         LobbyObject: exports.durableObject({ storage: "sqlite" }),
         PlayerObject: exports.durableObject({ storage: "sqlite" }),
+        MatchmakerObject: exports.durableObject({ storage: "sqlite" }),
       },
       env: {
         ASSETS: bindings.assets(),
         MATCHES: bindings.durableObject({ worker: name, exportName: "MatchObject" }),
         LOBBY: bindings.durableObject({ worker: name, exportName: "LobbyObject" }),
         PLAYERS: bindings.durableObject({ worker: name, exportName: "PlayerObject" }),
+        MATCHMAKER: bindings.durableObject({ worker: name, exportName: "MatchmakerObject" }),
         // Per visitor address and minute
         CREATE_LIMIT: bindings.rateLimit({ namespace: `${limits}1`, simple: { limit: 10, period: 60 } }),
         LOOKUP_LIMIT: bindings.rateLimit({ namespace: `${limits}2`, simple: { limit: 40, period: 60 } }),

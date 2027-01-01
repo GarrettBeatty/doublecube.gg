@@ -36,6 +36,7 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 ## Keep in mind
 
 - People can watch matches now. Whatever is added to the match protocol, such as forfeits, clocks and resign offers, has to reach watchers too, and they must never be able to act.
+- Cloudflare can't bring back a version from before a Durable Object class was added. So a new class goes out in a release of its own, before the code that uses it. The release that adds `MatchmakerObject` is now the oldest one to return to.
 
 ## Problems seen
 

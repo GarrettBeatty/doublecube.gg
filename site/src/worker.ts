@@ -7,6 +7,7 @@ import type { PlayerObject } from "./player-object.js";
 
 export { LobbyObject } from "./lobby-object.js";
 export { MatchObject } from "./match-object.js";
+export { MatchmakerObject } from "./matchmaker-object.js";
 export { PlayerObject } from "./player-object.js";
 
 interface Env {
