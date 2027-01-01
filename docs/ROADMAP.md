@@ -37,10 +37,14 @@ What could come next, as of 2026-12-31. [DESIGN.md](DESIGN.md) and [MATCHMAKING.
 
 ## Queue
 
-Work from the top. On 2026-12-31 the owner put online play ahead of the remaining learning features. An item leaves this list when it is live, and moves to "Built".
+Work from the top. On 2027-01-01 the owner put A to C first, so that strangers can be paired after them, and asked for D. On 2026-12-31 the owner put online play ahead of the remaining learning features. An item leaves this list when it is live, and moves to "Built".
 
 | # | Item | Done when |
 |---|---|---|
+| A | **Limits that keep spammers out** | One device or player can only make so many matches, keep so many open and send so many messages in a given time, with a clear message when it is too much. Normal play never meets a limit |
+| B | **House rules page** | A short page of conduct and terms, linked from the home page and the game. The text goes live when the owner has approved it |
+| C | **Pressure test** | A script plays many matches with watchers at once against staging. What the server can take, and what gave way first, is written down |
+| D | **Simpler home page** | The code from a friend is in view without scrolling, and the themes and long explanations are gone. The owner picks one of the drafts first |
 | 1 | **Firebase in the phone apps** | Analytics and crash reports from test builds for iPhone and Android arrive in the Firebase console, and nothing is sent before the player agrees. The browser version, its download size and a fresh copy of the repository without the SDK must keep building. See "Keep in mind" in STATUS.md |
 | 10a | **Sign in with Google: switch it on** | Players sign in from YOUR PROFILE in the browser version, and a second device shows the same matches and history. It is built, see [DESIGN.md](DESIGN.md), section 3.9, and a draft of the privacy policy is in [PRIVACY.md](PRIVACY.md). **Waits for the owner**, see [STATUS.md](STATUS.md) |
 | 10b | **Sign in with Google in the phone apps** | The same in test builds for iPhone and Android, where the browser has to lead back to the app |
@@ -56,11 +60,9 @@ Updating dependencies and fixing problems that players can see may go ahead of t
 
 | Feature | What it does | Size |
 |---|---|---|
-| ☐ Checkable dice | A "Check these dice" screen proves that nobody steered the rolls | M |
 | ☐ Dice statistics | Your real roll distribution, to settle "the dice are rigged" | S |
 | ☐ Clean names from the start (**idea**) | Turn away rude names as they are typed, instead of only replacing them later in the dashboard. DESIGN.md's fair-play table plans the word filter; the queue has none | S |
 | ☐ Report a match (**idea**) | A button in the match menu brings a match to the dashboard's attention, with the reason, so the owner sees it with the board still there | S |
-| ☐ Limits that keep spammers out (**idea**) | Cap how fast one device or player can make matches and act in them, before strangers can be paired on doublecube.gg. Planned for matchmaking in DESIGN.md's fair-play table, not in the queue | S |
 
 ## Playing other people
 
@@ -108,7 +110,6 @@ Updating dependencies and fixing problems that players can see may go ahead of t
 | ☐ Simpler home screen in the phone apps | One large button for the most likely thing, with setup moved into each mode. In browsers the home page does this already | M |
 | ☐ Install from the browser (**idea**) | Adds the web version to a home screen and lets it work offline | S |
 | ☐ Send feedback (**idea**) | One button that tells the owner what broke or what a player wants, with the game's version, and the match code when it is about a match. Nothing else is asked for | S |
-| ☐ House rules page (**idea**) | A short page of conduct and terms, linked from the home page and the apps, written before strangers arrive. Goes with the privacy policy the owner is already reading | S |
 
 ## Before an app store release
 
@@ -130,7 +131,6 @@ Updating dependencies and fixing problems that players can see may go ahead of t
 |---|---|---|
 | ☐ Stronger engine | Measure it against established programs, then train further | L |
 | ☐ `www.doublecube.gg` | Only the address without `www` is set up | S |
-| ☐ Pressure test before pairing strangers | Many matches and watchers at once against staging, to see how far the server goes and that it stays honest under load | M |
 | ☐ A page for when things are down (**idea**) | If the live check ever fails between two versions, people should see "back shortly" instead of a browser error | S |
 
 ## Not planned
