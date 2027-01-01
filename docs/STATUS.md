@@ -9,7 +9,8 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 | Google sign-in credentials, made with the garrettbdev account | Only the owner can create them | Sign-in with Google |
 | Apple Developer membership and sign-in key | Costs money, and only the owner can create them | Sign-in with Apple, App Store |
 | Read and approve a privacy policy | It's a legal text. It has to say that finished online games are kept for good, with the players' names. A draft will come with the accounts work | Opening sign-in to players |
-| The Firebase Unity SDK, a 686 MB download | Set aside while online play comes first. Nobody has approved the download | Analytics in the phone apps |
+| Approve downloading the Firebase Unity SDK, 686 MB | The owner put Firebase at the top of the queue on 2026-12-31, but hasn't approved the download yet | Analytics and crash reports in the phone apps |
+| Choose where browser crashes go: our own server, or Firebase | Crashlytics for web is a public preview, and reportedly needs Firebase's pay-as-you-go plan | Crash reports from browsers |
 | Sign in to the private dashboard once, when its session says it is published | Only the owner can sign in | Calling the dashboard finished |
 | Try the game on a real iPhone and Android phone | Nothing has been tested on one | App store releases |
 
