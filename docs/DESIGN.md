@@ -370,6 +370,7 @@ The FIBS formula, backgammon's long-standing standard. It accounts for match len
 ### 3.12 Running it
 
 - **Environments:** local, staging (a separate copy with its own matches and players) and production. Every release goes through staging.
+- **`www.doublecube.gg`** sends everyone to the same page on `doublecube.gg`, because browsers keep saved games separately for every address. It is a redirect rule and a DNS record in the Cloudflare zone, not part of this repository.
 - **On every change:** server tests, shared rule vectors, Unity EditMode tests, and a scripted online match.
 - **Watch:** matches started and finished, reconnect success, rule rejections (should be near zero; a rise means the client and server disagree), failed D1 writes, and crashes.
 - **Crashes in browsers.** **Exists.** `site/crashes.js`, on the game's page, sends errors to `POST /api/crashes`, and the server writes each as one line in its log, where `npm run errors` finds it. It catches what the page itself throws, scripts that can't be loaded, and what Unity logs as an error.

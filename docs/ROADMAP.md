@@ -34,6 +34,7 @@ What could come next, as of 2026-12-31. [DESIGN.md](DESIGN.md) and [MATCHMAKING.
 - Layouts for desktop, phone portrait and phone landscape
 - Browser version on Cloudflare, with a home page that is the main menu and opens the game directly in any mode
 - Player names in every script the device has a font for, in the browser version
+- `www.doublecube.gg` leads to the same page on `doublecube.gg`
 - Automatic tests, builds and publishing on every push to `main`, by way of a staging site, with a return to the previous version if the live site breaks
 
 ## Queue
@@ -130,7 +131,6 @@ Updating dependencies and fixing problems that players can see may go ahead of t
 | Task | Why | Size |
 |---|---|---|
 | ☐ Stronger engine | Measure it against established programs, then train further | L |
-| ☐ `www.doublecube.gg` | Only the address without `www` is set up | S |
 | ☐ A page for when things are down (**idea**) | If the live check ever fails between two versions, people should see "back shortly" instead of a browser error | S |
 
 ## Not planned
