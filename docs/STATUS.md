@@ -9,6 +9,7 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 | Google sign-in credentials, made with the garrettbdev account | Only the owner can create them | Sign-in with Google |
 | Apple Developer membership and sign-in key | Costs money, and only the owner can create them | Sign-in with Apple, App Store |
 | Read and approve a privacy policy | It's a legal text. A draft will come with the accounts work | Opening sign-in to players |
+| The Firebase Unity SDK, a 686 MB download | Set aside while online play comes first. Nobody has approved the download | Analytics in the phone apps |
 | Try the game on a real iPhone and Android phone | Nothing has been tested on one | App store releases |
 
 ## In progress
@@ -18,6 +19,15 @@ Nothing.
 ## Finished
 
 - **2026-12-31: Set up for working unattended.** Working rules, this file, an ordered queue, a staging site, a check after every release that brings back the previous version if it fails, an hourly check, and error logs.
+
+## Not tested yet
+
+- The SHARE WATCH LINK button in the match menu has never been pressed in a test.
+- No analytics event has been seen arriving from the live site, only from a local copy.
+
+## Keep in mind
+
+- People can watch matches now. Whatever is added to the match protocol, such as forfeits, clocks and resign offers, has to reach watchers too, and they must never be able to act.
 
 ## Problems seen
 
