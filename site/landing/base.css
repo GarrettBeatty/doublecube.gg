@@ -3,7 +3,7 @@
 * { box-sizing: border-box; min-width: 0; }
 html { background: var(--page); -webkit-text-size-adjust: 100%; }
 body {
-  margin: 0; color: var(--ink); font: 400 1rem/1.5 system-ui, sans-serif; overflow-x: clip;
+  min-height: 100vh; min-height: 100dvh; margin: 0; color: var(--ink); font: 400 1rem/1.5 system-ui, sans-serif; overflow-x: clip;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 h1 { margin: 0; font-weight: 800; font-size: clamp(2.125rem, 4vw, 2.625rem); letter-spacing: -.03em; line-height: 1.08; }
@@ -23,7 +23,9 @@ header .name { margin-right: auto; font-size: 1.25rem; font-weight: 800; letter-
 @media (max-width: 599px) { header { gap: 0 16px; } header .wide { display: none; } }
 @media (max-width: 359px) { header { gap: 0 10px; } header a { gap: 4px; font-size: .9375rem; } header .name { font-size: 1.0625rem; } }
 @media (min-width: 600px) { header .narrow { display: none; } }
-footer { padding-block: 12px 20px; }
+/* At the bottom of the window when the page is shorter. */
+footer { position: sticky; top: 100vh; padding-block: 12px 20px; }
+@media (min-width: 600px) { footer { justify-content: flex-end; } }
 footer a { font-size: .9375rem; font-weight: 400; color: var(--soft); }
 /* Only where players can sign in. It has no room on phones together with the puzzle, which is at the bottom of the home page too. */
 header #account { display: block; max-width: 9em; overflow: hidden; line-height: 42px; text-overflow: ellipsis; white-space: nowrap; }

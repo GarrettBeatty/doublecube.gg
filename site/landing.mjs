@@ -16,6 +16,14 @@ const LENGTHS = [1, 3, 5, 7]; // MATCH_LENGTHS in server/src/protocol.ts
 const USUAL_LEVEL = 2;
 const USUAL_LENGTH = 3;
 
+const FOOTER = `<footer class="wrap">
+    <a href="/board?mode=puzzle">Daily puzzle</a>
+    <a href="https://github.com/GarrettBeatty/doublecube.gg">Support us on GitHub</a>${HOUSE_RULES.isApproved ? '\n    <a href="/house-rules">House rules</a>' : ""}
+    <a href="/privacy">Privacy policy</a>
+    <a href="/profile">Profile</a>
+    <a href="/board?mode=settings">Settings</a>
+  </footer>`;
+
 /** Every page is one file, so that it shows at once. */
 export function landingPage(templateFile) {
   const [theme] = THEMES;
@@ -24,6 +32,7 @@ export function landingPage(templateFile) {
     "/* THEME */": variables(theme),
     "/* PAGE COLOR */": variables(theme).match(/--page: ([^;]+)/)[1],
     "/* THE SHARED SCRIPT */": readShared(templateFile, "player.js"),
+    "<!-- FOOTER -->": FOOTER,
   };
   const results = {
     "/* THE RESULTS' STYLES */": readShared(templateFile, "results.css"),
@@ -34,7 +43,6 @@ export function landingPage(templateFile) {
     "profile.html": results,
     "index.html": {
       "<!-- BOARD -->": board(),
-      "<!-- HOUSE RULES -->": HOUSE_RULES.isApproved ? '<a href="/house-rules">House rules</a>' : "",
       "<!-- LESSONS -->": LESSONS.map(lessonLink).join("\n          "),
     },
     "new.html": {

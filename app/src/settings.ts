@@ -28,6 +28,9 @@ export function setUpSettings(): void {
   menu.addEventListener("click", (event) => { if (event.target === menu) menu.close(); });
   for (const link of document.querySelectorAll<HTMLAnchorElement>("a[href^='/']")) link.href = SITE + link.getAttribute("href");
 
+  // In browsers it is at the bottom of the website's pages. The phone apps have none, and the stores want it inside the app.
+  find("privacy").hidden = !Capacitor.isNativePlatform();
+
   const loudness = find<HTMLInputElement>("volume");
   loudness.value = String(Math.round(volume.value * 100));
   loudness.addEventListener("change", () => { volume.value = Number(loudness.value) / 100; feel.move(); });
