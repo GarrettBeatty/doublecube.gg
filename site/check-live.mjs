@@ -21,6 +21,7 @@ async function check() {
 
   expect((await (await get("/profile")).text()).includes("Your profile"), "The profile is missing");
   expect((await (await get("/dice")).text()).includes("How our dice work"), "The page about the dice is missing");
+  expect((await (await get("/your-dice")).text()).includes("function tallyOf"), "The dice statistics are missing");
   expect((await (await get("/sign-in")).text()).includes("Continue with Google"), "The page for signing in is missing");
 
   expect((await (await get("/play")).text()).includes("location.replace"), "Older links don't lead anywhere");

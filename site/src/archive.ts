@@ -2,6 +2,7 @@ import { type ListedGame, MAX_SHARED_GAMES, type PlayedGame, type PlayerResults,
 import { DELETED_NAME } from "../../server/src/players.js";
 import type { PlayerColor } from "../../server/src/protocol.js";
 import type { GameRecord } from "../../server/src/record.js";
+import { MAX_COUNTED_GAMES, type RollCounts, type RollGroup, tallyOf } from "../../server/src/rolls.js";
 import type { KeptGame } from "../../server/src/room.js";
 
 /** Stores a finished game for good. Storing it again changes nothing, so this can be repeated until it works. */
@@ -63,6 +64,25 @@ export async function readResults(database: D1Database, playerId: string): Promi
     .bind(playerId)
     .first<PlayerResults>();
   return results ?? { games: 0, gamesWon: 0, matches: 0, matchesWon: 0 };
+}
+
+/** How the dice fell in a player's latest games. The database counts equal rolls, so that no moves have to be sent. */
+export async function readRolls(database: D1Database, playerId: string): Promise<RollCounts> {
+  const latest = "SELECT game_id, color FROM game_players WHERE player_id = ?1 ORDER BY finished_at DESC, game_id DESC LIMIT ?2";
+  const [games, rolls] = await Promise.all([
+    database.prepare(`SELECT count(*) AS count FROM (${latest})`).bind(playerId, MAX_COUNTED_GAMES).first<{ count: number }>(),
+    database
+      .prepare(
+        `SELECT (e.value ->> '$.player') <> (p.color = 'black') AS player, e.value ->> '$.a' AS a, e.value ->> '$.b' AS b, e.key = 0 AS isOpening, count(*) AS count
+         FROM (${latest}) p JOIN games g ON g.id = p.game_id, json_each(g.record, '$.events') e
+         WHERE e.value ->> '$.type' = 0 GROUP BY 1, 2, 3, 4`,
+      )
+      .bind(playerId, MAX_COUNTED_GAMES)
+      .all<Omit<RollGroup, "isOpening"> & { isOpening: number }>(),
+  ]);
+  // Here too, the player is always 0.
+  const groups = rolls.results.map((group) => ({ ...group, isOpening: group.isOpening === 1 }));
+  return { games: games?.count ?? 0, you: tallyOf(groups, 0), opponents: tallyOf(groups, 1) };
 }
 
 /** Takes a player out of their games, which stay for the opponents. All of it happens, or nothing. */

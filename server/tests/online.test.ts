@@ -5,6 +5,7 @@ import { WebSocket } from "ws";
 import { NEW_CODE_LENGTH } from "../src/api.js";
 import { isProven } from "../src/dice.js";
 import type { GameList, PlayedGame, PlayerResults, SharedGames } from "../src/history.js";
+import type { RollCounts } from "../src/rolls.js";
 import { createAppServer } from "../src/index.js";
 import {
   ClientMessage,
@@ -298,6 +299,11 @@ describe("playing online", () => {
     expect(results.games).toBeGreaterThanOrEqual(results.matches);
     expect(await call("GET", "/profile")).toMatchObject({ status: 401 });
 
+    const { body: rolls } = await call<RollCounts>("GET", "/rolls", undefined, annId);
+    expect(rolls.games).toBe(results.games);
+    expect(rolls.you.rolls).toBeGreaterThan(0);
+    expect((await call<RollCounts>("GET", "/rolls", undefined, bobId)).body).toMatchObject({ opponents: rolls.you });
+
     // Whoever has the link sees the match's games, but not how to play in it.
     if (isShared) {
       expect(game.id).toBe(`${roomCode}:1`);
@@ -345,7 +351,7 @@ describe("deleting a profile", () => {
     expect(await call("DELETE", "/players", undefined, carolId)).toEqual({ status: 200, body: {} });
     expect(await ann.next("match_closed")).toMatchObject({ opponentLeft: true, winner: "white" });
     ann.drop();
-    for (const [method, path] of [["GET", "/matches"], ["GET", "/games"], ["GET", "/profile"], ["DELETE", "/players"]]) {
+    for (const [method, path] of [["GET", "/matches"], ["GET", "/games"], ["GET", "/profile"], ["GET", "/rolls"], ["DELETE", "/players"]]) {
       expect(await call(method, path, undefined, carolId)).toMatchObject({ status: 401, body: { code: "UNKNOWN_PLAYER" } });
     }
 

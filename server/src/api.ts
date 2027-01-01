@@ -15,6 +15,7 @@ import {
   SignInStart,
 } from "./protocol.js";
 import { GameRecord } from "./record.js";
+import type { RollCounts } from "./rolls.js";
 import { isPermanent, PERMANENT_CODE_LENGTH, RoomError } from "./room.js";
 import { type Accounts, createPlayer, finishSignIn, returnFromGoogle, startSignIn } from "./sign-in.js";
 
@@ -73,6 +74,7 @@ export interface Directory {
   /** A player's finished games, newest first, beginning after the game with the ID given. */
   gamesOf(id: string, after: string | null, count: number): Promise<ListedGame[]>;
   resultsOf(id: string): Promise<PlayerResults>;
+  rollsOf(id: string): Promise<RollCounts>;
   /** Returns null when there is no such game, or this player wasn't in it. */
   gameOf(id: string, gameId: string): Promise<PlayedGame | null>;
 
@@ -105,6 +107,7 @@ export function parseCode(text: string): string | null {
  *     POST /api/sign-in/finish          { ticket, code }             ->  PlayerCredentials, who this device is from now on.
  *                                                                        A device that has a player sends it along
  *     GET  /api/profile              *                               ->  PlayerResults
+ *     GET  /api/rolls                *                               ->  RollCounts, how the dice fell in the player's games
  *     GET  /api/matches              *                               ->  MatchList, the player's own
  *     POST /api/matches              *  { playerName, matchLength }  ->  SeatGrant, and with hasClock: true the match has a clock
  *     GET  /api/matches/{code}                                       ->  MatchInfo
@@ -133,7 +136,7 @@ export function errorResponse(error: RoomError): Response {
   return withCors(Response.json({ code: error.code, message: error.message }, { status: STATUS[error.code] ?? 400 }));
 }
 
-type Answer = Response | SignInStart | PresenceInfo | PlayerResults | PlayerCredentials | MatchList | SeatGrant | MatchInfo | GameList | PlayedGame | SharedGames | { record: GameRecord } | Record<string, never>;
+type Answer = Response | SignInStart | PresenceInfo | PlayerResults | RollCounts | PlayerCredentials | MatchList | SeatGrant | MatchInfo | GameList | PlayedGame | SharedGames | { record: GameRecord } | Record<string, never>;
 
 async function route(request: Request, directory: Directory): Promise<Answer> {
   const { pathname, searchParams } = new URL(request.url);
@@ -189,6 +192,9 @@ async function route(request: Request, directory: Directory): Promise<Answer> {
       const results = await directory.resultsOf(id);
       return directory.accounts ? { ...results, signedInWith: await directory.accounts.providersOf(id) } : results;
     }
+
+    case "GET rolls":
+      return directory.rollsOf((await identify(request, directory)).id);
 
     case "GET matches":
       return { matches: await openMatches(directory, await identify(request, directory)) };

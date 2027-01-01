@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { archiveGame, forgetPlayer, gameInMatch, gamesInMatch, listGames, readGame, readResults } from "../../site/src/archive.js";
+import { archiveGame, forgetPlayer, gameInMatch, gamesInMatch, listGames, readGame, readResults, readRolls } from "../../site/src/archive.js";
 import { removeTestGame } from "../../site/src/release-tests.js";
 import type { Directory } from "../src/api.js";
 import { GameShelf } from "../src/history.js";
@@ -107,6 +107,7 @@ const keepers = {
       list: (player: string, after: string | null, count: number) => listGames(database, player, after, count),
       get: (player: string, id: string) => readGame(database, player, id),
       results: (player: string) => readResults(database, player),
+      rolls: (player: string) => readRolls(database, player),
       forget: (player: string) => forgetPlayer(database, player),
     };
   },
@@ -156,6 +157,24 @@ describe.each(Object.entries(keepers))("finished games in %s", (_, open) => {
     expect(await games.results("ann-id")).toEqual({ games: 5, gamesWon: 2, matches: 3, matchesWon: 1 });
     expect(await games.results("bob-id")).toEqual({ games: 4, gamesWon: 3, matches: 2, matchesWon: 2 });
     expect(await games.results("eve-id")).toEqual({ games: 1, gamesWon: 0, matches: 1, matchesWon: 0 });
+  });
+
+  it("add up to how a player's dice fell, whichever color they had", async () => {
+    const games = open();
+    const none = { faces: [0, 0, 0, 0, 0, 0], rolls: 0, doubles: 0 };
+    expect(await games.rolls("ann-id")).toEqual({ games: 0, you: none, opponents: none });
+    const add = (id: string, events: ReturnType<typeof gameEvent>[], white: string, black: string) => {
+      const game = finishedGame(id, 1, white, black);
+      return games.add({ ...game, record: { ...game.record, events } });
+    };
+    // In the opening roll each player has one die, the higher one whoever begins.
+    await add("a", [gameEvent("roll", "black", 6, 2), gameEvent("move", "black", 5, 5, 1), gameEvent("roll", "white", 4, 4)], "ann-id", "bob-id");
+    await add("b", [gameEvent("roll", "black", 3, 1), gameEvent("roll", "white", 5, 1), gameEvent("roll", "black", 5, 1), gameEvent("roll", "black", 5, 1)], "bob-id", "ann-id");
+    await add("c", [gameEvent("roll", "white", 6, 5)], "eve-id", "cy-id");
+    const ann = { faces: [2, 1, 1, 2, 2, 0], rolls: 3, doubles: 1 };
+    const bob = { faces: [2, 0, 0, 0, 1, 1], rolls: 1, doubles: 0 };
+    expect(await games.rolls("ann-id")).toEqual({ games: 2, you: ann, opponents: bob });
+    expect(await games.rolls("bob-id")).toEqual({ games: 2, you: bob, opponents: ann });
   });
 
   it("stay for the opponent when a player is deleted, without that player's name", async () => {

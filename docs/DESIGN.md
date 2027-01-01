@@ -172,7 +172,7 @@ To check a game with other tools, press *Copy the numbers* and compute:
 
 The calculation is in `server/src/dice.ts`, which the game uses too (`app/src/online/check-dice.ts`), with cases in `server/tests/cases/dice-cases.json`. Stored games depend on it, so it must never change. When an older version of the server began a game or went on with it, its rolls don't follow from the secret, and the game is stored without these numbers.
 
-Later, a stats page could show your real roll distribution, which answers most suspicion by itself.
+**Your dice (exists).** The page `/your-dice` (`site/landing/your-dice.html`) shows how often each number and doubles came up, for the player and the other side, and whether that is normal. `server/src/rolls.ts` counts and judges. For online games the server does it (`GET /api/rolls`, the latest 500 games), and for games on the device the page runs the same functions. Nothing extra is stored. It calls dice uncommon when fair ones are that uneven in fewer than 5 of 100 cases, and rare below 1. It says nothing with fewer than 60 dice.
 
 ### 2.8 Reasons to come back
 
@@ -254,6 +254,7 @@ DO = Durable Object: a small single-threaded server with its own database. Each 
 |---|---|
 | First time online | `POST /api/players` → player ID and secret |
 | Your results | `GET /api/profile` → finished games and decided matches, and how many of each you won |
+| Your dice | `GET /api/rolls` → how often each number came up in your latest 500 games, for you and for your opponents |
 | Delete your profile | `DELETE /api/players` → the player is gone for good, see 3.9 |
 | Sign in, switched off | `POST /api/sign-in` → an address to open and a ticket. `POST /api/sign-in/finish` with the ticket and the code from the browser → player ID and secret, see 3.9 |
 | Your matches | `GET /api/matches` → each match with its score, whose turn it is, and your seat token |

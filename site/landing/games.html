@@ -13,7 +13,7 @@
     .wrap { max-width: 900px; }
     main { display: flex; flex-direction: column; gap: 26px; padding-block: 12px 28px; }
     main p { color: var(--soft); }
-    h1 + p { margin-top: 6px; }
+    h1 ~ p { margin-top: 6px; }
     h2 { margin: 0 0 12px; font-size: 1.25rem; font-weight: 750; letter-spacing: -.01em; }
     ul { margin: 0; padding: 0; list-style: none; }
 
@@ -55,6 +55,7 @@
     <div>
       <h1>My games</h1>
       <p id="results" hidden></p>
+      <p id="dice" hidden><a href="/your-dice">How your dice have fallen</a></p>
     </div>
     <p id="status" role="status">Loading your games...</p>
     <div id="here" hidden>
@@ -156,7 +157,7 @@
       const games = [...onlineGames, ...localGames.filter(({ record }) => record.finishedAt >= end)];
       games.sort((a, b) => b.record.finishedAt - a.record.finishedAt);
       for (const game of games) addFinished(list, game);
-      find("finished").hidden = games.length === 0;
+      find("finished").hidden = find("dice").hidden = games.length === 0;
       find("older").hidden = !hasOlder;
     }
 

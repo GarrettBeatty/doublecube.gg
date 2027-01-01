@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Your dice - DoubleCube</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="/* PAGE COLOR */">
+  <link rel="icon" href="/icon.png">
+  <link rel="apple-touch-icon" href="/icon.png">
+  <style>
+    /* THE SHARED STYLES */
+    main { display: flex; flex-direction: column; gap: 24px; width: 100%; max-width: 760px; margin-inline: auto; padding: clamp(12px, 5vh, 40px) 20px 56px; }
+    main p { color: var(--soft); }
+    h1 + p { margin-top: 8px; }
+    #kinds { display: flex; flex-wrap: wrap; gap: 8px; }
+    #kinds button { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 10px; background: transparent; }
+    #kinds [aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: #1B120B; }
+
+    table { width: 100%; margin-top: 4px; border-collapse: collapse; table-layout: fixed; }
+    th { padding: 6px 0; text-align: left; font-weight: 650; }
+    thead th { padding-bottom: 8px; font-size: 1.0625rem; overflow-wrap: anywhere; }
+    th:first-child { width: 88px; }
+    td { padding: 6px 20px 6px 0; }
+    td div { display: flex; align-items: center; gap: 10px; }
+    /* The line is where fair dice would be in the long run. */
+    .bar { position: relative; flex: 1; height: 20px; border-radius: 4px; background: var(--key); overflow: hidden; }
+    .bar i { position: absolute; inset: 0 auto 0 0; background: var(--accent); }
+    .bar::after { content: ""; position: absolute; inset: 0 auto 0 50%; width: 2px; background: var(--ink); mix-blend-mode: difference; }
+    td span { width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
+    tbody tr:last-child > * { border-top: 1px solid var(--line); padding-block: 12px 6px; }
+    @media (max-width: 479px) { th:first-child { width: 74px; } td { padding-right: 12px; } td div { gap: 6px; } td span { width: 2.9em; font-size: .9375rem; } }
+
+    #verdicts { display: grid; gap: 12px; }
+    #verdicts p { padding: 12px 16px; border-radius: 12px; background: var(--shade); }
+    #verdicts b { color: var(--ink); }
+    small { font-size: .9375rem; color: var(--soft); }
+  </style>
+</head>
+<body>
+  <header class="wrap">
+    <a class="name" href="/">DoubleCube</a>
+    <a class="puzzle" href="/board?mode=puzzle"><span><span class="wide">Daily puzzle</span><span class="narrow">Puzzle</span></span></a>
+    <a class="wide" href="/#learn">Learn</a>
+    <a href="/games">My games<span class="badge" id="waiting" role="img" hidden></span></a>
+    <a class="button" id="account" href="/sign-in" hidden></a>
+  </header>
+
+  <main>
+    <div>
+      <h1>Your dice</h1>
+      <p>How often each number came up in your finished games. Even fair dice are never exactly even. <a href="/dice">How our dice work</a></p>
+    </div>
+    <p id="status" role="status">Counting your rolls...</p>
+    <div id="kinds" role="group" aria-label="Which games" hidden></div>
+    <div id="counts" hidden>
+      <p id="games"></p>
+      <table>
+        <thead><tr><th scope="col">Number</th><th scope="col"></th><th scope="col"></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div id="verdicts" hidden></div>
+    <small id="help" hidden>The line in each bar marks 16.7%, one in six. That is what to expect for every number, and for doubles. In the opening roll each player throws one die, so it never counts as a double.</small>
+  </main>
+
+  <script>
+    /* THE SHARED SCRIPT */
+
+    // From server/src/rolls.ts
+    /* COUNTING ROLLS */
+
+    const find = (id) => document.getElementById(id);
+
+    /** Games from this device. Against the computer, the player is always White. */
+    const localGames = [...(stored("board.games")?.games ?? []), ...(Number(storage.get("board.imported") ?? 0) >= 5 ? [] : stored("games")?.games ?? [])];
+
+    function localKind(name, isIncluded, sides, where) {
+      const games = localGames.filter(isIncluded);
+      const groups = games.flatMap(({ events }) => rollsIn(events ?? []));
+      return { name, games: games.length, where, sides, tallies: [tallyOf(groups, 0), tallyOf(groups, 1)] };
+    }
+
+    const kinds = [
+      localKind("Computer", ({ whiteName }) => whiteName === "You", ["You", "Computer"], "against the computer on this device"),
+      localKind("Pass and play", ({ whiteName }) => whiteName !== "You", ["White", "Black"], "of pass and play on this device"),
+    ];
+    let chosen = null;
+
+    const percent = (share) => `${(100 * share).toFixed(1)}%`;
+
+    function make(tag, text = "", properties = {}) {
+      return Object.assign(document.createElement(tag), { textContent: text, ...properties });
+    }
+
+    function show() {
+      const open = kinds.filter(({ games }) => games > 0);
+      const kind = open.find(({ name }) => name === chosen) ?? open[0];
+      for (const id of ["counts", "verdicts", "help"]) find(id).hidden = !kind;
+      find("kinds").hidden = open.length < 2;
+      find("kinds").replaceChildren(...open.map(({ name }) => {
+        const button = make("button", name, { type: "button", ariaPressed: String(name === kind.name) });
+        button.addEventListener("click", () => { chosen = name; show(); [...find("kinds").children].find((other) => other.textContent === name).focus(); });
+        return button;
+      }));
+      if (!kind) return;
+
+      find("games").textContent = kind.games === 1 ? `Your last game ${kind.where}` : `Your last ${kind.games} games ${kind.where}`;
+      kind.sides.forEach((side, i) => (document.querySelectorAll("thead th")[i + 1].textContent = side));
+      const dice = kind.tallies.map(({ faces }) => faces.reduce((sum, count) => sum + count, 0));
+      const rows = [1, 2, 3, 4, 5, 6].map((number) => row(String(number), kind.tallies.map(({ faces }, i) => [faces[number - 1], dice[i]])));
+      rows.push(row("Doubles", kind.tallies.map(({ doubles, rolls }) => [doubles, rolls])));
+      document.querySelector("tbody").replaceChildren(...rows);
+      find("verdicts").replaceChildren(...kind.tallies.map((tally, i) => verdict(kind.sides[i], tally, dice[i])));
+    }
+
+    function row(title, counts) {
+      const line = make("tr");
+      line.append(make("th", title, { scope: "row" }), ...counts.map(([count, all]) => {
+        const share = all > 0 ? count / all : 0;
+        const cell = make("td", "", { title: `${count} of ${all}` });
+        const content = make("div");
+        const bar = make("div", "", { className: "bar", ariaHidden: "true" });
+        const filled = make("i");
+        filled.style.width = `${Math.min(100, 300 * share)}%`; // The bar ends at one in three.
+        bar.append(filled);
+        content.append(bar, make("span", all > 0 ? percent(share) : "\u2013"));
+        cell.append(content);
+        return cell;
+      }));
+      return line;
+    }
+
+    /** In words, because a percentage alone says nothing about whether it is normal. */
+    function verdict(side, tally, dice) {
+      const chance = chanceOf(tally);
+      const inHundred = Math.round(100 * (chance ?? 0));
+      const [title, text] = chance === null ? ["too few to say", "Whether the dice are even only shows after 60 or so."]
+        : chance > 0.995 ? ["normal", "Fair dice are nearly always at least this uneven."]
+        : chance >= 0.05 ? ["normal", `Fair dice are at least this uneven in ${inHundred} of 100 cases.`]
+        : chance >= 0.01 ? ["uncommon", `Fair dice are this uneven in only ${inHundred} of 100 cases. Among many players, it still happens to some.`]
+        : ["rare", "Fair dice are this uneven in fewer than 1 of 100 cases. Among many players, it still happens to some."];
+      const line = make("p");
+      line.append(make("b", `${side}: ${title}`), ` after ${dice.toLocaleString("en")} dice. ${text}`);
+      return line;
+    }
+
+    function showStatus(text) {
+      find("status").textContent = text;
+      find("status").hidden = !text;
+    }
+
+    async function load() {
+      let problem = "";
+      try {
+        const rolls = await askAsPlayer("rolls");
+        if (rolls) kinds.unshift({ name: "Online", games: rolls.games, where: "online", sides: ["You", "Opponents"], tallies: [rolls.you, rolls.opponents] });
+      } catch {
+        problem = "Your online games couldn't be loaded. Reload the page to try again.";
+      }
+      show();
+      const isEmpty = kinds.every(({ games }) => games === 0);
+      showStatus(problem || (isEmpty ? "Your rolls show up here once you've finished a game." : ""));
+    }
+
+    load();
+    // Coming back with the browser's own button can show the page as it was before the game.
+    addEventListener("pageshow", (event) => event.persisted && location.reload());
+  </script>
+</body>
+</html>

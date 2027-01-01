@@ -107,6 +107,7 @@ export function createAppServer(heartbeatIntervalMs = HEARTBEAT_INTERVAL_MS): Ap
     // Signing in needs a provider and a database, which this server has neither of.
     accounts: null,
     resultsOf: async (id) => games.results(id),
+    rollsOf: async (id) => games.rolls(id),
     gamesOf: async (id, after, count) => games.list(id, after, count),
     gameOf: async (id, gameId) => games.get(id, gameId),
     gamesIn: async (code) => games.ofMatch(code),

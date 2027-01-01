@@ -1,7 +1,7 @@
 import type { Directory } from "../../server/src/api.js";
 import { RoomError } from "../../server/src/room.js";
 import { accounts } from "./accounts.js";
-import { forgetPlayer, gameInMatch, gamesInMatch, listGames, readGame, readResults } from "./archive.js";
+import { forgetPlayer, gameInMatch, gamesInMatch, listGames, readGame, readResults, readRolls } from "./archive.js";
 import type { LobbyObject } from "./lobby-object.js";
 import type { MatchObject, Result } from "./match-object.js";
 import type { PlayerObject } from "./player-object.js";
@@ -53,6 +53,7 @@ export function directory(env: DirectoryEnv): Directory {
     },
     accounts: signIns,
     resultsOf: (id) => readResults(env.DATABASE, id),
+    rollsOf: (id) => readRolls(env.DATABASE, id),
     gamesOf: (id, after, count) => listGames(env.DATABASE, id, after, count),
     gameOf: (id, gameId) => readGame(env.DATABASE, id, gameId),
     gamesIn: (code) => gamesInMatch(env.DATABASE, code),

@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { LESSONS } from "../app/src/lessons/lessons.ts";
 import { THEMES } from "../app/src/themes.ts";
+import { chanceOf, rollsIn, tallyOf } from "../server/src/rolls.ts";
 
 const INK = "#FAF4E8";
 const SLOTS = { table: "table", frame: "frame", board: "board", lightPoints: "light-points", darkPoints: "dark-points", light: "light", dark: "dark", accent: "accent" };
@@ -31,6 +32,10 @@ export function landingPage(templateFile) {
     "new.html": {
       "<!-- LEVELS -->": LEVELS.map((word, i) => levelChoice(word, i + 1, i + 1 === USUAL_LEVEL)).join("\n          "),
       "<!-- LENGTHS -->": LENGTHS.map((length) => lengthChoice(length, length === USUAL_LENGTH)).join("\n          "),
+    },
+    "your-dice.html": {
+      // Node has taken the types out, so they run in a browser as they are.
+      "/* COUNTING ROLLS */": [rollsIn, tallyOf, chanceOf].join("\n"),
     },
   };
   let page = readFileSync(templateFile, "utf8");

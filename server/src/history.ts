@@ -1,6 +1,7 @@
 import { DELETED_NAME } from "./players.js";
 import type { PlayerColor } from "./protocol.js";
 import type { GameRecord } from "./record.js";
+import { MAX_COUNTED_GAMES, type RollCounts, rollsIn, tallyOf } from "./rolls.js";
 import type { KeptGame } from "./room.js";
 
 /** How many games a page of someone's history has. */
@@ -84,6 +85,13 @@ export class GameShelf {
       if (isDecided && isWon) results.matchesWon++;
     }
     return results;
+  }
+
+  public rolls(playerId: string): RollCounts {
+    const games = this.games.flatMap((game) => seenBy(playerId, game) ?? []).slice(-MAX_COUNTED_GAMES);
+    // As if the player always had White
+    const groups = games.flatMap(({ color, record }) => rollsIn(record.events).map((roll) => ({ ...roll, player: color === "white" ? roll.player : 1 - roll.player })));
+    return { games: games.length, you: tallyOf(groups, 0), opponents: tallyOf(groups, 1) };
   }
 
   /** Takes a player out of their games, which stay for the opponents. */
