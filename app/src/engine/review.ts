@@ -36,8 +36,11 @@ export interface Decision {
 export interface Review {
   /** In the order they were made. Forced plays, and doubles that nobody would consider, are left out. */
   decisions: Decision[];
-  /** How kind each roll was to the player who rolled it, as the chance of winning the match that it gained or cost. */
-  rolls: { player: PlayerColor; luck: number }[];
+  /**
+   * Every roll but the first. `luck` says how kind it was to the player who rolled it, as the chance of winning the match
+   * that it gained or cost. `win` is that player's chance of winning the game just before it.
+   */
+  rolls: { player: PlayerColor; stop: number; luck: number; win: number }[];
 }
 
 // A quick look is enough to approve a decision. Anything it finds fault with gets a full one.
@@ -150,9 +153,10 @@ export function reviewGame(record: GameRecord, players: PlayerColor[], analyst: 
    */
   function judgeLuck(stop: number, player: PlayerColor): void {
     const position = before(stop, player);
-    const expected = scoreOf(analyst.judge(position, match, 1), valuesFor(position, match, player));
+    const chances = analyst.judge(position, match, 1);
+    const expected = scoreOf(chances, valuesFor(position, match, player));
     const gain = analyst.rankPlays(stops[stop].position, match, 0)[0].score - expected;
-    review.rolls.push({ player, luck: gain * scoreUnitFor(position, match, player) });
+    review.rolls.push({ player, stop, luck: gain * scoreUnitFor(position, match, player), win: chances.win });
   }
 }
 
@@ -165,9 +169,14 @@ function withHits(position: Position, moves: Move[]): PlayedMove[] {
   });
 }
 
-/** The decisions that cost the most, worst first. Only real mistakes count. */
-export function costliest({ decisions }: Review, count: number): Decision[] {
-  return decisions.filter(({ loss }) => loss >= 0.04).sort((a, b) => b.loss - a.loss).slice(0, count);
+/** The decisions that weren't good, in the order they were made. */
+export function mistakesOf({ decisions }: Review): Decision[] {
+  return decisions.filter(({ loss }) => loss >= 0.04);
+}
+
+/** One player's chance of winning, from the first roll to the end, each with the stop in the timeline it belongs to. */
+export function chancesOf({ rolls }: Review, player: PlayerColor, last: number, hasWon: boolean): { stop: number; win: number }[] {
+  return [{ stop: 0, win: 0.5 }, ...rolls.map((roll) => ({ stop: roll.stop, win: roll.player === player ? roll.win : 1 - roll.win })), { stop: last, win: hasWon ? 1 : 0 }];
 }
 
 /** The best play that stood out the most from the alternatives, if there is one. */

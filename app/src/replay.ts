@@ -2,13 +2,14 @@ import type { MatchLength, PlayerColor } from "../../server/src/protocol";
 import { EventType, type GameRecord } from "../../server/src/record";
 import { Board, placeOf } from "./board";
 import { feel } from "./feel";
-import { costliest, highlight, verdictOf, type Decision, type Review } from "./engine/review";
-import { skillOf } from "./engine/skill";
+import { verdictOf } from "./engine/review";
+import { skillOf, type SkillHistory } from "./engine/skill";
 import { review as reviewGame } from "./engine/think";
 import { finishedGames, saveSkill, type LocalRecord } from "./history";
 import { isOff } from "./paths";
 import { ask, asStep, find, points, showPlayers } from "./screen";
-import { describeDecision, describeTrend, describeVerdict, summarize, titleOf } from "./review-words";
+import { ReviewPanel } from "./review-panel";
+import { describeTrend } from "./review-words";
 import { SITE } from "./settings";
 import { matchAddress } from "./online/links";
 import { server, ServerProblem } from "./online/server";
@@ -17,7 +18,6 @@ import { timelineOf, type Stop } from "./timeline";
 
 const PAUSES: Partial<Record<number, number>> = { [EventType.roll]: 1250, [EventType.double]: 1800, [EventType.take]: 1800 };
 const MOVE_PAUSE = 800;
-const MISTAKES_SHOWN = 3;
 const TREND_BARS = 12;
 
 /** Plays a finished game back, forwards or backwards, at the viewer's pace. */
@@ -57,18 +57,16 @@ function replay(record: LocalRecord, leave: () => void, startsReview: boolean, v
   const nameOf = (color: PlayerColor) => (color === "white" ? record.whiteName : record.blackName);
   const nothing = () => {};
   const board = new Board(find("board"), find("table"), { pickUp: () => [], drop: nothing, quickMove: nothing, tapDice: nothing, tapCube: nothing });
-  const [position, run] = [find<HTMLInputElement>("position"), find<HTMLButtonElement>("run")];
+  const run = find<HTMLButtonElement>("run");
   let at = 0;
   let timer = 0;
   board.flip(viewer === "black");
-  const [judge, summary] = [find<HTMLButtonElement>("judge"), find<HTMLDialogElement>("review")];
-  let review: Review | null = null;
-  /** What to say while the review isn't ready. */
-  let notice = "";
+  const summary = find<HTMLButtonElement>("summary");
+  const panel = new ReviewPanel(record, stops, viewer, nameOf, (stop) => { stopPlaying(); goTo(stop); });
 
-  for (const id of ["playing", "match", "flipping", "resign"]) find(id).hidden = true;
+  for (const id of ["playing", "match", "flipping", "resign", "news"]) find(id).hidden = true;
+  document.body.classList.add("replaying");
   find("replay").hidden = false;
-  position.max = String(stops.length - 1);
 
   function show(isForward = false): void {
     const stop = stops[at];
@@ -87,11 +85,9 @@ function replay(record: LocalRecord, leave: () => void, startsReview: boolean, v
       whiteScore: Math.min(record.matchLength, record.whiteScore + (whiteWon ? record.points : 0)),
       blackScore: Math.min(record.matchLength, record.blackScore + (blackWon ? record.points : 0)),
     }, { white: record.whiteName, black: record.blackName }, !isOver);
-    const decision = timer ? undefined : decisionAt(at);
-    find("news").textContent = notice || (decision ? describeVerdict(decision, nameOf) : isOver ? describeResult(record) : describe(stop, nameOf));
+    const decision = panel.show(at, isOver ? describeResult(record) : describe(stop, nameOf), timer > 0);
     if (decision?.kind === "play") board.compare(decision.player, decision.best.map(asStep), verdictOf(decision) === "best" ? null : decision.played.map(asStep));
-    position.value = String(at);
-    run.textContent = timer ? "Pause" : isOver ? "Play again" : "Play";
+    run.textContent = timer ? "Pause" : isOver ? "Replay" : "Play";
     find<HTMLButtonElement>("back").disabled = at === 0;
     find<HTMLButtonElement>("on").disabled = isOver;
     if (!isForward || !event) return;
@@ -127,88 +123,63 @@ function replay(record: LocalRecord, leave: () => void, startsReview: boolean, v
     show();
   }
 
-  /** Two decisions can share a position. The one that cost more is the one to talk about. */
-  function decisionAt(stop: number): Decision | undefined {
-    return review?.decisions.filter((decision) => decision.stop === stop).sort((a, b) => b.loss - a.loss)[0];
-  }
-
-  async function showReview(): Promise<void> {
-    if (judge.disabled) return;
-    stopPlaying();
-    judge.disabled = true;
+  /** Takes a few seconds, in the background. */
+  async function review(): Promise<void> {
+    panel.say("Reviewing...");
     try {
-      const say = (text: string) => { notice = text; find("news").textContent = text; };
-      if (!review) say("Reviewing the game...");
-      review ??= await reviewGame(record, viewer ? [viewer] : ["white", "black"], (done) => say(`Reviewing the game... ${Math.floor(done * 100)}%`));
-      stopPlaying();
-      notice = "";
-      fillSummary(review);
-      summary.showModal();
+      const review = await reviewGame(record, viewer ? [viewer] : ["white", "black"], (done) => panel.say(`Reviewing ${Math.floor(done * 100)}%`));
+      const history = viewer && saveSkill(record.finishedAt, skillOf(review, viewer));
+      panel.fill(review, history ? showTrend(history) : []);
+      summary.hidden = false;
+      show();
     } catch (error) {
       console.error(error);
-      notice = "The review didn't load. Please try again.";
+      panel.say("The review didn't load");
+      summary.hidden = false;
+      summary.textContent = "Try again";
+      summary.addEventListener("click", (event) => {
+        event.stopImmediatePropagation();
+        summary.hidden = true;
+        summary.textContent = "Summary";
+        void review();
+      }, { once: true, capture: true });
     }
-    judge.disabled = false;
-    show();
-    notice = "";
   }
 
-  function fillSummary(review: Review): void {
-    const { score, whose, dice, decisions, details } = summarize(review, record, viewer, nameOf);
-    const set = (selector: string, text: string) => { summary.querySelector(selector)!.textContent = text; };
-    set(".result strong", score);
-    set(".result small", whose);
-    set(".result b", dice);
-    set(".result span", decisions);
-    set(".details", details);
-
-    const trend = find("trend");
-    const history = viewer && saveSkill(record.finishedAt, skillOf(review, viewer));
-    const words = history ? describeTrend(history) : "";
-    trend.hidden = !words;
-    const text = Object.assign(document.createElement("span"), { textContent: words });
-    // One bar alone says nothing.
-    const bars = history && history.count > 1 ? history.latestScores(TREND_BARS) : [];
-    trend.replaceChildren(text, ...bars.map((score) => {
-      const bar = document.createElement("i");
-      bar.style.height = `${score * 0.32}px`;
-      return bar;
-    }));
-
-    // One thing to improve is enough for somebody's very first game.
-    const best = highlight(review);
-    const rows = [...costliest(review, finishedGames().length === 1 ? 1 : MISTAKES_SHOWN), ...(best ? [best] : [])];
-    find("decisions").replaceChildren(...rows.map((decision) => {
-      const item = document.createElement("li");
-      const button = Object.assign(document.createElement("button"), { className: verdictOf(decision) });
-      const title = Object.assign(document.createElement("b"), { textContent: titleOf(decision, decision === best) });
-      button.append(title, describeDecision(decision, nameOf));
-      button.addEventListener("click", () => { summary.close(); goTo(decision.stop); });
-      item.append(button);
-      return item;
-    }));
-  }
-
-  judge.addEventListener("click", () => void showReview());
+  summary.addEventListener("click", () => { stopPlaying(); goTo(stops.length - 1); });
   run.addEventListener("click", toggle);
   const step = (by: number) => { stopPlaying(); goTo(at + by, by > 0); };
   find("back").addEventListener("click", () => step(-1));
   find("on").addEventListener("click", () => step(1));
-  position.addEventListener("input", () => { stopPlaying(); goTo(Number(position.value)); });
   find("leave").addEventListener("click", leave);
   find("menu").addEventListener("click", () => find<HTMLDialogElement>("options").showModal());
   addEventListener("keydown", (event) => {
     if (document.querySelector("dialog[open]")) return;
     // The bar moves by the arrow keys on its own.
-    if (event.target !== position && event.key === "ArrowLeft") step(-1);
-    else if (event.target !== position && event.key === "ArrowRight") step(1);
+    const isOnLine = event.target === find("position");
+    if (!isOnLine && event.key === "ArrowLeft") step(-1);
+    else if (!isOnLine && event.key === "ArrowRight") step(1);
     else if (event.key === " " && !(event.target instanceof HTMLButtonElement)) { event.preventDefault(); toggle(); }
     else if (event.key === "Escape") leave();
   });
-  if (startsReview) {
-    show();
-    void showReview();
-  } else toggle();
+  // Someone who came for the review gets the summary first, and everyone else the game.
+  if (startsReview) goTo(stops.length - 1);
+  else toggle();
+  void review();
+}
+
+function showTrend(history: SkillHistory): Node[] {
+  const words = describeTrend(history);
+  if (!words) return [];
+  const trend = Object.assign(document.createElement("div"), { className: "trend" });
+  // One bar alone says nothing.
+  const bars = history.count > 1 ? history.latestScores(TREND_BARS) : [];
+  trend.append(Object.assign(document.createElement("span"), { textContent: words }), ...bars.map((score) => {
+    const bar = document.createElement("i");
+    bar.style.height = `${score * 0.32}px`;
+    return bar;
+  }));
+  return [trend];
 }
 
 function describe({ event, position }: Stop, nameOf: (color: PlayerColor) => string): string {

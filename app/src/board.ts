@@ -110,9 +110,9 @@ export class Board {
     this.drawTrail();
   }
 
-  /** Draws the best play in gold, and over it the one that was made in red, unless that was the best. */
+  /** Draws the play that was made, and over it the best one, unless they are the same. */
   compare(color: PlayerColor, best: Step[], played: Step[] | null): void {
-    this.trails = [{ color, steps: best, look: "best hint" }, ...(played ? [{ color, steps: played, look: "hits" }] : [])];
+    this.trails = [...(played ? [{ color, steps: played, look: "hits" }] : []), { color, steps: best, look: "best hint" }];
     this.drawTrail();
   }
 

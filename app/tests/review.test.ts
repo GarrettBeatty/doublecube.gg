@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import type { GameRecord } from "../../server/src/record";
-import { costliest, costOf, highlight, luckOf, reviewGame, verdictOf, type Decision } from "../src/engine/review";
+import { chancesOf, costOf, highlight, luckOf, mistakesOf, reviewGame, verdictOf, type Decision } from "../src/engine/review";
 import { scoreOfSkill, SkillHistory, skillOf } from "../src/engine/skill";
-import { describeVerdict, summarize } from "../src/review-words";
+import { choicesOf, describeCost, differenceOf, summarize, titleOf } from "../src/review-words";
 import { timelineOf } from "../src/timeline";
 import { newAnalyst } from "./engine-cases";
 
@@ -45,17 +45,49 @@ test("sums a game up for the one who played it", () => {
   const { record } = cases[0];
   const review = reviewGame(record, ["white"], analyst);
   expect(review.decisions.every(({ player }) => player === "white")).toBe(true);
-  const worst = costliest(review, 3);
-  expect(worst.length).toBe(3);
-  expect(worst[0].loss).toBeGreaterThanOrEqual(worst[1].loss);
+  const mistakes = mistakesOf(review);
+  expect(mistakes.length).toBeGreaterThan(2);
+  expect(mistakes.every(({ loss }) => loss >= 0.04)).toBe(true);
   expect(verdictOf(highlight(review)!)).toBe("best");
   expect(luckOf(review, "white")).toBeCloseTo(-luckOf(review, "black"));
   expect(costOf(review, "white")).toBeGreaterThan(0);
-  expect(describeVerdict(worst[0], name)).toMatch(/^(Mistake|Blunder) · You /);
+  expect(titleOf(mistakes[0])).toMatch(/^(Mistake|Blunder)$/);
+  expect(describeCost(mistakes[0], 5, name)).toMatch(/^Your (move|choice) took (\d+|less than 1)% off your chance to win the match\.$/);
   const summary = summarize(review, record, "white", name);
   expect(summary.whose).toBe("Your score");
-  expect(summary.decisions).toMatch(/^\d+ of \d+ decisions were good, with \d+ mistakes? and \d+ blunders?\.$/);
+  const { good, mistake, blunder } = summary.counts;
+  expect(good + mistake + blunder).toBe(review.decisions.length);
+  expect(mistake + blunder).toBe(mistakes.length);
 }, 60_000);
+
+test("follows the chance to win through the game", () => {
+  const { record } = cases[0];
+  const review = reviewGame(record, ["white"], analyst);
+  const last = timelineOf(record).length - 1;
+  const [white, black] = [chancesOf(review, "white", last, false), chancesOf(review, "black", last, true)];
+  expect(white[0]).toEqual({ stop: 0, win: 0.5 });
+  expect(white.at(-1)).toEqual({ stop: last, win: 0 });
+  expect(white.length).toBe(review.rolls.length + 2);
+  white.forEach(({ stop, win }, i) => {
+    expect(win + black[i].win).toBeCloseTo(1);
+    expect(stop).toBeGreaterThanOrEqual(white[Math.max(0, i - 1)].stop);
+  });
+}, 60_000);
+
+test("says what sets the better move apart, as far as it can be seen", () => {
+  const points = Array(24).fill(0);
+  Object.assign(points, { 9: 1, 12: 1, 20: 3, 18: 2, 23: -1, 10: -3 });
+  const position = { points, whiteBar: 0, blackBar: 0, whiteOff: 0, blackOff: 0, turn: "white" as const, remainingDice: [], doublingCube: 1, cubeOwner: "none" as const };
+  const move = (from: number, to: number, hits = false) => ({ from, to, hits });
+  const play = (played: object[], best: object[]) => ({ kind: "play", player: "white", played, best } as Decision);
+  const hit = play([move(9, 14)], [move(9, 11), move(20, 23, true)]);
+  expect(differenceOf(hit, position)).toBe("The better move hits a checker.");
+  expect(choicesOf(hit)).toEqual({ did: "15/10", better: "15/13, 4/1*" });
+  expect(differenceOf(play([move(9, 14)], [move(9, 12)]), position)).toBe("The better move holds the 12 point.");
+  expect(differenceOf(play([move(20, 21), move(18, 19)], [move(20, 22)]), position)).toBe("The better move holds the 6 point.");
+  expect(differenceOf(play([move(9, 14)], [move(9, 13)]), position)).toBe("");
+  expect(choicesOf({ kind: "answer", saidYes: false, shouldSayYes: true } as Decision)).toEqual({ did: "Drop", better: "Accept" });
+});
 
 test("leaves out a turn that was given up halfway", () => {
   const { record } = cases[1];
