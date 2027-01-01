@@ -335,7 +335,7 @@ namespace DoubleCube.Presentation
 
         private void TrackMatchStart()
         {
-            string detail = _session is ComputerSession computer ? computer.Opponent.Name
+            string detail = _session is ComputerSession computer ? ComputerLevel.StatisticsName(computer.Level)
                           : _session.Mode == GameMode.OnlineMultiplayer ? "multiplayer"
                           : "none";
             AnalyticsService.Instance.TrackMatchStart(AnalyticsMode, detail);
@@ -664,6 +664,8 @@ namespace DoubleCube.Presentation
                 Match = _session.Match,
                 WhiteName = _session.NameOf(PlayerColor.White),
                 BlackName = _session.NameOf(PlayerColor.Black),
+                WhiteFullName = _session.FullNameOf(PlayerColor.White),
+                BlackFullName = _session.FullNameOf(PlayerColor.Black),
                 BlackAtBottom = IsBlackAtBottom(),
                 IsLocalTurn = canAct,
                 CanUndo = isMoving && _session.CanUndo,

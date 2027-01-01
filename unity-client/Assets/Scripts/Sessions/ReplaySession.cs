@@ -63,6 +63,11 @@ namespace DoubleCube.Sessions
             return color == Viewer ? "You" : _record.NameOf(color);
         }
 
+        public override string FullNameOf(PlayerColor color)
+        {
+            return color == Viewer ? "You" : _record.FullNameOf(color);
+        }
+
         public override bool IsLocalPlayer(PlayerColor color)
         {
             return false;

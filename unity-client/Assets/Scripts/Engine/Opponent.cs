@@ -3,15 +3,12 @@ using System;
 namespace DoubleCube.Engine
 {
     /// <summary>
-    /// A computer opponent's strength and character. All of them hear the same opinion from the engine.
+    /// The computer at one level of difficulty: its strength and habits. All levels hear the same opinion from the engine.
     /// The weaker ones misjudge it a little, each in their own way, so close decisions go wrong often and
     /// obvious ones rarely: much like people.
     /// </summary>
     public sealed class Opponent
     {
-        public string Name { get; private set; }
-        public string Description { get; private set; }
-
         /// <summary>How long they think.</summary>
         public Effort Effort { get; private set; }
 
@@ -34,46 +31,35 @@ namespace DoubleCube.Engine
         public float CubeBlur { get; private set; }
 
         /// <summary>The full engine: no habits and no mistakes of its own.</summary>
-        public static readonly Opponent Professor = new Opponent
-        {
-            Name = "The Professor",
-            Description = "Plays the best move it can find. Every time.",
-            Effort = Effort.Full
-        };
+        public static readonly Opponent Strongest = new Opponent { Effort = Effort.Full };
 
-        /// <summary>From weakest to strongest. Saved matches store the position in this list.</summary>
+        /// <summary>From level 1 to 5 (<see cref="Core.ComputerLevel"/>). Saved matches store the position in this list.</summary>
         public static readonly Opponent[] All =
         {
             new Opponent
             {
-                Name = "Pip", Description = "Learned the rules last week. Moves and hopes.",
+                // Moves and hopes.
                 Blur = 0.38f, WorstMistake = 1.3f, _running = 0.5f, CubeBlur = 0.15f
             },
             new Opponent
             {
-                Name = "Marlow", Description = "Always in a hurry. Leaves checkers exposed.",
+                // Always in a hurry. Leaves checkers exposed.
                 Blur = 0.14f, WorstMistake = 0.8f, _running = 0.9f, _safety = -0.05f, Hope = 0.03f, CubeBlur = 0.08f
             },
             new Opponent
             {
-                Name = "Odette", Description = "Patient and careful, especially with the cube.",
+                // Patient and careful, especially with the cube.
                 Blur = 0.07f, WorstMistake = 0.4f, _safety = 0.05f, Hope = -0.05f, CubeBlur = 0.03f
             },
             new Opponent
             {
-                Name = "Bastian", Description = "Hits, blocks and doubles at every chance.",
+                // Hits, blocks and doubles at every chance.
                 Effort = Effort.Quick, Blur = 0.012f, WorstMistake = 0.2f, _hitting = 0.04f, _blocking = 0.02f, Hope = 0.03f, CubeBlur = 0.01f
             },
-            Professor
+            Strongest
         };
 
         private Opponent() { }
-
-        /// <summary>Their name in web addresses, such as "odette". The home page makes the same ones (site/landing.mjs).</summary>
-        public string Slug => Name.Replace("The ", "").ToLowerInvariant();
-
-        /// <summary>The place in <see cref="All"/> of the opponent with this name in an address, or -1.</summary>
-        public static int IndexOfSlug(string slug) => Array.FindIndex(All, opponent => opponent.Slug == slug);
 
         public static Opponent FromIndex(int index)
         {

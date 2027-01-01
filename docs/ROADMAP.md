@@ -6,7 +6,7 @@ What could come next, as of 2026-12-31. [DESIGN.md](DESIGN.md) and [MATCHMAKING.
 
 ## Built
 
-- Five computer opponents on our own engine, with hints
+- Five levels of difficulty against the computer, on our own engine, with hints
 - Six-lesson tutorial
 - Matches to 1, 3, 5 or 7 points, with the doubling cube and Crawford rule
 - Pass and play on one device

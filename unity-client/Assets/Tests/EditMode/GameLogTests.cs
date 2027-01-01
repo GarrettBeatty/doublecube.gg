@@ -179,6 +179,33 @@ namespace DoubleCube.Tests
             Assert.IsFalse(restoredMatch.IsCrawfordGame, "A match has only one Crawford game.");
         }
 
+        [TestCase("Odette", "Computer, level 3")]
+        [TestCase("The Professor", "Computer, level 5")]
+        [TestCase("Computer", "Computer, level 2")]
+        public void Record_ShowsTheLevelInsteadOfAFormerName(string stored, string shown)
+        {
+            var record = new GameRecord { whiteName = "You", blackName = stored, opponentDetail = stored == "Computer" ? "level 2" : null };
+            record.ReplaceOldOpponentName();
+            Assert.AreEqual(shown, record.FullNameOf(PlayerColor.Black));
+            Assert.AreEqual("Computer", record.NameOf(PlayerColor.Black));
+            Assert.AreEqual("You", record.FullNameOf(PlayerColor.White));
+        }
+
+        [Test]
+        public void Record_LeavesOtherPlayersNamesAlone()
+        {
+            var record = new GameRecord { whiteName = "Ann", blackName = "Odette" };
+            record.ReplaceOldOpponentName();
+            Assert.AreEqual("Odette", record.FullNameOf(PlayerColor.Black));
+        }
+
+        [TestCase(0, "Pip")]
+        [TestCase(4, "The Professor")]
+        public void Statistics_KeepTheFormerNames(int index, string name)
+        {
+            Assert.AreEqual(name, ComputerLevel.StatisticsName(index));
+        }
+
         [Test]
         public void SavedMatch_RejectsDamagedData()
         {

@@ -18,7 +18,7 @@ namespace DoubleCube.Core
         public string whiteName;
         public string blackName;
 
-        /// <summary>The computer's difficulty, in games from before its opponents had names.</summary>
+        /// <summary>The computer's difficulty, such as "level 3", or "Medium" in the oldest games.</summary>
         public string opponentDetail;
 
         // The match as it stood when the game began
@@ -44,6 +44,22 @@ namespace DoubleCube.Core
         public string NameOf(PlayerColor color)
         {
             return color == PlayerColor.White ? whiteName : blackName;
+        }
+
+        /// <summary>A name with what else is known about the player, such as "Computer, level 3".</summary>
+        public string FullNameOf(PlayerColor color)
+        {
+            string name = NameOf(color);
+            return name == ComputerLevel.Computer && !string.IsNullOrEmpty(opponentDetail) ? $"{name}, {opponentDetail}" : name;
+        }
+
+        /// <summary>Shows the level in games from when each one had a name. Only for games against the computer.</summary>
+        public void ReplaceOldOpponentName()
+        {
+            int? level = whiteName == "You" ? ComputerLevel.FindOldName(blackName) : null;
+            if (!level.HasValue) return;
+            blackName = ComputerLevel.Computer;
+            opponentDetail = ComputerLevel.Describe(level.Value);
         }
 
         /// <summary>How the match was lost without being played out, as a sentence, or null when it wasn't.</summary>

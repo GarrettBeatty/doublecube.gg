@@ -24,9 +24,9 @@ namespace DoubleCube.Tests
         [Test]
         public void FromUrl_ReadsTheChoices()
         {
-            PlayRequest request = PlayRequest.FromUrl("https://doublecube.gg/play?mode=computer&opponent=Odette&length=5");
+            PlayRequest request = PlayRequest.FromUrl("https://doublecube.gg/play?mode=computer&level=3&length=5");
             Assert.AreEqual(WebMode.Computer, request.Mode);
-            Assert.AreEqual("odette", request.Opponent);
+            Assert.AreEqual(2, request.Level);
             Assert.AreEqual(5, request.Length);
             Assert.AreEqual("cube", PlayRequest.FromUrl("/play?mode=learn&lesson=cube").Lesson);
         }
@@ -39,13 +39,30 @@ namespace DoubleCube.Tests
             Assert.IsNull(PlayRequest.FromUrl("/play?mode=local&length=" + length).Length);
         }
 
-        [Test]
-        public void EveryOpponentCanBeNamedInAnAddress()
+        [TestCase("0")]
+        [TestCase("6")]
+        [TestCase("hard")]
+        public void FromUrl_LeavesOutLevelsThatDontExist(string level)
         {
-            for (int i = 0; i < Opponent.All.Length; i++) Assert.AreEqual(i, Opponent.IndexOfSlug(Opponent.All[i].Slug));
-            Assert.AreEqual("professor", Opponent.Professor.Slug);
-            Assert.AreEqual(-1, Opponent.IndexOfSlug("nobody"));
-            Assert.AreEqual(-1, Opponent.IndexOfSlug(null));
+            Assert.IsNull(PlayRequest.FromUrl("/play?mode=computer&level=" + level).Level);
+        }
+
+        [TestCase("pip", 0)]
+        [TestCase("marlow", 1)]
+        [TestCase("odette", 2)]
+        [TestCase("Bastian", 3)]
+        [TestCase("professor", 4)]
+        [TestCase("nobody", null)]
+        public void FromUrl_StillKnowsTheFormerNames(string name, int? level)
+        {
+            Assert.AreEqual(level, PlayRequest.FromUrl("/play?mode=computer&opponent=" + name).Level);
+        }
+
+        [Test]
+        public void EveryLevelHasAnOpponent()
+        {
+            Assert.AreEqual(ComputerLevel.Count, Opponent.All.Length);
+            Assert.AreSame(Opponent.Strongest, Opponent.All[ComputerLevel.Count - 1]);
         }
     }
 }

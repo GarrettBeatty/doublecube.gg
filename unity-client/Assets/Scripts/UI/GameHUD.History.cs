@@ -155,8 +155,7 @@ namespace DoubleCube.UI
         private static string DescribePlayers(HistoryGame game)
         {
             if (game.Online != null) return $"You vs {game.NameOf(game.Online.Color.Opponent())}  ·  Online";
-            string detail = string.IsNullOrEmpty(game.Record.opponentDetail) ? "" : $" ({game.Record.opponentDetail})";
-            return $"{game.Record.whiteName} vs {game.Record.blackName}{detail}";
+            return $"{game.Record.FullNameOf(PlayerColor.White)} vs {game.Record.FullNameOf(PlayerColor.Black)}";
         }
 
         /// <summary>Only for games that have been reviewed.</summary>

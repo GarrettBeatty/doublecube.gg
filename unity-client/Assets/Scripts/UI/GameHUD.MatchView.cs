@@ -15,6 +15,11 @@ namespace DoubleCube.UI
         public MatchState Match;
         public string WhiteName;
         public string BlackName;
+
+        /// <summary>For the players' cards, where the computer's name has its level.</summary>
+        public string WhiteFullName;
+        public string BlackFullName;
+
         public bool BlackAtBottom;
         public bool IsLocalTurn;
         public bool CanUndo;
@@ -383,8 +388,8 @@ namespace DoubleCube.UI
                 ApplyLayout();
             }
 
-            UpdatePlayerCard(_whiteCard, PlayerColor.White, model.WhiteName, model);
-            UpdatePlayerCard(_blackCard, PlayerColor.Black, model.BlackName, model);
+            UpdatePlayerCard(_whiteCard, PlayerColor.White, model.WhiteFullName, model);
+            UpdatePlayerCard(_blackCard, PlayerColor.Black, model.BlackFullName, model);
             UpdateTurnBanner(model);
 
             UpdateLessonPanel(model.Lesson);

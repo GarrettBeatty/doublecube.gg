@@ -7,7 +7,7 @@ using DoubleCube.Services;
 
 namespace DoubleCube.Sessions
 {
-    /// <summary>One person, playing White, against one of the computer opponents.</summary>
+    /// <summary>One person, playing White, against the computer.</summary>
     public sealed class ComputerSession : LocalSession
     {
         private const PlayerColor Computer = PlayerColor.Black;
@@ -15,12 +15,14 @@ namespace DoubleCube.Sessions
         private readonly ComputerPlayer _computer;
         private readonly int _opponentIndex;
 
-        public Opponent Opponent => _computer.Opponent;
+        /// <summary>The index of the computer's level (<see cref="ComputerLevel"/>).</summary>
+        public int Level => _opponentIndex;
 
         public override GameMode Mode => GameMode.VsAI;
         public override PlayerColor NearSide => PlayerColor.White;
         public override PlayerColor Resigner => PlayerColor.White;
         protected override int SavedOpponent => _opponentIndex;
+        protected override string OpponentDetail => ComputerLevel.Describe(_opponentIndex);
 
         /// <param name="opponentIndex">A place in <see cref="Opponent.All"/>.</param>
         public ComputerSession(MonoBehaviour host, MatchState match, int opponentIndex, LocalGame game = null)
@@ -32,7 +34,12 @@ namespace DoubleCube.Sessions
 
         public override string NameOf(PlayerColor color)
         {
-            return color == Computer ? Opponent.Name : "You";
+            return color == Computer ? ComputerLevel.Computer : "You";
+        }
+
+        public override string FullNameOf(PlayerColor color)
+        {
+            return color == Computer ? ComputerLevel.FullName(_opponentIndex) : "You";
         }
 
         public override bool IsLocalPlayer(PlayerColor color)
@@ -83,7 +90,7 @@ namespace DoubleCube.Sessions
             List<Move> plan = _computer.Moves;
             if (plan.Count == 0)
             {
-                Raise(SessionEventType.Updated, Computer, $"{Opponent.Name} rolled {State.Dice[0]}-{State.Dice[1]}: No legal moves.");
+                Raise(SessionEventType.Updated, Computer, $"Computer rolled {State.Dice[0]}-{State.Dice[1]}: No legal moves.");
                 yield return new WaitForSeconds(0.95f);
                 EndTurn();
                 yield break;
@@ -102,15 +109,15 @@ namespace DoubleCube.Sessions
 
         private IEnumerator ConsiderDouble()
         {
-            Raise(SessionEventType.Updated, Computer, $"{Opponent.Name} is considering your double...");
+            Raise(SessionEventType.Updated, Computer, "Computer is considering your double...");
             float answerTime = Time.time + 0.75f;
             _computer.StartCube(State, Match);
             while (EngineHost.WorkForAFrame(_computer.Step) || Time.time < answerTime) yield return null;
 
             bool accept = _computer.TakesDouble;
             AnswerDouble(accept, accept
-                ? $"{Opponent.Name} accepted! Cube is now {State.DoublingCube * 2}x."
-                : $"{Opponent.Name} dropped the double!");
+                ? $"Computer accepted! Cube is now {State.DoublingCube * 2}x."
+                : "Computer dropped the double!");
         }
     }
 }

@@ -1,4 +1,4 @@
-// Fills in the landing page with what the game itself has: its themes, opponents and lessons, and a drawing of the board.
+// Fills in the landing page with what the game itself has: its themes, difficulty levels and lessons, and a drawing of the board.
 import { readFileSync } from "node:fs";
 
 const INK = "#FAF4E8";
@@ -7,21 +7,20 @@ const SLOTS = { table: "table", frame: "frame", board: "board", lightPoints: "li
 export function landingPage(templateFile, scriptsFolder) {
   const read = (file) => readFileSync(new URL(file, scriptsFolder), "utf8");
   const themes = findThemes(read("Core/Themes/Themes.cs"));
-  const opponents = findAll(read("Engine/Opponent.cs"), /Name = "([^"]+)",\s*Description = "([^"]+)"/g, 5);
-  // The strongest one is defined before the list of the others.
-  opponents.push(opponents.shift());
+  const [[words]] = findAll(read("Core/ComputerLevel.cs"), / Words = \{([^}]+)\}/g, 1);
+  const levels = JSON.parse(`[${words}]`);
   const lessons = findAll(read("Core/Tutorial/Lessons.cs"), /new Lesson\("([^"]+)", "([^"]+)", "([^"]+)"/g, 6);
 
   const lengths = JSON.parse(`[${findAll(read("Core/MatchState.cs"), /SupportedLengths = \{([^}]+)\}/g, 1)[0][0]}]`);
   const [[usualLength]] = findAll(read("Core/MatchState.cs"), /DefaultLength = (\d+)/g, 1);
-  const [[usualOpponent]] = findAll(read("UI/GameHUD.cs"), /DefaultOpponent = (\d+)/g, 1);
+  const [[usualLevel]] = findAll(read("UI/GameHUD.cs"), /DefaultLevel = (\d+)/g, 1);
 
   const parts = {
     "/* THEME */": variables(themes[0]),
     "/* PAGE COLOR */": variables(themes[0]).match(/--page: ([^;]+)/)[1],
     "<!-- BOARD -->": board(),
     "<!-- LESSONS -->": lessons.map(lessonLink).join("\n          "),
-    "<!-- OPPONENTS -->": opponents.map((opponent, i) => opponentChoice(opponent, i === Number(usualOpponent))).join("\n                "),
+    "<!-- LEVELS -->": levels.map((word, i) => levelChoice(word, i + 1, i === Number(usualLevel))).join("\n                "),
     "<!-- LENGTHS -->": lengths.map((length) => lengthChoice(length, length === Number(usualLength))).join("\n                "),
     "<!-- THEMES -->": themes.map(themeButton).join("\n          "),
   };
@@ -40,10 +39,9 @@ function findAll(source, pattern, expected) {
   return found;
 }
 
-/** The names in the addresses are the ones the game reads (Opponent.Slug and PlayRequest.cs). */
-function opponentChoice([name, about], isUsual) {
-  const short = name.replace("The ", "");
-  return `<label><input type="radio" name="opponent" value="${short.toLowerCase()}" data-name="${escape(name)}" data-about="${escape(about)}"${isUsual ? " checked" : ""}><span>${escape(short)}</span></label>`;
+/** The numbers in the addresses are the ones the game reads (PlayRequest.cs). */
+function levelChoice(word, level, isUsual) {
+  return `<label><input type="radio" name="level" value="${level}" aria-label="${level}, ${escape(word)}" data-word="${escape(word)}"${isUsual ? " checked" : ""}><span>${level}</span></label>`;
 }
 
 function lengthChoice(length, isUsual) {

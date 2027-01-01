@@ -13,7 +13,7 @@ Nothing comes from another backgammon program: no code, weights, or tables. The 
 ./run.sh                                  # list every command
 ./run.sh verify                           # check the fast move generator against the game's rules
 ./run.sh match runs/new.bin hard          # single games against the old hand-written AI
-./run.sh tournament professor hard 400 5  # 5-point matches with the doubling cube, as in the game
+./run.sh tournament 5 hard 400 5  # 5-point matches with the doubling cube, as in the game
 ```
 
 Training files go in `runs/`, which Git ignores. To ship a new brain, copy it to `unity-client/Assets/Resources/Engine/brain.bytes`.
@@ -26,7 +26,7 @@ Training files go in `runs/`, which Git ignores. To ship a new brain, copy it to
 ```
 
 It takes positions from slightly careless games the engine plays against itself, and keeps the ones where a single play
-is clearly best and the two casual opponents, Marlow and Odette, miss it about half the time or more. Each answer is
+is clearly best and the two casual levels, 2 and 3, miss it about half the time or more. Each answer is
 checked by playing it and its rivals out 2,592 times with the same dice. A year of puzzles takes about three minutes.
 
 The game judges answers with the shipped brain. So after shipping a new one, run `check-puzzles`, and replace the puzzles
@@ -65,13 +65,13 @@ The shipped brain, on 2026-12-31. "Hard", "Medium" and "Easy" are the game's old
 | Match-up | Result |
 |---|---|
 | Engine, not looking ahead, against Hard | wins 78.6%, +0.99 points a game (±0.02, 20,000 games) |
-| The Professor against Hard, first to 5 | wins 90% (±3%) |
-| The Professor against Bastian | wins 58% (±5%) |
-| Bastian against Odette | wins 72% (±4%) |
-| Odette against Marlow | wins 88% (±3%) |
-| Marlow against Pip | wins 90% (±3%) |
-| Odette against Hard | wins 75% (±4%) |
-| Marlow against Medium | wins 38% (±5%) |
+| Level 5 against Hard, first to 5 | wins 90% (±3%) |
+| Level 5 against level 4 | wins 58% (±5%) |
+| Level 4 against level 3 | wins 72% (±4%) |
+| Level 3 against level 2 | wins 88% (±3%) |
+| Level 2 against level 1 | wins 90% (±3%) |
+| Level 3 against Hard | wins 75% (±4%) |
+| Level 2 against Medium | wins 38% (±5%) |
 | Pip against Easy | wins 86% (±3%) |
 
 A network half the size was 0.02 points a game weaker, so a much bigger one probably wouldn't gain much.

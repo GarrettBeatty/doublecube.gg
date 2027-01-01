@@ -224,6 +224,9 @@ namespace DoubleCube.Presentation
             {
                 _hud.OnHomePageClicked += HandleHomePage;
                 LocalGameStore.MatchChanged += TellHomePageAboutMatch;
+                // The home page may still have what an earlier version told it.
+                TellHomePageAboutMatch();
+                WebPage.TellHomePage(GameHUD.LevelKey, (_hud.SelectedLevel + 1).ToString());
             }
             else
             {

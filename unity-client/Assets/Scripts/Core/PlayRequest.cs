@@ -20,15 +20,15 @@ namespace DoubleCube.Core
     }
 
     /// <summary>
-    /// What a button on the website asks the game to open, such as /play?mode=computer&amp;opponent=odette&amp;length=3.
+    /// What a button on the website asks the game to open, such as /play?mode=computer&amp;level=3&amp;length=3.
     /// Anything it doesn't understand is left out, so that an old or mistyped link still opens the game.
     /// </summary>
     public sealed class PlayRequest
     {
         public WebMode Mode { get; private set; }
 
-        /// <summary>The opponent's name as in the address, or null for the one played last.</summary>
-        public string Opponent { get; private set; }
+        /// <summary>The index of the computer's level (<see cref="ComputerLevel"/>), or null for the one played last.</summary>
+        public int? Level { get; private set; }
 
         /// <summary>A match length, or null for the one played last.</summary>
         public int? Length { get; private set; }
@@ -54,7 +54,11 @@ namespace DoubleCube.Core
                         if (value != "" && char.IsLetter(value[0]) && Enum.TryParse(value, true, out WebMode mode)) request.Mode = mode;
                         break;
                     case "opponent":
-                        request.Opponent = value;
+                        // From when the levels had names
+                        request.Level ??= ComputerLevel.FindOldName(value);
+                        break;
+                    case "level":
+                        if (int.TryParse(value, out int level) && level >= 1 && level <= ComputerLevel.Count) request.Level = level - 1;
                         break;
                     case "length":
                         if (int.TryParse(value, out int length) && MatchState.IsSupportedLength(length)) request.Length = length;

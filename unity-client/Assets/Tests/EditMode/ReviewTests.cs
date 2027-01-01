@@ -56,7 +56,7 @@ namespace DoubleCube.Tests
         [Test]
         public void AnyEngine_CanPlayAndReview()
         {
-            GameRecord record = PlayGame(new ToyEngine(), Opponent.Professor, new Random(5), cube: true);
+            GameRecord record = PlayGame(new ToyEngine(), Opponent.Strongest, new Random(5), cube: true);
             GameReview review = Review(record, new ToyEngine(), Both);
             Assert.Greater(review.Decisions.Count, 10);
         }
@@ -64,7 +64,7 @@ namespace DoubleCube.Tests
         [Test]
         public void Review_ApprovesTheEnginesOwnPlay()
         {
-            GameRecord record = PlayGame(_engine, Opponent.Professor, new Random(3), cube: true);
+            GameRecord record = PlayGame(_engine, Opponent.Strongest, new Random(3), cube: true);
             GameReview review = Review(record, _engine, Both);
             Assert.Greater(review.Decisions.Count, 10);
             Assert.IsEmpty(review.Costliest(3).Select(d => $"{d.Kind} {d.Loss}"));
@@ -139,7 +139,7 @@ namespace DoubleCube.Tests
         public void Luck_AndMistakesExplainTheResult()
         {
             // Without mistakes, all that separates an even start from a won or lost game is luck.
-            GameRecord record = PlayGame(_engine, Opponent.Professor, new Random(3), cube: false, length: 1);
+            GameRecord record = PlayGame(_engine, Opponent.Strongest, new Random(3), cube: false, length: 1);
             GameReview review = Review(record, _engine, Both);
             Assert.AreEqual(0.5f, review.LuckOf(record.winner), 0.15f);
             Assert.Less(review.CostOf(record.winner), 0.1f);
@@ -149,7 +149,7 @@ namespace DoubleCube.Tests
         public void Skill_TellsGoodPlayFromRandomPlay()
         {
             var white = new[] { PlayerColor.White };
-            SkillResult good = Review(PlayGame(_engine, Opponent.Professor, new Random(3), cube: true), _engine, white).SkillOf(PlayerColor.White);
+            SkillResult good = Review(PlayGame(_engine, Opponent.Strongest, new Random(3), cube: true), _engine, white).SkillOf(PlayerColor.White);
             SkillResult random = Review(PlayGame(null, null, new Random(8), cube: false), _engine, white).SkillOf(PlayerColor.White);
             Assert.Greater(good.Score, 90);
             Assert.Less(random.Score, 40);

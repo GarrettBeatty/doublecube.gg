@@ -36,13 +36,13 @@ Most people who want to play backgammon online meet the same three problems: the
 
 ### 2.2 Home page and home screen
 
-**In browsers, the home page is the main menu (exists).** `doublecube.gg` (`site/landing/`) offers every way to play, and each button opens the game directly in it. The game at `/play` is only the board and its menu: RESUME, NEW GAME, PAST GAMES, SETTINGS, RESIGN, HOME PAGE. NEW GAME is the phone apps' title screen without the name and emblem, so that changing opponents doesn't reload the page.
+**In browsers, the home page is the main menu (exists).** `doublecube.gg` (`site/landing/`) offers every way to play, and each button opens the game directly in it. The game at `/play` is only the board and its menu: RESUME, NEW GAME, PAST GAMES, SETTINGS, RESIGN, HOME PAGE. NEW GAME is the phone apps' title screen without the name and emblem, so that changing the level doesn't reload the page.
 
 | Address | Opens |
 |---|---|
 | `/play` | The online match that was on screen last, else the unfinished local match, else the New game card |
 | `/play?mode=resume` | The unfinished local match |
-| `/play?mode=computer&opponent=odette&length=3` | A match against the computer. Opponents are `pip`, `marlow`, `odette`, `bastian` and `professor` |
+| `/play?mode=computer&level=3&length=3` | A match against the computer, at level 1 to 5. Older links name the level, such as `opponent=odette`, and still work |
 | `/play?mode=local&length=3` | Pass and play |
 | `/play?mode=friend` | The player's online matches, or a new invite when there are none |
 | `/play?mode=puzzle` | Today's puzzle |
@@ -52,7 +52,7 @@ Most people who want to play backgammon online meet the same three problems: the
 
 - What is left out is what was played last, and anything unknown is ignored (`PlayRequest.cs`). Starting a match asks first when another one is unfinished.
 - The game takes the choices out of the address once it has read them, so reloading goes on with the match instead of starting another.
-- The home page can't read the game's saves. The game leaves it short lines in the browser's `localStorage` under `doublecube.`: the unfinished match, the number of online matches, and the opponent and length chosen last (`GameController.Website.cs`). They hold no codes, tokens or names of other people.
+- The home page can't read the game's saves. The game leaves it short lines in the browser's `localStorage` under `doublecube.`: the unfinished match, the number of online matches, and the level and length chosen last (`GameController.Website.cs`). They hold no codes, tokens or names of other people.
 - Room is left for *Find an opponent* above *Play a friend online*, and for online games under *Past games*. Nothing on the page mentions them until they work.
 - `WebPage.HasHomePage` is the one switch between the two. The phone apps have no website around them, so they keep the full title screen. The rest of this section is the plan for it.
 
@@ -76,7 +76,7 @@ Match length and difficulty move off the home screen into each mode's own setup,
 
 | Mode | Details | State |
 |---|---|---|
-| Computer | Five named opponents (2.5) | **Exists** |
+| Computer | Five levels of difficulty (2.5) | **Exists** |
 | Quick Match | 1, 3, 5 or 7 points; rated or casual | The server's part exists, switched off ([MATCHMAKING.md](MATCHMAKING.md)) |
 | Friend by link | `doublecube.gg/j/ABC234` opens the browser, and later the app | **Exists**, in the browser |
 | Pass and play | Board turns for each player | **Exists** |
@@ -99,27 +99,27 @@ How inviting a friend and finding an opponent should work in detail: [MATCHMAKIN
 - **Feel.** Checker weight and landing sounds, haptics on phones, and a dice cup shake.
 - **Accessibility.** Scalable text, reduced motion, patterns as well as color for highlights, and full keyboard play.
 
-### 2.5 Computer opponents
+### 2.5 The computer's levels
 
-All five use the same engine (3.6), made weaker by a controlled amount, so they make *human* mistakes instead of random ones.
+Players choose a number from 1 to 5, with a word beside it. All five levels use the same engine (3.6), made weaker by a controlled amount, so they make *human* mistakes instead of random ones.
 
-**Exists.** The last column is how often each one beats the opponent above it in a 5-point match (400 matches each).
+**Exists.** The last column is how often each one beats the level above it in a 5-point match (400 matches each).
 
-| Name | Plays like | For | Beats the one above |
-|---|---|---|---|
-| Pip | A first-week beginner | Learners | |
-| Marlow | Races, leaves blots | Casual players | 90% |
-| Odette | Solid, cautious with the cube | Most players | 88% |
-| Bastian | Aggressive, primes and attacks | Improvers | 72% |
-| The Professor | Full strength | Anyone who dares | 58% |
+| Level | Word | Plays like | For | Beats the one above |
+|---|---|---|---|---|
+| 1 | Beginner | A first-week beginner | Learners | |
+| 2 | Casual | Races, leaves blots | Casual players | 90% |
+| 3 | Intermediate | Solid, cautious with the cube | Most players | 88% |
+| 4 | Advanced | Aggressive, primes and attacks | Improvers | 72% |
+| 5 | Expert | Full strength | Anyone who dares | 58% |
 
-Each one misjudges positions by a set amount and has its own habits, such as liking to run or to hit. So they get close decisions wrong often and obvious ones rarely, as people do. The names replaced Easy, Medium and Hard: Marlow plays a little below the old Medium, and Odette above the old Hard.
+Each one misjudges positions by a set amount and has its own habits, such as liking to run or to hit. So they get close decisions wrong often and obvious ones rarely, as people do. Until January 2027 the levels were characters: Pip, Marlow, Odette, Bastian and The Professor. `ComputerLevel.cs` still knows those names, for three reasons: older games in the history get their level from them, older links have them, and the statistics go on using them in `match_start`, so that old and new numbers can be compared.
 
 ### 2.6 Learning
 
 - **Tutorial:** six short interactive lessons. Moving, blocking, hitting and entering, bearing off, gammons, and the doubling cube. **Built.** Blocking comes second because entering from the bar depends on it.
   - Each step sets up a position and dice, gives one instruction, and waits for the player to do it on the real board. A legal move that isn't the one asked for is put back with a friendly nudge, an illegal one with the reason, and after two tries the answer is drawn. Steps can be retried, skipped or shown.
-  - Progress is saved per lesson on the device. Lessons can be done in any order, resumed and replayed. The last one leads to a 1-point game against Pip.
+  - Progress is saved per lesson on the device. Lessons can be done in any order, resumed and replayed. The last one leads to a 1-point game against level 1.
   - Lessons are data in `Core/Tutorial/Lessons.cs`. `LessonRunner` judges them with the ordinary rules code, and tests check that every position is complete and every play is legal. To add a lesson, add it to that file.
 - **Hints** (computer games and casual pass and play only): the best move, with a one-line reason such as "makes your 5-point". Never available in online games.
 - **Game review:** every decision marked *best*, *fine*, *mistake* or *blunder*, with your move and the best one shown on the board. It opens on your three most costly decisions, not a wall of numbers. **Built** (`GameReview`): start it after a game or from any replay. It takes a quick look at every decision and a full one at any it finds fault with. Losing less than 0.01 counts as *best*, 0.04 as *fine* and 0.1 as a *mistake*, where 1 is a plain win compared with an even game.
@@ -271,14 +271,14 @@ This is the most valuable piece to build, because **five features depend on it**
 - **Speed:** the deepest look ahead takes about 60 ms in a desktop browser. It hasn't been timed on a real phone yet.
 - **Swappable:** the opponents, hints and review only know engines through `IEngine` and `IAnalyst` (`Engine/IEngine.cs`), which rank plays and judge positions. To add an engine, implement those and list it in `EngineHost`. Opponents and advice can use different ones. An engine that runs elsewhere, such as on a server, fits too, because every question is asked first and answered later.
 - **Training:** `engine-trainer/` compiles the game's own engine code, so what's measured is what ships. Its README has the commands and results.
-- **Strength:** The Professor and hints look two rolls ahead, Bastian one, and the others none.
+- **Strength:** Level 5 and hints look two rolls ahead, level 4 one, and the others none.
 - **Cube decisions:** from the win chances plus a match-score table, both worked out from the rules.
 - **Hints:** the best play drawn on the board, whether to double, and whether to accept. Local games only.
 - **License:** GNU Backgammon is GPL. Don't copy its code, weights or tables into this MIT project. Comparing results against it as a separate program is fine.
 
 It runs **on the device**, so analysis is free, private and works offline. If ranked cheating becomes a problem, the server can analyze suspicious games later.
 
-**Strength so far:** in 20,000 single games it won 79% against the old Hard AI and gained 0.99 points a game, even without looking ahead. The Professor won 90% of 5-point matches against it. The old AI now lives in the trainer as the yardstick. How it compares with established programs such as GNU Backgammon hasn't been measured.
+**Strength so far:** in 20,000 single games it won 79% against the old Hard AI and gained 0.99 points a game, even without looking ahead. Level 5 won 90% of 5-point matches against it. The old AI now lives in the trainer as the yardstick. How it compares with established programs such as GNU Backgammon hasn't been measured.
 
 ### 3.7 Unity client
 
@@ -368,7 +368,7 @@ Each phase ends with something playable. Sizes are relative to each other, not c
 |---|---|---|---|---|
 | 0 | **Lock in** | Commit current work, real bundle IDs, WebGL and phone builds, CI | S | The current game runs on a real phone and in a browser |
 | 1 | **Foundations** (done) | Event log, session split, replay of local games | M | All modes play as before, and any local game can be replayed |
-| 2 | **Engine** (done, except timing on a real phone) | Training tool, five opponents, hints | L | Beats today's Hard AI convincingly, and answers quickly on a phone |
+| 2 | **Engine** (done, except timing on a real phone) | Training tool, five levels of difficulty, hints | L | Beats today's Hard AI convincingly, and answers quickly on a phone |
 | 3 | **Learning** (done) | Game review, tutorial, daily puzzle, skill trend | L | A new player can go from the rules to a reviewed game |
 | | **→ Public beta, without online play** | | | |
 | 4 | **Cloudflare** (friends can play; so can strangers, on staging only) | Worker, Match and Matchmaker objects, new connection flow, shared rule vectors | L | An online match survives a deploy mid-game |

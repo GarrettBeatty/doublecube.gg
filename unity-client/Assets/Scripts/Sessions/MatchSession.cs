@@ -101,6 +101,9 @@ namespace DoubleCube.Sessions
 
         public abstract string NameOf(PlayerColor color);
 
+        /// <summary>The name on the player's card, which has room for the computer's level.</summary>
+        public virtual string FullNameOf(PlayerColor color) => NameOf(color);
+
         /// <summary>True when this color is played by someone on this device.</summary>
         public abstract bool IsLocalPlayer(PlayerColor color);
 

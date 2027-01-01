@@ -18,6 +18,7 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 
 ## Finished
 
+- **2027-01-01: Levels 1 to 5 instead of named computer opponents.** Players choose a number, and the computer is just called Computer. The strengths are the same. Matches in progress go on, older games in the history show their level, and older links work. Statistics still call the levels by their former names, so that the numbers stay comparable.
 - **2027-01-01: A new home page that is the main menu.** Its buttons open the game directly in every mode, such as `/play?mode=puzzle`, and `/play` shows only the board and its menu. Unfinished matches are offered at the top of the page. Menus now have the color of the board, and Midnight is the default theme everywhere. Players who picked a theme keep theirs. The website's icon, the picture in shared links and the emblem in the phone apps have Midnight's colors too. The phone apps keep their title screen. The owner approved the design.
 - **2027-01-01: Online games can be replayed and reviewed.** The history screen lists them beside the games against the computer. The list loads when the history is opened, older games follow page by page, and a game that was opened once opens again without a connection. Matches that began before 2027-01-01 may be missing, because nobody noted who played them.
 - **2026-12-31: Turn clock.** Whoever invites a friend can switch it on, and matches between strangers always have it. Running out of time loses the match, also for someone who is away. Matches that were already going have no clock. What was decided along the way is in section 8 of `docs/MATCHMAKING.md`. Not tried yet: a real phone, and whether the warning sound is right.
@@ -27,7 +28,6 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 - **2027-01-01: Names in every script.** In browsers, names outside the Latin alphabet were blank. Now the browser draws them with the device's fonts, so the download didn't grow (`WebGL.data.br` stays at 4.3 MB). Names can also be typed in any script, the longest ones fit every layout, and tags in a name no longer change how the text looks.
 - **2026-12-31: Daily puzzle.** One position a day for everyone, compared with the best play on the board, with a streak and a result to share. 730 puzzles ship with the game, found by our own engine. The title screen has a button for it beside PASS & PLAY.
 - **2027-01-01: Finished online games are stored for good**, in a database. A game waits in its match when the database has trouble. On a self-hosted server they are still lost when it stops.
-- **2027-01-01: Updated dependencies.** TypeScript 7.1, and Node 26 in the Docker image, the type definitions and the release workflow. Node 26 is the newest long-term support release, until April 2029. No code had to change.
 
 ## Not tested yet
 

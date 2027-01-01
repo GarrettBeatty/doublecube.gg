@@ -2,7 +2,6 @@ using System;
 using System.Collections;
 using UnityEngine;
 using DoubleCube.Core;
-using DoubleCube.Engine;
 using DoubleCube.Network;
 using DoubleCube.Services;
 using DoubleCube.Sessions;
@@ -52,15 +51,14 @@ namespace DoubleCube.Presentation
 
         private void Open(PlayRequest request)
         {
-            int opponent = Opponent.IndexOfSlug(request.Opponent);
-            _hud.ChooseSetup(opponent < 0 ? (int?)null : opponent, request.Length);
+            _hud.ChooseSetup(request.Level, request.Length);
             switch (request.Mode)
             {
                 case WebMode.Resume:
                     ResumeSavedMatch();
                     break;
                 case WebMode.Computer:
-                    StartUnlessUnfinished(() => StartVsAIMatch(_hud.SelectedOpponent));
+                    StartUnlessUnfinished(() => StartVsAIMatch(_hud.SelectedLevel));
                     break;
                 case WebMode.Local:
                     StartUnlessUnfinished(StartPassAndPlay);
@@ -173,7 +171,7 @@ namespace DoubleCube.Presentation
 
         private static string Describe(SavedMatch saved)
         {
-            string opponent = (GameMode)saved.mode == GameMode.VsAI ? $"vs {Opponent.FromIndex(saved.opponent).Name}" : "Pass & Play";
+            string opponent = (GameMode)saved.mode == GameMode.VsAI ? $"vs {ComputerLevel.FullName(saved.opponent)}" : "Pass & Play";
             return opponent + (saved.matchLength > 1 ? $"  ·  {saved.whiteScore}-{saved.blackScore}" : "");
         }
     }

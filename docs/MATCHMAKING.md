@@ -56,7 +56,7 @@ Built without *Find an opponent*, which joins later:
 ## 3. Finding an opponent
 
 1. Tap *Find an opponent*. A small bar appears: *Looking for an opponent · 0:07 · Cancel*.
-2. Offer *Play Marlow while you wait*. The bar stays on top of that game.
+2. Offer *Play the computer while you wait*. The bar stays on top of that game.
 3. After 20 seconds without a match, say so plainly: *"Nobody else is looking right now. We'll keep trying while you play."*
 4. When someone is found: a sound, and *"Found Sam!"* with a 5-second countdown. The computer game is saved to continue later.
 5. Someone who doesn't make a move or roll in the first 30 seconds is taken to be away. The match is cancelled without a loss for either, and the other player goes back to the front of the search.

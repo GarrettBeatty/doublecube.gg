@@ -77,11 +77,11 @@ namespace DoubleCube.Tests
                     while (player.Step()) { }
                     foreach (Move move in player.Moves)
                     {
-                        CollectionAssert.Contains(BackgammonRules.GetLegalMoves(game.State), move, Opponent.All[i].Name);
+                        CollectionAssert.Contains(BackgammonRules.GetLegalMoves(game.State), move, ComputerLevel.FullName(i));
                         game.Play(move);
                     }
                     if (game.State.Winner.HasValue) break;
-                    Assert.IsEmpty(BackgammonRules.GetLegalMoves(game.State), $"{Opponent.All[i].Name} has to play every die that can be played.");
+                    Assert.IsEmpty(BackgammonRules.GetLegalMoves(game.State), $"{ComputerLevel.FullName(i)} has to play every die that can be played.");
                     game.EndTurn();
                 }
             }

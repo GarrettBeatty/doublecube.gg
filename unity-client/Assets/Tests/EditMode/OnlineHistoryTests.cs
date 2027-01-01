@@ -113,11 +113,11 @@ namespace DoubleCube.Tests
         [Test]
         public void ListsBothKindsOfGamesByDate()
         {
-            var local = new[] { new GameRecord { finishedAt = 5, whiteName = "You", blackName = "Professor" }, new GameRecord { finishedAt = 1 } };
+            var local = new[] { new GameRecord { finishedAt = 5, whiteName = "You", blackName = "Computer" }, new GameRecord { finishedAt = 1 } };
             var merged = HistoryGame.Merge(local, new[] { Game("c", 9), Game("b", 3, "black") });
             CollectionAssert.AreEqual(new long[] { 9, 5, 3, 1 }, merged.Select(game => game.Record.finishedAt));
             Assert.AreEqual("You", merged[0].NameOf(PlayerColor.White));
-            Assert.AreEqual("Professor", merged[1].NameOf(PlayerColor.Black));
+            Assert.AreEqual("Computer", merged[1].NameOf(PlayerColor.Black));
             Assert.AreEqual("Ann", merged[2].NameOf(PlayerColor.White));
             Assert.AreEqual("You", merged[2].NameOf(PlayerColor.Black));
             Assert.AreEqual(2, HistoryGame.Merge(local, Array.Empty<OnlineGame>()).Count);

@@ -63,6 +63,9 @@ namespace DoubleCube.Sessions
             }
         }
 
+        /// <summary>The computer's level, for the recording.</summary>
+        protected virtual string OpponentDetail => null;
+
         public override string NameOf(PlayerColor color)
         {
             return color == PlayerColor.White ? "White" : "Black";
@@ -201,6 +204,7 @@ namespace DoubleCube.Sessions
             // The record describes the match as it was when this game began.
             LastRecord = GameRecord.Create(Game, Match, NameOf(PlayerColor.White), NameOf(PlayerColor.Black),
                 DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+            LastRecord.opponentDetail = OpponentDetail;
             Match.RecordResult(State.Winner.Value);
             LocalGameStore.AddGame(LastRecord);
         }

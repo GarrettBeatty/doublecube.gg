@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>DoubleCube: free backgammon in your browser</title>
-  <meta name="description" content="Play backgammon against five computer opponents, learn the game on a real board, or send a friend a link. Free and open source, with no account or download.">
+  <meta name="description" content="Play backgammon against the computer at five levels of difficulty, learn the game on a real board, or send a friend a link. Free and open source, with no account or download.">
   <meta name="theme-color" content="/* PAGE COLOR */">
   <link rel="canonical" href="https://doublecube.gg/">
   <link rel="icon" href="/icon.png">
@@ -12,7 +12,7 @@
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://doublecube.gg/">
   <meta property="og:title" content="DoubleCube: free backgammon in your browser">
-  <meta property="og:description" content="Five computer opponents, lessons on a real board, and matches with friends by link. No account needed.">
+  <meta property="og:description" content="A computer opponent with five levels of difficulty, lessons on a real board, and matches with friends by link. No account needed.">
   <meta property="og:image" content="https://doublecube.gg/emblem.jpg">
   <style>
     /* The colors of the themes come from the game; see landing.mjs. */
@@ -54,9 +54,7 @@
     fieldset { margin: 0; padding: 0; border: 0; }
     legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
     .chips { display: grid; gap: 6px; grid-template-columns: repeat(4, 1fr); }
-    .chips.names { grid-template-columns: repeat(6, 1fr); }
-    .names label { grid-column: span 2; }
-    .names label:nth-of-type(n + 4) { grid-column: span 3; }
+    .chips.levels { grid-template-columns: repeat(5, 1fr); }
     .chips label { position: relative; }
     .chips input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
     .chips span { display: flex; align-items: center; justify-content: center; min-height: 44px; border-radius: 9px; background: var(--key); font-weight: 600; font-size: .9375rem; }
@@ -133,10 +131,11 @@
           <form action="/play" id="computer">
             <input type="hidden" name="mode" value="computer">
             <h2>Play the computer</h2>
-            <fieldset aria-label="Opponent">
-              <div class="chips names"><!-- OPPONENTS --></div>
+            <fieldset>
+              <legend>Difficulty</legend>
+              <div class="chips levels"><!-- LEVELS --></div>
             </fieldset>
-            <p class="soft" id="about" aria-live="polite"></p>
+            <p class="soft" id="about"></p>
             <fieldset>
               <legend>Match length in points</legend>
               <div class="chips"><!-- LENGTHS --></div>
@@ -206,16 +205,16 @@
       set(key, value) { try { localStorage.setItem("doublecube." + key, value); } catch {} },
     };
 
-    // The opponent and match length
+    // The level and match length
     const computer = find("computer");
-    for (const name of ["opponent", "length"]) {
+    for (const name of ["level", "length"]) {
       const saved = [...computer.querySelectorAll(`[name=${name}]`)].find((choice) => choice.value === storage.get(name));
       if (saved) saved.checked = true;
     }
     function showChoices() {
-      const opponent = computer.querySelector("[name=opponent]:checked");
-      find("about").textContent = opponent.dataset.about;
-      find("go").textContent = "Play " + opponent.dataset.name;
+      const level = computer.querySelector("[name=level]:checked");
+      find("about").textContent = level.dataset.word;
+      find("go").textContent = "Play level " + level.value;
       find("local").href = "/play?mode=local&length=" + computer.querySelector("[name=length]:checked").value;
     }
     computer.addEventListener("change", (event) => {
@@ -227,7 +226,8 @@
     // What the game left unfinished. Also runs when the browser brings this page back from its memory.
     addEventListener("pageshow", () => {
       for (const [id, prefix] of [["match", "Continue "], ["online", "You have "]]) {
-        const text = storage.get(id);
+        // The computer had names before it had levels, and the game replaces them the next time it starts.
+        const text = storage.get(id)?.replace(/^vs (?!Computer)[\w ]*\w/, "vs Computer");
         find(id).hidden = !text;
         find(id).firstElementChild.textContent = prefix + text;
       }

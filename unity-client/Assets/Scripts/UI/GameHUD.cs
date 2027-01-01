@@ -17,7 +17,7 @@ namespace DoubleCube.UI
     /// </summary>
     public partial class GameHUD : MonoBehaviour
     {
-        /// <summary>Passes the chosen opponent's place in <see cref="Opponent.All"/>.</summary>
+        /// <summary>Passes the index of the chosen level (<see cref="ComputerLevel"/>).</summary>
         public event Action<int> OnPlayVsAIClicked;
         public event Action OnPlayLocalClicked;
         public event Action OnResumeClicked;
@@ -82,13 +82,14 @@ namespace DoubleCube.UI
         private Text _resumeButtonLabel;
         private Text _onlineButtonLabel;
 
-        // Title opponent selector
-        private const string OpponentPrefKey = "obg_opponent";
-        private const int DefaultOpponent = 1;
-        private int _selectedOpponent;
-        private readonly List<Image> _opponentButtons = new List<Image>();
-        private Text _opponentDescription;
-        private Text _playComputerLabel;
+        // Difficulty selector
+        private const string LevelPrefKey = "obg_opponent";
+        private const int DefaultLevel = 1;
+
+        /// <summary>Under this name the home page finds the level chosen last, counted from 1.</summary>
+        public const string LevelKey = "level";
+        private readonly List<Image> _levelButtons = new List<Image>();
+        private Text _levelWord;
 
         // Match length selector (shown on both the title screen and the online lobby)
         private const string MatchLengthPrefKey = "obg_match_length";
@@ -165,7 +166,7 @@ namespace DoubleCube.UI
             int savedLength = PlayerPrefs.GetInt(MatchLengthPrefKey, MatchState.DefaultLength);
             if (MatchState.IsSupportedLength(savedLength)) SelectedMatchLength = savedLength;
 
-            _selectedOpponent = Mathf.Clamp(PlayerPrefs.GetInt(OpponentPrefKey, DefaultOpponent), 0, Opponent.All.Length - 1);
+            SelectedLevel = Mathf.Clamp(PlayerPrefs.GetInt(LevelPrefKey, DefaultLevel), 0, ComputerLevel.Count - 1);
 
             BuildCanvas();
             BuildTitlePanel();
@@ -210,7 +211,7 @@ namespace DoubleCube.UI
             _matchHudRoot.SetActive(false);
             _doubleModal.SetActive(false);
             _gameOverModal.SetActive(false);
-            RefreshOpponentVisuals();
+            RefreshLevelVisuals();
         }
 
         public void ShowMatchHUD()
@@ -384,22 +385,21 @@ namespace DoubleCube.UI
                 BuildTitleName(card);
             }
             CreateDivider(card, "TitleDividerTop", new Vector2(0f, 161f), 440f);
-            // Segmented opponent selector inside a recessed rounded pill track
-            CreateText(card, "OpponentLabel", "COMPUTER OPPONENT", 13, FontStyle.Bold, Palette.TextMuted,
+            // Segmented difficulty selector inside a recessed rounded pill track
+            CreateText(card, "LevelLabel", "COMPUTER DIFFICULTY", 13, FontStyle.Bold, Palette.TextMuted,
                 new Vector2(0f, 137f), new Vector2(440f, 22f), TextAnchor.MiddleCenter);
 
-            RectTransform track = CreateRoundedBox(card, "OpponentTrack", new Vector2(0f, 101f), new Vector2(446f, 44f), Palette.PanelBg, Palette.ButtonMid, 1.2f, false);
+            RectTransform track = CreateRoundedBox(card, "LevelTrack", new Vector2(0f, 101f), new Vector2(446f, 44f), Palette.PanelBg, Palette.ButtonMid, 1.2f, false);
             const float segment = 88f;
-            for (int i = 0; i < Opponent.All.Length; i++)
+            for (int i = 0; i < ComputerLevel.Count; i++)
             {
                 int index = i;
-                string shortName = Opponent.All[i].Name.Replace("The ", "");
-                float x = (i - (Opponent.All.Length - 1) * 0.5f) * segment;
-                _opponentButtons.Add(CreateButton(track, $"BtnOpponent{shortName}", shortName, new Vector2(x, 0f), new Vector2(segment - 2f, 36f),
-                    Palette.ButtonMid, Palette.TextCream, 16, () => SelectOpponent(index),
+                float x = (i - (ComputerLevel.Count - 1) * 0.5f) * segment;
+                _levelButtons.Add(CreateButton(track, $"BtnLevel{i + 1}", (i + 1).ToString(), new Vector2(x, 0f), new Vector2(segment - 2f, 36f),
+                    Palette.ButtonMid, Palette.TextCream, 17, () => SelectLevel(index),
                     outlineColor: Palette.Transparent, addShadow: false).GetComponent<Image>());
             }
-            _opponentDescription = CreateText(card, "OpponentDescription", "", 15, FontStyle.Italic, Palette.TextCream,
+            _levelWord = CreateText(card, "LevelWord", "", 15, FontStyle.Italic, Palette.TextCream,
                 new Vector2(0f, 67f), new Vector2(446f, 22f), TextAnchor.MiddleCenter);
 
             CreateText(card, "MatchLengthLabel", "MATCH LENGTH (POINTS)", 13, FontStyle.Bold, Palette.TextMuted,
@@ -413,9 +413,9 @@ namespace DoubleCube.UI
             card = _titleBottomGroup;
 
             // Primary / Secondary / Tertiary CTAs
-            _playComputerLabel = CreateButton(card, "BtnPlayAI", "PLAY VS COMPUTER", new Vector2(0f, -122f), new Vector2(446f, 56f),
-                Palette.Accent, Palette.PanelCard, 21, () => OnPlayVsAIClicked?.Invoke(_selectedOpponent),
-                outlineColor: Palette.AccentBright).GetComponentInChildren<Text>();
+            CreateButton(card, "BtnPlayAI", "PLAY THE COMPUTER", new Vector2(0f, -122f), new Vector2(446f, 56f),
+                Palette.Accent, Palette.PanelCard, 21, () => OnPlayVsAIClicked?.Invoke(SelectedLevel),
+                outlineColor: Palette.AccentBright);
 
             CreateButton(card, "BtnPlayLocal", "PASS & PLAY", new Vector2(-114f, -188f), new Vector2(218f, 52f),
                 Palette.ButtonLight, Palette.TextCream, 18, () => OnPlayLocalClicked?.Invoke(),
@@ -731,28 +731,28 @@ namespace DoubleCube.UI
         }
 
         /// <summary>Makes the choices a button on the website asked for, as if they were made here.</summary>
-        public void ChooseSetup(int? opponent, int? matchLength)
+        public void ChooseSetup(int? level, int? matchLength)
         {
-            if (opponent.HasValue) SelectOpponent(opponent.Value);
+            if (level.HasValue) SelectLevel(level.Value);
             if (matchLength.HasValue) SelectMatchLength(matchLength.Value);
         }
 
-        public int SelectedOpponent => _selectedOpponent;
+        /// <summary>An index (<see cref="ComputerLevel"/>).</summary>
+        public int SelectedLevel { get; private set; }
 
-        private void SelectOpponent(int index)
+        private void SelectLevel(int index)
         {
-            _selectedOpponent = index;
-            PlayerPrefs.SetInt(OpponentPrefKey, index);
+            SelectedLevel = index;
+            PlayerPrefs.SetInt(LevelPrefKey, index);
             PlayerPrefs.Save();
-            WebPage.TellHomePage("opponent", Opponent.All[index].Slug);
-            RefreshOpponentVisuals();
+            WebPage.TellHomePage(LevelKey, (index + 1).ToString());
+            RefreshLevelVisuals();
         }
 
-        private void RefreshOpponentVisuals()
+        private void RefreshLevelVisuals()
         {
-            for (int i = 0; i < _opponentButtons.Count; i++) StyleSegmentButton(_opponentButtons[i], i == _selectedOpponent);
-            _opponentDescription.text = Opponent.All[_selectedOpponent].Description;
-            if (WebPage.HasHomePage) _playComputerLabel.text = $"PLAY {Opponent.All[_selectedOpponent].Name.ToUpperInvariant()}";
+            for (int i = 0; i < _levelButtons.Count; i++) StyleSegmentButton(_levelButtons[i], i == SelectedLevel);
+            _levelWord.text = ComputerLevel.Words[SelectedLevel];
         }
 
         private static void StyleSegmentButton(Image bg, bool active)

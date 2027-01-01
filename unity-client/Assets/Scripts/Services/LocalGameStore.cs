@@ -62,7 +62,9 @@ namespace DoubleCube.Services
             foreach (int id in LoadIds())
             {
                 GameRecord record = GameRecord.FromJson(PlayerPrefs.GetString(GameKeyPrefix + id, ""));
-                if (record != null) games.Insert(0, record);
+                if (record == null) continue;
+                record.ReplaceOldOpponentName();
+                games.Insert(0, record);
             }
             return games;
         }

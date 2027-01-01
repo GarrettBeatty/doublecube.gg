@@ -133,9 +133,11 @@ namespace DoubleCube.Trainer
 
         private static IMatchPlayer Create(string name, Random rng)
         {
-            if (Enum.TryParse(name, ignoreCase: true, out AIDifficulty difficulty)) return new ClassicMatchPlayer(difficulty, rng);
             string[] parts = name.Split('@');
-            Opponent opponent = Opponent.All.First(o => o.Name.EndsWith(parts[0], StringComparison.OrdinalIgnoreCase));
+            // Numbers first, because the old AI's difficulties can be parsed from them too.
+            if (!int.TryParse(parts[0], out int level)) return new ClassicMatchPlayer(Enum.Parse<AIDifficulty>(name, ignoreCase: true), rng);
+            if (level < 1 || level > ComputerLevel.Count) throw new ArgumentException($"There is no level {level}.");
+            Opponent opponent = Opponent.FromIndex(level - 1);
             string file = parts.Length > 1 ? parts[1] : Program.ShippedBrain;
             Brain brain;
             lock (Brains)
