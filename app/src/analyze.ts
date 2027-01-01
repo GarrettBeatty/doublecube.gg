@@ -1,11 +1,13 @@
 import type { Chances } from "../../server/src/engine/chances";
-import type { CubeAdvice } from "../../server/src/engine/cube";
 import type { SavedMatch } from "../../server/src/match";
 import { MATCH_LENGTHS, type CubeOwner, type MatchLength, type Move, type PlayerColor } from "../../server/src/protocol";
 import { EventType, type GameRecord } from "../../server/src/record";
-import { BackgammonGame, canDouble, createInitialPoints, opponentOf, type SavedGame } from "../../server/src/rules";
-import { Board, indexOf, placeOf, type Place } from "./board";
-import { describePlay, resolveNotation } from "./engine/notation";
+import { BackgammonGame, canDouble, opponentOf } from "../../server/src/rules";
+import { PositionEditor } from "./analysis/editor";
+import { AnalysisEngine } from "./analysis/engine";
+import { AnalysisTree, type MoveNode } from "./analysis/tree";
+import { Board, indexOf, placeOf } from "./board";
+import { describePlay } from "./engine/notation";
 import { matchOf, verdictOf, type Decision, type Verdict } from "./engine/review";
 import { skillOf, type SkillHistory } from "./engine/skill";
 import { review as reviewGame, think } from "./engine/think";
@@ -24,39 +26,6 @@ import { ask, asStep, find, percent, points, share, showPlayers } from "./screen
 import { SITE } from "./settings";
 import { timelineOf, type Stop } from "./timeline";
 
-interface RankedEntry {
-  moves: Move[];
-  chances: Chances;
-  score: number;
-}
-
-interface GnubgPlay {
-  rank: number;
-  ply: number;
-  notation: string;
-  equity: number;
-  diff: number;
-  chances?: Chances;
-}
-
-type GnubgResult =
-  | { engine: "gnubg"; plies: number; kind: "play"; plays: GnubgPlay[] }
-  | { engine: "gnubg"; plies: number; kind: "cube"; action: string; rows: { label: string; equity: number; diff: number }[]; chances?: Chances };
-
-/** One position in an interactive analysis line, supporting back/forward and branching. */
-interface MoveNode {
-  id: number;
-  parent: MoveNode | null;
-  children: MoveNode[];
-  activeChild: number;
-  label: string;
-  player: PlayerColor | null;
-  dice: number[];
-  game: SavedGame;
-  match: SavedMatch;
-  lastTurn: { player: PlayerColor; moves: PlayedMove[] } | null;
-}
-
 interface GameContext {
   record: LocalRecord;
   stops: Stop[];
@@ -66,7 +35,6 @@ interface GameContext {
 }
 
 type Mode = "live" | "test" | "edit";
-type EditTool = "white" | "black" | "remove";
 
 const ROLLS: [number, number][] = [];
 for (let a = 6; a >= 1; a--) for (let b = a; b >= 1; b--) ROLLS.push([a, b]);
@@ -74,21 +42,19 @@ for (let a = 6; a >= 1; a--) for (let b = a; b >= 1; b--) ROLLS.push([a, b]);
 const PAUSES: Partial<Record<number, number>> = { [EventType.roll]: 1250, [EventType.double]: 1800, [EventType.take]: 1800 };
 const MOVE_PAUSE = 800;
 const TREND_BARS = 12;
-const GNUBG_DEBOUNCE_MS = 350;
 
 const SIGNS: Record<Verdict, string> = { best: "\u2713", fine: "\u2713", mistake: "?", blunder: "??" };
 const VERDICT_LABEL: Record<Verdict, string> = { best: "Best move", fine: "Good move", mistake: "Mistake", blunder: "Blunder" };
 
 // ------------------------------------------------------------------
-// Entry points (unified for both ?mode=analyze and ?mode=replay / /j/CODE/N)
+// Entry points (unified for /a/<id>, ?mode=analyze, ?mode=replay, /j/CODE/N)
 // ------------------------------------------------------------------
 
-/** Opens the unified Analysis Board: either standalone (?mode=analyze) or loaded with a finished game (?mode=replay). */
 export async function start(request: URLSearchParams): Promise<void> {
   if (request.get("mode") !== "replay") {
     const shortId = /^\/a\/([A-Za-z0-9_-]{18})/.exec(location.pathname)?.[1];
     const fromUrl = (shortId ? decodeCompact(shortId) : null) ?? decodeXgid(location.hash || request.get("xgid") || "");
-    openBoard(fromUrl ?? initialDecoded(5), null);
+    openBoard(AnalysisTree.fromPosition(fromUrl ?? initialDecoded(5)), null);
     return;
   }
   const online = request.get("online");
@@ -99,7 +65,6 @@ export async function start(request: URLSearchParams): Promise<void> {
   openGame(record, leave, request.has("review"), record.whiteName === "You" ? "white" : null);
 }
 
-/** An online game from before games had links. */
 async function startOwn(id: string, request: URLSearchParams): Promise<void> {
   try {
     const { record, color } = await server.ownGame(id);
@@ -109,7 +74,6 @@ async function startOwn(id: string, request: URLSearchParams): Promise<void> {
   }
 }
 
-/** Opens a shared online game (/j/CODE/N) in the unified Analysis Board. */
 export function startShared(record: GameRecord, color: PlayerColor | null, code: string, request: URLSearchParams): void {
   const own = color && { [color === "white" ? "whiteName" : "blackName"]: "You" };
   const leave = () => location.assign(color ? `${SITE}/games` : matchAddress(code));
@@ -122,109 +86,38 @@ export function startShared(record: GameRecord, color: PlayerColor | null, code:
 
 function openGame(record: LocalRecord, leave: () => void, startsReview: boolean, viewer: PlayerColor | null): void {
   const stops = timelineOf(record);
-  const first = stops[0];
-  const initial: DecodedXgid = {
-    points: [...first.position.points],
-    whiteBar: first.position.whiteBar,
-    blackBar: first.position.blackBar,
-    whiteOff: first.position.whiteOff,
-    blackOff: first.position.blackOff,
-    turn: first.position.turn,
-    dice: first.position.remainingDice.length > 0 ? [...first.dice] : [],
-    doublingCube: first.position.doublingCube,
-    cubeOwner: first.position.cubeOwner,
-    match: matchOf(record),
-  };
-  openBoard(initial, { record, stops, viewer, leave, startsReview });
+  openBoard(AnalysisTree.fromStops(stops, record), { record, stops, viewer, leave, startsReview });
 }
 
 // ------------------------------------------------------------------
-// Unified Analysis Board (standalone + finished game review & branching)
+// Unified Analysis Board Controller
 // ------------------------------------------------------------------
 
-function openBoard(initial: DecodedXgid, gameCtx: GameContext | null): void {
-  let nextNodeId = 1;
-  let match: SavedMatch = { ...initial.match };
-  let game: BackgammonGame = gameFromPosition(initial, match);
+function openBoard(tree: AnalysisTree, gameCtx: GameContext | null): void {
+  let game: BackgammonGame = BackgammonGame.restore(tree.current.game);
+  let match: SavedMatch = { ...tree.current.match };
   let moves: PlayedMove[] = [];
-  let lastTurn: { player: PlayerColor; moves: PlayedMove[] } | null = null;
-
-  // Finished-game replay state (only active when gameCtx !== null and !isBranching)
-  let at = 0;
-  let timer = 0;
-  let practice: Practice | null = null;
-  let exercises: Decision[] = [];
-  let panel: ReviewPanel | null = null;
-  let isBranching = gameCtx === null;
-  let branchedFromStop = 0;
-
-  function makeNode(
-    parent: MoveNode | null,
-    label: string,
-    player: PlayerColor | null,
-    dice: number[],
-    savedGame: SavedGame,
-    savedMatch: SavedMatch,
-    turn: { player: PlayerColor; moves: PlayedMove[] } | null,
-  ): MoveNode {
-    return {
-      id: nextNodeId++,
-      parent,
-      children: [],
-      activeChild: 0,
-      label,
-      player,
-      dice: [...dice],
-      game: structuredClone(savedGame),
-      match: { ...savedMatch },
-      lastTurn: turn ? { player: turn.player, moves: [...turn.moves] } : null,
-    };
-  }
-
-  let root: MoveNode = makeNode(
-    null,
-    initial.dice.length === 2 ? `Start (${initial.dice.join("-")})` : "Start",
-    initial.dice.length === 2 ? initial.turn : null,
-    initial.dice,
-    game.save(),
-    match,
-    null,
-  );
-  let current: MoveNode = root;
+  let turnStartGame: BackgammonGame | null = game.turnPhase === "move" ? BackgammonGame.restore(game.save()) : null;
 
   let mode: Mode = "live";
-  let editTool: EditTool = "white";
-  let editDraft: DecodedXgid | null = null;
-
-  // Engine analysis state
-  let evalId = 0;
-  let isThinking = false;
-  let evalError = "";
-  let preRollEval: { chances: Chances; advice: CubeAdvice } | null = null;
-  let rankedPlays: RankedEntry[] = [];
-  let turnStartGame: BackgammonGame | null = game.turnPhase === "move" ? BackgammonGame.restore(game.save()) : null;
+  let editor: PositionEditor | null = null;
   let hoveredPlay: number | null = null;
   let testVerdict: { loss: number; best: Move[]; played: Move[] } | null = null;
   let testHintShown = false;
 
-  // Sticky GNU Backgammon (2-ply) toggle + client XGID cache
-  let hasGnubg = false;
-  let useGnubg = false;
-  let gnubgLoading = false;
-  let gnubgError = "";
-  let gnubgResult: GnubgResult | null = null;
-  let gnubgTimer = 0;
-  const gnubgCache = new Map<string, GnubgResult>();
+  // Finished-game playback & review helpers
+  let timer = 0;
+  let practice: Practice | null = null;
+  let exercises: Decision[] = [];
+  let panel: ReviewPanel | null = null;
+  const isFlipped = gameCtx?.viewer === "black";
 
-  void fetch("/api/presence")
-    .then((r) => (r.ok ? r.json() : null))
-    .then((info: { hasGnubg?: boolean } | null) => {
-      if (info?.hasGnubg) {
-        hasGnubg = true;
-        renderSidePanel();
-      }
-    })
-    .catch(() => {});
+  const engine = new AnalysisEngine(() => {
+    hoveredPlay = null;
+    updateEvalBar();
+    if (!tree.isOnMainGame) drawCurrentTrail();
+    renderSidePanel();
+  });
 
   // Configure page chrome
   for (const id of ["playing", "match", "flipping", "automatic", "resign", "news", "lesson"]) {
@@ -243,9 +136,19 @@ function openBoard(initial: DecodedXgid, gameCtx: GameContext | null): void {
   const panelEl = find("analyze-panel");
   const shareHeaderBtn = find<HTMLButtonElement>("share-position");
   const xgidDialog = find<HTMLDialogElement>("xgid-dialog");
-  controlsEl.hidden = !isBranching;
+  controlsEl.hidden = tree.isOnMainGame;
   panelEl.hidden = false;
   shareHeaderBtn.hidden = false;
+
+  // Vertical Lichess-style Eval Bar inside #table
+  const tableEl = find("table");
+  tableEl.classList.add("has-eval");
+  const evalBar = el("div", `eval-bar${isFlipped ? " flipped" : ""}`);
+  evalBar.setAttribute("aria-hidden", "true");
+  const evalFill = el("div", "eval-fill");
+  const evalMark = el("i", "eval-mid");
+  evalBar.append(evalFill, evalMark);
+  tableEl.prepend(evalBar);
 
   // Dice picker popover inside #table
   const dicePopover = el("div", "dice-popover");
@@ -257,189 +160,125 @@ function openBoard(initial: DecodedXgid, gameCtx: GameContext | null): void {
   diceHeader.append(closeDiceBtn);
   const diceGrid = el("div", "dice-grid");
   for (const [a, b] of ROLLS) {
-    const btnEl = el("button", "quiet", `${a}-${b}`) as HTMLButtonElement;
-    btnEl.addEventListener("click", () => {
+    const bEl = el("button", "quiet", `${a}-${b}`) as HTMLButtonElement;
+    bEl.addEventListener("click", () => {
       dicePopover.hidden = true;
-      ensureBranching();
+      stopPlaying();
       applyRoll(a, b);
     });
-    diceGrid.append(btnEl);
+    diceGrid.append(bEl);
   }
   dicePopover.append(diceHeader, diceGrid);
-  find("table").append(dicePopover);
+  tableEl.append(dicePopover);
 
-  const board = new Board(find("board"), find("table"), {
+  const board = new Board(find("board"), tableEl, {
     pickUp(place) {
       if (practice) return practice.events.pickUp(place);
-      if (mode === "edit" || testVerdict) return [];
-      const activeGame = currentPlayableGame();
-      if (!activeGame) return [];
-      const targets = targetsFrom(activeGame, place);
+      if (mode === "edit" || testVerdict || timer > 0) return [];
+      const targets = targetsFrom(game, place);
       if (targets.length > 0) feel.pickUp();
       return targets;
     },
     drop(from, to) {
       if (practice) return practice.events.drop(from, to);
-      ensureBranching();
+      stopPlaying();
       const steps = pathsFrom(game, indexOf(from, game.turn)).get(indexOf(to, game.turn));
       if (steps) playSteps(steps);
     },
     quickMove(from) {
       if (practice) return practice.events.quickMove(from);
-      ensureBranching();
+      stopPlaying();
       const move = quickMove(game, indexOf(from, game.turn));
       if (move) playSteps([move]);
     },
     tapDice() {
       if (practice) return practice.events.tapDice();
       if (mode === "edit") return;
-      ensureBranching();
+      stopPlaying();
       if (game.turnPhase === "roll") rollRandom();
       else if (swapDice(game)) { feel.click(); render(); }
     },
     tapCube() {
       if (practice || mode === "edit") return;
-      if (isBranching && game.turnPhase === "roll" && canDouble(game)) openEdit();
+      if (!tree.isOnMainGame && game.turnPhase === "roll" && canDouble(game)) openEdit();
     },
     clickPlace(place, remove) {
-      if (mode !== "edit" || !editDraft) return false;
-      editPlace(place, remove || editTool === "remove");
+      if (mode !== "edit" || !editor) return false;
+      if (editor.clickPlace(place, remove)) {
+        feel.click();
+        render();
+      }
       return true;
     },
   });
-
-  if (gameCtx) board.flip(gameCtx.viewer === "black");
-
-  // ------------------------------------------------------------------
-  // Syncing between finished game stops and interactive branching
-  // ------------------------------------------------------------------
-
-  function stopToGame(stop: Stop, ctx: GameContext): BackgammonGame {
-    const dice = stop.position.remainingDice.length > 0 ? [...stop.dice] : [];
-    const pos: Omit<DecodedXgid, "match"> = {
-      points: [...stop.position.points],
-      whiteBar: stop.position.whiteBar,
-      blackBar: stop.position.blackBar,
-      whiteOff: stop.position.whiteOff,
-      blackOff: stop.position.blackOff,
-      turn: stop.position.turn,
-      dice,
-      doublingCube: stop.position.doublingCube,
-      cubeOwner: stop.position.cubeOwner,
-    };
-    return gameFromPosition(pos, matchOf(ctx.record));
-  }
-
-  function currentPlayableGame(): BackgammonGame | null {
-    if (isBranching) return game;
-    if (!gameCtx || timer > 0 || at === gameCtx.stops.length - 1) return null;
-    const stop = gameCtx.stops[at];
-    return stop.position.remainingDice.length > 0 ? stopToGame(stop, gameCtx) : null;
-  }
-
-  /** Seamlessly branches off the current finished-game stop into interactive analysis. */
-  function ensureBranching(): void {
-    if (isBranching || !gameCtx) return;
-    stopPlaying();
-    isBranching = true;
-    branchedFromStop = at;
-    const stop = gameCtx.stops[at];
-    match = matchOf(gameCtx.record);
-    game = stopToGame(stop, gameCtx);
-    moves = [];
-    lastTurn = stop.lastTurn ? { player: stop.lastTurn.player, moves: [...stop.lastTurn.moves] } : null;
-    turnStartGame = game.turnPhase === "move" ? BackgammonGame.restore(game.save()) : null;
-    const dice = stop.position.remainingDice.length > 0 ? stop.dice : [];
-    resetTree(dice.length === 2 ? `From game (${dice.join("-")})` : "From game", dice.length === 2 ? stop.position.turn : null, dice);
-    find("replay").hidden = true;
-    controlsEl.hidden = false;
-  }
-
-  function returnToGame(targetStop = branchedFromStop): void {
-    if (!gameCtx) return;
-    isBranching = false;
-    mode = "live";
-    editDraft = null;
-    dicePopover.hidden = true;
-    hoveredPlay = null;
-    testVerdict = null;
-    testHintShown = false;
-    controlsEl.hidden = true;
-    find("replay").hidden = false;
-    goTo(targetStop);
-  }
+  if (isFlipped) board.flip(true);
 
   // ------------------------------------------------------------------
-  // Move tree navigation & branching
+  // Navigation & Live URL Sync
   // ------------------------------------------------------------------
 
-  function appendBranch(
-    label: string,
-    player: PlayerColor | null,
-    dice: number[],
-    savedGame: SavedGame,
-    savedMatch: SavedMatch,
-    turn: { player: PlayerColor; moves: PlayedMove[] } | null,
-  ): void {
-    const existing = current.children.findIndex(
-      (child) => child.label === label && child.player === player && child.dice.join("-") === dice.join("-"),
-    );
-    if (existing >= 0) {
-      current.activeChild = existing;
-      current = current.children[existing];
-      return;
-    }
-    const child = makeNode(current, label, player, dice, savedGame, savedMatch, turn);
-    current.children.push(child);
-    current.activeChild = current.children.length - 1;
-    current = child;
-  }
-
-  function jumpTo(node: MoveNode): void {
-    let child: MoveNode | null = node;
-    let parent = node.parent;
-    while (parent && child) {
-      const idx = parent.children.indexOf(child);
-      if (idx >= 0) parent.activeChild = idx;
-      child = parent;
-      parent = parent.parent;
-    }
-    current = node;
+  function syncFromTree(isNewRoll = false, isForward = false): void {
+    const node = tree.current;
     game = BackgammonGame.restore(node.game);
     match = { ...node.match };
-    lastTurn = node.lastTurn ? { player: node.lastTurn.player, moves: [...node.lastTurn.moves] } : null;
     moves = [];
     turnStartGame = game.turnPhase === "move" ? BackgammonGame.restore(game.save()) : null;
     hoveredPlay = null;
     testVerdict = null;
     testHintShown = false;
-    rankedPlays = [];
-    preRollEval = null;
-    feel.click();
-    render();
-    void analyzePosition();
+
+    const onGame = tree.isOnMainGame;
+    find("replay").hidden = !onGame;
+    controlsEl.hidden = onGame;
+
+    syncUrl();
+    render(isNewRoll, isForward);
+    engine.evaluate(activeAnalysisTarget());
   }
 
-  function resetTree(label: string, player: PlayerColor | null, dice: number[]): void {
-    root = makeNode(null, label, player, dice, game.save(), match, lastTurn);
-    current = root;
-  }
-
-  function activeLine(): MoveNode[] {
-    const line: MoveNode[] = [];
-    let cursor: MoveNode | null = root;
-    while (cursor) {
-      line.push(cursor);
-      cursor = cursor.children[cursor.activeChild] ?? null;
+  /** Quietly keeps the address bar in sync: `/a/<id>` for standalone analysis, `#<stop>` for finished games. */
+  function syncUrl(): void {
+    if (mode === "edit") return;
+    try {
+      if (!gameCtx) {
+        const id = encodeCompact(game.save().state, match);
+        if (location.pathname !== `/a/${id}`) history.replaceState(null, "", `/a/${id}`);
+      } else if (tree.current.stopIndex !== null) {
+        const hash = tree.current.stopIndex > 0 ? `#${tree.current.stopIndex}` : "";
+        if (location.hash !== hash) history.replaceState(null, "", `${location.pathname}${location.search}${hash}`);
+      }
+    } catch {
+      // Ignore in restricted environments
     }
-    return line;
+  }
+
+  function jumpToNode(node: MoveNode, isForward = false): void {
+    stopPlaying();
+    mode = "live";
+    editor = null;
+    dicePopover.hidden = true;
+    tree.jumpTo(node);
+    syncFromTree(false, isForward);
+  }
+
+  function jumpToStop(stopIndex: number, isForward = false): void {
+    if (!tree.jumpToStop(stopIndex)) return;
+    mode = "live";
+    editor = null;
+    dicePopover.hidden = true;
+    syncFromTree(false, isForward);
   }
 
   // ------------------------------------------------------------------
-  // Gameplay & rolling (interactive analysis / branch)
+  // Gameplay & rolling (automatically appends inline variations to the tree)
   // ------------------------------------------------------------------
 
   function playSteps(steps: Move[]): void {
+    // If playing a move directly from a main-game stop, switch controls to interactive branch mode.
+    if (tree.isOnMainGame) {
+      find("replay").hidden = true;
+      controlsEl.hidden = false;
+    }
     const player = game.turn;
     for (const { from, to } of steps) {
       const hits = !isOff(to) && game.points[to] === (player === "white" ? -1 : 1);
@@ -460,31 +299,28 @@ function openBoard(initial: DecodedXgid, gameCtx: GameContext | null): void {
 
   function applyRoll(d1: number, d2: number): void {
     if (mode === "edit") return;
-    if (turnStartGame && current.parent && current.dice.length === 2) {
-      current = current.parent;
+    // Re-picking dice on an already-rolled variation branches from its parent.
+    if (turnStartGame && !tree.isOnMainGame && tree.current.parent && tree.current.dice.length === 2) {
+      tree.jumpTo(tree.current.parent);
     }
     const base = turnStartGame ? turnStartGame.save().state : game.save().state;
-    const pos: Omit<DecodedXgid, "match"> = {
-      points: [...base.points],
-      whiteBar: base.whiteBar,
-      blackBar: base.blackBar,
-      whiteOff: base.whiteOff,
-      blackOff: base.blackOff,
-      turn: base.turn,
-      dice: [d1, d2],
-      doublingCube: base.doublingCube,
-      cubeOwner: base.cubeOwner,
-    };
-    game = gameFromPosition(pos, match);
-    moves = [];
-    testVerdict = null;
-    testHintShown = false;
-    hoveredPlay = null;
-    turnStartGame = BackgammonGame.restore(game.save());
-    appendBranch(`Rolled ${d1}-${d2}`, base.turn, [d1, d2], game.save(), match, lastTurn);
+    const rolled = gameFromPosition(
+      {
+        points: [...base.points],
+        whiteBar: base.whiteBar,
+        blackBar: base.blackBar,
+        whiteOff: base.whiteOff,
+        blackOff: base.blackOff,
+        turn: base.turn,
+        dice: [d1, d2],
+        doublingCube: base.doublingCube,
+        cubeOwner: base.cubeOwner,
+      },
+      match,
+    );
+    tree.append(`Rolled ${d1}-${d2}`, base.turn, [d1, d2], rolled.save(), match, tree.current.lastTurn, null);
     feel.roll();
-    render(true);
-    void analyzePosition();
+    syncFromTree(true);
   }
 
   function endTurn(): void {
@@ -493,23 +329,16 @@ function openBoard(initial: DecodedXgid, gameCtx: GameContext | null): void {
     const rolled = [...game.dice];
     const played = [...moves];
     const notation = describePlay(played, mover) || "No move";
-    lastTurn = { player: mover, moves: played };
-    moves = [];
+    const turnRecord = { player: mover, moves: played };
     if (game.getLegalMoves().length === 0) {
       game.endTurn(mover);
     } else {
       const s = game.save().state;
       game = gameFromPosition({ ...s, turn: opponentOf(s.turn), dice: [] }, match);
     }
-    turnStartGame = null;
-    rankedPlays = [];
-    testVerdict = null;
-    testHintShown = false;
-    hoveredPlay = null;
-    appendBranch(notation, mover, rolled, game.save(), match, lastTurn);
+    tree.append(notation, mover, rolled, game.save(), match, turnRecord, null);
     feel.turn();
-    render();
-    void analyzePosition();
+    syncFromTree();
   }
 
   function undo(): void {
@@ -528,313 +357,104 @@ function openBoard(initial: DecodedXgid, gameCtx: GameContext | null): void {
       render();
       return;
     }
-    if (current.parent) jumpTo(current.parent);
+    if (tree.stepBack()) {
+      feel.click();
+      syncFromTree();
+    }
   }
 
   function stepForward(): void {
-    const next = current.children[current.activeChild];
-    if (next) jumpTo(next);
-  }
-
-  function activePlays(targetGame: BackgammonGame): { moves: Move[]; notation: string; diffText: string; winChance?: number }[] {
-    if (useGnubg) {
-      if (gnubgResult?.kind !== "play") return [];
-      return gnubgResult.plays.map((p) => ({
-        moves: resolveNotation(p.notation, targetGame) ?? [],
-        notation: p.notation,
-        diffText: p.rank === 1 ? `${p.equity >= 0 ? "+" : ""}${p.equity.toFixed(3)}` : p.diff.toFixed(3),
-        winChance: p.chances?.win,
-      }));
+    if (tree.stepForward()) {
+      feel.click();
+      syncFromTree(false, true);
     }
-    if (rankedPlays.length === 0) return [];
-    const bestScore = rankedPlays[0].score;
-    return rankedPlays.map((entry, i) => ({
-      moves: entry.moves,
-      notation: describePlay(withHits(targetGame, entry.moves), targetGame.turn) || "No move",
-      diffText: i === 0 ? "Best" : `\u2212${Math.abs(entry.score - bestScore).toFixed(3)}`,
-      winChance: entry.chances.win,
-    }));
   }
 
   function playMoves(steps: Move[]): void {
-    if (!isBranching) ensureBranching();
-    if (!turnStartGame) return;
-    game = BackgammonGame.restore(turnStartGame.save());
+    stopPlaying();
+    if (turnStartGame) game = BackgammonGame.restore(turnStartGame.save());
     moves = [];
     playSteps(steps);
   }
 
   // ------------------------------------------------------------------
-  // Engine analysis (on-device + sticky optional GNU Backgammon)
+  // Analysis Target & Test Myself
   // ------------------------------------------------------------------
 
   function activeAnalysisTarget(): { game: BackgammonGame; match: SavedMatch } | null {
-    if (mode === "edit" || practice) return null;
-    if (isBranching) {
-      const g = game.turnPhase === "move" && turnStartGame ? turnStartGame : game;
-      return { game: g, match };
-    }
-    if (!gameCtx || timer > 0 || at === gameCtx.stops.length - 1) return null;
-    return { game: stopToGame(gameCtx.stops[at], gameCtx), match: matchOf(gameCtx.record) };
-  }
-
-  function currentXgid(): string {
-    if (mode === "edit" && editDraft) return encodeXgid(editDraft, editDraft.match);
-    const target = activeAnalysisTarget();
-    if (target) return encodeXgid(target.game.save().state, target.match);
-    if (gameCtx) {
-      const stop = gameCtx.stops[at];
-      return encodeXgid({ ...stop.position, dice: stop.position.remainingDice.length > 0 ? stop.dice : [] }, matchOf(gameCtx.record));
-    }
-    return encodeXgid(game.save().state, match);
-  }
-
-  async function analyzePosition(): Promise<void> {
-    const target = activeAnalysisTarget();
-    const id = ++evalId;
-    clearTimeout(gnubgTimer);
-    gnubgError = "";
-
-    if (!target) {
-      isThinking = false;
-      rankedPlays = [];
-      preRollEval = null;
-      gnubgResult = null;
-      gnubgLoading = false;
-      renderSidePanel();
-      return;
-    }
-
-    const xgid = encodeXgid(target.game.save().state, target.match);
-    if (hasGnubg && useGnubg && mode === "live") {
-      const cached = gnubgCache.get(xgid);
-      if (cached) {
-        gnubgResult = cached;
-        gnubgLoading = false;
-      } else {
-        gnubgResult = null;
-        gnubgLoading = true;
-        gnubgTimer = window.setTimeout(() => void askGnubg(id, xgid), GNUBG_DEBOUNCE_MS);
-      }
-      isThinking = false;
-      renderSidePanel();
-      return;
-    }
-
-    isThinking = true;
-    evalError = "";
-    gnubgResult = gnubgCache.get(xgid) ?? null;
-    gnubgLoading = false;
-    renderSidePanel();
-    try {
-      if (target.game.turnPhase === "roll") {
-        rankedPlays = [];
-        const result = await think("position", target.game, target.match);
-        if (id !== evalId) return;
-        preRollEval = result;
-      } else {
-        const list = await think("rankPlays", target.game, target.match);
-        if (id !== evalId) return;
-        rankedPlays = list;
-        hoveredPlay = null;
-      }
-      isThinking = false;
-      if (isBranching) render();
-      else renderSidePanel();
-    } catch (error) {
-      console.error(error);
-      if (id !== evalId) return;
-      isThinking = false;
-      evalError = "Engine analysis failed. Try again.";
-      renderSidePanel();
-    }
-  }
-
-  async function askGnubg(id = evalId, xgid = currentXgid()): Promise<void> {
-    const cached = gnubgCache.get(xgid);
-    if (cached) {
-      gnubgResult = cached;
-      gnubgLoading = false;
-      gnubgError = "";
-      renderSidePanel();
-      return;
-    }
-    gnubgLoading = true;
-    gnubgError = "";
-    renderSidePanel();
-    try {
-      const response = await fetch("/api/analyze/gnubg", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ xgid, plies: 2 }),
-      });
-      const raw = await response.text();
-      let data: (GnubgResult & { message?: string; error?: string }) | null = null;
-      try {
-        data = JSON.parse(raw) as GnubgResult & { message?: string; error?: string };
-      } catch {
-        // Non-JSON upstream error
-      }
-      if (id !== evalId) return;
-      if (!response.ok || !data) throw new Error(data?.message ?? data?.error ?? "GNU Backgammon didn't answer. Please try again.");
-      gnubgCache.set(xgid, data);
-      if (gnubgCache.size > 100) gnubgCache.delete(gnubgCache.keys().next().value!);
-      gnubgResult = data;
-      hoveredPlay = null;
-    } catch (error) {
-      if (id !== evalId) return;
-      gnubgError = error instanceof Error ? error.message : "GNU Backgammon didn't answer.";
-    } finally {
-      if (id === evalId) {
-        gnubgLoading = false;
-        if (isBranching) render();
-        else renderSidePanel();
-      }
-    }
+    if (mode === "edit" || practice || timer > 0) return null;
+    if (gameCtx && tree.current.stopIndex === gameCtx.stops.length - 1) return null;
+    const g = game.turnPhase === "move" && turnStartGame ? turnStartGame : game;
+    return { game: g, match };
   }
 
   async function checkTestMove(): Promise<void> {
     if (!turnStartGame || game.getLegalMoves().length > 0) return;
-    const id = ++evalId;
-    isThinking = true;
-    evalError = "";
-    renderSidePanel();
     try {
       const played = [...moves];
       const result = await think("play", turnStartGame, match, { played });
-      if (id !== evalId) return;
       testVerdict = { loss: result.loss, best: result.best, played };
       game = BackgammonGame.restore(turnStartGame.save());
       moves = [];
-      isThinking = false;
       const v = verdictOf({ loss: result.loss });
       if (v === "best" || v === "fine") feel.win();
       else feel.turn();
       render();
     } catch (error) {
       console.error(error);
-      if (id !== evalId) return;
-      isThinking = false;
-      evalError = "Checking didn't work. Try again.";
-      renderSidePanel();
     }
   }
 
   // ------------------------------------------------------------------
-  // Edit board mode
+  // Position Editor
   // ------------------------------------------------------------------
 
   function openEdit(): void {
-    ensureBranching();
+    stopPlaying();
     dicePopover.hidden = true;
-    const s = game.save().state;
-    editDraft = {
-      points: [...s.points],
-      whiteBar: s.whiteBar,
-      blackBar: s.blackBar,
-      whiteOff: s.whiteOff,
-      blackOff: s.blackOff,
-      turn: s.turn,
-      dice: [],
-      doublingCube: s.doublingCube,
-      cubeOwner: s.cubeOwner,
-      match: { ...match },
-    };
+    editor = new PositionEditor(game, match);
     mode = "edit";
-    render();
-  }
-
-  function recomputeOff(d: DecodedXgid): void {
-    let w = d.whiteBar;
-    let b = d.blackBar;
-    for (const v of d.points) {
-      if (v > 0) w += v;
-      else if (v < 0) b += -v;
-    }
-    d.whiteOff = Math.max(0, 15 - w);
-    d.blackOff = Math.max(0, 15 - b);
-  }
-
-  function editPlace(place: Place, isRemove: boolean): void {
-    if (!editDraft) return;
-    const d = editDraft;
-    if (place === "off") return;
-    if (place === "bar") {
-      if (isRemove) {
-        if (editTool === "black" && d.blackBar > 0) d.blackBar--;
-        else if (d.whiteBar > 0) d.whiteBar--;
-        else if (d.blackBar > 0) d.blackBar--;
-      } else if (editTool === "white" && d.whiteOff > 0) {
-        d.whiteBar++;
-      } else if (editTool === "black" && d.blackOff > 0) {
-        d.blackBar++;
-      }
-      recomputeOff(d);
-      feel.click();
-      render();
-      return;
-    }
-
-    const cur = d.points[place];
-    if (isRemove) {
-      if (cur !== 0) d.points[place] = cur - Math.sign(cur);
-    } else {
-      const sign = editTool === "white" ? 1 : -1;
-      const available = sign === 1 ? d.whiteOff : d.blackOff;
-      if (cur !== 0 && Math.sign(cur) !== sign) {
-        d.points[place] = cur - Math.sign(cur);
-      } else if (available > 0) {
-        d.points[place] = cur + sign;
-      }
-    }
-    recomputeOff(d);
-    feel.click();
+    find("replay").hidden = true;
+    controlsEl.hidden = false;
+    engine.clear();
     render();
   }
 
   function finishEdit(): void {
-    if (!editDraft || editDraft.whiteOff === 15 || editDraft.blackOff === 15) return;
-    match = { ...editDraft.match };
-    game = gameFromPosition(editDraft, match);
-    moves = [];
-    lastTurn = null;
-    turnStartGame = null;
-    rankedPlays = [];
-    preRollEval = null;
-    testVerdict = null;
-    testHintShown = false;
-    hoveredPlay = null;
-    editDraft = null;
+    if (!editor || !editor.isValid) return;
+    const d = editor.draft;
+    match = { ...d.match };
+    const nextGame = gameFromPosition(d, match);
+    editor = null;
     mode = "live";
-    resetTree("Edited position", null, []);
-    render();
-    void analyzePosition();
+    if (gameCtx) {
+      tree.append("Edited position", null, [], nextGame.save(), match, null, null);
+    } else {
+      tree.reset("Edited position", null, [], nextGame.save(), match);
+    }
+    syncFromTree();
   }
 
   // ------------------------------------------------------------------
-  // XGID Share / Import Dialog
+  // Share / XGID Dialog
   // ------------------------------------------------------------------
 
-  function openXgidDialog(): void {
-    const xgid = currentXgid();
-    const target = mode === "edit" && editDraft ? { pos: editDraft, m: editDraft.match } : (() => {
-      const active = activeAnalysisTarget();
-      if (active) return { pos: active.game.save().state, m: active.match };
-      if (gameCtx) {
-        const stop = gameCtx.stops[at];
-        return { pos: { ...stop.position, dice: stop.position.remainingDice.length > 0 ? stop.dice : [] }, m: matchOf(gameCtx.record) };
-      }
-      return { pos: game.save().state, m: match };
-    })();
-    const link = `${location.origin}/a/${encodeCompact(target.pos, target.m)}`;
+  function currentPositionAndMatch(): { pos: Omit<DecodedXgid, "match">; m: SavedMatch } {
+    if (mode === "edit" && editor) return { pos: editor.draft, m: editor.draft.match };
+    const target = activeAnalysisTarget();
+    if (target) return { pos: target.game.save().state, m: target.match };
+    return { pos: game.save().state, m: match };
+  }
 
-    const out = find<HTMLInputElement>("xgid-out");
-    const linkOut = find<HTMLInputElement>("xgid-link");
-    const pasteIn = find<HTMLInputElement>("xgid-in");
+  function openXgidDialog(): void {
+    const { pos, m } = currentPositionAndMatch();
+    const xgid = encodeXgid(pos, m);
+    const link = `${location.origin}/a/${encodeCompact(pos, m)}`;
+
+    find<HTMLInputElement>("xgid-out").value = xgid;
+    find<HTMLInputElement>("xgid-link").value = link;
+    find<HTMLInputElement>("xgid-in").value = "";
     const status = find("xgid-status");
-    out.value = xgid;
-    linkOut.value = link;
-    pasteIn.value = "";
     status.textContent = "";
     status.className = "xgid-status";
     xgidDialog.showModal();
@@ -851,36 +471,27 @@ function openBoard(initial: DecodedXgid, gameCtx: GameContext | null): void {
   });
   find<HTMLFormElement>("xgid-form").addEventListener("submit", (event) => {
     event.preventDefault();
-    const raw = find<HTMLInputElement>("xgid-in").value;
-    const decoded = decodeXgid(raw);
+    const decoded = decodeXgid(find<HTMLInputElement>("xgid-in").value);
     const status = find("xgid-status");
     if (!decoded) {
       status.textContent = "Couldn't read that XGID or link. Check the format and try again.";
       status.className = "xgid-status problem";
       return;
     }
-    ensureBranching();
-    match = { ...decoded.match };
-    game = gameFromPosition(decoded, match);
-    moves = [];
-    lastTurn = null;
-    turnStartGame = game.turnPhase === "move" ? BackgammonGame.restore(game.save()) : null;
-    rankedPlays = [];
-    preRollEval = null;
-    testVerdict = null;
-    testHintShown = false;
-    hoveredPlay = null;
-    editDraft = null;
-    if (mode === "edit") mode = "live";
-    resetTree(decoded.dice.length === 2 ? `Loaded (${decoded.dice.join("-")})` : "Loaded position", decoded.dice.length === 2 ? decoded.turn : null, decoded.dice);
+    stopPlaying();
+    editor = null;
+    mode = "live";
+    const loaded = gameFromPosition(decoded, decoded.match);
+    const label = decoded.dice.length === 2 ? `Loaded (${decoded.dice.join("-")})` : "Loaded position";
+    if (gameCtx) tree.append(label, decoded.dice.length === 2 ? decoded.turn : null, decoded.dice, loaded.save(), decoded.match, null, null);
+    else tree.reset(label, decoded.dice.length === 2 ? decoded.turn : null, decoded.dice, loaded.save(), decoded.match);
     xgidDialog.close();
-    render();
-    void analyzePosition();
+    syncFromTree();
   });
   find("xgid-close").addEventListener("click", () => xgidDialog.close());
 
   // ------------------------------------------------------------------
-  // Finished-game replay playback & review
+  // Finished-game playback & review wiring
   // ------------------------------------------------------------------
 
   const runBtn = find<HTMLButtonElement>("run");
@@ -891,67 +502,27 @@ function openBoard(initial: DecodedXgid, gameCtx: GameContext | null): void {
     timer = 0;
   }
 
-  function showGameStop(isForward = false): void {
-    if (!gameCtx || !panel) return;
-    const { record, stops } = gameCtx;
-    const nameOf = (color: PlayerColor) => (color === "white" ? record.whiteName : record.blackName);
-    const stop = stops[at];
-    const { event } = stop;
-    const isOver = at === stops.length - 1;
-    const { turn, remainingDice } = stop.position;
-    const playable = currentPlayableGame();
-
-    board.show({ ...stop.position, dice: stop.dice, turnPhase: "move", pendingDouble: false, cubeEnabled: record.cubeEnabled, legalMoves: playable?.getLegalMoves() ?? [] });
-    board.showDice(stop.dice, remainingDice, turn, isForward && event?.type === EventType.roll);
-    board.markMovable(playable ? playable.getLegalMoves().map((m) => placeOf(m.from, "from")) : []);
-    board.showTrail(stop.lastTurn?.player ?? turn, stop.lastTurn?.moves.map(asStep) ?? []);
-
-    const whiteWon = isOver && record.winner === 0;
-    const blackWon = isOver && record.winner === 1;
-    showPlayers(stop.position, {
-      length: record.matchLength as MatchLength,
-      whiteScore: Math.min(record.matchLength, record.whiteScore + (whiteWon ? record.points : 0)),
-      blackScore: Math.min(record.matchLength, record.blackScore + (blackWon ? record.points : 0)),
-    }, { white: record.whiteName, black: record.blackName }, !isOver);
-
-    const decision = panel.show(at, isOver ? describeResult(record) : describeStop(stop, nameOf), timer > 0);
-    if (decision?.kind === "play") board.compare(decision.player, decision.best.map(asStep), verdictOf(decision) === "best" ? null : decision.played.map(asStep));
-
-    runBtn.textContent = timer ? "Pause" : isOver ? "Replay" : "Play";
-    find<HTMLButtonElement>("back").disabled = at === 0;
-    find<HTMLButtonElement>("on").disabled = isOver;
-    if (isForward && event) {
-      if (event.type === EventType.roll) feel.roll();
-      else if (event.type === EventType.move) (isOff(event.b) ? feel.off : stops[at - 1].position.points[event.b] === (event.player === 0 ? -1 : 1) ? feel.hit : feel.move)();
-    }
-    void analyzePosition();
-  }
-
-  function goTo(stopIndex: number, isForward = false): void {
-    if (!gameCtx) return;
-    if (isBranching) return returnToGame(stopIndex);
-    at = Math.max(0, Math.min(gameCtx.stops.length - 1, stopIndex));
-    showGameStop(isForward);
-  }
-
   function playOn(): void {
-    if (!gameCtx) return;
+    if (!gameCtx || tree.current.stopIndex === null) return;
     timer = 0;
-    if (at === gameCtx.stops.length - 1) return showGameStop();
+    const at = tree.current.stopIndex;
+    if (at === gameCtx.stops.length - 1) return render();
     const isLast = at + 1 === gameCtx.stops.length - 1;
     if (!isLast) timer = window.setTimeout(playOn, PAUSES[gameCtx.stops[at + 1].event!.type] ?? MOVE_PAUSE);
-    goTo(at + 1, true);
+    jumpToStop(at + 1, true);
   }
 
   function togglePlayback(): void {
     if (!gameCtx) return;
     if (timer) {
       stopPlaying();
-      return showGameStop();
+      render();
+      engine.evaluate(activeAnalysisTarget());
+      return;
     }
-    if (at === gameCtx.stops.length - 1) at = 0;
+    if (tree.current.stopIndex === null || tree.current.stopIndex === gameCtx.stops.length - 1) tree.jumpToStop(0);
     timer = window.setTimeout(playOn, MOVE_PAUSE);
-    showGameStop();
+    syncFromTree();
   }
 
   function startPractice(): void {
@@ -960,12 +531,13 @@ function openBoard(initial: DecodedXgid, gameCtx: GameContext | null): void {
     const nameOf = (color: PlayerColor) => (color === "white" ? record.whiteName : record.blackName);
     stopPlaying();
     panelEl.hidden = true;
+    evalBar.hidden = true;
     practice = practise(exercises, {
       board, nameOf, match: matchOf(record),
       positionAt: (stop) => stops[stop].position,
       say: (...words) => panel!.practise(...words),
       showPlayers: (position) => showPlayers(position, { length: record.matchLength as MatchLength, whiteScore: record.whiteScore, blackScore: record.blackScore }, { white: record.whiteName, black: record.blackName }, true),
-      onEnd() { practice = null; panelEl.hidden = false; goTo(stops.length - 1); },
+      onEnd() { practice = null; panelEl.hidden = false; evalBar.hidden = false; jumpToStop(stops.length - 1); },
     });
   }
 
@@ -979,7 +551,7 @@ function openBoard(initial: DecodedXgid, gameCtx: GameContext | null): void {
       exercises = exercisesOf(review);
       panel.fill(review, history ? showTrend(history) : []);
       summaryBtn.hidden = false;
-      if (!isBranching && !practice) showGameStop();
+      if (tree.isOnMainGame && !practice) render();
     } catch (error) {
       console.error(error);
       panel.say("The review didn't load");
@@ -996,18 +568,30 @@ function openBoard(initial: DecodedXgid, gameCtx: GameContext | null): void {
 
   if (gameCtx) {
     const nameOf = (color: PlayerColor) => (color === "white" ? gameCtx.record.whiteName : gameCtx.record.blackName);
-    panel = new ReviewPanel(gameCtx.record, gameCtx.stops, gameCtx.viewer, nameOf, (stop) => { stopPlaying(); goTo(stop); }, startPractice);
-    summaryBtn.addEventListener("click", () => { stopPlaying(); goTo(gameCtx.stops.length - 1); });
+    panel = new ReviewPanel(gameCtx.record, gameCtx.stops, gameCtx.viewer, nameOf, (stop) => { stopPlaying(); jumpToStop(stop); }, startPractice);
+    summaryBtn.addEventListener("click", () => { stopPlaying(); jumpToStop(gameCtx.stops.length - 1); });
     runBtn.addEventListener("click", togglePlayback);
-    const step = (by: number) => { stopPlaying(); goTo(at + by, by > 0); };
-    find("back").addEventListener("click", () => step(-1));
-    find("on").addEventListener("click", () => step(1));
+    find("back").addEventListener("click", () => { stopPlaying(); jumpToStop((tree.current.stopIndex ?? 0) - 1); });
+    find("on").addEventListener("click", () => { stopPlaying(); jumpToStop((tree.current.stopIndex ?? 0) + 1, true); });
     find("leave").addEventListener("click", gameCtx.leave);
   }
 
   // ------------------------------------------------------------------
-  // Rendering (interactive analysis / branch + live panel)
+  // Rendering (Board + Vertical Eval Bar + Controls + Side Panel)
   // ------------------------------------------------------------------
+
+  function activeChances(): Chances | null {
+    if (hoveredPlay !== null && engine.plays[hoveredPlay]?.chances) return engine.plays[hoveredPlay].chances!;
+    return engine.chances;
+  }
+
+  function updateEvalBar(): void {
+    const chances = activeChances();
+    if (!chances || mode === "edit") return;
+    const turn = (turnStartGame ?? game).turn;
+    const whiteWin = turn === "white" ? chances.win : 1 - chances.win;
+    evalFill.style.height = `${Math.max(3, Math.min(97, whiteWin * 100)).toFixed(1)}%`;
+  }
 
   function drawCurrentTrail(): void {
     if (mode === "edit") {
@@ -1015,103 +599,107 @@ function openBoard(initial: DecodedXgid, gameCtx: GameContext | null): void {
       return;
     }
     const target = activeAnalysisTarget();
-    if (isBranching && testVerdict && turnStartGame) {
+    if (testVerdict && turnStartGame) {
       const bestSteps = withHits(turnStartGame, testVerdict.best).map(asStep);
       const playedSteps = withHits(turnStartGame, testVerdict.played).map(asStep);
-      const isBest = verdictOf({ loss: testVerdict.loss }) === "best";
-      board.compare(turnStartGame.turn, bestSteps, isBest ? null : playedSteps);
+      board.compare(turnStartGame.turn, bestSteps, verdictOf({ loss: testVerdict.loss }) === "best" ? null : playedSteps);
       return;
     }
-    if (mode === "live" && target && target.game.turnPhase === "move") {
-      const list = activePlays(target.game);
-      if (hoveredPlay !== null && list[hoveredPlay]) {
-        const preview = withHits(target.game, list[hoveredPlay].moves).map(asStep);
-        board.showTrail(target.game.turn, preview, true);
-        return;
-      }
-    }
-    if (!isBranching) {
-      if (gameCtx) {
-        const stop = gameCtx.stops[at];
-        board.showTrail(stop.lastTurn?.player ?? stop.position.turn, stop.lastTurn?.moves.map(asStep) ?? []);
-      }
+    if (mode === "live" && target && target.game.turnPhase === "move" && hoveredPlay !== null && engine.plays[hoveredPlay]) {
+      board.showTrail(target.game.turn, withHits(target.game, engine.plays[hoveredPlay].moves).map(asStep), true);
       return;
     }
     if (moves.length > 0) {
       board.showTrail(game.turn, moves.map(asStep));
       return;
     }
-    if (mode === "live" && game.turnPhase === "move" && turnStartGame) {
-      const first = activePlays(turnStartGame)[0];
-      if (first) {
-        board.showTrail(turnStartGame.turn, withHits(turnStartGame, first.moves).map(asStep), true);
-        return;
-      }
+    if (!tree.isOnMainGame && mode === "live" && game.turnPhase === "move" && turnStartGame && engine.plays[0]) {
+      board.showTrail(turnStartGame.turn, withHits(turnStartGame, engine.plays[0].moves).map(asStep), true);
+      return;
     }
-    if (lastTurn) {
-      board.showTrail(lastTurn.player, lastTurn.moves.map(asStep));
+    if (tree.current.lastTurn) {
+      board.showTrail(tree.current.lastTurn.player, tree.current.lastTurn.moves.map(asStep));
       return;
     }
     board.showTrail(game.turn, []);
   }
 
-  function render(isNewRoll = false): void {
-    if (!isBranching) {
-      showGameStop();
+  function render(isNewRoll = false, isForward = false): void {
+    const displayGame = mode === "edit" && editor ? gameFromPosition(editor.draft, editor.draft.match) : game;
+    const displayMatch = mode === "edit" && editor ? editor.draft.match : match;
+    const now = displayGame.serialize();
+
+    if (gameCtx && tree.isOnMainGame && moves.length === 0 && mode !== "edit" && panel) {
+      const at = tree.current.stopIndex!;
+      const stop = gameCtx.stops[at];
+      const { record, stops } = gameCtx;
+      const nameOf = (color: PlayerColor) => (color === "white" ? record.whiteName : record.blackName);
+      const isOver = at === stops.length - 1;
+      board.show({ ...stop.position, dice: stop.dice, turnPhase: "move", pendingDouble: false, cubeEnabled: record.cubeEnabled, legalMoves: timer > 0 ? [] : now.legalMoves });
+      board.showDice(stop.dice, stop.position.remainingDice, stop.position.turn, isForward && stop.event?.type === EventType.roll);
+      board.markMovable(timer > 0 || isOver ? [] : now.legalMoves.map((m) => placeOf(m.from, "from")));
+      drawCurrentTrail();
+
+      const whiteWon = isOver && record.winner === 0;
+      const blackWon = isOver && record.winner === 1;
+      showPlayers(stop.position, {
+        length: record.matchLength as MatchLength,
+        whiteScore: Math.min(record.matchLength, record.whiteScore + (whiteWon ? record.points : 0)),
+        blackScore: Math.min(record.matchLength, record.blackScore + (blackWon ? record.points : 0)),
+      }, { white: record.whiteName, black: record.blackName }, !isOver);
+
+      const decision = panel.show(at, isOver ? describeResult(record) : describeStop(stop, nameOf), timer > 0);
+      if (decision?.kind === "play") board.compare(decision.player, decision.best.map(asStep), verdictOf(decision) === "best" ? null : decision.played.map(asStep));
+
+      runBtn.textContent = timer ? "Pause" : isOver ? "Replay" : "Play";
+      find<HTMLButtonElement>("back").disabled = at === 0;
+      find<HTMLButtonElement>("on").disabled = isOver;
+      if (isForward && stop.event) {
+        if (stop.event.type === EventType.roll) feel.roll();
+        else if (stop.event.type === EventType.move) (isOff(stop.event.b) ? feel.off : stops[at - 1].position.points[stop.event.b] === (stop.event.player === 0 ? -1 : 1) ? feel.hit : feel.move)();
+      }
+      updateEvalBar();
+      renderSidePanel();
       return;
     }
-    const displayGame = mode === "edit" && editDraft ? gameFromPosition(editDraft, editDraft.match) : game;
-    const displayMatch = mode === "edit" && editDraft ? editDraft.match : match;
-    const now = displayGame.serialize();
+
     board.show(now);
     board.showDice(now.dice, now.remainingDice, now.turn, isNewRoll);
-    const movable = mode === "edit" || testVerdict ? [] : now.legalMoves.map((m) => placeOf(m.from, "from"));
-    board.markMovable(movable);
+    board.markMovable(mode === "edit" || testVerdict ? [] : now.legalMoves.map((m) => placeOf(m.from, "from")));
     drawCurrentTrail();
     const names = gameCtx ? { white: gameCtx.record.whiteName, black: gameCtx.record.blackName } : { white: "White", black: "Black" };
     showPlayers(now, displayMatch, names, mode !== "edit");
+    updateEvalBar();
     renderControls();
     renderSidePanel();
   }
 
   function renderControls(): void {
     controlsEl.replaceChildren();
-    if (!isBranching) return;
-    if (mode === "edit" && editDraft) {
-      const wOn = 15 - editDraft.whiteOff;
-      const bOn = 15 - editDraft.blackOff;
-      const canFinish = wOn > 0 && bOn > 0;
+    if (tree.isOnMainGame && moves.length === 0 && mode !== "edit") return;
+    if (mode === "edit" && editor) {
+      const ed = editor;
       const row = el("div", "buttons");
       row.append(
-        btn(`White (${wOn}/15)`, editTool === "white" ? "quiet active" : "quiet", () => { editTool = "white"; renderControls(); }),
-        btn(`Black (${bOn}/15)`, editTool === "black" ? "quiet active" : "quiet", () => { editTool = "black"; renderControls(); }),
-        btn("Remove", editTool === "remove" ? "quiet active" : "quiet", () => { editTool = "remove"; renderControls(); }),
-        btn("Start", "quiet", () => {
-          editDraft!.points = createInitialPoints();
-          editDraft!.whiteBar = editDraft!.blackBar = 0;
-          recomputeOff(editDraft!);
-          render();
-        }),
-        btn("Clear", "quiet", () => {
-          editDraft!.points = new Array<number>(24).fill(0);
-          editDraft!.whiteBar = editDraft!.blackBar = 0;
-          recomputeOff(editDraft!);
-          render();
-        }),
-        btn("Done", "go", finishEdit, !canFinish),
+        btn(`White (${ed.whiteOnBoard}/15)`, ed.tool === "white" ? "quiet active" : "quiet", () => { ed.tool = "white"; renderControls(); }),
+        btn(`Black (${ed.blackOnBoard}/15)`, ed.tool === "black" ? "quiet active" : "quiet", () => { ed.tool = "black"; renderControls(); }),
+        btn("Remove", ed.tool === "remove" ? "quiet active" : "quiet", () => { ed.tool = "remove"; renderControls(); }),
+        btn("Start", "quiet", () => { ed.resetStart(); render(); }),
+        btn("Clear", "quiet", () => { ed.clear(); render(); }),
+        btn("Done", "go", finishEdit, !ed.isValid),
       );
       controlsEl.append(row);
       return;
     }
 
     const row = el("div", "buttons");
-    const canBack = moves.length > 0 || current.parent !== null || testVerdict !== null;
-    const canForward = moves.length === 0 && !testVerdict && current.children.length > 0;
+    const canBack = moves.length > 0 || tree.current.parent !== null || testVerdict !== null;
+    const canForward = moves.length === 0 && !testVerdict && tree.current.children.length > 0;
 
     if (mode === "test" && game.turnPhase === "move") {
       row.append(
         btn("\u25c0\uFE0E", "quiet arrow", undo, !canBack),
-        btn("Hint", "quiet", () => { testHintShown = true; renderSidePanel(); }, testHintShown || Boolean(testVerdict) || !rankedPlays.length),
+        btn("Hint", "quiet", () => { testHintShown = true; renderSidePanel(); }, testHintShown || Boolean(testVerdict) || engine.plays.length === 0),
         btn("Pick dice", "quiet", () => { dicePopover.hidden = !dicePopover.hidden; }),
         testVerdict
           ? btn("Next roll", "go", () => {
@@ -1122,7 +710,7 @@ function openBoard(initial: DecodedXgid, gameCtx: GameContext | null): void {
               }
               endTurn();
             })
-          : btn("Check move", "go", () => void checkTestMove(), game.getLegalMoves().length > 0 || isThinking),
+          : btn("Check move", "go", () => void checkTestMove(), game.getLegalMoves().length > 0),
       );
       controlsEl.append(row);
       return;
@@ -1148,27 +736,29 @@ function openBoard(initial: DecodedXgid, gameCtx: GameContext | null): void {
     panelEl.replaceChildren();
     if (practice) return;
 
-    if (mode === "edit" && editDraft) {
-      panelEl.append(buildEditPanel(editDraft));
+    if (mode === "edit" && editor) {
+      panelEl.append(buildEditPanel(editor));
       return;
     }
 
-    // Banner when exploring a branch off a finished game
-    if (gameCtx && isBranching) {
+    const onMainGame = tree.isOnMainGame && moves.length === 0;
+    const target = activeAnalysisTarget();
+
+    // Quick "Back to game" chip when on a variation off a finished game
+    if (gameCtx && !onMainGame) {
+      const ancestor = tree.nearestMainAncestor();
       const banner = el("section", "analyze-card branch-banner");
       banner.append(
         el("div", "analyze-head",
           el("h2", "", "Exploring a branch"),
-          btn("Back to game", "quiet", () => returnToGame()),
+          btn("Back to game", "quiet", () => { if (ancestor) jumpToNode(ancestor); }),
         ),
       );
       panelEl.append(banner);
     }
 
-    const target = activeAnalysisTarget();
-
-    // Standalone / branching header card: Live/Test toggle + score chip + win bar
-    if (isBranching) {
+    // Header summary card (Live/Test toggle + score chip + win bar)
+    if (!onMainGame) {
       const topCard = el("section", "analyze-card");
       const bar = el("div", "analyze-bar");
       const seg = el("div", "analyze-seg",
@@ -1179,60 +769,40 @@ function openBoard(initial: DecodedXgid, gameCtx: GameContext | null): void {
       bar.append(seg, btn(scoreText, "score-chip", openEdit));
       topCard.append(bar);
 
-      const chances = currentChances();
+      const chances = activeChances();
       if (chances) {
-        const turn = turnStartGame?.turn ?? game.turn;
+        const turn = (turnStartGame ?? game).turn;
         const whiteWin = turn === "white" ? chances.win : 1 - chances.win;
         const whiteGammon = turn === "white" ? chances.winGammon : chances.loseGammon;
         const blackGammon = turn === "white" ? chances.loseGammon : chances.winGammon;
-        const winLine = el("div", "win-meta",
-          el("span", "", `White ${percent(whiteWin)}`, el("small", "", ` (${Math.round(whiteGammon * 100)}% G)`)),
-          el("span", "", `Black ${percent(1 - whiteWin)}`, el("small", "", ` (${Math.round(blackGammon * 100)}% G)`)),
+        topCard.append(
+          el("div", "win-meta",
+            el("span", "", `White ${percent(whiteWin)}`, el("small", "", ` (${Math.round(whiteGammon * 100)}% G)`)),
+            el("span", "", `Black ${percent(1 - whiteWin)}`, el("small", "", ` (${Math.round(blackGammon * 100)}% G)`)),
+          ),
         );
-        const meter = el("div", "win-meter");
-        const fill = el("div", "win-fill");
-        fill.style.width = `${Math.max(2, Math.min(98, whiteWin * 100)).toFixed(1)}%`;
-        meter.append(fill);
-        topCard.append(winLine, meter);
       }
       panelEl.append(topCard);
     }
 
-    // Main unified engine card (DoubleCube or GNU Backgammon via toggle)
+    // Unified Engine Card (DoubleCube | GNU Backgammon toggle)
     if (target) {
       const card = el("section", "analyze-card");
-      if (hasGnubg && mode === "live") {
+      if (engine.hasGnubg && mode === "live") {
         const engineSeg = el("div", "analyze-seg engine-seg",
-          btn("DoubleCube", !useGnubg ? "on" : "", () => {
-            if (!useGnubg) return;
-            useGnubg = false;
-            hoveredPlay = null;
-            clearTimeout(gnubgTimer);
-            gnubgLoading = false;
-            void analyzePosition();
-          }),
-          btn("GNU Backgammon", useGnubg ? "on" : "", () => {
-            if (useGnubg) return;
-            useGnubg = true;
-            hoveredPlay = null;
-            void analyzePosition();
-          }),
+          btn("DoubleCube", engine.provider === "doublecube" ? "on" : "", () => engine.setProvider("doublecube", target)),
+          btn("GNU Backgammon", engine.provider === "gnubg" ? "on" : "", () => engine.setProvider("gnubg", target)),
         );
         card.append(el("div", "analyze-bar", el("span", "engine-label", "Engine"), engineSeg));
       }
 
-      if (useGnubg && mode === "live") {
-        card.append(...buildGnubgContent(target.game));
-      } else if (evalError) {
-        card.append(el("p", "analyze-note", evalError), btn("Try again", "quiet", () => void analyzePosition()));
-      } else if (target.game.turnPhase === "roll") {
-        card.append(...buildCubeCard(target.game));
-      } else if (isBranching && mode === "test") {
+      if (!onMainGame && mode === "test" && target.game.turnPhase === "move") {
         card.append(...buildTestCard());
       } else {
-        card.append(...buildRankedCard(target.game));
+        card.append(...buildEngineContent(target.game, onMainGame));
       }
-      if (!isBranching) {
+
+      if (onMainGame) {
         card.append(el("div", "analyze-tools",
           btn("Pick dice", "quiet", () => { dicePopover.hidden = !dicePopover.hidden; }),
           btn("Edit board", "quiet", openEdit),
@@ -1241,134 +811,58 @@ function openBoard(initial: DecodedXgid, gameCtx: GameContext | null): void {
       panelEl.append(card);
     }
 
-    if (isBranching) {
-      const line = activeLine();
-      if (line.length > 1 || root.children.length > 0) panelEl.append(buildMovesCard(line));
+    // Unified Move Tree card (shown whenever there are moves in standalone mode or any explored variation!)
+    const line = tree.activeLine();
+    if (!gameCtx ? (line.length > 1 || tree.root.children.length > 0) : !onMainGame) {
+      panelEl.append(buildMovesCard(line));
     }
   }
 
-  function currentChances(): Chances | null {
-    if (useGnubg && gnubgResult) {
-      if (gnubgResult.kind === "cube") return gnubgResult.chances ?? null;
-      const idx = hoveredPlay ?? 0;
-      return gnubgResult.plays[idx]?.chances ?? gnubgResult.plays[0]?.chances ?? null;
-    }
-    if (game.turnPhase === "roll") return preRollEval?.chances ?? null;
-    const idx = hoveredPlay ?? 0;
-    if (rankedPlays.length > 0) return rankedPlays[idx]?.chances ?? rankedPlays[0].chances;
-    return preRollEval?.chances ?? null;
-  }
-
-  function buildCubeCard(targetGame: BackgammonGame): Node[] {
+  function buildEngineContent(targetGame: BackgammonGame, onMainGame: boolean): Node[] {
     const turnName = targetGame.turn === "white" ? "White" : "Black";
-    const head = el("div", "analyze-head", el("h2", "", `${turnName} to roll`), el("span", "", isThinking ? "Thinking..." : ""));
-    if (!preRollEval) return [head, el("p", "analyze-note", isThinking ? "Evaluating position..." : "Roll or pick dice to see top moves.")];
+    const isRoll = targetGame.turnPhase === "roll";
+    const title = isRoll ? `${turnName} to roll` : `Top moves for ${turnName} (${targetGame.dice.join("-")})`;
+    const status = engine.loading ? (engine.provider === "gnubg" ? "Asking GNUBG..." : "Thinking...") : isRoll ? "" : onMainGame ? "Click to branch" : "Click to play";
+    const head = el("div", "analyze-head", el("h2", "", title), el("span", "", status));
 
-    const { advice, chances } = preRollEval;
-    const mayDouble = canDouble(targetGame);
-    const badgeText = !mayDouble ? "Cube unavailable"
-      : advice.isTooGood ? "Too good to double"
-      : !advice.shouldDouble ? "No double"
-      : advice.shouldTake ? "Double \u00b7 Take"
-      : "Double \u00b7 Drop";
-    const badgeClass = !mayDouble ? "badge-muted" : advice.shouldDouble ? "badge-best" : "badge-muted";
-    head.lastChild!.replaceWith(el("span", `analyze-badge ${badgeClass}`, badgeText));
-
-    const rows = el("div", "cube-rows");
-    const bestVal = mayDouble ? Math.max(advice.noDouble, Math.min(advice.doubleTake, advice.doubleDrop)) : advice.noDouble;
-    const addRow = (label: string, value: number, isBest: boolean) => {
-      const diff = value - bestVal;
-      const diffText = isBest ? "" : ` (${diff >= 0 ? "+" : ""}${(diff * 100).toFixed(1)}%)`;
-      rows.append(el("div", `cube-row ${isBest ? "best" : ""}`, el("span", "", label), el("b", "", `${(value * 100).toFixed(1)}%${diffText}`)));
-    };
-    addRow("No double", advice.noDouble, !mayDouble || !advice.shouldDouble);
-    if (mayDouble) {
-      addRow("Double / Take", advice.doubleTake, advice.shouldDouble && advice.shouldTake);
-      addRow("Double / Drop", advice.doubleDrop, advice.shouldDouble && !advice.shouldTake);
+    if (engine.error) return [head, el("p", "analyze-note", engine.error), btn("Try again", "quiet", () => engine.evaluate(activeAnalysisTarget()))];
+    if (engine.loading && engine.plays.length === 0 && !engine.cube) {
+      return [head, el("p", "analyze-note", engine.provider === "gnubg" ? "Asking GNU Backgammon (2-ply)..." : "Analyzing position...")];
     }
 
-    const note = !mayDouble
-      ? `${turnName} has a ${percent(chances.win)} chance to win this game.`
-      : advice.isTooGood
-        ? `${turnName} is too good to double (${percent(chances.winGammon)} gammon chance) \u2014 play on.`
-        : advice.shouldDouble
-          ? `${turnName} should double; ${opponentOf(targetGame.turn) === "white" ? "White" : "Black"} should ${advice.shouldTake ? "take" : "drop"}.`
-          : `Not a double yet (${percent(chances.win)} to win).`;
-    return [head, rows, el("p", "analyze-note", note)];
-  }
+    if (isRoll && engine.cube) {
+      head.lastChild!.replaceWith(el("span", `analyze-badge ${engine.cube.badgeClass}`, engine.cube.action));
+      const rows = el("div", "cube-rows");
+      for (const r of engine.cube.rows) {
+        rows.append(el("div", `cube-row ${r.isBest ? "best" : ""}`, el("span", "", r.label), el("b", "", r.text)));
+      }
+      return [head, rows, el("p", "analyze-note", engine.cube.note)];
+    }
 
-  function buildPlayList(targetGame: BackgammonGame, entries: { moves: Move[]; notation: string; diffText: string; winChance?: number }[]): HTMLElement {
+    if (engine.plays.length === 0) return [head, el("p", "analyze-note", isRoll ? "Roll or pick dice to see top moves." : "No legal moves.")];
+
     const list = el("ol", "play-list");
-    entries.forEach((entry, i) => {
+    engine.plays.forEach((entry, i) => {
       const row = el("button", `play-row ${i === 0 ? "selected" : ""}`) as HTMLButtonElement;
       row.append(
         el("span", `play-rank ${i === 0 ? "top" : ""}`, String(i + 1)),
         el("b", "play-notation", entry.notation),
         el("span", "play-stats",
           el("em", i === 0 ? "top" : "", entry.diffText),
-          el("small", "", entry.winChance !== undefined ? `${percent(entry.winChance)} win` : ""),
+          el("small", "", entry.chances ? `${percent(entry.chances.win)} win` : ""),
         ),
       );
-      const preview = () => {
-        hoveredPlay = i;
-        drawCurrentTrail();
-      };
-      const clearPreview = () => {
-        if (hoveredPlay !== i) return;
-        hoveredPlay = null;
-        drawCurrentTrail();
-      };
+      const preview = () => { hoveredPlay = i; drawCurrentTrail(); updateEvalBar(); };
+      const clearPreview = () => { if (hoveredPlay !== i) return; hoveredPlay = null; drawCurrentTrail(); updateEvalBar(); };
       row.addEventListener("mouseenter", preview);
       row.addEventListener("focus", preview);
       row.addEventListener("mouseleave", clearPreview);
       row.addEventListener("blur", clearPreview);
-      row.addEventListener("click", () => {
-        if (entry.moves.length > 0) playMoves(entry.moves);
-      });
+      row.addEventListener("click", () => { if (entry.moves.length > 0) playMoves(entry.moves); });
       list.append(el("li", "", row));
     });
-    return list;
-  }
-
-  function buildRankedCard(targetGame: BackgammonGame): Node[] {
-    const turnName = targetGame.turn === "white" ? "White" : "Black";
-    const diceText = targetGame.dice.join("-");
-    const head = el("div", "analyze-head", el("h2", "", `Top moves for ${turnName} (${diceText})`), el("span", "", isThinking ? "Thinking..." : isBranching ? "Click to play" : "Click to branch"));
-    if (isThinking && rankedPlays.length === 0) return [head, el("p", "analyze-note", "Analyzing legal plays...")];
-    const entries = activePlays(targetGame);
-    if (entries.length === 0) return [head, el("p", "analyze-note", "No legal moves.")];
     const tip = el("p", "analyze-note", moves.length > 0 ? "Tap End turn to record this move, or click another play." : "Hover a move to preview arrows; click to play it.");
-    return [head, buildPlayList(targetGame, entries), tip];
-  }
-
-  function buildGnubgContent(targetGame: BackgammonGame): Node[] {
-    const turnName = targetGame.turn === "white" ? "White" : "Black";
-    const isRoll = targetGame.turnPhase === "roll";
-    const title = isRoll ? `${turnName} to roll` : `Top moves for ${turnName} (${targetGame.dice.join("-")})`;
-    const head = el("div", "analyze-head", el("h2", "", title), el("span", "", gnubgLoading ? "Analyzing..." : isRoll ? "2-ply" : isBranching ? "Click to play" : "Click to branch"));
-
-    if (gnubgError) return [head, el("p", "analyze-note", gnubgError), btn("Try again", "quiet", () => void askGnubg())];
-    if (gnubgLoading && !gnubgResult) return [head, el("p", "analyze-note", "Asking GNU Backgammon (2-ply)...")];
-
-    if (gnubgResult?.kind === "play") {
-      const entries = activePlays(targetGame);
-      if (entries.length === 0) return [head, el("p", "analyze-note", "No legal moves.")];
-      const tip = el("p", "analyze-note", moves.length > 0 ? "Tap End turn to record this move, or click another play." : "Hover a move to preview arrows; click to play it.");
-      return [head, buildPlayList(targetGame, entries), tip];
-    }
-
-    if (gnubgResult?.kind === "cube") {
-      head.lastChild!.replaceWith(el("span", "analyze-badge badge-best", gnubgResult.action));
-      const rows = el("div", "cube-rows");
-      gnubgResult.rows.forEach((row, i) => {
-        const diffText = i === 0 ? "" : ` (${row.diff >= 0 ? "+" : ""}${row.diff.toFixed(3)})`;
-        rows.append(el("div", `cube-row ${i === 0 ? "best" : ""}`, el("span", "", row.label), el("b", "", `${row.equity >= 0 ? "+" : ""}${row.equity.toFixed(3)}${diffText}`)));
-      });
-      const note = gnubgResult.chances ? `${turnName} has a ${percent(gnubgResult.chances.win)} chance to win (2-ply GNU Backgammon).` : "2-ply GNU Backgammon cube evaluation.";
-      return [head, rows, el("p", "analyze-note", note)];
-    }
-
-    return [head, el("p", "analyze-note", "Waiting for GNU Backgammon...")];
+    return [head, list, tip];
   }
 
   function buildMovesCard(line: MoveNode[]): HTMLElement {
@@ -1378,7 +872,7 @@ function openBoard(initial: DecodedXgid, gameCtx: GameContext | null): void {
     line.forEach((node, idx) => {
       const li = el("li", "");
       const row = el("button", "move-item") as HTMLButtonElement;
-      if (node === current) row.setAttribute("aria-current", "step");
+      if (node === tree.current) row.setAttribute("aria-current", "step");
       const side = node.player === "white" ? "W" : node.player === "black" ? "B" : "";
       const dice = node.dice.length === 2 ? node.dice.join("-") : "";
       row.append(
@@ -1387,7 +881,7 @@ function openBoard(initial: DecodedXgid, gameCtx: GameContext | null): void {
         el("span", "move-dice", dice),
         el("b", "move-label", node.label),
       );
-      row.addEventListener("click", () => jumpTo(node));
+      row.addEventListener("click", () => jumpToNode(node));
       li.append(row);
 
       if (node.children.length > 1) {
@@ -1395,7 +889,7 @@ function openBoard(initial: DecodedXgid, gameCtx: GameContext | null): void {
         node.children.forEach((child, ci) => {
           const pill = btn(ci === 0 ? `Main: ${child.label}` : `Line ${ci + 1}: ${child.label}`, ci === node.activeChild ? "branch-pill on" : "branch-pill", () => {
             node.activeChild = ci;
-            jumpTo(child);
+            jumpToNode(child);
           });
           pills.append(pill);
         });
@@ -1413,16 +907,12 @@ function openBoard(initial: DecodedXgid, gameCtx: GameContext | null): void {
     if (!testVerdict) {
       const head = el("div", "analyze-head", el("h2", "", `${turnName} to play ${diceText}`), el("span", "", "Rankings hidden"));
       const nodes: Node[] = [head, el("p", "analyze-note", "Play your move on the board, then tap Check move to see how it compares to the engine's best.")];
-      if (testHintShown && rankedPlays[0] && turnStartGame) {
-        const bestNotation = describePlay(withHits(turnStartGame, rankedPlays[0].moves), turnStartGame.turn);
-        nodes.push(el("p", "analyze-note hint-line", `Hint: best move is ${bestNotation}.`));
-      }
+      if (testHintShown && engine.plays[0]) nodes.push(el("p", "analyze-note hint-line", `Hint: best move is ${engine.plays[0].notation}.`));
       return nodes;
     }
 
     const v = verdictOf({ loss: testVerdict.loss });
-    const sign = el("i", `sign ${v}`, SIGNS[v]);
-    const head = el("div", "analyze-head", el("div", "verdict-title", sign, el("h2", "", VERDICT_LABEL[v])), el("span", "", testVerdict.loss < 0.005 ? "0.000" : `\u2212${testVerdict.loss.toFixed(3)}`));
+    const head = el("div", "analyze-head", el("div", "verdict-title", el("i", `sign ${v}`, SIGNS[v]), el("h2", "", VERDICT_LABEL[v])), el("span", "", testVerdict.loss < 0.005 ? "0.000" : `\u2212${testVerdict.loss.toFixed(3)}`));
     const bestText = turnStartGame ? describePlay(withHits(turnStartGame, testVerdict.best), turnStartGame.turn) : "";
     const playedText = turnStartGame ? describePlay(withHits(turnStartGame, testVerdict.played), turnStartGame.turn) : "";
     const isGood = v === "best" || playedText === bestText;
@@ -1433,7 +923,8 @@ function openBoard(initial: DecodedXgid, gameCtx: GameContext | null): void {
     return [head, choices, el("p", "analyze-note", "Tap back to try again, or Next roll to continue.")];
   }
 
-  function buildEditPanel(d: DecodedXgid): HTMLElement {
+  function buildEditPanel(ed: PositionEditor): HTMLElement {
+    const d = ed.draft;
     const card = el("section", "analyze-card");
     card.append(
       el("h2", "", "Position setup"),
@@ -1441,31 +932,31 @@ function openBoard(initial: DecodedXgid, gameCtx: GameContext | null): void {
     );
 
     const grid = el("div", "edit-grid");
-    const turnSel = selectField("To play", [{ value: "white", label: "White" }, { value: "black", label: "Black" }], d.turn, (val) => { d.turn = val as PlayerColor; render(); });
-    const cubeSel = selectField("Cube", [1, 2, 4, 8, 16, 32, 64].map((v) => ({ value: String(v), label: v === 1 ? "Centered (1)" : String(v) })), String(d.doublingCube), (val) => {
-      d.doublingCube = Number(val);
-      if (d.doublingCube === 1) d.cubeOwner = "none";
-      else if (d.cubeOwner === "none") d.cubeOwner = "white";
-      render();
-    });
-    const ownerSel = selectField("Cube owner", [{ value: "none", label: "Centered" }, { value: "white", label: "White" }, { value: "black", label: "Black" }], d.cubeOwner, (val) => {
-      d.cubeOwner = val as CubeOwner;
-      if (d.cubeOwner === "none") d.doublingCube = 1;
-      else if (d.doublingCube === 1) d.doublingCube = 2;
-      render();
-    });
-    const lenSel = selectField("Match to", MATCH_LENGTHS.map((l) => ({ value: String(l), label: `${l} ${l === 1 ? "point" : "points"}` })), String(d.match.length), (val) => {
-      const length = Number(val) as MatchLength;
-      d.match.length = length;
-      d.match.whiteScore = Math.min(d.match.whiteScore, length - 1);
-      d.match.blackScore = Math.min(d.match.blackScore, length - 1);
-      if (length === 1) d.match.isCrawfordGame = false;
-      render();
-    });
-    const whiteScoreSel = selectField("White score", Array.from({ length: d.match.length }, (_, i) => ({ value: String(i), label: String(i) })), String(d.match.whiteScore), (val) => { d.match.whiteScore = Number(val); render(); });
-    const blackScoreSel = selectField("Black score", Array.from({ length: d.match.length }, (_, i) => ({ value: String(i), label: String(i) })), String(d.match.blackScore), (val) => { d.match.blackScore = Number(val); render(); });
-
-    grid.append(turnSel, lenSel, whiteScoreSel, blackScoreSel, cubeSel, ownerSel);
+    grid.append(
+      selectField("To play", [{ value: "white", label: "White" }, { value: "black", label: "Black" }], d.turn, (val) => { d.turn = val as PlayerColor; render(); }),
+      selectField("Match to", MATCH_LENGTHS.map((l) => ({ value: String(l), label: `${l} ${l === 1 ? "point" : "points"}` })), String(d.match.length), (val) => {
+        const length = Number(val) as MatchLength;
+        d.match.length = length;
+        d.match.whiteScore = Math.min(d.match.whiteScore, length - 1);
+        d.match.blackScore = Math.min(d.match.blackScore, length - 1);
+        if (length === 1) d.match.isCrawfordGame = false;
+        render();
+      }),
+      selectField("White score", Array.from({ length: d.match.length }, (_, i) => ({ value: String(i), label: String(i) })), String(d.match.whiteScore), (val) => { d.match.whiteScore = Number(val); render(); }),
+      selectField("Black score", Array.from({ length: d.match.length }, (_, i) => ({ value: String(i), label: String(i) })), String(d.match.blackScore), (val) => { d.match.blackScore = Number(val); render(); }),
+      selectField("Cube", [1, 2, 4, 8, 16, 32, 64].map((v) => ({ value: String(v), label: v === 1 ? "Centered (1)" : String(v) })), String(d.doublingCube), (val) => {
+        d.doublingCube = Number(val);
+        if (d.doublingCube === 1) d.cubeOwner = "none";
+        else if (d.cubeOwner === "none") d.cubeOwner = "white";
+        render();
+      }),
+      selectField("Cube owner", [{ value: "none", label: "Centered" }, { value: "white", label: "White" }, { value: "black", label: "Black" }], d.cubeOwner, (val) => {
+        d.cubeOwner = val as CubeOwner;
+        if (d.cubeOwner === "none") d.doublingCube = 1;
+        else if (d.doublingCube === 1) d.doublingCube = 2;
+        render();
+      }),
+    );
     card.append(grid);
 
     const crawfordAllowed = d.match.length > 1 && (d.match.length - d.match.whiteScore === 1 || d.match.length - d.match.blackScore === 1);
@@ -1487,13 +978,13 @@ function openBoard(initial: DecodedXgid, gameCtx: GameContext | null): void {
     if (practice) return practice.onKey(event);
     if (event.key === "Escape") {
       if (!dicePopover.hidden) { dicePopover.hidden = true; return; }
-      if (gameCtx && isBranching) return returnToGame();
+      if (gameCtx && !tree.isOnMainGame) { const a = tree.nearestMainAncestor(); if (a) return jumpToNode(a); }
       if (gameCtx) return gameCtx.leave();
     }
     const isOnLine = event.target === find("position");
-    if (!isBranching && gameCtx) {
-      if (!isOnLine && event.key === "ArrowLeft") { stopPlaying(); goTo(at - 1); }
-      else if (!isOnLine && event.key === "ArrowRight") { stopPlaying(); goTo(at + 1, true); }
+    if (gameCtx && tree.isOnMainGame && moves.length === 0 && mode !== "edit") {
+      if (!isOnLine && event.key === "ArrowLeft") { stopPlaying(); jumpToStop((tree.current.stopIndex ?? 0) - 1); }
+      else if (!isOnLine && event.key === "ArrowRight") { stopPlaying(); jumpToStop((tree.current.stopIndex ?? 0) + 1, true); }
       else if (event.key === " " && !(event.target instanceof HTMLButtonElement)) { event.preventDefault(); togglePlayback(); }
       return;
     }
@@ -1508,17 +999,18 @@ function openBoard(initial: DecodedXgid, gameCtx: GameContext | null): void {
 
   // Boot!
   if (gameCtx) {
-    if (gameCtx.startsReview) goTo(gameCtx.stops.length - 1);
+    const hashStop = /^#(\d+)$/.exec(location.hash);
+    if (hashStop) jumpToStop(Number(hashStop[1]));
+    else if (gameCtx.startsReview) jumpToStop(gameCtx.stops.length - 1);
     else togglePlayback();
     void runFullReview();
   } else {
-    render();
-    void analyzePosition();
+    syncFromTree();
   }
 }
 
 // ------------------------------------------------------------------
-// Helpers
+// Small helpers
 // ------------------------------------------------------------------
 
 function showTrend(history: SkillHistory): Node[] {
