@@ -4,6 +4,7 @@ RUN apt-get update \
   && apt-get install -y --no-install-recommends gnubg python3 ca-certificates \
   && rm -rf /var/lib/apt/lists/*
 
+ENV PATH="/usr/games:${PATH}"
 WORKDIR /app
 COPY container/server.py /app/server.py
 

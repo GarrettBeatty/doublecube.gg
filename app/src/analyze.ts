@@ -659,9 +659,15 @@ export function start(request: URLSearchParams): void {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ xgid, plies: 2 }),
       });
-      const data = (await response.json()) as GnubgResult & { message?: string; error?: string };
+      const raw = await response.text();
+      let data: (GnubgResult & { message?: string; error?: string }) | null = null;
+      try {
+        data = JSON.parse(raw) as GnubgResult & { message?: string; error?: string };
+      } catch {
+        // Non-JSON upstream error
+      }
       if (id !== evalId) return;
-      if (!response.ok) throw new Error(data.message ?? data.error ?? "GNU Backgammon analysis failed.");
+      if (!response.ok || !data) throw new Error(data?.message ?? data?.error ?? "GNU Backgammon didn't answer. Please try again.");
       gnubgResult = data;
     } catch (error) {
       if (id !== evalId) return;

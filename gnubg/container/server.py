@@ -5,8 +5,11 @@ from __future__ import annotations
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import re
+import shutil
 import subprocess
 import sys
+
+GNUBG_BIN = shutil.which("gnubg") or "/usr/games/gnubg"
 
 XGID_RE = re.compile(
     r"^(?:XGID=)?[-A-Oa-o]{26}:[0-6]:(?:-1|0|1):(?:-1|1):(?:00|[1-6]{2}|D|B|R):\d{1,2}:\d{1,2}:[01]:\d{1,2}:\d{1,2}$"
@@ -123,7 +126,7 @@ def run_gnubg(xgid: str, plies: int) -> dict:
         ]
     )
     proc = subprocess.run(
-        ["gnubg", "-t", "-q"],
+        [GNUBG_BIN, "-t", "-q"],
         input=script,
         text=True,
         capture_output=True,

@@ -417,7 +417,7 @@ dialog:not(:modal) { position: fixed; inset: 0; z-index: 20; margin: auto; heigh
 .xgid-field { display: grid; gap: 6px; font-size: .875rem; color: var(--soft); }
 .xgid-row { display: flex; gap: 8px; }
 .xgid-row input { flex: 1; min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--key); color: var(--ink); font: 500 .8125rem/1.2 ui-monospace, monospace; -webkit-user-select: text; user-select: text; }
-.xgid-row button { flex: none; min-height: 44px; padding: 0 14px; font-size: .875rem; }
+.xgid-row button { flex: none; width: auto; min-height: 44px; padding: 0 14px; font-size: .875rem; }
 .xgid-status { margin: 0; min-height: 1.25em; font-size: .875rem; color: #6FCF97; }
 .xgid-status.problem { color: #FFB59E; }
 @media (min-width: 800px) and (min-height: 501px) and (min-aspect-ratio: 1/1) {
