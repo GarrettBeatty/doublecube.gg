@@ -15,7 +15,7 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 
 ## In progress
 
-Nothing.
+- **Player profiles and deletion** (queue item 9), since 2027-01-01, branch `auto/player-profiles`. Changes the player part of the server, the website's API and the game's menu.
 
 ## Finished
 
