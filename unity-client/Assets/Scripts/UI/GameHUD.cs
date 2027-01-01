@@ -139,7 +139,8 @@ namespace DoubleCube.UI
             if (_built) return;
             _built = true;
 
-            // In web builds this font has no long dashes or ellipsis: use "-", "·" and "..." in UI text.
+            // In web builds this font has no long dashes or ellipsis: use "-", "·" and "..." in UI text. The browser would
+            // draw them (see GameText), but more slowly.
             _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             if (_font == null)
             {
@@ -480,6 +481,7 @@ namespace DoubleCube.UI
 
             _doubleOfferBody = CreateText(card, "DoubleBody", "Opponent offers to double to 2×.", 20, FontStyle.Normal, Palette.TextCream,
                 new Vector2(0f, 62f), new Vector2(480f, 76f), TextAnchor.MiddleCenter);
+            ShrinkToFit(_doubleOfferBody, 12);
 
             // The advice takes the hint button's place.
             _doubleHintButton = CreateButton(card, "BtnDoubleHint", "HINT", new Vector2(0f, -22f), new Vector2(150f, 44f),
@@ -510,7 +512,6 @@ namespace DoubleCube.UI
                 new Vector2(-115f, 190f), new Vector2(310f, 30f), TextAnchor.MiddleLeft);
             _themeButtonLabel = CreateButton(card, "BtnThemes", "", new Vector2(145f, 190f), new Vector2(250f, 48f),
                 Palette.ButtonMid, Palette.TextCream, 18, () => OnOpenThemesClicked?.Invoke(), outlineColor: Palette.Accent).GetComponentInChildren<Text>();
-            _themeButtonLabel.supportRichText = false;
 
             // SFX Volume Slider
             CreateText(card, "SfxLabel", "Sound Effects Volume", 18, FontStyle.Bold, Palette.TextCream,
@@ -631,6 +632,8 @@ namespace DoubleCube.UI
 
             _gameOverScore = CreateText(card, "GameOverScore", "White 0  -  0 Black", 21, FontStyle.Bold, Palette.HighlightSelect,
                 new Vector2(0f, 123f), new Vector2(560f, 38f), TextAnchor.MiddleCenter);
+            ShrinkToFit(_gameOverTitle, 16);
+            ShrinkToFit(_gameOverScore, 12);
 
             CreateDivider(card, "GameOverDivider", new Vector2(0f, 85f), 460f);
 
@@ -923,7 +926,7 @@ namespace DoubleCube.UI
             rt.anchoredPosition = pos;
             rt.sizeDelta = size;
 
-            var txt = go.AddComponent<Text>();
+            var txt = go.AddComponent<GameText>();
             txt.font = _font;
             txt.text = content;
             txt.fontSize = fontSize;
@@ -933,7 +936,17 @@ namespace DoubleCube.UI
             txt.horizontalOverflow = HorizontalWrapMode.Wrap;
             txt.verticalOverflow = VerticalWrapMode.Overflow;
             txt.raycastTarget = false;
+            txt.supportRichText = false; // Names could use it to change how the game looks.
             return txt;
+        }
+
+        /// <summary>Makes text smaller when it doesn't fit its box, for texts with names in them.</summary>
+        private static void ShrinkToFit(Text text, int minSize)
+        {
+            text.resizeTextForBestFit = true;
+            text.resizeTextMinSize = minSize;
+            text.resizeTextMaxSize = text.fontSize;
+            text.verticalOverflow = VerticalWrapMode.Truncate; // Otherwise Unity thinks that everything fits.
         }
 
         private Button CreateButton(
@@ -1018,7 +1031,8 @@ namespace DoubleCube.UI
             string initialValue,
             string placeholder,
             Vector2 pos,
-            Vector2 size)
+            Vector2 size,
+            bool isForName = false)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
@@ -1031,14 +1045,13 @@ namespace DoubleCube.UI
             ApplyRoundedSprite(bg, Palette.PanelBg);
             AddOutline(go, Palette.ButtonLight, 1.4f);
 
-            var input = go.AddComponent<InputField>();
+            InputField input = isForName ? go.AddComponent<NameInputField>() : go.AddComponent<InputField>();
             input.targetGraphic = bg;
 
             var ph = CreateText(rt, "Placeholder", placeholder, 17, FontStyle.Italic, Palette.TextMuted,
                 Vector2.zero, size - new Vector2(28f, 8f), TextAnchor.MiddleLeft);
             var txt = CreateText(rt, "Text", initialValue ?? "", 18, FontStyle.Normal, Palette.TextCream,
                 Vector2.zero, size - new Vector2(28f, 8f), TextAnchor.MiddleLeft);
-            txt.supportRichText = false;
 
             input.placeholder = ph;
             input.textComponent = txt;

@@ -18,11 +18,11 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 |---|---|
 | Online history, replay and review, then the rest of the match queue in order | `server/src/room.ts`, `protocol.ts`, `site/src/match-object.ts`, online sessions in the game |
 | Find an opponent, the server's part, switched off | New matchmaker files in `server/src` and `site/src`, the route in `worker.ts` |
-| A font with more characters | The game's fonts |
 | A private dashboard for the owner | New `admin/` folder, small additions to `server/src/room.ts` and `site/src/match-object.ts`, migration `0002` |
 
 ## Finished
 
+- **2027-01-01: Names in every script.** In browsers, names outside the Latin alphabet were blank. Now the browser draws them with the device's fonts, so the download didn't grow (`WebGL.data.br` stays at 4.3 MB). Names can also be typed in any script, the longest ones fit every layout, and tags in a name no longer change how the text looks.
 - **2026-12-31: Daily puzzle.** One position a day for everyone, compared with the best play on the board, with a streak and a result to share. 730 puzzles ship with the game, found by our own engine. The title screen has a button for it beside PASS & PLAY.
 - **2027-01-01: Finished online games are stored for good**, in a database. A game waits in its match when the database has trouble. On a self-hosted server they are still lost when it stops.
 - **2027-01-01: Updated dependencies.** TypeScript 7.1, and Node 26 in the Docker image, the type definitions and the release workflow. Node 26 is the newest long-term support release, until April 2029. No code had to change.
@@ -32,6 +32,7 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 
 ## Not tested yet
 
+- Typing a name with a real Chinese, Japanese or Korean input method, and typing any name on a real phone. Names were typed in a desktop browser with a test tool.
 - The SHARE WATCH LINK button in the match menu has never been pressed in a test.
 - Sharing a daily puzzle through a phone's share sheet. Copying the result was tested with a stand-in for the clipboard.
 - No analytics event has been seen arriving from the live site, only from a local copy.

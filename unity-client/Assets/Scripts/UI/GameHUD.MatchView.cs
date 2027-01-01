@@ -57,6 +57,9 @@ namespace DoubleCube.UI
         private const float PortraitAspect = 1.2f;
         private const float WideColumnWidth = 330f;
 
+        /// <summary>What a player card keeps free for the score, so that long names don't run into it.</summary>
+        private const float ScoreWidth = 110f;
+
         private class PlayerCard
         {
             public RectTransform Rect;
@@ -128,12 +131,11 @@ namespace DoubleCube.UI
             _turnPill = CreateRoundedBox(_safeRoot, "TurnPill", Vector2.zero, Vector2.one, Palette.PanelCard, Palette.Accent, 1.8f, true);
             _turnBannerText = CreateStretchedText(_turnPill, "TurnBanner", 18, Palette.AccentBright);
             // Long names have to fit too.
-            _turnBannerText.resizeTextForBestFit = true;
-            _turnBannerText.resizeTextMinSize = 11;
-            _turnBannerText.resizeTextMaxSize = 18;
+            ShrinkToFit(_turnBannerText, 11);
 
             _toastPanel = CreateRoundedBox(_safeRoot, "Toast", Vector2.zero, Vector2.one, Palette.PanelCard, Palette.Accent, 1.5f, true);
             _toastText = CreateStretchedText(_toastPanel, "ToastText", 17, Palette.HighlightSelect);
+            ShrinkToFit(_toastText, 11);
             _toastPanel.gameObject.SetActive(false);
 
             _actionDock = CreateRoundedBox(_safeRoot, "ActionDock", Vector2.zero, Vector2.one, Palette.PanelBg, Palette.Accent, 1.6f, true);
@@ -169,17 +171,19 @@ namespace DoubleCube.UI
             var right = new Vector2(1f, 0.5f);
 
             CreatePlayerBadgeCircle(rect, "Checker", checkerColor, rimColor, new Vector2(32f, 0f));
-            return new PlayerCard
+            var card = new PlayerCard
             {
                 Rect = rect,
                 Outline = rect.GetComponent<Outline>(),
                 Name = CreateTextAnchored(rect, "Name", "", 17, FontStyle.Bold, Palette.TextCream,
-                    left, left, left, new Vector2(60f, 13f), new Vector2(200f, 24f), TextAnchor.MiddleLeft),
+                    left, right, left, new Vector2(60f, 13f), new Vector2(-60f - ScoreWidth, 28f), TextAnchor.MiddleLeft),
                 Stats = CreateTextAnchored(rect, "Stats", "", 15, FontStyle.Normal, Palette.TextMuted,
                     left, left, left, new Vector2(60f, -12f), new Vector2(230f, 22f), TextAnchor.MiddleLeft),
                 Score = CreateTextAnchored(rect, "Score", "", 25, FontStyle.Bold, Palette.AccentBright,
-                    right, right, right, new Vector2(-20f, 0f), new Vector2(90f, 40f), TextAnchor.MiddleRight)
+                    right, right, right, new Vector2(-20f, 0f), new Vector2(ScoreWidth - 20f, 40f), TextAnchor.MiddleRight)
             };
+            ShrinkToFit(card.Name, 11);
+            return card;
         }
 
         private static RectTransform CreateRect(Transform parent, string name)
@@ -611,6 +615,7 @@ namespace DoubleCube.UI
                 new Vector2(0f, 98f), new Vector2(500f, 42f), TextAnchor.MiddleCenter);
             _confirmBody = CreateText(card, "ConfirmBody", "", 20, FontStyle.Normal, Palette.TextCream,
                 new Vector2(0f, 18f), new Vector2(480f, 90f), TextAnchor.MiddleCenter);
+            ShrinkToFit(_confirmBody, 13);
 
             Button cancel = CreateButton(card, "BtnCancel", "CANCEL", new Vector2(-125f, -86f), new Vector2(230f, 56f),
                 Palette.ButtonMid, Palette.TextCream, 19, () =>

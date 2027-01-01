@@ -82,7 +82,7 @@ namespace DoubleCube.UI
             CreateText(group, "LblName", "YOUR NAME", 14, FontStyle.Bold, Palette.TextMuted,
                 new Vector2(0f, 230f), new Vector2(540f, 24f), TextAnchor.MiddleLeft);
             _onlineName = CreateInputField(group, "InputPlayerName", PlayerPrefs.GetString(PlayerNamePrefKey, ""),
-                "Shown to the person you play", new Vector2(0f, 192f), new Vector2(540f, 50f));
+                "Shown to the person you play", new Vector2(0f, 192f), new Vector2(540f, 50f), isForName: true);
             _onlineName.characterLimit = MaxNameLength;
             _onlineName.onEndEdit.AddListener(_ => SavePlayerName());
         }
@@ -115,6 +115,7 @@ namespace DoubleCube.UI
             _invitation = group.gameObject;
             _invitationText = CreateText(group, "InvitationText", "", 24, FontStyle.Normal, Palette.TextCream,
                 new Vector2(0f, 186f), new Vector2(540f, 90f), TextAnchor.MiddleCenter);
+            ShrinkToFit(_invitationText, 14);
             _invitationButtonLabel = CreateButton(group, "BtnJoinInvite", "", new Vector2(0f, -30f), new Vector2(540f, 66f),
                 Palette.Accent, Palette.PanelCard, 23,
                 HandleInvitationAccepted, outlineColor: Palette.AccentBright).GetComponentInChildren<Text>();

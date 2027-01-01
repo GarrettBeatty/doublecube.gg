@@ -23,6 +23,7 @@ What could come next, as of 2026-12-31. [DESIGN.md](DESIGN.md) and [MATCHMAKING.
 - Nine color themes, and a theme editor for making your own
 - Layouts for desktop, phone portrait and phone landscape
 - Browser version on Cloudflare, with a landing page
+- Player names in every script the device has a font for, in the browser version
 - Automatic tests, builds and publishing on every push to `main`, by way of a staging site, with a return to the previous version if the live site breaks
 
 ## Queue
@@ -97,7 +98,7 @@ Updating dependencies and fixing problems that players can see may go ahead of t
 
 | Feature | What it does | Size |
 |---|---|---|
-| ☐ Font with more characters | Names in non-Latin scripts may not show in browsers today | S |
+| ☐ Arabic and Hebrew names in the phone apps | The browser version draws every script. The apps use the system's fonts, but Unity neither joins Arabic letters nor turns right-to-left text around | S |
 | ☐ Accessibility | Larger text, reduced motion, patterns as well as color, full keyboard play | M |
 | ☐ Languages (**idea**) | Start by collecting all text in one place | L |
 | ☐ Simpler home screen | One large button for the most likely thing, with setup moved into each mode | M |

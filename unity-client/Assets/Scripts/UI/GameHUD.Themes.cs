@@ -179,7 +179,6 @@ namespace DoubleCube.UI
                 Palette.ButtonDark, Palette.TextCream, 16, () => OnThemeClicked?.Invoke(cell.Theme), outlineColor: Palette.ButtonLight);
             cell.Outline = cell.Button.GetComponent<Outline>();
             cell.Name = cell.Button.GetComponentInChildren<Text>();
-            cell.Name.supportRichText = false;
             cell.Name.rectTransform.offsetMax = new Vector2(-6f, -76f);
             cell.Preview = new ThemePreview(CreateGroup(cell.Button.transform, "Preview"), new Vector2(210f, 68f), pointsPerSide: 4,
                 _roundedSprite, _circleSprite);

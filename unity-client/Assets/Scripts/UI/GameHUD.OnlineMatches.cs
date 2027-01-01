@@ -63,6 +63,8 @@ namespace DoubleCube.UI
                     Badge = CreateText(button.transform, "Badge", "", 15, FontStyle.Bold, Palette.TextMuted,
                         new Vector2(185f, 0f), new Vector2(130f, 28f), TextAnchor.MiddleRight)
                 });
+                ShrinkToFit(_matchRows[i].Title, 11);
+                ShrinkToFit(_matchRows[i].Details, 10);
             }
 
             RectTransform pager = CreateGroup(group, "Pager");
