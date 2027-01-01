@@ -138,7 +138,6 @@ export class Board {
         }));
       }
       die.dataset.owner = owner;
-      die.style.setProperty("--from", owner === "white" ? "140px" : "-140px");
       die.classList.toggle("used", used[i]);
       if (isNew) {
         die.classList.remove("rolling");
@@ -291,7 +290,13 @@ export class Board {
     const center = isNear ? BAR_CENTER + BAR / 2 + 3 * POINT : EDGE + 3 * POINT;
     this.dice.forEach((die, i) => {
       die.style.padding = `${DIE * 0.13 * this.scale}px`;
-      this.place(die, center + (i - (this.dice.length - 1) / 2) * (DIE + 14), this.height / 2, DIE, DIE);
+      const x = center + (i - (this.dice.length - 1) / 2) * (DIE + 14);
+      // Not by a transform, like the rest: a die that spins would then turn around the corner of the board.
+      die.style.width = die.style.height = `${DIE * this.scale}px`;
+      die.style.left = `${(x - DIE / 2) * this.scale}px`;
+      die.style.top = `${((this.height - DIE) / 2) * this.scale}px`;
+      // They come from the side, and stay within their half even when there are four.
+      die.style.setProperty("--from", `${(isNear ? 60 : -60) * this.scale}px`);
     });
   }
 
