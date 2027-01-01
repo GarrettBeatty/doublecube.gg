@@ -25,7 +25,7 @@
     .go { width: 100%; min-height: 64px; padding: 0 20px; border: 0; border-radius: 12px; background: var(--accent); color: #1B120B; font-size: 1.375rem; font-weight: 750; }
     .go:hover { filter: brightness(1.08); }
 
-    .people { display: flex; justify-content: center; gap: 0 28px; }
+    .people { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 28px; }
     .people a { display: inline-flex; align-items: center; min-height: 44px; font-size: 1.0625rem; font-weight: 700; }
 
     summary { display: flex; align-items: center; justify-content: center; gap: .4em; min-height: 44px; margin-top: 4px; color: var(--soft); cursor: pointer; list-style: none; }
@@ -50,9 +50,6 @@
     .code button { min-height: 48px; padding: 0 20px; border: 1px solid var(--accent); border-radius: 10px; background: transparent; color: var(--accent); font-weight: 700; }
     #code-problem { padding-top: 6px; font-size: .9375rem; }
     #code-problem:empty { display: none; }
-
-    .more { display: flex; flex-wrap: wrap; gap: 0 24px; }
-    .more a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
 
     section { padding-block: 40px; }
     section:nth-of-type(odd) { background: rgb(0 0 0 / .24); }
@@ -88,6 +85,8 @@
 <body>
   <header class="wrap">
     <a class="name" href="/">DoubleCube</a>
+    <a href="/play?mode=puzzle"><span><span class="wide">Daily puzzle</span><span class="narrow">Puzzle</span></span></a>
+    <a class="wide" href="#learn">Learn</a>
     <a href="/games">My games<span class="badge" id="waiting" role="img" hidden></span></a>
   </header>
 
@@ -117,6 +116,7 @@
         </form>
         <div class="people">
           <a href="/play?mode=friend">Play a friend</a>
+        <a class="local" href="/play?mode=local">Pass and play</a>
           <!-- Only shows where the server pairs strangers. -->
           <a id="opponent" href="/play?mode=opponent" hidden>Find an opponent</a>
         </div>
@@ -128,16 +128,11 @@
           </div>
           <p id="code-problem" role="alert"></p>
         </form>
-        <nav class="more" aria-label="More ways to play">
-          <a href="/play?mode=puzzle">Daily puzzle</a>
-          <a href="/play?mode=learn">Learn to play</a>
-          <a class="local" href="/play?mode=local">Pass and play</a>
-        </nav>
       </div>
       <div class="scene"><!-- BOARD --></div>
     </div>
 
-    <section>
+    <section id="learn">
       <div class="wrap">
         <h2>New to backgammon?</h2>
         <p>Six short lessons on the real board. You make the moves, and a wrong one gets an explanation.</p>
