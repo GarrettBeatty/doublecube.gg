@@ -20,10 +20,10 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 | Find an opponent, the server's part, switched off | New matchmaker files in `server/src` and `site/src`, the route in `worker.ts` |
 | Daily puzzle | New files in the game's `Core/` and `UI/` |
 | A font with more characters | The game's fonts |
-| Dependency updates | `package.json` and lock files, `server/Dockerfile` |
 
 ## Finished
 
+- **2027-01-01: Updated dependencies.** TypeScript 7.1, and Node 26 in the Docker image, the type definitions and the release workflow. Node 26 is the newest long-term support release, until April 2029. No code had to change.
 - **2027-01-01: Online games are recorded.** The server keeps every finished game with its moves, and the game's tests replay them. Players can't see them yet. Games already in progress finish as before, without a record.
 - **2027-01-01: Shared rule tests.** They found one disagreement. With a single checker left, the server made players use both dice even when one would win. Now one is enough, as in the game.
 - **2026-12-31: Set up for working unattended.** Working rules, this file, an ordered queue, a staging site, a check after every release that brings back the previous version if it fails, an hourly check, and error logs.

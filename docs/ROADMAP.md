@@ -121,7 +121,6 @@ Updating dependencies and fixing problems that players can see may go ahead of t
 | Task | Why | Size |
 |---|---|---|
 | ☐ Crash reports from browsers | The server logs its errors, and Cloudflare warns about spending. Crashes inside the game still go unseen | S |
-| ☐ Update dependencies | Two Dependabot pull requests are open, including Node 20 to 26 | S |
 | ☐ Stronger engine | Measure it against established programs, then train further | L |
 | ☐ `www.doublecube.gg` | Only the address without `www` is set up | S |
 
