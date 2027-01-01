@@ -24,7 +24,7 @@ cpSync(path.join(game, "index.html"), path.join(output, "board.html"));
 cpSync(path.join(game, "crashes.js"), path.join(output, "crashes.js"));
 // play.html leads older links to the game.
 for (const file of ["play.html", "emblem.jpg", "icon.png"]) cpSync(path.join(here, "landing", file), path.join(output, file));
-const pages = ["index.html", "new.html", "games.html", "profile.html", "sign-in.html", "dice.html", "your-dice.html"];
+const pages = ["index.html", "new.html", "games.html", "profile.html", "sign-in.html", "dice.html", "your-dice.html", "privacy.html"];
 if (HOUSE_RULES.isApproved) {
   if (!HOUSE_RULES.contact.includes("@")) throw new Error("The house rules need an address to write to, see app/src/house-rules.ts.");
   pages.push("house-rules.html");

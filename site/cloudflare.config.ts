@@ -40,7 +40,7 @@ export default defineConfig(({ mode }) => {
         PLAYERS: bindings.durableObject({ worker: name, exportName: "PlayerObject" }),
         MATCHMAKER: bindings.durableObject({ worker: name, exportName: "MatchmakerObject" }),
         FIND_OPPONENT: bindings.text(findOpponent),
-        // Only on staging until the owner has approved the privacy policy (docs/STATUS.md). It also needs
+        // Only on staging until the owner opens it to players (docs/STATUS.md). It also needs
         // GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, both as secrets. Without them it stays off. First apply
         // migrations/0003_sign_in.sql. Once players have signed in, don't just switch it off: deleting a profile would
         // then leave behind how they signed in.

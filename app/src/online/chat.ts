@@ -16,7 +16,7 @@ export class Chat {
   private readonly input = find<HTMLInputElement>("message");
   private opponent = "";
 
-  /** @param say Returns whether it could be sent. Null for someone who only watches, and sees what is said. */
+  /** @param say Returns whether it could be sent. Null for someone who only watches: the server doesn't send them what is said. */
   constructor(private readonly code: string, private readonly say: ((text: string) => boolean) | null) {
     if (!say) return;
     this.input.maxLength = CHAT_MAX_LENGTH;

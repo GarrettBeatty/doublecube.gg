@@ -502,14 +502,14 @@ export class MatchRoom {
     this.touch(now);
   }
 
-  /** Passes what a player typed on to everyone in the match, and keeps none of it. It doesn't count as playing, so it doesn't keep the match open. */
+  /** Passes what a player typed on to both players, never to those who watch, and keeps none of it. It doesn't count as playing, so it doesn't keep the match open. */
   public chat(index: SeatIndex, text: string, now: number): void {
     if (!this.game) throw new RoomError("MATCH_NOT_STARTED", "Waiting for an opponent to join.");
     const times = (this.data.chatTimes ??= [[], []]);
     const recent = times[index].filter((time) => now - time < CHAT_LIMIT_MS);
     if (recent.length >= CHAT_LIMIT) throw new RoomError("CHAT_TOO_FAST", "One moment before you say more.");
     times[index] = [...recent, now];
-    this.broadcast({ type: "chat", by: this.seat(index).color, text });
+    for (const place of [0, 1] as const) this.options.send(place, { type: "chat", by: this.seat(index).color, text });
   }
 
   private touch(now: number): void {

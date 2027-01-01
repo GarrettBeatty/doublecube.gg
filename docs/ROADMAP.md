@@ -32,6 +32,7 @@ What could come next, as of 2026-12-31. [DESIGN.md](DESIGN.md) and [MATCHMAKING.
 - Crash reports from browsers and the phone apps, in our own server's log
 - An Android app for testing, from the same files as the website
 - Releases take their own test games out of the database again
+- A privacy policy, at `/privacy`
 - Finished online games stored for good, with every move, in the form that replays use
 - One set of rules for the game and the server
 - A daily puzzle, with a streak and a result to share
@@ -49,7 +50,7 @@ Work from the top. The phone apps are the ones made with Capacitor from `app/`. 
 | # | Item | Done when |
 |---|---|---|
 | 1 | **Statistics and crash reports in the phone apps** | The owner chose Traks over Firebase on 2027-01-01. Statistics and crash reports are in both apps, and for Android both have arrived from a test build. Left: start the iPhone app in the Simulator, which needs someone at the computer, and see its events in Traks (`platform` is `ios`) and a test error in `npm run errors` in `site/` (the version begins with `app+`) |
-| 10a | **Sign in with Google: switch it on** | Players sign in from YOUR PROFILE in the browser version, and a second device shows the same matches and history. It is built, see [DESIGN.md](DESIGN.md), section 3.9, and a draft of the privacy policy is in [PRIVACY.md](PRIVACY.md). **Waits for the owner**, see [STATUS.md](STATUS.md) |
+| 10a | **Sign in with Google: switch it on** | Players sign in from YOUR PROFILE in the browser version, and a second device shows the same matches and history. It is built, see [DESIGN.md](DESIGN.md), section 3.9, and the privacy policy is at `/privacy`. **Waits for the owner**, see [STATUS.md](STATUS.md) |
 | 10b | **Sign in with Google in the phone apps** | The same in test builds for iPhone and Android, where the browser has to lead back to the app |
 | 10c | **Sign in with Apple** | The same with Apple. Deleting a profile also tells Apple to end the sign-in, which Apple asks for. **Waits for the owner**, see [STATUS.md](STATUS.md) |
 | 11 | **Find an opponent: switch it on** | Strangers are paired on doublecube.gg, as in [MATCHMAKING.md](MATCHMAKING.md), section 3. It is built, and on for staging. **Waits for the owner**, see [STATUS.md](STATUS.md) |
@@ -119,7 +120,7 @@ Updating dependencies and fixing problems that players can see may go ahead of t
 | ☐ Chat that the stores accept | Players can type anything to each other. Both stores then ask for a filter, a way to report and block people, and someone who acts on reports. The owner put this off until the apps are due | M |
 | ☐ Invite links that open the app | Today they always open the browser | M |
 | ☐ Statistics in the phone apps | Built, but not tried in an app. See queue item 1 | S |
-| ☐ Privacy policy | Stores require one. Deleting a profile is built | S |
+| ☐ Support address `support@doublecube.gg` | The owner asked for it on 2027-01-01. Instead of garrettbdev@gmail.com: turn on Email Routing in Cloudflare and forward the address, which adds mail records to the domain. Then change it in `site/landing/privacy.html` and on Google's sign-in screen, best before signing in opens to players. What Google needs for that is in [STATUS.md](STATUS.md) | S |
 | ☐ Tips through in-app purchase on iOS | Apple may reject the current outside donation links | M |
 | ☐ Name and trademark check | Confirm "DoubleCube" is free to use | S |
 | ☐ Store pages | Screenshots, icon sizes and descriptions | S |

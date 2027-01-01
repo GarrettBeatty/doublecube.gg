@@ -914,11 +914,13 @@ describe("chat", () => {
     return { host, ann, bob: host.connect(host.join("Bob")) };
   };
 
-  it("reaches everyone in the match, and isn't stored", () => {
+  it("reaches both players but nobody who watches, and isn't stored", () => {
     const { host, ann, bob } = start();
     const eve = host.watch();
     bob.say({ type: "chat", text: "nice roll 🎲" });
-    for (const client of [ann, bob, eve]) expect(client.last("chat")).toEqual({ type: "chat", by: "black", text: "nice roll 🎲" });
+    for (const client of [ann, bob]) expect(client.last("chat")).toEqual({ type: "chat", by: "black", text: "nice roll 🎲" });
+    ann.say({ type: "chat", text: "thanks" });
+    expect(eve.types()).not.toContain("chat");
     expect(JSON.stringify(host.room.save())).not.toContain("nice roll");
   });
 

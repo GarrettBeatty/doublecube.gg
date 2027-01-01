@@ -288,7 +288,7 @@ export type ServerMessage =
     }
   /** The clock has started, because both players have been there now. Other messages bring the time along. */
   | { type: "clock"; clock: ClockState }
-  /** A player said something. Sent to everyone in the match, the player included, and not stored. */
+  /** A player said something. Sent to both players, the one who said it included, but not to those who watch. Not stored. */
   | { type: "chat"; by: PlayerColor; text: string }
   /** How many people are watching, sent to everyone in the match. */
   | { type: "watchers"; count: number }
