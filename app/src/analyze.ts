@@ -32,7 +32,6 @@ interface GameContext {
   stops: Stop[];
   viewer: PlayerColor | null;
   leave: () => void;
-  startsReview: boolean;
 }
 
 type Mode = "live" | "test" | "edit";
@@ -59,36 +58,36 @@ export async function start(request: URLSearchParams): Promise<void> {
     return;
   }
   const online = request.get("online");
-  if (online) return startOwn(online, request);
+  if (online) return startOwn(online);
   const leave = () => (request.get("from") === "game" ? location.replace(location.pathname) : location.assign(`${SITE}/games`));
   const record = finishedGames().find(({ finishedAt }) => String(finishedAt) === request.get("game"));
   if (!record) return ask("This game isn't here any more", "Only the last 50 games stay on this device.", [{ label: "My games", act: () => location.assign(`${SITE}/games`) }]);
-  openGame(record, leave, request.has("review"), record.whiteName === "You" ? "white" : null);
+  openGame(record, leave, record.whiteName === "You" ? "white" : null);
 }
 
-async function startOwn(id: string, request: URLSearchParams): Promise<void> {
+async function startOwn(id: string): Promise<void> {
   try {
     const { record, color } = await server.ownGame(id);
-    startShared(record, color, "", request);
+    startShared(record, color, "");
   } catch (error) {
     ask("This game didn't open", error instanceof ServerProblem ? error.message : "Something went wrong.", [{ label: "My games", act: () => location.assign(`${SITE}/games`) }]);
   }
 }
 
-export function startShared(record: GameRecord, color: PlayerColor | null, code: string, request: URLSearchParams): void {
+export function startShared(record: GameRecord, color: PlayerColor | null, code: string): void {
   const own = color && { [color === "white" ? "whiteName" : "blackName"]: "You" };
   const leave = () => location.assign(color ? `${SITE}/games` : matchAddress(code));
-  openGame({ ...record, ...own }, leave, request.has("review"), color);
+  openGame({ ...record, ...own }, leave, color);
   if (!record.dice) return;
   const button = find("check-dice");
   button.hidden = false;
   button.addEventListener("click", () => { find<HTMLDialogElement>("options").close(); checkDice(record); });
 }
 
-function openGame(record: LocalRecord, leave: () => void, startsReview: boolean, viewer: PlayerColor | null): void {
+function openGame(record: LocalRecord, leave: () => void, viewer: PlayerColor | null): void {
   const stops = timelineOf(record);
   statistics.reviewOpened();
-  openBoard(AnalysisTree.fromStops(stops, record), { record, stops, viewer, leave, startsReview });
+  openBoard(AnalysisTree.fromStops(stops, record), { record, stops, viewer, leave });
 }
 
 // ------------------------------------------------------------------
@@ -1002,9 +1001,8 @@ function openBoard(tree: AnalysisTree, gameCtx: GameContext | null): void {
   // Boot!
   if (gameCtx) {
     const hashStop = /^#(\d+)$/.exec(location.hash);
-    if (hashStop) jumpToStop(Number(hashStop[1]));
-    else if (gameCtx.startsReview) jumpToStop(gameCtx.stops.length - 1);
-    else togglePlayback();
+    // At the end, where the summary is. From there, Replay plays the game from its start.
+    jumpToStop(hashStop ? Number(hashStop[1]) : gameCtx.stops.length - 1);
     void runFullReview();
   } else {
     syncFromTree();

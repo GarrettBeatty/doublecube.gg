@@ -102,6 +102,8 @@ export class Board {
 
   /** Puts Black's side at the bottom, or White's. */
   flip(isFlipped: boolean): void {
+    // The player at the bottom of the board is also at the bottom beside it.
+    document.body.classList.toggle("flipped", isFlipped);
     if (isFlipped === this.isFlipped) return;
     this.letGo();
     this.isFlipped = isFlipped;

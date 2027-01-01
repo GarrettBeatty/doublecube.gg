@@ -31,8 +31,8 @@ export function receive(room: MatchRoom | null, all: Iterable<Connection>, from:
       throw new RoomError("NOT_SEATED", "You are not playing in this match.");
     } else if (message.type === "leave_match") {
       const seat = from.place;
-      from.place = null;
       room.leave(seat, now);
+      from.place = null;
       from.close();
     } else if (message.type === "chat") {
       room.chat(from.place, message.text, now);

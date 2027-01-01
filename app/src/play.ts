@@ -240,7 +240,7 @@ async function finish(result: GameOverResult): Promise<void> {
 function announce(result: GameOverResult): void {
   const kind = result.winType === "normal" ? "" : ` with a ${result.winType}`;
   const score = `${nameOf("white")} ${match.whiteScore}, ${nameOf("black")} ${match.blackScore}`;
-  const replay: Answer[] = finishedAt ? [{ label: "Review", act: () => location.assign(`?mode=replay&game=${finishedAt}&from=game&review=1`) }] : [];
+  const replay: Answer[] = finishedAt ? [{ label: "Analyze game", act: () => location.assign(`?mode=replay&game=${finishedAt}&from=game`) }] : [];
   if (match.isOver) ask(`${does(result.winner, "win")} the match${kind}`, score, [{ label: "New match", act: () => startMatch(match.length, level) }, ...replay]);
   else ask(`${does(result.winner, "win")} ${points(result.pointsAwarded)}${kind}`, `${score}, playing to ${match.length}`, [{ label: "Next game", act: () => { match.startNextGame(); startGame(); } }, ...replay]);
 }
@@ -484,6 +484,7 @@ addEventListener("keydown", (event) => {
 
 /** Opens what the address asks for, such as "?mode=computer&level=3&length=5", or else goes on with the saved match. */
 export function start(request: URLSearchParams): void {
+  document.body.classList.add("at-table");
   const mode = request.get("mode");
   const length = lengthIn(request);
   const wantedLevel = mode === "computer" ? levelIn(request) : null;

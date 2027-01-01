@@ -264,7 +264,8 @@ describe("a match", () => {
     const watcher = host.watch();
     bob.say({ type: "leave_match" });
     for (const client of [ann, watcher]) expect(client.last("match_closed")).toEqual({ type: "match_closed", opponentLeft: true, winner: "white" });
-    expect(bob.types()).not.toContain("match_closed");
+    expect(bob.last("match_closed")).toEqual({ type: "match_closed", opponentLeft: false, winner: "white" });
+    expect(bob.isClosed).toBe(true);
     expect(host.room.isClosed).toBe(true);
     expect(host.room.summary(tokens.get(bob)!)).toBeNull();
     expect(host.room.summary(tokens.get(ann)!)).toMatchObject({ status: "closed", opponentLeft: true, endedBy: "left", youWon: true, opponentName: "Bob" });
@@ -274,6 +275,21 @@ describe("a match", () => {
     expect(host.games).toHaveLength(1);
     expect(host.games[0].record).toMatchObject({ winner: 0, winType: 1, points: 3, endedBy: "left" });
     expect(host.games[0].record.events.at(-1)).toMatchObject({ type: EventType.resign, player: 1 });
+  });
+
+  it("names the last game with moves in it, for both players to look at", () => {
+    const messages: [unknown, ServerMessage][] = [];
+    const room = MatchRoom.create("ABCD2345", "Ann", 3, 0, { send: (to, message) => messages.push([to, structuredClone(message)]) });
+    room.join("Bob", 0);
+    for (const seat of [0, 1] as const) room.connect(seat, 0);
+    const turnOf = () => messages.flatMap(([, message]) => ("state" in message ? [message.state] : [])).at(-1)!;
+    const { turn, turnPhase, legalMoves } = turnOf();
+    const seat = messages.find(([, message]) => message.type === "match_started" && message.playerColor === turn)![0] as 0 | 1;
+    expect(turnPhase).toBe("move");
+    room.act(seat, { type: "make_move", from: legalMoves[0].from, to: legalMoves[0].to }, 0);
+    room.leave(1, 0);
+    const closed = messages.filter(([, message]) => message.type === "match_closed");
+    expect(closed).toMatchObject([[0, { opponentLeft: true, number: 1 }], [1, { opponentLeft: false, number: 1 }], ["watchers", { number: 1 }]]);
   });
 
   it("is also lost by leaving between two games, with a record that says so", () => {

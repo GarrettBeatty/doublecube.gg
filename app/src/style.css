@@ -241,26 +241,29 @@ input[type=range] { flex: 1; accent-color: var(--accent); }
 .replaying #controls { display: block; }
 #moves { order: 1; }
 .replaying #table { aspect-ratio: 1020 / 724; }
+/* The board and its buttons keep their height and stay together at the top, however long the column beside them gets. */
 @media (min-width: 800px) and (min-height: 501px) and (min-aspect-ratio: 1/1) {
-  .replaying main { flex: 1 0 auto; grid-template: auto minmax(300px, 1fr) 82px 54px / minmax(0, 1fr) minmax(340px, 380px); gap: 10px 20px; }
+  .replaying main { flex: 1 0 auto; grid-template: auto auto auto 1fr auto / minmax(0, 1fr) minmax(340px, 380px); gap: 10px 20px; }
   .replaying #score { grid-area: 1 / 1; }
-  .replaying #table { grid-area: 2 / 1 / 4 / 2; aspect-ratio: auto; }
-  .replaying #controls { grid-area: 4 / 1; }
+  .replaying #table { grid-area: 2 / 1; max-height: max(300px, 100dvh - 212px); }
+  .replaying #controls { grid-area: 3 / 1; }
   .replaying #replay .buttons, .replaying #learning { max-width: 520px; margin-inline: auto; }
-  .replaying #side { grid-area: 1 / 2 / 3 / 3; }
-  .replaying #chances { grid-area: 3 / 2 / 5 / 3; }
+  .replaying #side { grid-area: 1 / 2 / 5 / 3; }
+  .replaying #chances { grid-area: 5 / 1 / 6 / 3; }
   #side { display: flex; flex-direction: column; gap: 10px; }
   #moves { position: relative; flex: 1; min-height: 140px; }
   #moves ol { position: absolute; inset: 40px 14px 10px; margin: 0 -6px; max-height: none; }
 }
-/* With more height, the line gets the whole width. */
-@media (min-width: 800px) and (min-height: 860px) and (min-aspect-ratio: 1/1) {
-  .replaying main { grid-template-rows: auto minmax(300px, 1fr) 54px auto; }
-  .replaying #table { grid-area: 2 / 1; }
-  .replaying #controls { grid-area: 3 / 1; }
-  .replaying #side { grid-area: 1 / 2 / 4 / 3; }
-  .replaying #chances { grid-area: 4 / 1 / 5 / 3; }
+/* Low windows show everything at once: the line stays in view, and the column above it scrolls. */
+@media (min-width: 800px) and (min-height: 501px) and (max-height: 859px) and (min-aspect-ratio: 1/1) {
+  .replaying main { grid-template: auto auto 82px 54px / minmax(0, 1fr) minmax(340px, 380px); }
+  .replaying #table { grid-area: 2 / 1 / 4 / 2; }
+  .replaying #controls { grid-area: 4 / 1; }
+  .replaying #side { grid-area: 1 / 2 / 3 / 3; contain: size; overflow: auto; border-radius: 14px; }
+  .replaying #side > * { flex-shrink: 0; }
+  .replaying #chances { grid-area: 3 / 2 / 5 / 3; }
 }
+
 /* On a phone on its side, the board stays and the rest scrolls past it. */
 @media (orientation: landscape) and (max-height: 500px) {
   .replaying header.wrap { position: static; width: 100%; }
@@ -308,7 +311,7 @@ input[type=range] { flex: 1; accent-color: var(--accent); }
 #talk:not([hidden]) ~ #menu { margin-left: 0; }
 #talk i { position: absolute; top: 7px; right: 7px; width: 11px; height: 11px; border-radius: 50%; background: #FF6B52; }
 #chat { position: fixed; top: calc(60px + env(safe-area-inset-top)); right: 10px; z-index: 30; display: flex; flex-direction: column; gap: 10px; width: min(340px, calc(100vw - 20px)); height: min(340px, calc(100dvh - 80px)); padding: 12px; border-radius: 16px; background: color-mix(in srgb, var(--page) 72%, #000); box-shadow: 0 12px 40px rgb(0 0 0 / .5); }
-#chat header { display: flex; align-items: center; gap: 8px; }
+#chat header { display: flex; align-items: center; gap: 8px; min-height: 0; }
 #chat header b { flex: 1; }
 #chat header .quiet { min-height: 40px; }
 #chat ol { flex: 1; min-height: 0; margin: 0; padding: 0; overflow: auto; list-style: none; line-height: 1.35; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
@@ -355,9 +358,48 @@ dialog:not(:modal) { position: fixed; inset: 0; z-index: 20; margin: auto; heigh
 }
 @media (orientation: landscape) and (max-height: 500px) { header.wrap:has(#talk:not([hidden]), #looking:not([hidden])) .name { display: none; } }
 
+/* The website's links, where there is room for them beside the game's buttons. */
+header a.site, header #account.site { display: none; }
+#menu { display: inline-grid; flex: none; place-items: center; width: 48px; padding: 0; }
+@media (min-width: 800px) and (min-height: 501px) {
+  header.wrap { flex-wrap: nowrap; gap: 0 20px; min-height: 56px; }
+  header a.site { display: inline-flex; flex: none; }
+  header #account.site { display: block; flex: 0 1 auto; }
+  header #looking { padding: 0 12px; }
+  header #looking span { display: none; }
+}
+
+/* Playing. Everything is as wide as the board, which the window's height decides. */
+@media (min-width: 600px) and (min-height: 501px) {
+  .at-table { --wide: min(1240px, max(560px, (100dvh - 240px) * 1020 / 724 + 40px)); }
+  .at-table :is(header.wrap, main) { max-width: var(--wide); padding-inline: 20px; }
+  .at-table header.wrap { max-width: max(var(--wide), min(100vw, 800px)); }
+  .at-table #controls { grid-template-columns: 1fr; gap: 8px; }
+  .at-table #news { text-align: center; }
+}
+/* In wide windows the rest goes beside the board: the opponent, the chat, the player and the buttons. chat.ts has the same sizes. */
+@media (min-width: 900px) and (min-height: 501px) and (min-aspect-ratio: 3/2) {
+  .at-table { --wide: min(100vw, (100dvh - 72px) * 1020 / 724 + 380px); }
+  .at-table main { grid-template: auto minmax(0, 1fr) auto auto auto / minmax(0, 1fr) 320px; gap: 10px 20px; padding: 0 20px 16px; }
+  .at-table :is(#score, #controls) { display: contents; }
+  .at-table #table { grid-area: 1 / 1 / 6 / 2; }
+  .at-table .player { grid-area: 3 / 2; min-height: 52px; }
+  .at-table #black, .at-table.flipped #white { grid-row: 1; }
+  .at-table.flipped #black { grid-row: 3; }
+  .at-table #chat { position: static; grid-area: 2 / 2; width: auto; height: auto; min-height: 0; box-shadow: none; background: var(--shade); }
+  .at-table :is(#talk, #close-chat, #looking span) { display: none; }
+  /* Over the board, so that the chat stays free */
+  .at-table dialog:not(:modal) { inset-inline: calc((100vw - var(--wide)) / 2) calc((100vw - var(--wide)) / 2 + 360px); }
+  .at-table #news { grid-area: 4 / 2; align-self: end; min-height: 3em; display: grid; align-content: center; text-align: left; }
+  .at-table #playing { grid-area: 5 / 2; flex-wrap: wrap; }
+  .at-table #playing .quiet { padding: 0 6px; }
+  .at-table #playing .go { flex: 1 0 100%; order: 1; min-height: 60px; }
+}
+
 /* Analysis & practice board */
 #share-position { flex: none; margin-left: auto; padding: 0 12px; font-weight: 600; }
 #share-position:not([hidden]) ~ #menu { margin-left: 0; }
+@media (max-width: 599px) { header.wrap:has(#share-position:not([hidden])) { flex-wrap: nowrap; gap: 8px; } header.wrap #share-position { white-space: nowrap; } }
 .analyzing main { flex: none; grid-template: none; }
 .analyzing main > * { grid-area: auto; }
 .analyzing #controls { display: block; }
@@ -445,9 +487,10 @@ dialog:not(:modal) { position: fixed; inset: 0; z-index: 20; margin: auto; heigh
 .xgid-status { margin: 0; min-height: 1.25em; font-size: .875rem; color: #6FCF97; }
 .xgid-status.problem { color: #FFB59E; }
 @media (min-width: 800px) and (min-height: 501px) and (min-aspect-ratio: 1/1) {
-  .analyzing main { flex: 1 0 auto; grid-template: auto minmax(300px, 1fr) 54px / minmax(0, 1fr) minmax(340px, 380px); gap: 10px 20px; }
+  body:is(.analyzing, .replaying) :is(header.wrap, main) { max-width: min(1240px, max(300px, 100dvh - 212px) * 1020 / 724 + 440px); }
+  .analyzing main { flex: 1 0 auto; grid-template: auto auto auto 1fr / minmax(0, 1fr) minmax(340px, 380px); gap: 10px 20px; }
   .analyzing #score { grid-area: 1 / 1; }
-  .analyzing #table { grid-area: 2 / 1; aspect-ratio: auto; }
+  .analyzing #table { grid-area: 2 / 1; max-height: max(300px, 100dvh - 212px); }
   .analyzing #controls { grid-area: 3 / 1; }
-  .analyzing #side { grid-area: 1 / 2 / 4 / 3; display: block; }
+  .analyzing #side { grid-area: 1 / 2 / 5 / 3; display: block; }
 }

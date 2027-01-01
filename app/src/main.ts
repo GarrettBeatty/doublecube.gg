@@ -5,9 +5,11 @@ import { followMatches } from "./online/news";
 import { currentLink } from "./online/links";
 import { endSearch, goOnSearching } from "./online/search";
 import { setUpSettings } from "./settings";
+import { setUpSiteLinks } from "./site-links";
 
 await importFromUnity();
 setUpSettings();
+setUpSiteLinks();
 const request = new URLSearchParams(location.search);
 const link = currentLink();
 followMatches();

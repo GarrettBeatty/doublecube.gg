@@ -297,9 +297,10 @@ export type ServerMessage =
   /**
    * The match is gone: the opponent (or for someone watching, a player) left it, or it stood still for too long.
    * The winner is only there when leaving decided the match. A match between strangers can be called off before it has
-   * really begun, which is no loss for either. Then it says who wasn't there.
+   * really begun, which is no loss for either. Then it says who wasn't there. The player who left gets it too, as the
+   * answer. The number is that of the last game with moves to look at, as in game_over.
    */
-  | { type: "match_closed"; opponentLeft: boolean; winner?: PlayerColor; calledOff?: "you" | "opponent" }
+  | { type: "match_closed"; opponentLeft: boolean; winner?: PlayerColor; calledOff?: "you" | "opponent"; number?: number }
   | { type: "error"; code: string; message: string }
   | { type: "pong" };
 

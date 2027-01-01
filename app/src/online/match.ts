@@ -25,6 +25,8 @@ import { ServerGame } from "./server-game";
 
 const PASS_MS = 1700;
 const RESULT_MS = 1100;
+/** How long to wait for the server's answer to giving up. */
+const ANSWER_MS = 2000;
 /** Short interruptions aren't worth mentioning. */
 const AWAY_MS = 6000;
 const WIN_NAMES: Record<WinType, string> = { normal: "Single game", gammon: "Gammon", backgammon: "Backgammon" };
@@ -54,6 +56,7 @@ export function showEmptyBoard(opponent: string): void {
 const OFFLINE_ONLY = ["match", "flipping", "resign", "hint", "playing"];
 
 function hideForOnline(): void {
+  document.body.classList.add("at-table");
   for (const id of OFFLINE_ONLY) find(id).hidden = true;
 }
 
@@ -93,6 +96,7 @@ export function openMatch(code: string, seatToken: string | null, level?: number
   let isReady = false;
   let isOpponentReady = false;
   let hasEnded = false;
+  let hasGivenUp = false;
   let news = "";
   let question = "";
   let wasShort = false;
@@ -215,7 +219,7 @@ export function openMatch(code: string, seatToken: string | null, level?: number
       : `${opponent()} hasn't been here yet, so nobody loses.`;
     if (computerLevel) {
       return ask("Give up this match?", "It goes away for good, and doesn't count as a loss. To take a break, just leave the page. You can come back from My games.", [
-        { label: "Give up", isDanger: true, act: () => { if (!leave()) ask("There's no connection right now", "Please try again in a moment.", [{ label: "OK", act: () => {} }]); } },
+        { label: "Give up", isDanger: true, act: () => { if (!giveUp()) ask("There's no connection right now", "Please try again in a moment.", [{ label: "OK", act: () => {} }]); } },
         { label: "Cancel", act: () => {} },
       ]);
     }
@@ -223,13 +227,29 @@ export function openMatch(code: string, seatToken: string | null, level?: number
       { label: "Give up", isDanger: true, act: () => {
         // The opponent may have arrived while the question was open.
         if (isLoss !== (hasBothArrived && !isMatchOver())) return askToGiveUp();
-        if (!leave()) ask("There's no connection right now", "Please try again in a moment.", [{ label: "OK", act: () => {} }]);
+        if (!(isMatchOver() ? leave() : giveUp())) ask("There's no connection right now", "Please try again in a moment.", [{ label: "OK", act: () => {} }]);
       } },
       { label: "Cancel", act: () => {} },
     ]);
   }
 
-  /** Ends the match for both players, or closes one that is over. */
+  /** Gives up the match. The board stays, and the server's answer brings up what can be done next. */
+  function giveUp(): boolean {
+    if (!connection.send({ type: "leave_match" })) return false;
+    hasEnded = hasGivenUp = true;
+    automatic.stop();
+    // Should the connection break just now
+    setTimeout(() => describeGivingUp(false), ANSWER_MS);
+    return true;
+  }
+
+  function describeGivingUp(isLoss: boolean): void {
+    if (!hasGivenUp) return;
+    hasGivenUp = false;
+    end("You gave up the match", isLoss ? `${opponent()} wins it.` : "");
+  }
+
+  /** Closes a match that is over, or an invite. */
   function leave(): boolean {
     if (!connection.send({ type: "leave_match" })) return false;
     hasEnded = true;
@@ -460,7 +480,11 @@ export function openMatch(code: string, seatToken: string | null, level?: number
     return isMatchOver() ? `${does(winner, "win")} the match${kind}.` : `${does(winner, "win")} ${points(pointsAwarded)}${kind}.`;
   }
 
-  function describeClosing({ winner, calledOff, opponentLeft }: Extract<ServerMessage, { type: "match_closed" }>): void {
+  function describeClosing({ winner, calledOff, opponentLeft, number }: Extract<ServerMessage, { type: "match_closed" }>): void {
+    lastNumber = number ?? lastNumber;
+    if (hasGivenUp) return describeGivingUp(winner !== undefined);
+    // This player closed it, and is on the way to another page.
+    if (hasEnded) return;
     if (calledOff === "opponent") {
       const words = `${opponent()} wasn't there, so nobody loses.`;
       if (!searchNotes.goOn(code, `${words} We're looking for someone else.`)) return end("The match was called off", words);
@@ -486,9 +510,8 @@ export function openMatch(code: string, seatToken: string | null, level?: number
     menu.close();
     if (match) show();
     const home: Answer = { label: "Home page", act: () => location.assign(`${SITE}/`) };
-    const last: Answer[] = lastNumber && isMatchOver() ? [{ label: "Review", act: review }] : [{ label: "My games", act: () => location.assign(`${SITE}/games`) }];
     question = "end";
-    ask(title, text, [home, ...last]);
+    ask(title, text, lastNumber ? [{ label: "Analyze game", act: review }, home] : [home, { label: "My games", act: () => location.assign(`${SITE}/games`) }]);
   }
 
   // ------------------------------------------------------------------
@@ -554,7 +577,7 @@ export function openMatch(code: string, seatToken: string | null, level?: number
     }
   }
 
-  const review = () => location.assign(matchAddress(code, lastNumber, true));
+  const review = () => location.assign(matchAddress(code, lastNumber));
 
   function askAfterGame(over: NonNullable<typeof result>): void {
     const isOver = isMatchOver();
@@ -568,8 +591,8 @@ export function openMatch(code: string, seatToken: string | null, level?: number
     };
     ask(describeResult(over).slice(0, -1), `${(over.endedBy && reason[over.endedBy]) ?? ""}${score}${isOver ? "." : `, playing to ${match!.length}.`}${ready}`, isOver ? [
       { label: computerLevel ? "New match" : "Rematch", act: again },
-      ...(lastNumber ? [{ label: "Review", act: review }] : []),
-      { label: "Leave", act: () => { if (!leave()) location.assign(`${SITE}/`); } },
+      ...(lastNumber ? [{ label: "Analyze game", act: review }] : []),
+      { label: "Home page", act: () => { if (!leave()) location.assign(`${SITE}/`); } },
     ] : [{ label: "Next game", act: again }], false);
   }
 

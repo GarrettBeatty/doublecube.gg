@@ -274,7 +274,12 @@ describe("playing online", () => {
     expect(later.freeMs).toBeGreaterThan(0);
     expect(later.freeMs).toBeLessThanOrEqual(clock!.freeMs - 300);
     back.send({ type: "leave_match" });
-    expect((await ann.next("match_closed")).winner).toBe("white");
+    // Nobody has moved yet, so there is no game to look at.
+    for (const player of [ann, back]) {
+      const closed = await player.next("match_closed");
+      expect(closed.winner).toBe("white");
+      expect(closed).not.toHaveProperty("number");
+    }
     ann.drop();
   });
 

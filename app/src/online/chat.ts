@@ -4,10 +4,13 @@ import { find } from "../screen";
 
 const MUTED_KEY = "doublecube.board.muted";
 const [MAX_MUTED, MAX_ROWS, MAX_BUBBLE] = [20, 50, 70];
+/** Where the panel beside the board has room for the box, so that it is always open. The same as in style.css. */
+const PANEL = matchMedia("(min-width: 900px) and (min-height: 501px) and (min-aspect-ratio: 3/2)");
 
 /**
  * Chat in online matches: a button at the top, and the small box that it opens. The game goes on beside the box. While
- * it's closed, what someone says shows for a moment over their name.
+ * it's closed, what someone says shows for a moment over their name. In wide windows it has a place of its own beside
+ * the board, and stays open.
  */
 export class Chat {
   private readonly box = find("chat");
@@ -25,19 +28,31 @@ export class Chat {
     find("mute").addEventListener("click", () => this.mute());
     this.box.addEventListener("keydown", (event) => {
       event.stopPropagation(); // The keys for the board
-      if (event.key === "Escape") this.toggle();
+      if (event.key !== "Escape") return;
+      if (PANEL.matches) this.input.blur();
+      else this.toggle();
     });
     this.box.querySelector("form")!.addEventListener("submit", (event) => {
       event.preventDefault();
       const text = this.input.value.trim();
       if (text && say(text)) this.input.value = "";
     });
+    PANEL.addEventListener("change", () => { if (!this.button.hidden) this.arrange(); });
     this.showMuted();
+  }
+
+  private arrange(): void {
+    this.box.hidden = !PANEL.matches;
+    this.button.setAttribute("aria-expanded", String(!this.box.hidden));
+    if (!this.box.hidden) this.button.querySelector("i")!.hidden = true;
   }
 
   /** The match is on, so there is someone to talk to. */
   setOpponent(name: string): void {
-    this.button.hidden = false;
+    if (this.button.hidden) {
+      this.button.hidden = false;
+      this.arrange();
+    }
     this.opponent = name;
     this.showMuted();
   }

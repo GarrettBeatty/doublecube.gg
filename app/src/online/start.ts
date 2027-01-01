@@ -32,7 +32,7 @@ export async function startAgainstComputer(request: URLSearchParams): Promise<bo
 /** Opens what a link such as /j/ABCD2345 leads to, or without one makes a new link for a friend, or looks for a stranger. */
 export async function start(request: URLSearchParams, link: { code: string; number: number } | null): Promise<void> {
   const menu = find<HTMLDialogElement>("options");
-  if (link?.number) return replay(link, request);
+  if (link?.number) return replay(link);
   const isSearch = request.get("mode") === "opponent" && !link;
   showEmptyBoard(isSearch ? "Your opponent" : "Your friend");
   const openMenu = () => menu.showModal();
@@ -74,10 +74,10 @@ export async function start(request: URLSearchParams, link: { code: string; numb
   }
 }
 
-async function replay({ code, number }: { code: string; number: number }, request: URLSearchParams): Promise<void> {
+async function replay({ code, number }: { code: string; number: number }): Promise<void> {
   try {
     const { record, color } = await server.game(code, number);
-    (await import("../analyze")).startShared(record, color ?? null, code, request);
+    (await import("../analyze")).startShared(record, color ?? null, code);
   } catch (error) {
     fail(error, "This game didn't open");
   }

@@ -4,7 +4,7 @@ import { COMPUTER_NAME, type ComputerPlayer } from "./computer.js";
 import { Match, SavedMatch } from "./match.js";
 import { DELETED_NAME } from "./players.js";
 import { GameAction, ClockState, MatchInfo, MatchLength, MatchLoss, MatchSummary, Move, PlayerColor, SeatGrant, ServerMessage } from "./protocol.js";
-import { type GameEvent, createRecord, type GameRecord } from "./record.js";
+import { EventType, type GameEvent, createRecord, type GameRecord } from "./record.js";
 import { BackgammonGame, canDouble, DieRoller, GameOverResult, opponentOf, RuleError, SavedGame } from "./rules.js";
 
 const DAY = 24 * 60 * 60_000;
@@ -734,7 +734,7 @@ export class MatchRoom {
     });
   }
 
-  /** Ends the match and tells everyone except the player who left. */
+  /** Ends the match and tells everyone. */
   private close(leaver: SeatIndex | null, now: number): void {
     this.data.isClosed = true;
     this.data.leftBy = leaver;
@@ -745,14 +745,22 @@ export class MatchRoom {
     this.clock?.runFor(null, now);
     const { calledOff } = this.data;
     const winner = this.wasLeft ? this.game?.getGameOverResult()?.winner : undefined;
-    const message: ServerMessage = { type: "match_closed", opponentLeft: leaver !== null, ...(winner ? { winner } : {}) };
+    const number = this.lastPlayedGame();
+    const message = { type: "match_closed" as const, opponentLeft: leaver !== null, ...(winner ? { winner } : {}), ...(number ? { number } : {}) };
     this.data.seats.forEach((seat, index) => {
       if (!seat) return;
       const news = calledOff === undefined ? message : { ...message, calledOff: calledOff === index ? ("you" as const) : ("opponent" as const) };
-      if (index !== leaver && seat.connected) this.options.send(index as SeatIndex, news);
+      if (seat.connected) this.options.send(index as SeatIndex, index === leaver ? { ...news, opponentLeft: false } : news);
       seat.connected = false;
     });
     this.options.send("watchers", message);
+  }
+
+  /** The number of the last finished game that is worth looking at, or 0. Giving up before any move leaves a record without one. */
+  private lastPlayedGame(): number {
+    if (!isPermanent(this.data.code) || !this.data.recorded) return 0;
+    const isEmpty = this.wasLeft && !this.game?.getEvents()?.some(({ type }) => type === EventType.move);
+    return this.data.recorded - (isEmpty ? 1 : 0);
   }
 
   // ------------------------------------------------------------------
