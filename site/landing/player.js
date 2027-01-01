@@ -22,3 +22,15 @@ async function askAsPlayer(path) {
 }
 
 const waitsForYou = (match) => match.status === "playing" && match.isYourTurn;
+
+// How many matches wait for this player, at My games. Also runs when the browser brings a page back from its memory.
+addEventListener("pageshow", () => {
+  const badge = document.getElementById("waiting");
+  if (!badge) return;
+  askAsPlayer("matches").then((list) => {
+    const waiting = list?.matches.filter(waitsForYou).length ?? 0;
+    badge.hidden = waiting === 0;
+    badge.textContent = waiting;
+    badge.setAttribute("aria-label", `${waiting} waiting for your move`);
+  }).catch(() => {});
+});

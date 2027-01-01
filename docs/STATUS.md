@@ -20,6 +20,7 @@ Nothing.
 
 ## Finished
 
+- **2027-01-01: Only Play on the home page.** It leads to the new page *New game* (`/new`) with every way to play, and the field for a friend's code. Looked at in a desktop browser at phone and desktop sizes, with a local copy of the whole site.
 - **2027-01-01: Lessons and reasons below the home page's first screen.** Scrolling down shows the six lessons, each with its own link, and *Why DoubleCube?*. The first screen is unchanged. Looked at in a desktop browser at phone and desktop sizes.
 - **2027-01-01: One Play button, and My games.** The home page has one big *Play* button for the computer, a smaller *Play a friend*, and the board beside them. The lines about unfinished matches are gone. The new page *My games* (`/games`) lists matches still being played and finished games, online and from this device, and each opens with a click. A number at *My games* says how many matches wait for your move. Section 2.2 of `docs/DESIGN.md` explains it. Tried with a real build in a desktop browser, with an online match, a computer match and a replay of each. Loading older games was tried with made-up games only.
 - **2027-01-01: Simpler home page.** One screen with the board first, chosen by the owner from three drafts. The code from a friend is in view at once. The lists of lessons and themes are gone from it: both are in the game. Tried in a desktop browser at sizes from a small phone to a large screen, with and without unfinished matches. On a phone 320 wide and 568 high, the code field is just below the edge.

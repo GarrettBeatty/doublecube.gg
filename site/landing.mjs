@@ -24,14 +24,18 @@ export function landingPage(templateFile, scriptsFolder) {
     "/* PAGE COLOR */": variables(theme).match(/--page: ([^;]+)/)[1],
     "/* THE SHARED SCRIPT */": readShared(templateFile, "player.js"),
   };
-  const home = {
-    "<!-- BOARD -->": board(),
-    "<!-- LESSONS -->": lessons.map(lessonLink).join("\n          "),
-    "<!-- LEVELS -->": levels.map((word, i) => levelChoice(word, i + 1, i === Number(usualLevel))).join("\n                "),
-    "<!-- LENGTHS -->": lengths.map((length) => lengthChoice(length, length === Number(usualLength))).join("\n                "),
+  const own = {
+    "index.html": {
+      "<!-- BOARD -->": board(),
+      "<!-- LESSONS -->": lessons.map(lessonLink).join("\n          "),
+    },
+    "new.html": {
+      "<!-- LEVELS -->": levels.map((word, i) => levelChoice(word, i + 1, i === Number(usualLevel))).join("\n          "),
+      "<!-- LENGTHS -->": lengths.map((length) => lengthChoice(length, length === Number(usualLength))).join("\n          "),
+    },
   };
   let page = readFileSync(templateFile, "utf8");
-  for (const [marker, content] of Object.entries({ ...shared, ...(path.basename(templateFile) === "index.html" && home) })) {
+  for (const [marker, content] of Object.entries({ ...shared, ...own[path.basename(templateFile)] })) {
     if (!page.includes(marker)) throw new Error(`${templateFile} has no place for ${marker}`);
     page = page.replace(marker, () => content);
   }

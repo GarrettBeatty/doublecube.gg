@@ -16,6 +16,7 @@ function expect(isTrue, problem) {
 async function check() {
   expect((await (await get("/")).text()).includes("/play"), "The landing page doesn't link to the game");
 
+  expect((await (await get("/new")).text()).includes("mode=friend"), "The page for a new game is wrong");
   expect((await (await get("/games")).text()).includes("My games"), "The list of games is missing");
 
   const game = await (await get("/play")).text();

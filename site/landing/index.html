@@ -17,39 +17,10 @@
   <style>
     /* THE SHARED STYLES */
     .first { display: flex; flex-direction: column; gap: 20px; padding-block: 4px 8px; }
-    .ways { display: flex; flex-direction: column; gap: 14px; }
+    .ways { display: flex; flex-direction: column; gap: 22px; }
     .title p { margin-top: 6px; color: var(--soft); }
     #players { display: inline-block; }
     .board { display: block; width: 100%; height: auto; border-radius: 12px; }
-
-    .go { width: 100%; min-height: 64px; padding: 0 20px; border: 0; border-radius: 12px; background: var(--accent); color: #1B120B; font-size: 1.375rem; font-weight: 750; }
-    .go:hover { filter: brightness(1.08); }
-
-    .people { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 28px; }
-    .people a { display: inline-flex; align-items: center; min-height: 44px; font-size: 1.0625rem; font-weight: 700; }
-
-    summary { display: flex; align-items: center; justify-content: center; gap: .4em; min-height: 44px; margin-top: 4px; color: var(--soft); cursor: pointer; list-style: none; }
-    summary::-webkit-details-marker { display: none; }
-    summary u { color: var(--ink); text-underline-offset: .2em; }
-    .choices { display: grid; gap: 12px; padding: 14px; border-radius: 12px; background: var(--shade); }
-    fieldset { margin: 0; padding: 0; border: 0; }
-    legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
-    .chips { display: grid; gap: 6px; grid-template-columns: repeat(4, 1fr); }
-    .chips.levels { grid-template-columns: repeat(5, 1fr); }
-    .chips label { position: relative; }
-    .chips input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-    .chips input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 3px; }
-    .chips span { display: flex; align-items: center; justify-content: center; min-height: 44px; border-radius: 9px; background: var(--key); font-weight: 600; font-size: .9375rem; }
-    .chips input:checked + span { background: var(--light); color: #1B120B; }
-
-    #join { margin-top: 8px; }
-    #join label { display: block; margin-bottom: 6px; font-weight: 600; }
-    .code { display: flex; gap: 8px; }
-    .code input { flex: 1; width: 0; min-height: 48px; padding: 0 14px; border: 1px solid var(--soft); border-radius: 10px; background: transparent; font-family: ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; }
-    .code input::placeholder { color: var(--soft); opacity: .8; }
-    .code button { min-height: 48px; padding: 0 20px; border: 1px solid var(--accent); border-radius: 10px; background: transparent; color: var(--accent); font-weight: 700; }
-    #code-problem { padding-top: 6px; font-size: .9375rem; }
-    #code-problem:empty { display: none; }
 
     section { padding-block: 40px; }
     section:nth-of-type(odd) { background: rgb(0 0 0 / .24); }
@@ -97,37 +68,7 @@
           <h1>Play backgammon.</h1>
           <p>Free, in your browser, with no account.<span id="players"></span></p>
         </div>
-        <form action="/play" id="computer">
-          <input type="hidden" name="mode" value="computer">
-          <button class="go">Play</button>
-          <details>
-            <summary><span id="chosen"></span><u>Change</u></summary>
-            <div class="choices">
-              <fieldset>
-                <legend>Difficulty</legend>
-                <div class="chips levels"><!-- LEVELS --></div>
-              </fieldset>
-              <fieldset>
-                <legend>Match length in points</legend>
-                <div class="chips"><!-- LENGTHS --></div>
-              </fieldset>
-            </div>
-          </details>
-        </form>
-        <div class="people">
-          <a href="/play?mode=friend">Play a friend</a>
-        <a class="local" href="/play?mode=local">Pass and play</a>
-          <!-- Only shows where the server pairs strangers. -->
-          <a id="opponent" href="/play?mode=opponent" hidden>Find an opponent</a>
-        </div>
-        <form id="join">
-          <label for="code">Got a code from a friend?</label>
-          <div class="code">
-            <input id="code" name="code" placeholder="ABCD2345" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="code-problem">
-            <button>Join</button>
-          </div>
-          <p id="code-problem" role="alert"></p>
-        </form>
+        <a class="go" href="/new">Play</a>
       </div>
       <div class="scene"><!-- BOARD --></div>
     </div>
@@ -164,49 +105,9 @@
   <script>
     /* THE SHARED SCRIPT */
 
-    const find = (id) => document.getElementById(id);
-
-    // The level and match length
-    const computer = find("computer");
-    for (const name of ["level", "length"]) {
-      const saved = [...computer.querySelectorAll(`[name=${name}]`)].find((choice) => choice.value === storage.get(name));
-      if (saved) saved.checked = true;
-    }
-    function showChoices() {
-      const level = computer.querySelector("[name=level]:checked");
-      const length = computer.querySelector("[name=length]:checked").value;
-      find("chosen").textContent = `Computer, level ${level.value}, ${length === "1" ? "1 point" : length + " points"}.`;
-      for (const link of document.querySelectorAll(".local")) link.href = "/play?mode=local&length=" + length;
-    }
-    computer.addEventListener("change", (event) => {
-      storage.set(event.target.name, event.target.value);
-      showChoices();
-    });
-    showChoices();
-    // How many matches wait for this player. Also runs when the browser brings this page back from its memory.
-    addEventListener("pageshow", () => {
-      askAsPlayer("matches").then((list) => {
-        const waiting = list?.matches.filter(waitsForYou).length ?? 0;
-        find("waiting").hidden = waiting === 0;
-        find("waiting").textContent = waiting;
-        find("waiting").setAttribute("aria-label", `${waiting} waiting for your move`);
-      }).catch(() => {});
-      showChoices();
-    });
-
-    find("code").addEventListener("input", () => (find("code-problem").textContent = ""));
-    find("join").addEventListener("submit", (event) => {
-      event.preventDefault();
-      // People paste whole links too.
-      const typed = find("code").value.trim().replace(/^.*\/j\//, "").replace(/[/?#].*$/, "").replace(/[\s-]/g, "").toUpperCase();
-      if (/^[A-HJKMNP-Z2-9]{6}([A-HJKMNP-Z2-9]{2})?$/.test(typed)) location.href = "/j/" + typed;
-      else find("code-problem").textContent = "Codes have eight letters and digits, such as ABCD2345.";
-    });
-
     // An almost empty room isn't an invitation, so small numbers stay out of sight.
-    fetch("/api/presence").then((response) => response.json()).then(({ playersOnline, findsOpponents }) => {
-      find("opponent").hidden = !findsOpponents;
-      if (playersOnline >= 5) find("players").textContent = `\u00a0${playersOnline} players online now.`;
+    fetch("/api/presence").then((response) => response.json()).then(({ playersOnline }) => {
+      if (playersOnline >= 5) document.getElementById("players").textContent = `\u00a0${playersOnline} players online now.`;
     }).catch(() => {});
   </script>
 </body>

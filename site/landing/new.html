@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>New game - DoubleCube</title>
+  <meta name="description" content="Play backgammon against the computer at five levels, with a friend by link, or with two players on one screen.">
+  <meta name="theme-color" content="/* PAGE COLOR */">
+  <link rel="canonical" href="https://doublecube.gg/new">
+  <link rel="icon" href="/icon.png">
+  <link rel="apple-touch-icon" href="/icon.png">
+  <style>
+    /* THE SHARED STYLES */
+    main { display: flex; flex-direction: column; gap: 20px; width: 100%; max-width: 560px; margin-inline: auto; padding: 12px 20px 40px; }
+    h2 { margin: 0; font-size: 1.25rem; font-weight: 750; letter-spacing: -.01em; }
+
+    #computer { display: grid; gap: 14px; padding: 18px; border-radius: 16px; background: var(--shade); }
+    fieldset { margin: 0; padding: 0; border: 0; }
+    legend { padding: 0; margin-bottom: 6px; color: var(--soft); }
+    .chips { display: grid; gap: 6px; grid-template-columns: repeat(4, 1fr); }
+    .chips.levels { grid-template-columns: repeat(5, 1fr); }
+    .chips label { position: relative; }
+    .chips input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+    .chips input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 3px; }
+    .chips span { display: flex; align-items: center; justify-content: center; min-height: 44px; border-radius: 9px; background: var(--key); font-weight: 600; }
+    .chips input:checked + span { background: var(--light); color: #1B120B; }
+    #computer .go { min-height: 54px; font-size: 1.1875rem; }
+
+    .people { margin: 0; padding: 0; list-style: none; }
+    .people li { border-bottom: 1px solid var(--line); }
+    .people a { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 12px; min-height: 68px; padding-block: 10px; line-height: 1.35; text-decoration: none; }
+    .people b { font-size: 1.125rem; }
+    .people small { grid-column: 1; font-size: .9375rem; color: var(--soft); }
+    .people a::after { content: "\203A" / ""; grid-area: 1 / 2 / 3; color: var(--accent); font-size: 1.5rem; }
+    .people a:hover b { text-decoration: underline; }
+
+    #join label { display: block; margin-bottom: 6px; font-weight: 600; }
+    .code { display: flex; gap: 8px; }
+    .code input { flex: 1; width: 0; min-height: 48px; padding: 0 14px; border: 1px solid var(--soft); border-radius: 10px; background: transparent; font-family: ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; }
+    .code input::placeholder { color: var(--soft); opacity: .8; }
+    .code button { min-height: 48px; padding: 0 20px; border: 1px solid var(--accent); border-radius: 10px; background: transparent; color: var(--accent); font-weight: 700; }
+    #code-problem { padding-top: 6px; font-size: .9375rem; }
+    #code-problem:empty { display: none; }
+  </style>
+</head>
+<body>
+  <header class="wrap">
+    <a class="name" href="/">DoubleCube</a>
+    <a href="/play?mode=puzzle"><span><span class="wide">Daily puzzle</span><span class="narrow">Puzzle</span></span></a>
+    <a class="wide" href="/#learn">Learn</a>
+    <a href="/games">My games<span class="badge" id="waiting" role="img" hidden></span></a>
+  </header>
+
+  <main>
+    <h1>New game</h1>
+
+    <form action="/play" id="computer">
+      <input type="hidden" name="mode" value="computer">
+      <h2>Play the computer</h2>
+      <fieldset>
+        <legend>Difficulty</legend>
+        <div class="chips levels"><!-- LEVELS --></div>
+      </fieldset>
+      <fieldset>
+        <legend>Match length in points</legend>
+        <div class="chips"><!-- LENGTHS --></div>
+      </fieldset>
+      <button class="go">Start</button>
+    </form>
+
+    <ul class="people">
+      <li><a href="/play?mode=friend"><b>Play a friend</b><small>Send them a link.</small></a></li>
+      <!-- Only shows where the server pairs strangers. -->
+      <li id="opponent" hidden><a href="/play?mode=opponent"><b>Find an opponent</b><small>Play someone online.</small></a></li>
+      <li><a id="local" href="/play?mode=local"><b>Pass and play</b><small>Two players, one screen.</small></a></li>
+    </ul>
+
+    <form id="join">
+      <label for="code">Got a code from a friend?</label>
+      <div class="code">
+        <input id="code" name="code" placeholder="ABCD2345" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="code-problem">
+        <button>Join</button>
+      </div>
+      <p id="code-problem" role="alert"></p>
+    </form>
+  </main>
+
+  <script>
+    /* THE SHARED SCRIPT */
+
+    const find = (id) => document.getElementById(id);
+
+    // The level and match length, as chosen last here or in the game
+    const computer = find("computer");
+    function showChoices() {
+      for (const name of ["level", "length"]) {
+        const saved = [...computer.querySelectorAll(`[name=${name}]`)].find((choice) => choice.value === storage.get(name));
+        if (saved) saved.checked = true;
+      }
+      find("local").href = "/play?mode=local&length=" + computer.querySelector("[name=length]:checked").value;
+    }
+    computer.addEventListener("change", (event) => {
+      storage.set(event.target.name, event.target.value);
+      showChoices();
+    });
+    addEventListener("pageshow", showChoices);
+
+    find("code").addEventListener("input", () => (find("code-problem").textContent = ""));
+    find("join").addEventListener("submit", (event) => {
+      event.preventDefault();
+      // People paste whole links too.
+      const typed = find("code").value.trim().replace(/^.*\/j\//, "").replace(/[/?#].*$/, "").replace(/[\s-]/g, "").toUpperCase();
+      if (/^[A-HJKMNP-Z2-9]{6}([A-HJKMNP-Z2-9]{2})?$/.test(typed)) location.href = "/j/" + typed;
+      else find("code-problem").textContent = "Codes have eight letters and digits, such as ABCD2345.";
+    });
+
+    fetch("/api/presence").then((response) => response.json()).then(({ findsOpponents }) => {
+      find("opponent").hidden = !findsOpponents;
+    }).catch(() => {});
+  </script>
+</body>
+</html>
