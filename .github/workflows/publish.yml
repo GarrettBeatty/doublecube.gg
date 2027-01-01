@@ -76,7 +76,8 @@ jobs:
 
   game:
     name: Test and build the game
-    needs: ready
+    # After the server tests, which take a minute, so that a failure there does not cost a whole build.
+    needs: [ready, server]
     if: needs.ready.outputs.ready == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 90
