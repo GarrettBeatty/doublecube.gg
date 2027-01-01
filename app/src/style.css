@@ -419,7 +419,6 @@ header a.site, header #account.site { display: none; }
   /* Over the board, so that the chat stays free */
   .at-table dialog:not(:modal) { inset-inline: calc((100vw - var(--wide)) / 2) calc((100vw - var(--wide)) / 2 + 360px); }
   .at-table #news { grid-area: 4 / 2; align-self: end; min-height: 3em; display: grid; align-content: center; text-align: left; }
-  .at-table #news.unseen { opacity: 1; color: var(--soft); }
   .at-table #playing { grid-area: 5 / 2; flex-wrap: wrap; }
   .at-table #playing .quiet { padding: 0 6px; }
   .at-table #playing .go { flex: 1 0 100%; order: 1; min-height: 60px; }

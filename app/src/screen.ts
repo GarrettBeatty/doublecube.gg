@@ -98,11 +98,6 @@ export function asStep({ from, to, hits }: PlayedMove): Step {
 
 interface Checkers { points: number[]; whiteBar: number; blackBar: number; turn: PlayerColor }
 
-/** Whose turn it is, for the line with the news. @param whose "Your", or a name with its ending. */
-export function describeTurnOf(whose: string, length: number): string {
-  return `${whose} turn, ${length === 1 ? "one game" : `match to ${length}`}.`;
-}
-
 export function showPlayers(position: Checkers, match: Pick<Match, "length" | "whiteScore" | "blackScore"> | null, names: Record<PlayerColor, string>, isPlaying: boolean): void {
   for (const color of ["white", "black"] as const) {
     const row = find(color);

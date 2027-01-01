@@ -11,7 +11,7 @@ import { describeMatch, rememberMatch, SAVE_KEY, saveGame, swapWithEarlier } fro
 import { adviseOnDouble, hintFor } from "./hints";
 import { isOff, pathsFrom, quickMove, resignChoices, swapDice, targetsFrom, undoLast, type PlayedMove } from "./paths";
 import { lengthIn, levelIn } from "./requests";
-import { ask, asStep, find, points, describeTurnOf, showPlayers, wait, type Answer } from "./screen";
+import { ask, asStep, find, points, showPlayers, wait, type Answer } from "./screen";
 import { HAS_WEBSITE, settings } from "./settings";
 import { statistics } from "./statistics";
 
@@ -394,11 +394,11 @@ function refreshControls(news?: string): void {
   double.hidden = !game.cubeEnabled;
   double.disabled = isBusy || !canDouble(game);
   hint.disabled = isBusy || isDone || (turnPhase !== "roll" && !isMoving);
-  const turnText = describeTurnOf(level === null ? `${nameOf(turn)}'s` : isComputer(turn) ? "Computer's" : "Your", match.length);
+  const turnText = level === null ? `${nameOf(turn)}'s turn.` : isComputer(turn) ? "Computer's turn." : "Your turn.";
   const problem = isDone && game.remainingDice.length > 0 ? "No more moves. End your turn." : "";
   const line = find("news");
   line.textContent = news || problem || (turnPhase === "game_over" ? "" : turnText);
-  // The boxes at the top show whose turn it is. Only the panel beside the board has room to say it too.
+  // The boxes at the top show whose turn it is, so that is only said to those who can't see them.
   line.classList.toggle("unseen", !news && !problem);
 }
 
