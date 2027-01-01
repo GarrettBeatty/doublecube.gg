@@ -46,7 +46,7 @@ Work from the top. The phone apps are the ones made with Capacitor from `app/`. 
 
 | # | Item | Done when |
 |---|---|---|
-| B | **House rules page** | A short page of conduct and terms, linked from the home page and the game. The text goes live when the owner has approved it |
+| B | **House rules page** | A short page of conduct and terms, linked from the home page and the game. Built and switched off. **Waits for the owner** to approve the text, see [STATUS.md](STATUS.md) |
 | 1 | **Firebase in the phone apps** | Analytics and crash reports from test builds for iPhone and Android arrive in the Firebase console, and nothing is sent before the player agrees. The browser version, its download size and a fresh copy of the repository without the Firebase files must keep building. See "Keep in mind" in STATUS.md |
 | 10a | **Sign in with Google: switch it on** | Players sign in from YOUR PROFILE in the browser version, and a second device shows the same matches and history. It is built, see [DESIGN.md](DESIGN.md), section 3.9, and a draft of the privacy policy is in [PRIVACY.md](PRIVACY.md). **Waits for the owner**, see [STATUS.md](STATUS.md) |
 | 10b | **Sign in with Google in the phone apps** | The same in test builds for iPhone and Android, where the browser has to lead back to the app |

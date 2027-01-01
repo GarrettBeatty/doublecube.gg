@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { HOUSE_RULES } from "../app/src/house-rules.ts";
 import { landingPage } from "./landing.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -24,7 +25,12 @@ writeFileSync(path.join(output, "board.html"), withAnalytics(withCrashReports(re
 cpSync(path.join(here, "crashes.js"), path.join(output, "crashes.js"));
 // play.html leads older links to the game.
 for (const file of ["play.html", "emblem.jpg", "icon.png"]) cpSync(path.join(here, "landing", file), path.join(output, file));
-for (const page of ["index.html", "new.html", "games.html", "profile.html", "sign-in.html", "dice.html", "your-dice.html"]) writeFileSync(path.join(output, page), landingPage(path.join(here, "landing", page)));
+const pages = ["index.html", "new.html", "games.html", "profile.html", "sign-in.html", "dice.html", "your-dice.html"];
+if (HOUSE_RULES.isApproved) {
+  if (!HOUSE_RULES.contact.includes("@")) throw new Error("The house rules need an address to write to, see app/src/house-rules.ts.");
+  pages.push("house-rules.html");
+}
+for (const page of pages) writeFileSync(path.join(output, page), landingPage(path.join(here, "landing", page)));
 cpSync(path.join(here, "_headers"), path.join(output, "_headers"));
 if (isStaging) appendFileSync(path.join(output, "_headers"), "\n/*\n  X-Robots-Tag: noindex\n");
 

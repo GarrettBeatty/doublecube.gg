@@ -2,6 +2,7 @@
 // difficulty levels and lessons, and a drawing of the board.
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { HOUSE_RULES } from "../app/src/house-rules.ts";
 import { LESSONS } from "../app/src/lessons/lessons.ts";
 import { THEMES } from "../app/src/themes.ts";
 import { chanceOf, rollsIn, tallyOf } from "../server/src/rolls.ts";
@@ -27,12 +28,14 @@ export function landingPage(templateFile) {
   const own = {
     "index.html": {
       "<!-- BOARD -->": board(),
+      "<!-- HOUSE RULES -->": HOUSE_RULES.isApproved ? '<a href="/house-rules">House rules</a>' : "",
       "<!-- LESSONS -->": LESSONS.map(lessonLink).join("\n          "),
     },
     "new.html": {
       "<!-- LEVELS -->": LEVELS.map((word, i) => levelChoice(word, i + 1, i + 1 === USUAL_LEVEL)).join("\n          "),
       "<!-- LENGTHS -->": LENGTHS.map((length) => lengthChoice(length, length === USUAL_LENGTH)).join("\n          "),
     },
+    "house-rules.html": { "<!-- CONTACT -->": `<a href="mailto:${escape(HOUSE_RULES.contact)}">${escape(HOUSE_RULES.contact)}</a>` },
     "your-dice.html": {
       // Node has taken the types out, so they run in a browser as they are.
       "/* COUNTING ROLLS */": [rollsIn, tallyOf, chanceOf].join("\n"),

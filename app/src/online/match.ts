@@ -3,6 +3,7 @@ import { BackgammonGame, opponentOf } from "../../../server/src/rules";
 import { Board, indexOf, placeOf, type BoardEvents } from "../board";
 import { celebrate } from "../confetti";
 import { feel } from "../feel";
+import { HOUSE_RULES } from "../house-rules";
 import { isOff, pathsFrom, quickMove, resignChoices, swapDice, targetsFrom } from "../paths";
 import { ask, asStep, closeQuestion, find, points, share, showPlayers, wait, type Answer } from "../screen";
 import { askAboutStatistics, settings, SITE } from "../settings";
@@ -547,6 +548,9 @@ export function openMatch(code: string, seatToken: string | null): void {
   find("menu").addEventListener("click", openMenu);
   find("resign").addEventListener("click", () => { menu.close(); askToResign(); });
   find("give-up").addEventListener("click", () => { menu.close(); askToGiveUp(); });
+  const rules = find<HTMLAnchorElement>("house-rules");
+  rules.href = `${SITE}/house-rules`;
+  rules.hidden = !HOUSE_RULES.isApproved;
   const watching = find("share-watching");
   watching.addEventListener("click", async () => {
     // The link that invited the friend lets everyone else watch, now that both seats are taken.
