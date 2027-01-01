@@ -114,7 +114,7 @@ npm run deploy
 
 #### Automatically
 
-`.github/workflows/publish.yml` does the same on every push to `main`: it tests the server and the game, and builds the game. Then it publishes to a staging site, `doublecube-staging` on workers.dev, and plays online matches there. Only if that works does it publish to doublecube.gg. If the live site then fails its check, the previous version comes back. `.github/workflows/watch.yml` checks the live site every hour.
+`.github/workflows/publish.yml` does the same on every push to `main`: it builds the game, publishes it to a staging site, `doublecube-staging` on workers.dev, and plays online matches there. At the same time it tests the server and the game, so staging can have a version that fails a test. Only if all of that works does it publish to doublecube.gg. If the live site then fails its check, the previous version comes back. `.github/workflows/watch.yml` checks the live site every hour.
 
 For a copy of your own, change the two addresses in the workflow. It needs these repository secrets (**Settings → Secrets and variables → Actions**), and publishes nothing until both are there:
 

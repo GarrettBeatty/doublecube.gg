@@ -1,6 +1,6 @@
 import { AddressInfo } from "node:net";
 import { MESSAGE_BURST } from "../src/limits.js";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { WebSocket } from "ws";
 import { NEW_CODE_LENGTH } from "../src/api.js";
 import { isProven } from "../src/dice.js";
@@ -165,6 +165,70 @@ async function startMatch(matchLength: number): Promise<[SeatGrant, SeatGrant]> 
   return [host, guest];
 }
 
+/** Looks for an opponent, and collects what the server says until it closes the connection. */
+class Search {
+  private readonly ws = new WebSocket(`${baseUrl.replace(/^http/, "ws")}/ws/queue`);
+  public readonly started: Promise<void>;
+  public readonly result: Promise<QueueServerMessage>;
+
+  constructor(who: PlayerCredentials, playerName: string, matchLengths: number[]) {
+    this.ws.on("open", () => this.ws.send(JSON.stringify({ type: "search", protocol: PROTOCOL_VERSION, ...who, playerName, matchLengths })));
+    let last: QueueServerMessage;
+    this.started = new Promise((resolve) =>
+      this.ws.on("message", (data) => {
+        last = JSON.parse(data.toString());
+        resolve();
+      }),
+    );
+    this.result = new Promise((resolve) => this.ws.on("close", () => resolve(last)));
+  }
+
+  public async cancel(): Promise<void> {
+    this.ws.close();
+    await this.result;
+  }
+}
+
+async function pairStrangers(): Promise<[SeatGrant, SeatGrant]> {
+  // Someone who gave up isn't paired.
+  const gone = new Search(annId, "Ann", [1, 3]);
+  await gone.started;
+  await gone.cancel();
+
+  const ann = new Search(annId, "Ann", [3, 1]);
+  await ann.started;
+  // Only one search each, and never against yourself
+  const annAgain = new Search(annId, "Ann", [7, 1]);
+  expect(await ann.result).toMatchObject({ type: "error", code: "SEARCH_TAKEN_OVER" });
+  await annAgain.started;
+  const bob = new Search(bobId, "Bob", [1, 3, 5, 7]);
+  const [forAnn, forBob] = await Promise.all([annAgain.result, bob.result]);
+  expect(forAnn).toMatchObject({ type: "opponent_found", opponentName: "Bob", matchLength: 1 });
+  expect(forBob).toMatchObject({ type: "opponent_found", opponentName: "Ann", matchLength: 1 });
+  if (forAnn.type !== "opponent_found" || forBob.type !== "opponent_found") throw new Error("Nobody was found.");
+
+  expect(forAnn.roomCode).toBe(forBob.roomCode);
+  expect((await call("GET", `/matches/${forAnn.roomCode}`)).body).toMatchObject({ hasClock: true });
+  expect((await matchesOf(annId)).map((match) => match.seatToken)).toContain(forAnn.seatToken);
+  expect((await matchesOf(bobId)).map((match) => match.seatToken)).toContain(forBob.seatToken);
+  return [forAnn, forBob];
+}
+
+/** The strangers' game takes the longest by far on a real site, so it goes on while the other tests run. The last one waits for it. */
+let strangersGame: Promise<void> | null = null;
+
+describe("finding an opponent", () => {
+  it("pairs two strangers", async () => {
+    strangersGame = playGame(...(await pairStrangers()));
+    strangersGame.catch(() => {}); // The last test reports it.
+  });
+
+  it("doesn't let anyone search as someone else", async () => {
+    const eve = new Search({ playerId: annId.playerId, secret: bobId.secret }, "Eve", [1]);
+    expect(await eve.result).toMatchObject({ type: "error", code: "UNKNOWN_PLAYER" });
+  });
+});
+
 describe("playing online", () => {
   it("goes from an invite to a match, and tells others what became of it", async () => {
     const { body: host } = await call<SeatGrant>("POST", "/matches", { playerName: "Ann", matchLength: 3 }, annId);
@@ -282,7 +346,7 @@ describe("playing online", () => {
     expect(await call("GET", `/matches/${roomCode}/games`)).toMatchObject({ status: 404, body: { code: "MATCH_NOT_FOUND" } });
     await playGame(...seats);
 
-    const { game, list } = await latestGame(annId);
+    const { game, list } = await gameOf(annId, roomCode);
     expect(list).toMatchObject({ hasMore: false });
     expect(game).toMatchObject({ record: { matchLength: 1, points: expect.any(Number) } });
     expect([game.record.whiteName, game.record.blackName].sort()).toEqual(["Ann", "Bob"]);
@@ -294,15 +358,18 @@ describe("playing online", () => {
     expect(forBob.body).toEqual({ ...forAnn.body, color: forAnn.body.color === "white" ? "black" : "white" });
     for (const { playerId } of [annId, bobId]) expect(JSON.stringify([list, forAnn.body, forBob.body])).not.toContain(playerId);
 
-    const { body: results } = await call<PlayerResults>("GET", "/profile", undefined, annId);
-    expect(results.matches).toBeGreaterThanOrEqual(1);
-    expect(results.games).toBeGreaterThanOrEqual(results.matches);
     expect(await call("GET", "/profile")).toMatchObject({ status: 401 });
+    // The strangers' game may end between two of these questions. Then the answers only agree the next time.
+    await vi.waitFor(async () => {
+      const { body: results } = await call<PlayerResults>("GET", "/profile", undefined, annId);
+      expect(results.matches).toBeGreaterThanOrEqual(1);
+      expect(results.games).toBeGreaterThanOrEqual(results.matches);
 
-    const { body: rolls } = await call<RollCounts>("GET", "/rolls", undefined, annId);
-    expect(rolls.games).toBe(results.games);
-    expect(rolls.you.rolls).toBeGreaterThan(0);
-    expect((await call<RollCounts>("GET", "/rolls", undefined, bobId)).body).toMatchObject({ opponents: rolls.you });
+      const { body: rolls } = await call<RollCounts>("GET", "/rolls", undefined, annId);
+      expect(rolls.games).toBe(results.games);
+      expect(rolls.you.rolls).toBeGreaterThan(0);
+      expect((await call<RollCounts>("GET", "/rolls", undefined, bobId)).body).toMatchObject({ opponents: rolls.you });
+    }, { timeout: 10_000, interval: 200 });
 
     // Whoever has the link sees the match's games, but not how to play in it.
     if (isShared) {
@@ -391,11 +458,11 @@ describe("deleting a profile", () => {
   });
 });
 
-/** The player's history and the newest game in it that was played to the end, unlike those of other tests. Some servers need a moment to store a game. */
-async function latestGame(who: PlayerCredentials) {
+/** The player's history and the first game of a match in it. Some servers need a moment to store a game. */
+async function gameOf(who: PlayerCredentials, roomCode: string) {
   for (;;) {
     const { body: list } = await call<GameList>("GET", "/games", undefined, who);
-    const game = list.games.find(({ record }) => !record.endedBy);
+    const game = list.games.find(({ id }) => id === `${roomCode}:1`);
     if (game) return { list, game };
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
@@ -431,62 +498,6 @@ async function playGame(annSeat: SeatGrant, bobSeat: SeatGrant): Promise<void> {
   bob.drop();
 }
 
-/** Looks for an opponent, and collects what the server says until it closes the connection. */
-class Search {
-  private readonly ws = new WebSocket(`${baseUrl.replace(/^http/, "ws")}/ws/queue`);
-  public readonly started: Promise<void>;
-  public readonly result: Promise<QueueServerMessage>;
-
-  constructor(who: PlayerCredentials, playerName: string, matchLengths: number[]) {
-    this.ws.on("open", () => this.ws.send(JSON.stringify({ type: "search", protocol: PROTOCOL_VERSION, ...who, playerName, matchLengths })));
-    let last: QueueServerMessage;
-    this.started = new Promise((resolve) =>
-      this.ws.on("message", (data) => {
-        last = JSON.parse(data.toString());
-        resolve();
-      }),
-    );
-    this.result = new Promise((resolve) => this.ws.on("close", () => resolve(last)));
-  }
-
-  public async cancel(): Promise<void> {
-    this.ws.close();
-    await this.result;
-  }
-}
-
-describe("finding an opponent", () => {
-  it("pairs two strangers, who then play to the end", async () => {
-    // Someone who gave up isn't paired.
-    const gone = new Search(annId, "Ann", [1, 3]);
-    await gone.started;
-    await gone.cancel();
-
-    const ann = new Search(annId, "Ann", [3, 1]);
-    await ann.started;
-    // Only one search each, and never against yourself
-    const annAgain = new Search(annId, "Ann", [7, 1]);
-    expect(await ann.result).toMatchObject({ type: "error", code: "SEARCH_TAKEN_OVER" });
-    await annAgain.started;
-    const bob = new Search(bobId, "Bob", [1, 3, 5, 7]);
-    const [forAnn, forBob] = await Promise.all([annAgain.result, bob.result]);
-    expect(forAnn).toMatchObject({ type: "opponent_found", opponentName: "Bob", matchLength: 1 });
-    expect(forBob).toMatchObject({ type: "opponent_found", opponentName: "Ann", matchLength: 1 });
-    if (forAnn.type !== "opponent_found" || forBob.type !== "opponent_found") return;
-
-    expect(forAnn.roomCode).toBe(forBob.roomCode);
-    expect((await call("GET", `/matches/${forAnn.roomCode}`)).body).toMatchObject({ hasClock: true });
-    expect((await matchesOf(annId)).map((match) => match.seatToken)).toContain(forAnn.seatToken);
-    expect((await matchesOf(bobId)).map((match) => match.seatToken)).toContain(forBob.seatToken);
-    await playGame(forAnn, forBob);
-  });
-
-  it("doesn't let anyone search as someone else", async () => {
-    const eve = new Search({ playerId: annId.playerId, secret: bobId.secret }, "Eve", [1]);
-    expect(await eve.result).toMatchObject({ type: "error", code: "UNKNOWN_PLAYER" });
-  });
-});
-
 describe("floods", () => {
   it.each(["/ws/match/ABC234", "/ws/queue"])("ends a connection to %s that sends far too much", async (path) => {
     const ws = new WebSocket(`${baseUrl.replace(/^http/, "ws")}${path}`);
@@ -504,6 +515,14 @@ describe("crash reports", () => {
     expect(await call("POST", "/crashes", crash)).toEqual({ status: 200, body: {} });
     expect(await call("POST", "/crashes", { ...crash, stack: "x".repeat(5000) })).toMatchObject({ status: 400 });
     expect(await call("POST", "/crashes", {})).toMatchObject({ status: 400 });
+  });
+});
+
+describe("the two strangers", () => {
+  it("play to the end", async () => {
+    const game = strangersGame ?? playGame(...(await pairStrangers()));
+    strangersGame = null; // Another try needs another game.
+    await game;
   });
 });
 

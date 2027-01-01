@@ -1,5 +1,5 @@
-# Tests the server and the game on every pull request. On main it also tries both together on the staging site, and only
-# then publishes. If the live site then fails its check, the version before comes back.
+# Tests the server and the game on every pull request. On main it also tries both together on the staging site, at the
+# same time, and publishes once everything has passed. If the live site then fails its check, the version before comes back.
 # README.md lists the secrets it needs; until they are there, publishing is skipped with a warning.
 name: Test and publish
 
@@ -62,9 +62,13 @@ jobs:
         working-directory: server
 
   app:
-    name: Test and build the game
+    name: Test the game
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # The engine's tests calculate a lot, so two machines share them.
+    strategy:
+      matrix:
+        part: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -81,8 +85,27 @@ jobs:
       # Its tests play against the real server.
       - run: npm ci
         working-directory: server
-      - name: Check types and test
-        run: npm run check
+      - name: Check types
+        run: npx tsc --noEmit
+        working-directory: app
+      - name: Test
+        run: npx vitest run --shard=${{ matrix.part }}/2
+        working-directory: app
+
+  build:
+    name: Build the game
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
         working-directory: app
       - name: Build
         run: npm run build
@@ -109,15 +132,14 @@ jobs:
           echo "ready=$HAS_ALL" >> "$GITHUB_OUTPUT"
           if [ "$HAS_ALL" != true ]; then echo "::warning::Not published, because some of the secrets listed in README.md are missing."; fi
 
-  publish:
-    name: Publish
-    needs: [ready, server, app]
+  staging:
+    name: Try on staging
+    needs: [ready, build]
     if: needs.ready.outputs.ready == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     env:
       STAGING_URL: https://doublecube-staging.beatty.workers.dev
-      LIVE_URL: https://doublecube.gg
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -148,7 +170,7 @@ jobs:
       - name: Publish to staging
         run: npm run deploy:staging
         working-directory: site
-        env: &cloudflare
+        env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       - name: Check staging
@@ -159,6 +181,42 @@ jobs:
       - name: Play online on staging
         run: SERVER_URL="$STAGING_URL" npx vitest run tests/online.test.ts --testTimeout 90000 --retry.count 3 --retry.delay 20000
         working-directory: server
+
+  publish:
+    name: Publish
+    needs: [ready, server, app, staging]
+    if: needs.ready.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      LIVE_URL: https://doublecube.gg
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: |
+            server/package-lock.json
+            site/package-lock.json
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app
+          path: app/dist
+      - run: npm ci
+        working-directory: server
+      - run: npm ci
+        working-directory: site
+      # Lets the tests below take their games out of the database again, see site/src/release-tests.ts. The sites only get
+      # its hash, and nobody keeps the key.
+      - name: Make a key for this release
+        run: |
+          key=$(openssl rand -hex 32)
+          echo "::add-mask::$key"
+          echo "RELEASE_KEY=$key" >> "$GITHUB_ENV"
+          echo "RELEASE_KEY_HASH=$(printf %s "$key" | sha256sum | cut -d' ' -f1)" >> "$GITHUB_ENV"
       # Not a secret: every visitor's browser gets these settings. Without them the site has no analytics.
       - name: Add the analytics settings
         if: vars.FIREBASE_CONFIG != ''
@@ -172,18 +230,21 @@ jobs:
           version=$(npx cf workers deployments list --worker doublecube --per-page 1 | jq -er '.deployments[0].versions[0].version_id')
           echo "version=$version" >> "$GITHUB_OUTPUT"
         working-directory: site
-        env: *cloudflare
+        env: &cloudflare
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       - name: Publish
         run: npm run deploy
         working-directory: site
         env: *cloudflare
+      # The game comes first, because it waits until the new version answers everywhere.
       - name: Check the live site
         id: live
         run: |
-          sleep 15
-          node check-live.mjs "$LIVE_URL"
           cd ../server
           SERVER_URL="$LIVE_URL" npx vitest run tests/online.test.ts -t "plays a whole game" --testTimeout 90000 --retry.count 3 --retry.delay 20000
+          cd ../site
+          node check-live.mjs "$LIVE_URL"
         working-directory: site
       # The job still fails, so the problem gets noticed.
       - name: Bring back the version before

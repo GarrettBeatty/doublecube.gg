@@ -33,7 +33,7 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 
 ## Not tested yet
 
-- How much computing time Cloudflare's free plan gives a match. Level 5 takes about 0.1 seconds a turn, and at worst half a second. Every release plays a few turns of it on staging, so it stops there if that is too much.
+- A whole match at level 5 on the real Cloudflare. Every release plays four turns of it on staging, and the first one passed.
 - Matches against the computer on a real phone, in Safari and Firefox, and when the connection is lost in the middle of one.
 - The new game review and its practice on a real phone, in Safari and Firefox, and how long a review takes on a slow phone now that every replay starts one. Also dragging a finger along its line.
 - Signing in with the real Google, which needs the owner's credentials. Also on a real phone, and in Safari and Firefox.
@@ -58,6 +58,7 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 
 ## Problems seen
 
+- A game between two strangers takes about five times as long on staging as one between friends, in the release's tests: 24 to 36 seconds instead of 5. Three of them are the wait for dice numbers, which the tests don't send. Maybe the rest is because Cloudflare keeps such a match near the object that pairs people, and not near the players. Not looked into yet, and worth it before strangers are paired on the live site.
 - Matches against the computer now use the same daily allowance of Cloudflare's free plan as online ones. One costs about half as much, because the computer's turn is stored in one go. How much exactly hasn't been measured.
 - The release's online tests now make exactly as many players and matches as one address may in a minute (10). One more, and they fail.
 - The object that counts who is online stays awake, and so costs something, for as long as a few people have the game open. It uses far more than all matches together, which only matters on Cloudflare's free plan ([PRESSURE.md](PRESSURE.md)). Checking in less often wouldn't help much once there are more people.
