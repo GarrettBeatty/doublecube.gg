@@ -17,6 +17,7 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 
 ## In progress
 
+- **Statistics and crash reports in the phone apps** (queue item 1), since 2027-01-01, branch `phone-crash-reports`: first the Android project in `app/android` and the crash script in both apps.
 
 ## Finished
 
