@@ -96,7 +96,7 @@ The owner has agreed to this, once everything above is ticked and the new versio
 
 - [x] Delete `unity-client/`, and what only it uses in `shared/`, `site/` and the tests
 - [x] Take the Unity build, its cache and its checks out of `publish.yml`
-- [ ] Delete the secrets `UNITY_EMAIL` and `UNITY_PASSWORD` on GitHub with `gh secret delete`, after a release without Unity has gone live. The owner asked for this on 2027-01-01. Until then every release needs them. The Cloudflare ones stay
+- [x] Delete the secrets `UNITY_EMAIL` and `UNITY_PASSWORD` on GitHub, after the first release without Unity was live. The Cloudflare ones stay
 - [x] Rewrite README, CLAUDE.md and DESIGN.md without it
 
 A rollback to a version with Unity has to stay possible until then, so new code must not change what Unity stored.
