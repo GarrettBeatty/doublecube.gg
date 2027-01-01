@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createInitialPoints } from "../../server/src/rules";
+import { resolveNotation } from "../src/engine/notation";
 import { decodeXgid, encodeXgid, extractXgid, gameFromPosition, initialDecoded } from "../src/engine/xgid";
 
 describe("XGID position codec", () => {
@@ -67,5 +68,27 @@ describe("XGID position codec", () => {
     expect(decodeXgid("XGID=--------------------------:0:0:1:00:0:0:0:5:10")).toBeNull();
     // Invalid dice
     expect(decodeXgid("XGID=-b----E-C---eE---c-e----B-:0:0:1:79:0:0:0:5:10")).toBeNull();
+  });
+
+  it("resolves GNU Backgammon move notation into legal steps", () => {
+    const pos = decodeXgid("XGID=-b----E-C---eE---c-e----B-:0:0:1:65:0:0:0:5:10")!;
+    const game = gameFromPosition(pos, pos.match);
+    expect(resolveNotation("24/13", game)).toEqual([
+      { from: 0, to: 6 },
+      { from: 6, to: 11 },
+    ]);
+    expect(resolveNotation("24/18 13/8", game)).toEqual([
+      { from: 0, to: 6 },
+      { from: 11, to: 16 },
+    ]);
+
+    const doubles = decodeXgid("XGID=-b----E-C---eE---c-e----B-:0:0:1:22:0:0:0:5:10")!;
+    const dGame = gameFromPosition(doubles, doubles.match);
+    expect(resolveNotation("13/11(2) 6/4(2)", dGame)).toEqual([
+      { from: 11, to: 13 },
+      { from: 11, to: 13 },
+      { from: 18, to: 20 },
+      { from: 18, to: 20 },
+    ]);
   });
 });

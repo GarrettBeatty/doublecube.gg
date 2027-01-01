@@ -5,7 +5,7 @@ import { MATCH_LENGTHS, type CubeOwner, type MatchLength, type Move, type Player
 import { EventType, type GameRecord } from "../../server/src/record";
 import { BackgammonGame, canDouble, createInitialPoints, opponentOf, type SavedGame } from "../../server/src/rules";
 import { Board, indexOf, placeOf, type Place } from "./board";
-import { describePlay } from "./engine/notation";
+import { describePlay, resolveNotation } from "./engine/notation";
 import { matchOf, verdictOf, type Decision, type Verdict } from "./engine/review";
 import { skillOf, type SkillHistory } from "./engine/skill";
 import { review as reviewGame, think } from "./engine/think";
@@ -206,9 +206,9 @@ function openBoard(initial: DecodedXgid, gameCtx: GameContext | null): void {
   let testVerdict: { loss: number; best: Move[]; played: Move[] } | null = null;
   let testHintShown = false;
 
-  // Sticky GNU Backgammon (2-ply) state + client XGID cache
+  // Sticky GNU Backgammon (2-ply) toggle + client XGID cache
   let hasGnubg = false;
-  let gnubgEnabled = false;
+  let useGnubg = false;
   let gnubgLoading = false;
   let gnubgError = "";
   let gnubgResult: GnubgResult | null = null;
@@ -535,14 +535,32 @@ function openBoard(initial: DecodedXgid, gameCtx: GameContext | null): void {
     if (next) jumpTo(next);
   }
 
-  function playRanked(index: number): void {
-    const entry = rankedPlays[index];
-    if (!entry) return;
+  function activePlays(targetGame: BackgammonGame): { moves: Move[]; notation: string; diffText: string; winChance?: number }[] {
+    if (useGnubg) {
+      if (gnubgResult?.kind !== "play") return [];
+      return gnubgResult.plays.map((p) => ({
+        moves: resolveNotation(p.notation, targetGame) ?? [],
+        notation: p.notation,
+        diffText: p.rank === 1 ? `${p.equity >= 0 ? "+" : ""}${p.equity.toFixed(3)}` : p.diff.toFixed(3),
+        winChance: p.chances?.win,
+      }));
+    }
+    if (rankedPlays.length === 0) return [];
+    const bestScore = rankedPlays[0].score;
+    return rankedPlays.map((entry, i) => ({
+      moves: entry.moves,
+      notation: describePlay(withHits(targetGame, entry.moves), targetGame.turn) || "No move",
+      diffText: i === 0 ? "Best" : `\u2212${Math.abs(entry.score - bestScore).toFixed(3)}`,
+      winChance: entry.chances.win,
+    }));
+  }
+
+  function playMoves(steps: Move[]): void {
     if (!isBranching) ensureBranching();
     if (!turnStartGame) return;
     game = BackgammonGame.restore(turnStartGame.save());
     moves = [];
-    playSteps(entry.moves);
+    playSteps(steps);
   }
 
   // ------------------------------------------------------------------
@@ -586,11 +604,8 @@ function openBoard(initial: DecodedXgid, gameCtx: GameContext | null): void {
       return;
     }
 
-    isThinking = true;
-    evalError = "";
-
     const xgid = encodeXgid(target.game.save().state, target.match);
-    if (hasGnubg && gnubgEnabled && mode === "live") {
+    if (hasGnubg && useGnubg && mode === "live") {
       const cached = gnubgCache.get(xgid);
       if (cached) {
         gnubgResult = cached;
@@ -600,11 +615,15 @@ function openBoard(initial: DecodedXgid, gameCtx: GameContext | null): void {
         gnubgLoading = true;
         gnubgTimer = window.setTimeout(() => void askGnubg(id, xgid), GNUBG_DEBOUNCE_MS);
       }
-    } else {
-      gnubgResult = gnubgCache.get(xgid) ?? null;
-      gnubgLoading = false;
+      isThinking = false;
+      renderSidePanel();
+      return;
     }
 
+    isThinking = true;
+    evalError = "";
+    gnubgResult = gnubgCache.get(xgid) ?? null;
+    gnubgLoading = false;
     renderSidePanel();
     try {
       if (target.game.turnPhase === "roll") {
@@ -660,13 +679,15 @@ function openBoard(initial: DecodedXgid, gameCtx: GameContext | null): void {
       gnubgCache.set(xgid, data);
       if (gnubgCache.size > 100) gnubgCache.delete(gnubgCache.keys().next().value!);
       gnubgResult = data;
+      hoveredPlay = null;
     } catch (error) {
       if (id !== evalId) return;
       gnubgError = error instanceof Error ? error.message : "GNU Backgammon didn't answer.";
     } finally {
       if (id === evalId) {
         gnubgLoading = false;
-        renderSidePanel();
+        if (isBranching) render();
+        else renderSidePanel();
       }
     }
   }
@@ -991,13 +1012,15 @@ function openBoard(initial: DecodedXgid, gameCtx: GameContext | null): void {
       board.compare(turnStartGame.turn, bestSteps, isBest ? null : playedSteps);
       return;
     }
-    if (mode === "live" && target && target.game.turnPhase === "move" && hoveredPlay !== null && rankedPlays[hoveredPlay]) {
-      const preview = withHits(target.game, rankedPlays[hoveredPlay].moves).map(asStep);
-      board.showTrail(target.game.turn, preview, true);
-      return;
+    if (mode === "live" && target && target.game.turnPhase === "move") {
+      const list = activePlays(target.game);
+      if (hoveredPlay !== null && list[hoveredPlay]) {
+        const preview = withHits(target.game, list[hoveredPlay].moves).map(asStep);
+        board.showTrail(target.game.turn, preview, true);
+        return;
+      }
     }
     if (!isBranching) {
-      // Restore finished-game stop's trail when mouse leaves a ranked play row
       if (gameCtx) {
         const stop = gameCtx.stops[at];
         board.showTrail(stop.lastTurn?.player ?? stop.position.turn, stop.lastTurn?.moves.map(asStep) ?? []);
@@ -1008,10 +1031,12 @@ function openBoard(initial: DecodedXgid, gameCtx: GameContext | null): void {
       board.showTrail(game.turn, moves.map(asStep));
       return;
     }
-    if (mode === "live" && game.turnPhase === "move" && turnStartGame && rankedPlays[0]) {
-      const preview = withHits(turnStartGame, rankedPlays[0].moves).map(asStep);
-      board.showTrail(turnStartGame.turn, preview, true);
-      return;
+    if (mode === "live" && game.turnPhase === "move" && turnStartGame) {
+      const first = activePlays(turnStartGame)[0];
+      if (first) {
+        board.showTrail(turnStartGame.turn, withHits(turnStartGame, first.moves).map(asStep), true);
+        return;
+      }
     }
     if (lastTurn) {
       board.showTrail(lastTurn.player, lastTurn.moves.map(asStep));
@@ -1163,10 +1188,32 @@ function openBoard(initial: DecodedXgid, gameCtx: GameContext | null): void {
       panelEl.append(topCard);
     }
 
-    // Main live engine card (shown both in standalone/branching AND on paused stops of a finished game!)
+    // Main unified engine card (DoubleCube or GNU Backgammon via toggle)
     if (target) {
       const card = el("section", "analyze-card");
-      if (evalError) {
+      if (hasGnubg && mode === "live") {
+        const engineSeg = el("div", "analyze-seg engine-seg",
+          btn("DoubleCube", !useGnubg ? "on" : "", () => {
+            if (!useGnubg) return;
+            useGnubg = false;
+            hoveredPlay = null;
+            clearTimeout(gnubgTimer);
+            gnubgLoading = false;
+            void analyzePosition();
+          }),
+          btn("GNU Backgammon", useGnubg ? "on" : "", () => {
+            if (useGnubg) return;
+            useGnubg = true;
+            hoveredPlay = null;
+            void analyzePosition();
+          }),
+        );
+        card.append(el("div", "analyze-bar", el("span", "engine-label", "Engine"), engineSeg));
+      }
+
+      if (useGnubg && mode === "live") {
+        card.append(...buildGnubgContent(target.game));
+      } else if (evalError) {
         card.append(el("p", "analyze-note", evalError), btn("Try again", "quiet", () => void analyzePosition()));
       } else if (target.game.turnPhase === "roll") {
         card.append(...buildCubeCard(target.game));
@@ -1175,17 +1222,13 @@ function openBoard(initial: DecodedXgid, gameCtx: GameContext | null): void {
       } else {
         card.append(...buildRankedCard(target.game));
       }
-      // Quick actions when viewing a finished game stop so users can branch with Pick dice / Edit board right away
       if (!isBranching) {
-        const tools = el("div", "analyze-tools",
+        card.append(el("div", "analyze-tools",
           btn("Pick dice", "quiet", () => { dicePopover.hidden = !dicePopover.hidden; }),
           btn("Edit board", "quiet", openEdit),
-        );
-        card.append(tools);
+        ));
       }
       panelEl.append(card);
-
-      if (hasGnubg && mode === "live") panelEl.append(buildGnubgCard());
     }
 
     if (isBranching) {
@@ -1195,6 +1238,11 @@ function openBoard(initial: DecodedXgid, gameCtx: GameContext | null): void {
   }
 
   function currentChances(): Chances | null {
+    if (useGnubg && gnubgResult) {
+      if (gnubgResult.kind === "cube") return gnubgResult.chances ?? null;
+      const idx = hoveredPlay ?? 0;
+      return gnubgResult.plays[idx]?.chances ?? gnubgResult.plays[0]?.chances ?? null;
+    }
     if (game.turnPhase === "roll") return preRollEval?.chances ?? null;
     const idx = hoveredPlay ?? 0;
     if (rankedPlays.length > 0) return rankedPlays[idx]?.chances ?? rankedPlays[0].chances;
@@ -1239,25 +1287,17 @@ function openBoard(initial: DecodedXgid, gameCtx: GameContext | null): void {
     return [head, rows, el("p", "analyze-note", note)];
   }
 
-  function buildRankedCard(targetGame: BackgammonGame): Node[] {
-    const turnName = targetGame.turn === "white" ? "White" : "Black";
-    const diceText = targetGame.dice.join("-");
-    const head = el("div", "analyze-head", el("h2", "", `Top moves for ${turnName} (${diceText})`), el("span", "", isThinking ? "Thinking..." : isBranching ? "Click to play" : "Click to branch"));
-    if (isThinking && rankedPlays.length === 0) return [head, el("p", "analyze-note", "Analyzing legal plays...")];
-    if (rankedPlays.length === 0) return [head, el("p", "analyze-note", "No legal moves.")];
-
-    const bestScore = rankedPlays[0].score;
+  function buildPlayList(targetGame: BackgammonGame, entries: { moves: Move[]; notation: string; diffText: string; winChance?: number }[]): HTMLElement {
     const list = el("ol", "play-list");
-    rankedPlays.forEach((entry, i) => {
-      const steps = withHits(targetGame, entry.moves);
-      const notation = describePlay(steps, targetGame.turn) || "No move";
-      const diff = entry.score - bestScore;
-      const diffText = i === 0 ? "Best" : `\u2212${Math.abs(diff).toFixed(3)}`;
+    entries.forEach((entry, i) => {
       const row = el("button", `play-row ${i === 0 ? "selected" : ""}`) as HTMLButtonElement;
       row.append(
         el("span", `play-rank ${i === 0 ? "top" : ""}`, String(i + 1)),
-        el("b", "play-notation", notation),
-        el("span", "play-stats", el("em", i === 0 ? "top" : "", diffText), el("small", "", `${percent(entry.chances.win)} win`)),
+        el("b", "play-notation", entry.notation),
+        el("span", "play-stats",
+          el("em", i === 0 ? "top" : "", entry.diffText),
+          el("small", "", entry.winChance !== undefined ? `${percent(entry.winChance)} win` : ""),
+        ),
       );
       const preview = () => {
         hoveredPlay = i;
@@ -1272,57 +1312,53 @@ function openBoard(initial: DecodedXgid, gameCtx: GameContext | null): void {
       row.addEventListener("focus", preview);
       row.addEventListener("mouseleave", clearPreview);
       row.addEventListener("blur", clearPreview);
-      row.addEventListener("click", () => playRanked(i));
+      row.addEventListener("click", () => {
+        if (entry.moves.length > 0) playMoves(entry.moves);
+      });
       list.append(el("li", "", row));
     });
-    const tip = el("p", "analyze-note", moves.length > 0 ? "Tap End turn to record this move, or click another play." : "Hover a move to preview arrows; click to play it.");
-    return [head, list, tip];
+    return list;
   }
 
-  function buildGnubgCard(): HTMLElement {
-    const card = el("section", "analyze-card");
-    const statusOrToggle = gnubgEnabled
-      ? btn(gnubgLoading ? "Thinking..." : "Turn off", "gnubg-toggle", () => {
-          gnubgEnabled = false;
-          clearTimeout(gnubgTimer);
-          gnubgLoading = false;
-          renderSidePanel();
-        })
-      : el("span", "", gnubgLoading ? "Waking container..." : "");
-    card.append(el("div", "analyze-head", el("h2", "", "GNU Backgammon (2-ply)"), statusOrToggle));
+  function buildRankedCard(targetGame: BackgammonGame): Node[] {
+    const turnName = targetGame.turn === "white" ? "White" : "Black";
+    const diceText = targetGame.dice.join("-");
+    const head = el("div", "analyze-head", el("h2", "", `Top moves for ${turnName} (${diceText})`), el("span", "", isThinking ? "Thinking..." : isBranching ? "Click to play" : "Click to branch"));
+    if (isThinking && rankedPlays.length === 0) return [head, el("p", "analyze-note", "Analyzing legal plays...")];
+    const entries = activePlays(targetGame);
+    if (entries.length === 0) return [head, el("p", "analyze-note", "No legal moves.")];
+    const tip = el("p", "analyze-note", moves.length > 0 ? "Tap End turn to record this move, or click another play." : "Hover a move to preview arrows; click to play it.");
+    return [head, buildPlayList(targetGame, entries), tip];
+  }
 
-    if (gnubgError) card.append(el("p", "analyze-note", gnubgError));
+  function buildGnubgContent(targetGame: BackgammonGame): Node[] {
+    const turnName = targetGame.turn === "white" ? "White" : "Black";
+    const isRoll = targetGame.turnPhase === "roll";
+    const title = isRoll ? `${turnName} to roll` : `Top moves for ${turnName} (${targetGame.dice.join("-")})`;
+    const head = el("div", "analyze-head", el("h2", "", title), el("span", "", gnubgLoading ? "Analyzing..." : isRoll ? "2-ply" : isBranching ? "Click to play" : "Click to branch"));
+
+    if (gnubgError) return [head, el("p", "analyze-note", gnubgError), btn("Try again", "quiet", () => void askGnubg())];
+    if (gnubgLoading && !gnubgResult) return [head, el("p", "analyze-note", "Asking GNU Backgammon (2-ply)...")];
+
     if (gnubgResult?.kind === "play") {
-      const list = el("ol", "play-list");
-      for (const play of gnubgResult.plays) {
-        const diffText = play.rank === 1 ? `${play.equity >= 0 ? "+" : ""}${play.equity.toFixed(3)}` : `${play.diff.toFixed(3)}`;
-        const row = el("div", `play-row ${play.rank === 1 ? "selected" : ""}`,
-          el("span", `play-rank ${play.rank === 1 ? "top" : ""}`, String(play.rank)),
-          el("b", "play-notation", play.notation),
-          el("span", "play-stats",
-            el("em", play.rank === 1 ? "top" : "", diffText),
-            el("small", "", play.chances ? `${percent(play.chances.win)} win` : `${play.ply}-ply`),
-          ),
-        );
-        list.append(el("li", "", row));
-      }
-      card.append(list);
-    } else if (gnubgResult?.kind === "cube") {
+      const entries = activePlays(targetGame);
+      if (entries.length === 0) return [head, el("p", "analyze-note", "No legal moves.")];
+      const tip = el("p", "analyze-note", moves.length > 0 ? "Tap End turn to record this move, or click another play." : "Hover a move to preview arrows; click to play it.");
+      return [head, buildPlayList(targetGame, entries), tip];
+    }
+
+    if (gnubgResult?.kind === "cube") {
+      head.lastChild!.replaceWith(el("span", "analyze-badge badge-best", gnubgResult.action));
       const rows = el("div", "cube-rows");
       gnubgResult.rows.forEach((row, i) => {
         const diffText = i === 0 ? "" : ` (${row.diff >= 0 ? "+" : ""}${row.diff.toFixed(3)})`;
         rows.append(el("div", `cube-row ${i === 0 ? "best" : ""}`, el("span", "", row.label), el("b", "", `${row.equity >= 0 ? "+" : ""}${row.equity.toFixed(3)}${diffText}`)));
       });
-      card.append(el("p", "analyze-note hint-line", gnubgResult.action), rows);
-    } else if (!gnubgEnabled && !gnubgLoading) {
-      card.append(btn("Ask GNU Backgammon", "quiet", () => {
-        gnubgEnabled = true;
-        void askGnubg();
-      }));
-    } else if (gnubgLoading) {
-      card.append(el("p", "analyze-note", "Analyzing with GNU Backgammon..."));
+      const note = gnubgResult.chances ? `${turnName} has a ${percent(gnubgResult.chances.win)} chance to win (2-ply GNU Backgammon).` : "2-ply GNU Backgammon cube evaluation.";
+      return [head, rows, el("p", "analyze-note", note)];
     }
-    return card;
+
+    return [head, el("p", "analyze-note", "Waiting for GNU Backgammon...")];
   }
 
   function buildMovesCard(line: MoveNode[]): HTMLElement {
