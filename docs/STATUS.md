@@ -16,6 +16,7 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 
 ## In progress
 
+- The new game: finding an opponent (queue item P7, last part). On the branch `autonomy`. Changes `app/` and `site/`.
 - Pressure test against staging (queue item C). On the branch `pressure-test`. Changes `server/tests/` and documents only.
 
 ## Finished
