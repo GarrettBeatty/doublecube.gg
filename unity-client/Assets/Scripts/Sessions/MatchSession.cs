@@ -67,6 +67,9 @@ namespace DoubleCube.Sessions
         /// <summary>GameOver: true when this result was already announced once.</summary>
         public bool Repeated;
 
+        /// <summary>MatchAborted: true when that gives the match to <see cref="Player"/>.</summary>
+        public bool IsMatchWon;
+
         /// <summary>Optional text to show the player.</summary>
         public string Message;
     }

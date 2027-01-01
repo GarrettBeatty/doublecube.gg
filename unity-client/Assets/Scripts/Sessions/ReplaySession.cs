@@ -155,6 +155,8 @@ namespace DoubleCube.Sessions
 
         private string DescribeResult()
         {
+            string matchLoss = _record.DescribeMatchLoss();
+            if (matchLoss != null) return matchLoss;
             string name = NameOf(_record.winner);
             string how = _record.events[_record.events.Count - 1].type == GameEventType.Drop ? " by a dropped double"
                        : _record.events[_record.events.Count - 1].type == GameEventType.Resign ? " by resignation"

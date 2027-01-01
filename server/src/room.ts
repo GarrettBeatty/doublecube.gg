@@ -1,5 +1,5 @@
 import { Match, SavedMatch } from "./match.js";
-import { GameAction, MatchInfo, MatchLength, MatchSummary, Move, PlayerColor, SeatGrant, ServerMessage } from "./protocol.js";
+import { GameAction, MatchInfo, MatchLength, MatchLoss, MatchSummary, Move, PlayerColor, SeatGrant, ServerMessage } from "./protocol.js";
 import { createRecord, type GameRecord } from "./record.js";
 import { BackgammonGame, DieRoller, GameOverResult, RuleError, SavedGame } from "./rules.js";
 
@@ -44,6 +44,8 @@ export interface SavedRoom {
   isClosed: boolean;
   /** Who ended the match by leaving. Null when it ran out of time. */
   leftBy: SeatIndex | null;
+  /** Whether both players have been in this match, so that leaving it is a loss. Missing in older matches. */
+  bothArrived?: boolean;
   /** How many games have been recorded, rematches included. Missing in older matches. */
   recorded?: number;
   /** Never used again, unlike the code. Older matches get one when they need it. */
@@ -110,7 +112,10 @@ export class MatchRoom {
   }
 
   public static restore(saved: SavedRoom, options: RoomOptions): MatchRoom {
-    return new MatchRoom(structuredClone(saved), options);
+    const data = structuredClone(saved);
+    const isUnderway = (data.recorded ?? 0) > 0 || data.match.gameNumber > 1;
+    data.bothArrived ??= data.game !== null && (isUnderway || data.seats.every((seat) => seat?.sawStart));
+    return new MatchRoom(data, options);
   }
 
   public save(): SavedRoom {
@@ -188,9 +193,17 @@ export class MatchRoom {
     this.announcePresence(index);
   }
 
-  /** The player gave the match up on purpose, which ends it. */
+  /** The player gave the match up on purpose, which ends it, and loses it if it has really begun and isn't over. */
   public leave(index: SeatIndex, now: number): void {
+    if (this.data.bothArrived && !this.match.isOver) this.forfeit(index, "left", now);
     this.close(index, now);
+  }
+
+  /** What to tell a player who comes back to a match that is gone, or null when there is nothing special to say. */
+  public describeEnd(token: string): string | null {
+    const index = this.data.seats.findIndex((seat) => seat?.token === token) as SeatIndex | -1;
+    if (index === -1 || !this.wasLeft || this.data.leftBy === index) return null;
+    return `${this.seat(other(index)).name} left the match, so you win it.`;
   }
 
   /** The owner of the site closes the match. Players are told that it ended, as when it stands still for too long. */
@@ -217,7 +230,7 @@ export class MatchRoom {
     const index = this.data.seats.findIndex((seat) => seat?.token === token) as SeatIndex | -1;
     if (index === -1 || this.data.leftBy === index) return null;
     // Nobody needs to hear about an invite that wasn't answered, or a match that had been played to the end.
-    if (this.data.isClosed && (!this.game || this.match.isOver)) return null;
+    if (this.data.isClosed && (!this.game || (this.match.isOver && !this.wasLeft))) return null;
 
     const { color } = this.seat(index);
     const opponent = this.data.seats[other(index)];
@@ -230,11 +243,17 @@ export class MatchRoom {
       opponentName: opponent?.name ?? "",
       opponentIsHere: opponent?.connected ?? false,
       opponentLeft: this.data.leftBy === other(index),
+      youWon: this.wasLeft,
       isYourTurn: !this.data.isClosed && this.isWaitingFor(index),
       yourScore: color === "white" ? whiteScore : blackScore,
       opponentScore: color === "white" ? blackScore : whiteScore,
       updatedAt: Math.floor(this.data.updatedAt / 1000),
     };
+  }
+
+  /** Whether the match was decided by someone leaving it. */
+  private get wasLeft(): boolean {
+    return this.game?.getGameOverResult()?.endedBy === "left";
   }
 
   /** Whether the match can't go on without this player. */
@@ -367,6 +386,21 @@ export class MatchRoom {
     this.options.send("watchers", this.describeGame(true));
   }
 
+  /** Gives the whole match to the other player. */
+  private forfeit(loser: SeatIndex, reason: MatchLoss, now: number): void {
+    if (!this.game) throw new Error("The match hasn't started.");
+    if (this.game.turnPhase === "game_over") {
+      // Between two games, the next one is lost right after its opening roll, so that there is a record of how the match ended.
+      this.match.startNextGame();
+      this.game = new BackgammonGame(this.options.rollDie, false, this.match.isCubeInPlay);
+    }
+    const points = this.match.pointsToWin(this.seat(other(loser)).color);
+    const result = this.game.forfeit(this.seat(loser).color, points, reason);
+    this.recordGame(result, now);
+    this.match.recordResult(result);
+    this.data.votes = [];
+  }
+
   private finishGame(result: GameOverResult, now: number): void {
     this.recordGame(result, now);
     this.match.recordResult(result);
@@ -397,12 +431,14 @@ export class MatchRoom {
     this.data.leftBy = leaver;
     this.data.updatedAt = now;
     this.data.expiresAt = now + CLOSED_MEMORY_MS;
+    const winner = this.wasLeft ? this.game?.getGameOverResult()?.winner : undefined;
+    const message: ServerMessage = { type: "match_closed", opponentLeft: leaver !== null, ...(winner ? { winner } : {}) };
     this.data.seats.forEach((seat, index) => {
       if (!seat) return;
-      if (index !== leaver && seat.connected) this.options.send(index as SeatIndex, { type: "match_closed", opponentLeft: leaver !== null });
+      if (index !== leaver && seat.connected) this.options.send(index as SeatIndex, message);
       seat.connected = false;
     });
-    this.options.send("watchers", { type: "match_closed", opponentLeft: leaver !== null });
+    this.options.send("watchers", message);
   }
 
   // ------------------------------------------------------------------
@@ -424,16 +460,19 @@ export class MatchRoom {
     if (!this.game) throw new Error("The match hasn't started.");
     const seat = this.seat(index);
     const opponent = this.seat(other(index));
+    const isNew = !seat.sawStart;
+    seat.sawStart = true;
+    if (opponent.sawStart) this.data.bothArrived = true;
     this.options.send(index, {
-      type: seat.sawStart ? "match_resumed" : "match_started",
+      type: isNew ? "match_started" : "match_resumed",
       roomCode: this.data.code,
       playerColor: seat.color,
       opponentName: opponent.name,
       opponentIsHere: opponent.connected,
+      bothArrived: this.data.bothArrived ?? false,
       state: this.game.serialize(),
       match: this.match.serialize(),
     });
-    seat.sawStart = true;
   }
 
   /** Repeats how the current game ended, if it has. */

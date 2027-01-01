@@ -101,6 +101,9 @@ namespace DoubleCube.Network
         /// <summary>Whether the opponent has the match open right now.</summary>
         public bool OpponentIsHere { get; private set; }
 
+        /// <summary>Whether both players have been in this match. From then on, whoever leaves it loses it.</summary>
+        public bool BothArrived { get; private set; }
+
         /// <summary>How many people are watching this match, including this one if it is.</summary>
         public int WatcherCount { get; private set; }
 
@@ -110,8 +113,8 @@ namespace DoubleCube.Network
         public event Action<SerializedBoardState, string, SerializedMove> OnStateUpdated;
         public event Action<PlayerColor, int> OnDoubleOffered;
         public event Action<PlayerColor, string, int, SerializedBoardState, SerializedMatchState> OnGameOver;
-        /// <summary>The match is over for good. True when that's because the opponent left it.</summary>
-        public event Action<bool> OnMatchClosed;
+        /// <summary>The match is over for good. Passes whether that's because the opponent left it, and who won it that way.</summary>
+        public event Action<bool, PlayerColor?> OnMatchClosed;
         /// <summary>The connection to a running match dropped and is being retried.</summary>
         public event Action OnConnectionLost;
         public event Action<string, SerializedBoardState, SerializedMatchState> OnMatchResumed;
@@ -221,7 +224,7 @@ namespace DoubleCube.Network
             BeginReconnect();
         }
 
-        /// <summary>Gives the match up. It ends right away for both players, and an invite is taken back.</summary>
+        /// <summary>Gives the match up. It ends right away for both players and the other one wins it. An invite is just taken back.</summary>
         public void Leave()
         {
             if (IsConnected && _seat != null) SendRaw(new LeaveMatchRequest());
@@ -262,6 +265,7 @@ namespace DoubleCube.Network
             if (!_seat.hasStarted) return;
             LocalColor = NetProtocol.ParsePlayerColor(envelope.playerColor);
             OpponentIsHere = envelope.opponentIsHere;
+            BothArrived = envelope.bothArrived;
             SaveSeat();
         }
 
@@ -526,6 +530,7 @@ namespace DoubleCube.Network
 
                 case "opponent_presence":
                     OpponentIsHere = envelope.isHere;
+                    BothArrived |= envelope.isHere;
                     break;
 
                 case "match_closed" when HasInvite:
@@ -534,7 +539,9 @@ namespace DoubleCube.Network
 
                 case "match_closed":
                     ForgetSeat();
-                    OnMatchClosed?.Invoke(envelope.opponentLeft);
+                    OnMatchClosed?.Invoke(envelope.opponentLeft, string.IsNullOrEmpty(envelope.winner)
+                        ? (PlayerColor?)null
+                        : NetProtocol.ParsePlayerColor(envelope.winner));
                     break;
 
                 case "error" when envelope.code == "REJOIN_FAILED":

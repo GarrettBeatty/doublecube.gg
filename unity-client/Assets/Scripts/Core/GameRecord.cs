@@ -33,11 +33,22 @@ namespace DoubleCube.Core
         public WinType winType;
         public int points;
 
+        /// <summary>"left" when the loser gave up the whole match by leaving it. Empty for every other game.</summary>
+        public string endedBy;
+
         public List<GameEvent> events = new List<GameEvent>();
 
         public string NameOf(PlayerColor color)
         {
             return color == PlayerColor.White ? whiteName : blackName;
+        }
+
+        /// <summary>How the match was lost without being played out, as a sentence, or null when it wasn't.</summary>
+        public string DescribeMatchLoss()
+        {
+            if (endedBy != "left") return null;
+            string winnerName = NameOf(winner);
+            return $"{NameOf(winner.Opponent())} left the match, so {(winnerName == "You" ? "you win" : $"{winnerName} wins")} it.";
         }
 
         public MatchState ToMatchState()

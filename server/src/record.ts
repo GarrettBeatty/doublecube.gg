@@ -1,5 +1,5 @@
 import type { SavedMatch } from "./match.js";
-import type { PlayerColor } from "./protocol.js";
+import type { MatchLoss, PlayerColor } from "./protocol.js";
 import type { GameOverResult } from "./rules.js";
 
 /**
@@ -37,6 +37,8 @@ export interface GameRecord {
   winner: number;
   winType: number;
   points: number;
+  /** Set when the loser gave up the whole match, which also leaves a resignation as the last event. */
+  endedBy?: MatchLoss;
   events: GameEvent[];
 }
 
@@ -66,6 +68,7 @@ export function createRecord(
     winner: COLORS[result.winner],
     winType: WIN_TYPES[result.winType],
     points: result.pointsAwarded,
+    ...(result.endedBy ? { endedBy: result.endedBy } : {}),
     events: events.map((event) => ({ ...event })),
   };
 }

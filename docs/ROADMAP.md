@@ -13,6 +13,7 @@ What could come next, as of 2026-12-31. [DESIGN.md](DESIGN.md) and [MATCHMAKING.
 - Playing a friend by link or code, with rematches and reconnecting
 - Several online matches at once, kept open while you are away
 - A player ID made automatically, with no sign-up
+- Giving up a match counts as losing it
 - Watching a match live, by the same link that invited the players
 - A live count of players online
 - Save and resume, a history of the last 20 local games, replays and game review
@@ -35,7 +36,6 @@ Work from the top. On 2026-12-31 the owner put online play ahead of the remainin
 | 1 | **Firebase in the phone apps** | Analytics and crash reports from test builds for iPhone and Android arrive in the Firebase console, and nothing is sent before the player agrees. The browser version, its download size and a fresh copy of the repository without the SDK must keep building. See "Keep in mind" in STATUS.md |
 | 3 | **Crash reports from browsers** | A crash or error in the browser version, also one while it loads, shows up in `npm run errors` with the game's version and the kind of browser. Reports go to our own server, limited in number and size, without names, invite codes, tokens or addresses. No outside service and no added cost: the owner decided against Firebase here, because its web version needs a paid plan |
 | 4 | **Online history, replay and review** | A player finishes an online game, reopens the game, and can replay and review it |
-| 5 | **Leaving counts as a loss** | Whoever leaves a match that has started loses it, both players see why, and the stored result says so |
 | 6 | **Proper resigning** | A player can offer a single game, gammon or backgammon, and the other accepts or refuses, online and against the computer |
 | 7 | **Turn clock** | Running out of time loses the match, a player who was disconnected sees the right time on return, and matches between friends can go without a clock |
 | 8 | **Checkable dice** | "Check these dice" proves that a finished game's rolls were fixed before it began. They already come from secure random numbers |
@@ -53,7 +53,6 @@ Updating dependencies and fixing problems that players can see may go ahead of t
 | Feature | What it does | Size |
 |---|---|---|
 | ☐ Turn clock | 12 free seconds a turn, then a time bank. Running out loses the match | M |
-| ☐ Leaving counts as a loss | Today a match someone leaves ends with no winner | S |
 | ☐ Proper resigning | Offer a single game, gammon or backgammon, which the opponent accepts or refuses. Today resigning always costs a single game, so it's a way out of a gammon. This affects computer games too | M |
 | ☐ Checkable dice | A "Check these dice" screen proves that nobody steered the rolls | M |
 | ☐ Dice statistics | Your real roll distribution, to settle "the dice are rigged" | S |

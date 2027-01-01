@@ -602,7 +602,7 @@ namespace DoubleCube.UI
                 Palette.ButtonDanger, Palette.TextCream, 19, () => { HidePauseMenu(); OnResignRequested?.Invoke(); }, outlineColor: Palette.HighlightDanger);
             _leaveButton = CreateButton(card, "BtnLeaveMatch", "MAIN MENU", new Vector2(0f, -130f), size,
                 Palette.ButtonDark, Palette.TextCream, 19, () => { HidePauseMenu(); OnLeaveMatchRequested?.Invoke(); }, outlineColor: Palette.ButtonLight);
-            _endMatchButton = CreateButton(card, "BtnEndMatch", "END MATCH", new Vector2(0f, -202f), size,
+            _endMatchButton = CreateButton(card, "BtnEndMatch", "GIVE UP MATCH", new Vector2(0f, -202f), size,
                 Palette.ButtonDanger, Palette.TextCream, 19, () => { HidePauseMenu(); OnEndMatchRequested?.Invoke(); }, outlineColor: Palette.HighlightDanger);
             _pauseModal.SetActive(false);
         }

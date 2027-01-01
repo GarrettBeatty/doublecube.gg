@@ -221,7 +221,13 @@ namespace DoubleCube.Presentation
                 case SessionEventType.MatchAborted:
                     if (_session is OnlineSession ended) ClearMatch(ended.RoomCode);
                     _hud.CloseNonBlockingModals();
-                    _hud.ShowConnectionDialog("MATCH ENDED", e.Message, "MAIN MENU");
+                    bool isVictory = e.IsMatchWon && _session.IsLocalPlayer(e.Player);
+                    if (isVictory)
+                    {
+                        _audio.PlayVictory();
+                        _celebration.Play();
+                    }
+                    _hud.ShowConnectionDialog(isVictory ? "YOU WIN THE MATCH!" : "MATCH ENDED", e.Message, "MAIN MENU");
                     RefreshTurnState();
                     return;
             }

@@ -47,7 +47,8 @@ namespace DoubleCube.Sessions
         }
 
         protected abstract string DescribeDoubleOffer(PlayerColor by, int newValue);
-        protected abstract string DescribeClosing(bool playerLeft);
+        /// <param name="winner">Set when a player lost the match by leaving it.</param>
+        protected abstract string DescribeClosing(bool playerLeft, PlayerColor? winner);
 
         // ------------------------------------------------------------------
         // Messages from the server
@@ -191,9 +192,15 @@ namespace DoubleCube.Sessions
             Raise(SessionEventType.MatchAborted, NearSide, reason);
         }
 
-        private void HandleMatchClosed(bool playerLeft)
+        private void HandleMatchClosed(bool playerLeft, PlayerColor? winner)
         {
-            Raise(SessionEventType.MatchAborted, NearSide.Opponent(), DescribeClosing(playerLeft));
+            Raise(new SessionEvent
+            {
+                Type = SessionEventType.MatchAborted,
+                Player = winner ?? NearSide.Opponent(),
+                IsMatchWon = winner.HasValue,
+                Message = DescribeClosing(playerLeft, winner)
+            });
         }
 
         private void HandleServerError(string code, string message)

@@ -24,6 +24,17 @@ namespace DoubleCube.Tests
         }
 
         [Test]
+        public void TellsWhyAMatchEnded()
+        {
+            OnlineMatch match = Match("ABC234", "closed");
+            Assert.AreEqual("Ended because nobody played for three days", match.Describe(0));
+            match.opponentLeft = true;
+            Assert.AreEqual("Robin left the match", match.Describe(0));
+            match.youWon = true;
+            Assert.AreEqual("Robin left, so you won the match", match.Describe(0));
+        }
+
+        [Test]
         public void ListsMatchesThatWaitForYouFirst()
         {
             var matches = new[] { Match("OLD", updatedAt: 1), Match("NEW", updatedAt: 9), Match("TURN", yourTurn: true, updatedAt: 5) };

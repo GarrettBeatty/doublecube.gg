@@ -2,6 +2,7 @@ import {
   BLACK_BAR,
   BLACK_OFF,
   CubeOwner,
+  MatchLoss,
   Move,
   PlayerColor,
   SerializedBoardState,
@@ -28,6 +29,8 @@ export interface GameOverResult {
   winner: PlayerColor;
   winType: WinType;
   pointsAwarded: number;
+  /** Set when a player lost the whole match without playing it out. Missing otherwise, and in older games. */
+  endedBy?: MatchLoss;
 }
 
 interface BoardPosition {
@@ -635,6 +638,12 @@ export class BackgammonGame {
       winType: "normal",
       pointsAwarded: this.doublingCube,
     };
+    return this.gameOverResult;
+  }
+
+  /** The player loses the match, not only this game, so the other one gets all the points that are left to win. */
+  public forfeit(player: PlayerColor, points: number, endedBy: MatchLoss): GameOverResult {
+    this.gameOverResult = { ...this.resign(player), pointsAwarded: points, endedBy };
     return this.gameOverResult;
   }
 

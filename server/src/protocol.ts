@@ -3,6 +3,9 @@ export type CubeOwner = "none" | "white" | "black";
 export type TurnPhase = "roll" | "move" | "double_response" | "game_over";
 export type WinType = "normal" | "gammon" | "backgammon";
 
+/** Ways to lose a whole match without playing it out: leaving it on purpose. */
+export type MatchLoss = "left";
+
 /**
  * Board coordinate convention shared between server and Unity client:
  * - Points are indexed 0..23.
@@ -95,6 +98,8 @@ export interface MatchSummary extends SeatGrant {
   opponentIsHere: boolean;
   /** Closed because the opponent left, instead of by standing still for too long. */
   opponentLeft: boolean;
+  /** Closed because the opponent left a match that counted, so this player won it. Older servers don't send it. */
+  youWon?: boolean;
   isYourTurn: boolean;
   yourScore: number;
   opponentScore: number;
@@ -131,7 +136,10 @@ export type ClientMessage =
   | { type: "hello"; protocol: number; seatToken: string }
   /** Follows the match without a seat. Sent instead of a hello. */
   | { type: "watch"; protocol: number }
-  /** Gives the match up, which ends it. Just closing the connection keeps the seat. */
+  /**
+   * Gives the match up, which ends it. The other player wins it, if both have been in it and it isn't over yet.
+   * Just closing the connection keeps the seat.
+   */
   | { type: "leave_match" }
   | GameAction
   | { type: "ping" };
@@ -160,6 +168,8 @@ export type ServerMessage =
       playerColor: PlayerColor;
       opponentName: string;
       opponentIsHere: boolean;
+      /** Whether both players have been in this match. From then on, whoever leaves it loses it. */
+      bothArrived?: boolean;
       state: SerializedBoardState;
       match: SerializedMatchState;
     }
@@ -178,6 +188,8 @@ export type ServerMessage =
       pointsAwarded: number;
       state: SerializedBoardState;
       match: SerializedMatchState;
+      /** Set when the loser lost the whole match without playing it out. */
+      endedBy?: MatchLoss;
     }
   /** What someone watching gets instead of match_started and match_resumed: when they come, and for every new game. */
   | {
@@ -193,8 +205,11 @@ export type ServerMessage =
   | { type: "watchers"; count: number }
   /** The opponent opened the match, or closed it or lost the connection. Their seat stays theirs either way. */
   | { type: "opponent_presence"; isHere: boolean }
-  /** The match is gone: the opponent (or for someone watching, a player) left it, or it stood still for too long. */
-  | { type: "match_closed"; opponentLeft: boolean }
+  /**
+   * The match is gone: the opponent (or for someone watching, a player) left it, or it stood still for too long.
+   * The winner is only there when leaving decided the match.
+   */
+  | { type: "match_closed"; opponentLeft: boolean; winner?: PlayerColor }
   | { type: "error"; code: string; message: string }
   | { type: "pong" };
 

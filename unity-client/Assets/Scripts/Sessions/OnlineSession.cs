@@ -42,6 +42,9 @@ namespace DoubleCube.Sessions
             else Net.Disconnect();
         }
 
+        /// <summary>Whether leaving now gives the match to the opponent.</summary>
+        public bool IsLostByLeaving => Net.BothArrived && !Match.IsOver;
+
         /// <summary>Ends the match for both players. The session still has to be closed.</summary>
         public void GiveUp() => Net.Leave();
 
@@ -131,9 +134,11 @@ namespace DoubleCube.Sessions
             return IsLocalPlayer(by) ? $"Offered double to {newValue}x. Waiting for {_opponentName}..." : null;
         }
 
-        protected override string DescribeClosing(bool playerLeft)
+        protected override string DescribeClosing(bool playerLeft, PlayerColor? winner)
         {
-            return playerLeft ? $"{_opponentName} left the match." : "Nobody played for three days, so this match has ended.";
+            return winner.HasValue ? $"{_opponentName} left the match, so you win it."
+                 : playerLeft ? $"{_opponentName} left the match."
+                 : "Nobody played for three days, so this match has ended.";
         }
     }
 }

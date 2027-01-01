@@ -122,7 +122,7 @@ describe("playing online", () => {
     expect((await ann.next("opponent_presence")).isHere).toBe(true);
 
     bob.send({ type: "leave_match" });
-    expect((await ann.next("match_closed")).opponentLeft).toBe(true);
+    expect(await ann.next("match_closed")).toMatchObject({ opponentLeft: true, winner: "white" });
     await bob.closed;
     expect(await call("GET", path)).toMatchObject({ status: 410, body: { code: "MATCH_CLOSED" } });
     expect(await call("GET", "/matches/ZZZZZZ")).toMatchObject({ status: 404 });

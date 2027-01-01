@@ -18,11 +18,12 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 |---|---|
 | A new home page, and a game page without the main menu | `site/landing/`, `site/landing.mjs`, the title screen and menus in `unity-client/Assets/Scripts/UI` |
 | A private dashboard for the owner. Built, and both databases have migration `0002`. Left: the trial on staging, then publishing | New `admin/` folder, small additions to `server/src/room.ts` and `site/src/match-object.ts`, migration `0002` |
-| Leaving counts as a loss, then the turn clock | `room.ts`, `protocol.ts`, `record.ts` and `rules.ts` in `server/src`, `site/src/match-object.ts`, the online session and match screen in `unity-client` |
+| The turn clock | `room.ts`, `protocol.ts`, `record.ts` and `rules.ts` in `server/src`, `site/src/match-object.ts`, the online session and match screen in `unity-client` |
 | Online history, replay and review | `server/src/api.ts`, `server/src/index.ts`, `site/src/directory.ts`, `site/src/archive.ts`, `GameHUD.History.cs` and `GameController.Review.cs` in `unity-client` |
 
 ## Finished
 
+- **2026-12-31: Leaving counts as a loss.** Whoever gives up a match that both players have been in loses it. Both are told why, and so are people watching, and the stored game says so. Matches that were going before this change follow it too.
 - **2027-01-01: The server can pair strangers.** It is switched off on doublecube.gg, where strangers need the turn clock and forfeits first, and on for staging, where every release plays such a match. The game has no button for it yet.
 - **2027-01-01: Names in every script.** In browsers, names outside the Latin alphabet were blank. Now the browser draws them with the device's fonts, so the download didn't grow (`WebGL.data.br` stays at 4.3 MB). Names can also be typed in any script, the longest ones fit every layout, and tags in a name no longer change how the text looks.
 - **2026-12-31: Daily puzzle.** One position a day for everyone, compared with the best play on the board, with a streak and a result to share. 730 puzzles ship with the game, found by our own engine. The title screen has a button for it beside PASS & PLAY.

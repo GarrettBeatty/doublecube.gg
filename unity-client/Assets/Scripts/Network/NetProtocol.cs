@@ -276,6 +276,7 @@ namespace DoubleCube.Network
         public string lastEvent;
         public SerializedMove move;
         public bool opponentIsHere;
+        public bool bothArrived;
         public bool isHere;
         public bool opponentLeft;
         public string whiteName;

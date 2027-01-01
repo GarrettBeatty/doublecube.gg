@@ -71,7 +71,8 @@ Built without *Find an opponent*, which joins later:
 - **End:** *Rematch*, *Review game*, *New opponent*. A rematch needs both players, and shows when the other one has asked or left.
 - **Dropped connection:** the game reconnects by itself, and the seat stays taken in the meantime.
 - **Closed the app:** it opens the match that was on screen.
-- **Several matches at a time (built).** A match against a friend stays open when either player leaves the screen, and ends after three days without a move. *Online matches* lists up to 20, with your turns first. Going to the main menu never ends a match; *End match* does.
+- **Leaving loses the match (built).** Whoever gives up a match loses it, and the other player gets all the points that were left to win. Both are told so, at once or in their list of matches. It counts from the moment both players have been in the match. So cancelling an invite, or giving up on a friend who never showed up, costs nothing, and neither does leaving a match that is over. Losing the connection or closing the page isn't leaving.
+- **Several matches at a time (built).** A match against a friend stays open when either player leaves the screen, and ends after three days without a move. *Online matches* lists up to 20, with your turns first. Going to the main menu never ends a match; *Give up match* does.
 - **Matches against strangers** need a clock instead. Both players expect to finish those in one sitting.
 
 ## 5. How it works on Cloudflare

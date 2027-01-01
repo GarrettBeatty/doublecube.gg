@@ -16,6 +16,8 @@ namespace DoubleCube.Core
         public string opponentName;
         public bool opponentIsHere;
         public bool opponentLeft;
+        /// <summary>The opponent lost the match by leaving it.</summary>
+        public bool youWon;
         public bool isYourTurn;
         public int yourScore;
         public int opponentScore;
@@ -37,6 +39,7 @@ namespace DoubleCube.Core
 
         public string Describe(long now)
         {
+            if (IsClosed && youWon) return $"{opponentName} left, so you won the match";
             if (IsClosed) return opponentLeft ? $"{opponentName} left the match" : "Ended because nobody played for three days";
             string length = matchLength == 1 ? "1 point" : $"{matchLength} points";
             if (IsWaiting) return $"{length}  ·  Waiting for your friend to join";

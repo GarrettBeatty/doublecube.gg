@@ -188,9 +188,20 @@ namespace DoubleCube.Presentation
         {
             var session = _session as OnlineSession;
             if (session == null) return;
-            _hud.ShowConfirm("END THIS MATCH?", "It ends for both of you. To just take a break, go to the main menu instead.", "END IT", () =>
+            bool isLoss = session.IsLostByLeaving;
+            string opponent = session.NameOf(_net.LocalColor.Opponent());
+            string effect = isLoss ? $"You lose it, and {opponent} wins."
+                          : session.Match.IsOver ? "It's already decided, so this only closes it."
+                          : $"{opponent} hasn't been here yet, so nobody loses.";
+            _hud.ShowConfirm("GIVE UP THIS MATCH?", $"{effect}\nTo just take a break, go to the main menu instead.", "GIVE UP", () =>
             {
                 if (_session != session) return;
+                if (session.IsLostByLeaving != isLoss)
+                {
+                    // The opponent arrived while the question was open.
+                    HandleEndMatchRequested();
+                    return;
+                }
                 if (!_net.IsConnected)
                 {
                     _hud.ShowToast("There's no connection right now. Please try again.", 3f);

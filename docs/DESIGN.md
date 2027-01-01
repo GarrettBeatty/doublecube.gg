@@ -72,7 +72,7 @@ How inviting a friend and finding an opponent should work in detail: [MATCHMAKIN
 
 - **Turn clock** (online). Each turn has a free 12 seconds, then draws from a bank of 2 minutes per match point. The clock is only prominent when you're into your bank. Running out loses the match. *Today a player can stall forever.*
 - **Proper resigning.** You offer to resign a single game, gammon or backgammon, and the opponent accepts or refuses. *Today resigning always costs a single game, so a player about to lose a gammon can escape by resigning.*
-- **Leaving counts.** Leaving on purpose, or not returning within 90 seconds, loses the match. *Today it ends with no winner.*
+- **Leaving counts.** Giving up a match on purpose loses it (**exists**). Losing the connection or closing the page isn't leaving: the seat stays taken.
 - **Less waiting.** Automatic rolling when doubling isn't possible, forced moves played for you (optional), and an offer to finish races that can no longer change.
 - **Reactions.** Six preset ones, such as "Nice roll" and "Good game", with a mute button. No free text, so there's nothing to moderate.
 - **Feel.** Checker weight and landing sounds, haptics on phones, and a dice cup shake.
@@ -152,7 +152,7 @@ The same list drives live play, animation, saving, reconnecting, undo, history, 
 
 Undo is an event too. The history screen hides undone moves; the log keeps them.
 
-**Exists for local games** (`GameEvent`, `LocalGame`, `GameRecord` in `Core/`). Field names there differ from the example above, and match details sit beside the list instead of in a `start` event. **Also exists on the server** (`record.ts`), which writes the same `GameRecord` format. Moves that were taken back are left out there. Finished games go to the database (3.5). Nothing sends them to players yet.
+**Exists for local games** (`GameEvent`, `LocalGame`, `GameRecord` in `Core/`). Field names there differ from the example above, and match details sit beside the list instead of in a `start` event. **Also exists on the server** (`record.ts`), which writes the same `GameRecord` format. Moves that were taken back are left out there. When somebody loses the whole match by leaving it, the last game's record says so in `endedBy`, ends with a resignation, and gives the winner the points that were missing. A match left between two games gets a record of the next game, with only its opening roll. Finished games go to the database (3.5). Nothing sends them to players yet.
 
 ### 3.2 Overview
 
@@ -378,7 +378,6 @@ Why this order:
 - Online games can't be replayed. The server stores them, but doesn't send them to players yet.
 - Resigning always costs a single game, even when losing a gammon.
 - There's no turn clock online.
-- Leaving an online match gives nobody the win.
 - On the self-hosted server, matches and players are lost when it restarts.
 - A player who clears their browser data loses their online matches, because nothing else says who they are until there is a sign-in.
 - The browser build works, and the iPhone build works in the Simulator. Neither a real phone nor Android has been tried.

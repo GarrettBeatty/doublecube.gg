@@ -52,9 +52,10 @@ namespace DoubleCube.Sessions
             return $"{NameOf(by)} offers to double to {newValue}×.";
         }
 
-        protected override string DescribeClosing(bool playerLeft)
+        protected override string DescribeClosing(bool playerLeft, PlayerColor? winner)
         {
-            return Match.IsOver ? "The players have left."
+            return winner.HasValue ? $"{NameOf(winner.Value.Opponent())} left, so {NameOf(winner.Value)} wins the match."
+                 : Match.IsOver ? "The players have left."
                  : playerLeft ? "One of the players left, so the match is over."
                  : "Nobody played for three days, so this match has ended.";
         }

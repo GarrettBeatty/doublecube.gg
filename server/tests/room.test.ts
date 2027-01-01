@@ -250,13 +250,72 @@ describe("a match", () => {
     expect(host.room.summary(tokens.get(ann)!)).toMatchObject({ status: "closed", opponentLeft: false });
   });
 
-  it("ends at once when a player leaves on purpose", () => {
+  it("is lost by a player who leaves on purpose", () => {
+    const watcher = host.watch();
     bob.say({ type: "leave_match" });
-    expect(ann.last("match_closed").opponentLeft).toBe(true);
+    for (const client of [ann, watcher]) expect(client.last("match_closed")).toEqual({ type: "match_closed", opponentLeft: true, winner: "white" });
     expect(bob.types()).not.toContain("match_closed");
     expect(host.room.isClosed).toBe(true);
     expect(host.room.summary(tokens.get(bob)!)).toBeNull();
-    expect(host.room.summary(tokens.get(ann)!)).toMatchObject({ status: "closed", opponentLeft: true, opponentName: "Bob" });
+    expect(host.room.summary(tokens.get(ann)!)).toMatchObject({ status: "closed", opponentLeft: true, youWon: true, opponentName: "Bob" });
+    expect(comeBack(ann).last("error").message).toBe("Bob left the match, so you win it.");
+    expect(comeBack(bob).last("error").message).toBe("That match has ended.");
+
+    expect(host.games).toHaveLength(1);
+    expect(host.games[0].record).toMatchObject({ winner: 0, winType: 1, points: 3, endedBy: "left" });
+    expect(host.games[0].record.events.at(-1)).toMatchObject({ type: EventType.resign, player: 1 });
+  });
+
+  it("is also lost by leaving between two games, with a record that says so", () => {
+    bob.say({ type: "resign" });
+    ann.say({ type: "leave_match" });
+    expect(bob.last("match_closed").winner).toBe("black");
+    expect(host.games[1].record).toMatchObject({ gameNumber: 2, whiteScore: 1, blackScore: 0, winner: 1, points: 3, endedBy: "left" });
+    expect(host.games[1].record.events.map((event) => event.type)).toEqual([EventType.roll, EventType.resign]);
+    expect(host.games[0].record).not.toHaveProperty("endedBy");
+  });
+
+  it("can't be lost once it's over, by losing the connection, or by standing still", () => {
+    for (let game = 0; game < 3; game++) {
+      bob.say({ type: "resign" });
+      if (game < 2) for (const player of [ann, bob]) player.say({ type: "next_game" });
+    }
+    ann.say({ type: "leave_match" });
+    expect(bob.last("match_closed")).toEqual({ type: "match_closed", opponentLeft: true });
+    expect(host.room.summary(tokens.get(bob)!)).toBeNull();
+    expect(host.games).toHaveLength(3);
+
+    const other = new TestHost();
+    const [a, b] = [other.room.hostGrant().seatToken, other.join("Bob")];
+    other.connect(a).drop();
+    other.connect(b).drop();
+    other.wait(IDLE_LIMIT_MS);
+    expect(other.room.summary(a)).toMatchObject({ status: "closed", opponentLeft: false, youWon: false });
+    expect(other.games).toEqual([]);
+  });
+
+  it("costs nothing to leave while the other player has never been there", () => {
+    const early = new TestHost();
+    const { seatToken } = early.room.hostGrant();
+    const guest = early.connect(early.join("Bob"));
+    expect(guest.last("match_started").bothArrived).toBe(false);
+    guest.say({ type: "leave_match" });
+    expect(early.games).toEqual([]);
+    expect(early.room.summary(seatToken)).toMatchObject({ status: "closed", opponentLeft: true, youWon: false });
+    expect(early.connect(seatToken).last("error").message).toBe("That match has ended.");
+  });
+
+  it("counts from when both have been there, also for matches from before that was noted", () => {
+    const old = host.room.save();
+    expect(old.bothArrived).toBe(true);
+    delete old.bothArrived;
+    host.restore(structuredClone(old));
+    expect(host.room.save().bothArrived).toBe(true);
+    host.restore({ ...structuredClone(old), seats: [{ ...old.seats[0], sawStart: false }, old.seats[1]] });
+    expect(host.room.save().bothArrived).toBe(false);
+    // A later game that one of them hasn't seen yet
+    host.restore({ ...structuredClone(old), recorded: 1, seats: [{ ...old.seats[0], sawStart: false }, old.seats[1]] });
+    expect(host.room.save().bothArrived).toBe(true);
   });
 
   it("tells each player's list whose turn it is, and the score from their side", () => {

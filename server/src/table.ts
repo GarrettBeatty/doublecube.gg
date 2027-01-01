@@ -64,7 +64,7 @@ function takeSeat(
   if (from.place !== null) return;
   if (hello.protocol !== PROTOCOL_VERSION) return refuseOldVersion(from);
   const seat = room?.seatOf(hello.seatToken) ?? null;
-  if (!room || seat === null) return refuse(from, "REJOIN_FAILED", "That match has ended.");
+  if (!room || seat === null) return refuse(from, "REJOIN_FAILED", room?.describeEnd(hello.seatToken) ?? "That match has ended.");
 
   // The old connection may still look alive, or belong to another window.
   for (const connection of all) {

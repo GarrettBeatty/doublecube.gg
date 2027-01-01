@@ -28,6 +28,11 @@ export class Match {
     return this.length > 1 && !this.isCrawfordGame;
   }
 
+  /** How many points a player still needs to win the match. */
+  public pointsToWin(player: PlayerColor): number {
+    return this.length - (player === "white" ? this.whiteScore : this.blackScore);
+  }
+
   /** Adds a finished game's points. Scores are capped at the match length. */
   public recordResult(result: { winner: PlayerColor; pointsAwarded: number }): void {
     if (this.isOver) throw new Error("The match is already over.");
