@@ -42,7 +42,10 @@ namespace DoubleCube.UI
         public event Action OnReplayPlayPause;
         public event Action<int> OnReplaySeek;
 
+        private const string OwnHistoryTitle = "GAME HISTORY";
+
         private GameObject _historyModal;
+        private Text _historyTitle;
         private readonly List<HistoryRow> _historyRows = new List<HistoryRow>();
         private Text _historyMessage;
         private Text _historyStatus;
@@ -59,8 +62,9 @@ namespace DoubleCube.UI
         {
             _historyModal = CreateFullscreenDimmer("HistoryModal", Palette.ScrimDark);
             RectTransform card = CreateRoundedCard(_historyModal.transform, "HistoryCard", new Vector2(680f, 740f), Palette.PanelCard, Palette.Accent, 2.2f);
-            CreateText(card, "HistoryTitle", "GAME HISTORY", 32, FontStyle.Bold, Palette.AccentBright,
+            _historyTitle = CreateText(card, "HistoryTitle", OwnHistoryTitle, 32, FontStyle.Bold, Palette.AccentBright,
                 new Vector2(0f, 322f), new Vector2(600f, 46f), TextAnchor.MiddleCenter);
+            ShrinkToFit(_historyTitle, 16);
             CreateDivider(card, "HistoryDivider", new Vector2(0f, 286f), 600f);
 
             for (int i = 0; i < HistoryRowsPerPage; i++)
@@ -103,8 +107,10 @@ namespace DoubleCube.UI
         public bool IsHistoryOpen => _historyModal != null && _historyModal.activeSelf;
 
         /// <param name="games">Finished games, newest first.</param>
-        public void ShowHistory(IReadOnlyList<HistoryGame> games)
+        /// <param name="title">Whose games they are, unless they're the player's own.</param>
+        public void ShowHistory(IReadOnlyList<HistoryGame> games, string title = null)
         {
+            _historyTitle.text = title ?? OwnHistoryTitle;
             _historyGames = games;
             _historySkill = SkillStore.Load();
             ShowHistoryPage(Mathf.Min(_historyPage, HistoryPageCount - 1));

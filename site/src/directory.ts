@@ -1,6 +1,6 @@
 import type { Directory } from "../../server/src/api.js";
 import { RoomError } from "../../server/src/room.js";
-import { listGames, readGame } from "./archive.js";
+import { gameInMatch, gamesInMatch, listGames, readGame } from "./archive.js";
 import type { LobbyObject } from "./lobby-object.js";
 import type { MatchObject, Result } from "./match-object.js";
 import type { PlayerObject } from "./player-object.js";
@@ -30,6 +30,8 @@ export function directory(env: DirectoryEnv): Directory {
     dropSeats: (id, seatTokens) => env.PLAYERS.getByName(id).dropSeats(seatTokens),
     gamesOf: (id, after, count) => listGames(env.DATABASE, id, after, count),
     gameOf: (id, gameId) => readGame(env.DATABASE, id, gameId),
+    gamesIn: (code) => gamesInMatch(env.DATABASE, code),
+    gameIn: (code, number) => gameInMatch(env.DATABASE, code, number),
   };
 }
 

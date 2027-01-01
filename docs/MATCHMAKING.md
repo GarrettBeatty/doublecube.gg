@@ -35,7 +35,7 @@ Built without *Find an opponent*, which joins later:
 **The person inviting**
 
 1. Taps *Invite a friend*. The match exists straight away.
-2. Sees the link `doublecube.gg/j/K7M4QX`, with **Share** (phones) or **Copy link** (computers), and the code in large letters for reading aloud.
+2. Sees the link `doublecube.gg/j/K7M4QXRT`, with **Share** (phones) or **Copy link** (computers), and the code in large letters for reading aloud.
 3. Can stay, play the computer, or close the app. The invite lasts **24 hours** and is listed under *Online matches*, where it can also be cancelled. A message tells them when the friend joins.
 
 **The friend**
@@ -83,7 +83,7 @@ Built without *Find an opponent*, which joins later:
 | **Match object**, one per match | Seats, rules, event log, invite expiry. Its name is the code, so finding a match needs no lookup table |
 | **Matchmaker object**, one in total | The list of people searching. Pairs two, creates their match, hands each a seat, and forgets them |
 
-- **Codes:** six characters without look-alikes (no 0/O, 1/I/L). That's 31 letters and digits, about 890 million codes. With a limit on attempts, guessing an open invite isn't practical.
+- **Codes:** eight characters without look-alikes (no 0/O, 1/I/L). That's 31 letters and digits, about 850 billion codes. With a limit on attempts, guessing one isn't practical. A code belongs to its match for good: the match's object remembers that it was used, and the stored games are found by it (`GET /api/matches/{code}/games`). Six-character codes are from before that, and can be used again.
 - **The code only gets you an empty seat.** Returning to a seat needs the secret token kept on that device. The token never appears in a link.
 - **Creating a code** fails if that match object is already in use, and tries another.
 - **Searching** keeps one socket open to the matchmaker. Closing it leaves the search, so nobody is matched with a person who has gone.

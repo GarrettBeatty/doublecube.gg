@@ -30,7 +30,7 @@ function clean(text: string, length: number): string {
     .replace(/[?&#][\w-]+=[^\s()]*/g, "…")
     // Player IDs, secrets and seat tokens, then invite codes
     .replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9a-f]{32,}/gi, "…")
-    .replace(/\b[A-HJKMNP-Z2-9]{6}\b/g, "…")
+    .replace(/\b[A-HJKMNP-Z2-9]{6}(?:[A-HJKMNP-Z2-9]{2})?\b/g, "…")
     .replace(/\b\d{1,3}(\.\d{1,3}){3}\b/g, "…")
     .replace(/\s*\n\s*/g, " | ")
     .replace(/[\p{C}\p{Zl}\p{Zp}]/gu, " ")

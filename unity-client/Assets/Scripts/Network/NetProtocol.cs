@@ -267,6 +267,24 @@ namespace DoubleCube.Network
         /// <summary>Empty while the second seat is free.</summary>
         public string guestName;
         public bool hasClock;
+        /// <summary>Whether it has been played to the end.</summary>
+        public bool isOver;
+    }
+
+    /// <summary>A finished game as anyone with the link to its match sees it.</summary>
+    [Serializable]
+    public class SharedGame
+    {
+        /// <summary>Its place among all games of the match, from 1 on.</summary>
+        public int number;
+        /// <summary>Without its events when it comes from a list.</summary>
+        public GameRecord record;
+    }
+
+    [Serializable]
+    public class SharedGameList
+    {
+        public SharedGame[] games;
     }
 
     [Serializable]
@@ -306,6 +324,7 @@ namespace DoubleCube.Network
         public string winType;
         public int pointsAwarded;
         public string endedBy;
+        public int number;
         public SerializedClock clock;
         public string code;
         public string message;

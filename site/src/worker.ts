@@ -1,4 +1,4 @@
-import { errorResponse, handleApi, parseCode } from "../../server/src/api.js";
+import { errorResponse, handleApi, parseCode, sharedGames } from "../../server/src/api.js";
 import type { MatchInfo } from "../../server/src/protocol.js";
 import { RoomError } from "../../server/src/room.js";
 import { directory, type DirectoryEnv } from "./directory.js";
@@ -66,7 +66,7 @@ function isCrash(request: Request): boolean {
 
 function limitFor(request: Request, env: Env): RateLimit {
   const { pathname } = new URL(request.url);
-  if (/^\/api\/games(\/|$)/.test(pathname)) return env.HISTORY_LIMIT;
+  if (/^\/api\/(matches\/[^/]+\/)?games(\/|$)/.test(pathname)) return env.HISTORY_LIMIT;
   if (isCrash(request)) return env.CRASH_LIMIT;
   switch (`${request.method} ${pathname}`) {
     case "POST /api/matches":
@@ -97,18 +97,11 @@ async function socket(request: Request, env: Env, pathname: string): Promise<Res
 /** The game's own page, saying who sent the invite while it loads and in link previews. */
 async function invitePage(request: Request, env: Env, pathname: string): Promise<Response> {
   const page = await env.ASSETS.fetch(new URL("/play", request.url));
-  const code = parseCode(pathname.slice("/j/".length));
-  let info: MatchInfo | null = null;
-  if (code && (await isAllowed(request, env))) {
-    info = await directory(env).matchInfo(code).catch(() => null);
-  }
+  const code = parseCode(pathname.split("/")[2]);
+  const about = code && (await isAllowed(request, env)) ? await describeMatch(env, code) : null;
 
-  const title = !info
-    ? "Play backgammon on DoubleCube"
-    : info.isOpen
-      ? `${info.hostName} invited you to play backgammon`
-      : `Watch ${info.hostName} play ${info.guestName} at backgammon`;
-  const details = info ? `A match to ${info.matchLength}. No account or download needed.` : "Free, open-source backgammon in your browser.";
+  const title = about?.title ?? "Play backgammon on DoubleCube";
+  const details = about?.details ?? "Free, open-source backgammon in your browser.";
   const response = new HTMLRewriter()
     // The page asks for its files by relative path.
     .on("head", { element: (e) => void e.prepend('<base href="/">', { html: true }) })
@@ -116,11 +109,27 @@ async function invitePage(request: Request, env: Env, pathname: string): Promise
     .on('meta[property="og:description"]', { element: (e) => void e.setAttribute("content", details) })
     .on('meta[property="og:url"]', { element: (e) => void e.setAttribute("content", request.url) })
     .on('link[rel="canonical"]', { element: (e) => void e.remove() })
-    .on("#message", { element: (e) => void (info && e.setInnerContent(`${title}. ${details}`)) })
+    .on("#message", { element: (e) => void (about && e.setInnerContent(`${title}. ${details}`)) })
     .transform(new Response(page.body, page));
   response.headers.set("Cache-Control", "no-store");
   response.headers.set("X-Robots-Tag", "noindex");
   return response;
+}
+
+/** What the link to a match leads to right now, or null when there is nothing. */
+async function describeMatch(env: Env, code: string): Promise<{ title: string; details: string } | null> {
+  const matches = directory(env);
+  const info: MatchInfo | null = await matches.matchInfo(code).catch(() => null);
+  if (info && !info.isOver) {
+    return {
+      title: info.isOpen ? `${info.hostName} invited you to play backgammon` : `Watch ${info.hostName} play ${info.guestName} at backgammon`,
+      details: `A match to ${info.matchLength}. No account or download needed.`,
+    };
+  }
+  const last = (await sharedGames(matches, code).catch(() => [])).at(-1);
+  if (!last) return null;
+  const { whiteName, blackName, matchLength } = last.record;
+  return { title: `${whiteName} against ${blackName} at backgammon`, details: `Replay and review their match to ${matchLength}, move by move.` };
 }
 
 const TYPES: Record<string, string> = {

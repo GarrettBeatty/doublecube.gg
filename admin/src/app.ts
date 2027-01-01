@@ -156,7 +156,7 @@ async function answer(question: string, body: Record<string, unknown>, place: Pl
 
 async function findMatch({ matches }: Place, text: unknown) {
   const code = parseCode(textOf(text));
-  if (!code) throw new Problem("A match code has six letters and digits.");
+  if (!code) throw new Problem("A match code has eight letters and digits, and older ones have six.");
   const match = matches.getByName(code);
   const report = await match.report();
   if (!report) throw new Problem("There is no match with that code. Matches are forgotten three days after they close.", 404);

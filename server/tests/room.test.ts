@@ -115,7 +115,7 @@ describe("an invite", () => {
     const host = new TestHost(5);
     const ann = host.connect(host.room.hostGrant().seatToken);
     expect(ann.last("waiting")).toEqual({ type: "waiting", roomCode: "ABC234", matchLength: 5 });
-    expect(host.room.info()).toEqual({ roomCode: "ABC234", hostName: "Ann", matchLength: 5, isOpen: true, guestName: "", hasClock: false });
+    expect(host.room.info()).toEqual({ roomCode: "ABC234", hostName: "Ann", matchLength: 5, isOpen: true, guestName: "", hasClock: false, isOver: false });
 
     const bob = host.connect(host.join("Bob"));
     expect(ann.last("match_started")).toMatchObject({ playerColor: "white", opponentName: "Bob", match: { length: 5 } });
@@ -778,6 +778,14 @@ describe("watching", () => {
     expect(old.last("error").code).toBe("UPDATE_REQUIRED");
     for (let i = 0; i < MAX_WATCHERS; i++) host.watch();
     expect(host.watch()).toMatchObject({ isClosed: true, place: null });
+  });
+});
+
+describe("a code", () => {
+  it("names the match for good when it is a permanent one", () => {
+    const idOf = (code: string) => MatchRoom.create(code, "Ann", 1, 0, { send: () => {} }).save().id;
+    expect(idOf("ABCD2345")).toBe("ABCD2345");
+    expect(idOf("ABC234")).toHaveLength(36);
   });
 });
 

@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
-import { archiveGame, listGames, readGame } from "../../site/src/archive.js";
+import { archiveGame, gameInMatch, gamesInMatch, listGames, readGame } from "../../site/src/archive.js";
 import { removeTestGame } from "../../site/src/release-tests.js";
 import type { Directory } from "../src/api.js";
 import { GameShelf } from "../src/history.js";
@@ -52,6 +52,31 @@ describe("storing finished games", () => {
     expect(games.map(({ id, match_id, finished_at }) => [id, match_id, finished_at])).toEqual([["m:1", "m", 5], ["m:2", "m", 5]]);
     expect(JSON.parse(games[0].record as string)).toEqual(game.record);
     expect(sqlite.prepare("SELECT game_id FROM game_players WHERE player_id = 'bob-id'").all()).toMatchObject([{ game_id: "m:1" }]);
+  });
+});
+
+describe("the games of a match", () => {
+  it("are there for its link, in order, and no others", async () => {
+    const { database } = openDatabase();
+    const shelf = new GameShelf();
+    for (const number of [10, 2, 1]) {
+      const game = { ...finishedGame(`ABCD2345:${number}`, number), matchId: "ABCD2345" };
+      await archiveGame(database, game);
+    }
+    for (const number of [1, 2, 10]) shelf.add({ ...finishedGame(`ABCD2345:${number}`, number), matchId: "ABCD2345" });
+    await archiveGame(database, finishedGame("m:1", 5));
+    shelf.add(finishedGame("m:1", 5));
+
+    const games = await gamesInMatch(database, "ABCD2345");
+    expect(games.map(({ number }) => number)).toEqual([1, 2, 10]);
+    expect(games[0].record).toMatchObject({ whiteName: "Ann", points: 2 });
+    expect(games[0].record).not.toHaveProperty("events");
+    expect(shelf.ofMatch("ABCD2345")).toEqual(games);
+    expect(JSON.stringify(games)).not.toContain("ann-id");
+
+    expect((await gameInMatch(database, "ABCD2345", 2))!.events).toHaveLength(1);
+    expect(shelf.inMatch("ABCD2345", 2)).toEqual(await gameInMatch(database, "ABCD2345", 2));
+    expect([await gameInMatch(database, "ABCD2345", 3), shelf.inMatch("ABCD2345", 3)]).toEqual([null, null]);
   });
 });
 

@@ -67,6 +67,13 @@ export interface KeptGame {
   players: { color: PlayerColor; playerId: string }[];
 }
 
+/** Codes of this length are never used again, so their links lead to the same match for good. Older ones have six characters. */
+export const PERMANENT_CODE_LENGTH = 8;
+
+export function isPermanent(code: string): boolean {
+  return code.length === PERMANENT_CODE_LENGTH;
+}
+
 /** Something the caller asked for that isn't possible, with words to show the player. */
 export class RoomError extends Error {
   constructor(
@@ -121,7 +128,8 @@ export class MatchRoom {
         expiresAt: now + INVITE_LIMIT_MS,
         isClosed: false,
         leftBy: null,
-        id: crypto.randomUUID(),
+        // A code that is never used again is also what the link to the finished games needs.
+        id: isPermanent(code) ? code : crypto.randomUUID(),
         ...(hasClock ? { clock: TurnClock.forMatch(length).save() } : {}),
       },
       options,
@@ -157,6 +165,7 @@ export class MatchRoom {
       isOpen: this.data.seats[1] === null,
       guestName: this.data.seats[1]?.name ?? "",
       hasClock: this.clock !== null,
+      isOver: this.match.isOver,
     };
   }
 
@@ -561,7 +570,14 @@ export class MatchRoom {
   private describeResult(now: number): ServerMessage | null {
     const result = this.game?.getGameOverResult();
     if (!this.game || !result) return null;
-    return { type: "game_over", ...result, state: this.game.serialize(), match: this.match.serialize(), ...this.timeLeft(now) };
+    return {
+      type: "game_over",
+      ...result,
+      state: this.game.serialize(),
+      match: this.match.serialize(),
+      ...(isPermanent(this.data.code) && this.data.recorded ? { number: this.data.recorded } : {}),
+      ...this.timeLeft(now),
+    };
   }
 
   /** The current game from no one's side. */

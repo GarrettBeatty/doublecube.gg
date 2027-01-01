@@ -14,8 +14,10 @@
   <script>
     // Unity keeps saved games per folder of the page's address, so an invite link (/j/CODE) has to become the game's usual
     // address before it starts. On doublecube.gg that is /play, which shares its saves with /, where the game used to be.
-    const invite = location.pathname.match(/^\/j\/([^/]+)/);
+    const invite = location.pathname.match(/^\/j\/([^/]+(?:\/\d+)?)/);
     if (invite) history.replaceState(null, "", "/play?invite=" + invite[1]);
+    // The game shows a match's link while it is open, and this again afterwards.
+    window.doubleCubeHome = location.pathname;
 
     // Unity 6000.7 crashes on every touch in browsers with JSPI, such as Safari 27 (Unity issue UUM-164207). Without it,
     // Unity does the same as in browsers that never had it. Try removing this after updating Unity.

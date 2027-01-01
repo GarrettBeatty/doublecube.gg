@@ -98,6 +98,8 @@ namespace DoubleCube.Network
         /// <summary>The code of the match this is connected or connecting to, or null.</summary>
         public string RoomCode => _seat?.roomCode;
         public string InviteLink => _seat == null ? null : Core.InviteCode.ToLink(_seat.serverUrl, _seat.roomCode);
+        /// <summary>The last finished game's place in the link to it, or 0 when it has none.</summary>
+        public int LastGameNumber { get; private set; }
         /// <summary>Whether the opponent has the match open right now.</summary>
         public bool OpponentIsHere { get; private set; }
 
@@ -541,6 +543,7 @@ namespace DoubleCube.Network
 
                 case "game_over":
                     PlayerColor winner = NetProtocol.ParsePlayerColor(envelope.winner, PlayerColor.White);
+                    LastGameNumber = envelope.number;
                     OnGameOver?.Invoke(winner, envelope.winType, envelope.pointsAwarded, envelope.endedBy == "time", envelope.state, envelope.match);
                     break;
 

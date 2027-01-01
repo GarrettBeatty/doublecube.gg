@@ -48,10 +48,13 @@ Most people who want to play backgammon online meet the same three problems: the
 | `/play?mode=puzzle` | Today's puzzle |
 | `/play?mode=learn&lesson=hitting` | One lesson, by its ID in `Lessons.cs`, or the list without one |
 | `/play?mode=history`, `settings`, `support` | That screen. Closing it returns to the home page |
-| `/j/ABC234` | An invite, or a match to watch |
+| `/j/ABCD2345` | One match, for good: the invite, then the board for its players and the live match for anyone else, and afterwards its games, to replay and review |
+| `/j/ABCD2345/2` | Its second game |
 
 - What is left out is what was played last, and anything unknown is ignored (`PlayRequest.cs`). Starting a match asks first when another one is unfinished.
 - The game takes the choices out of the address once it has read them, so reloading goes on with the match instead of starting another.
+- While an online match, its invite or one of its games is on screen, the address bar shows its `/j/` link, and `/play` again afterwards. Unity keeps saves by the page's path, so the page moves a `/j/` link to `/play?invite=` before the game starts (`index.html` of the web template).
+- The link shows a finished match to whoever has it, both names included, but never lets anyone play as someone else. Finished matches aren't listed anywhere, and search engines are asked to leave them out. Codes with six letters, from before links were permanent, work until their match is closed.
 - The home page can't read the game's saves. The game leaves it short lines in the browser's `localStorage` under `doublecube.`: the unfinished match, the number of online matches, and the level and length chosen last (`GameController.Website.cs`). They hold no codes, tokens or names of other people.
 - Room is left for *Find an opponent* above *Play a friend online*, and for online games under *Past games*. Nothing on the page mentions them until they work.
 - `WebPage.HasHomePage` is the one switch between the two. The phone apps have no website around them, so they keep the full title screen. The rest of this section is the plan for it.
@@ -78,7 +81,7 @@ Match length and difficulty move off the home screen into each mode's own setup,
 |---|---|---|
 | Computer | Five levels of difficulty (2.5) | **Exists** |
 | Quick Match | 1, 3, 5 or 7 points; rated or casual | The server's part exists, switched off ([MATCHMAKING.md](MATCHMAKING.md)) |
-| Friend by link | `doublecube.gg/j/ABC234` opens the browser, and later the app | **Exists**, in the browser |
+| Friend by link | `doublecube.gg/j/ABCD2345` opens the browser, and later the app | **Exists**, in the browser |
 | Pass and play | Board turns for each player | **Exists** |
 | Daily puzzle | One position a day, the same for everyone (2.6) | **Exists** |
 | Play by turns | Days per move, with notifications | Later |

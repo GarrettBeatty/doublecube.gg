@@ -1,5 +1,6 @@
-import type { ListedGame, PlayedGame } from "../../server/src/history.js";
+import { type ListedGame, MAX_SHARED_GAMES, type PlayedGame, type SharedGame } from "../../server/src/history.js";
 import type { PlayerColor } from "../../server/src/protocol.js";
+import type { GameRecord } from "../../server/src/record.js";
 import type { KeptGame } from "../../server/src/room.js";
 
 /** Stores a finished game for good. Storing it again changes nothing, so this can be repeated until it works. */
@@ -42,6 +43,23 @@ export async function readGame(database: D1Database, playerId: string, gameId: s
     .bind(gameId, playerId)
     .first<GameRow>();
   return row && { ...row, record: JSON.parse(row.record) };
+}
+
+/** All finished games of a match, in order, without their moves. */
+export async function gamesInMatch(database: D1Database, matchId: string): Promise<SharedGame[]> {
+  const { results } = await database
+    .prepare(
+      `SELECT CAST(substr(id, length(match_id) + 2) AS INTEGER) AS number, json_remove(record, '$.events') AS record
+       FROM games WHERE match_id = ? ORDER BY number DESC LIMIT ?`,
+    )
+    .bind(matchId, MAX_SHARED_GAMES)
+    .all<{ number: number; record: string }>();
+  return results.map(({ number, record }) => ({ number, record: JSON.parse(record) })).reverse();
+}
+
+export async function gameInMatch(database: D1Database, matchId: string, number: number): Promise<GameRecord | null> {
+  const row = await database.prepare("SELECT record FROM games WHERE id = ?").bind(`${matchId}:${number}`).first<{ record: string }>();
+  return row && JSON.parse(row.record);
 }
 
 /** Takes a game out again, for the tests of a release. Does nothing when this player wasn't in it. */

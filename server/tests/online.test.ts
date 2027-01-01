@@ -1,7 +1,9 @@
+import { NEW_CODE_LENGTH } from "../src/api.js";
+import { PERMANENT_CODE_LENGTH } from "../src/room.js";
 import { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { WebSocket } from "ws";
-import type { GameList, PlayedGame } from "../src/history.js";
+import type { GameList, PlayedGame, SharedGames } from "../src/history.js";
 import { createAppServer } from "../src/index.js";
 import {
   ClientMessage,
@@ -130,7 +132,7 @@ describe("playing online", () => {
     await ann.next("pong");
 
     const info = await call("GET", `/matches/${host.roomCode.toLowerCase()}`);
-    expect(info.body).toEqual({ roomCode: host.roomCode, hostName: "Ann", matchLength: 3, isOpen: true, guestName: "", hasClock: false });
+    expect(info.body).toEqual({ roomCode: host.roomCode, hostName: "Ann", matchLength: 3, isOpen: true, guestName: "", hasClock: false, isOver: false });
     expect((await call("POST", `${path}/join`, { playerName: "Ann" }, annId)).body).toEqual(host);
     const { body: guest } = await call<SeatGrant>("POST", `${path}/join`, { playerName: "Bob" }, bobId);
     expect((await ann.next("match_started")).opponentName).toBe("Bob");
@@ -229,7 +231,12 @@ describe("playing online", () => {
   });
 
   it("plays a whole game, which then is in the history of its players only", async () => {
-    await playGame(...(await startMatch(1)));
+    const seats = await startMatch(1);
+    const { roomCode } = seats[0];
+    const isShared = NEW_CODE_LENGTH === PERMANENT_CODE_LENGTH;
+    expect(roomCode).toHaveLength(NEW_CODE_LENGTH);
+    expect(await call("GET", `/matches/${roomCode}/games`)).toMatchObject({ status: 404, body: { code: "MATCH_NOT_FOUND" } });
+    await playGame(...seats);
 
     const { game, list } = await latestGame(annId);
     expect(list).toMatchObject({ hasMore: false });
@@ -242,6 +249,20 @@ describe("playing online", () => {
     expect(forAnn.body.record.events.length).toBeGreaterThan(10);
     expect(forBob.body).toEqual({ ...forAnn.body, color: forAnn.body.color === "white" ? "black" : "white" });
     for (const { playerId } of [annId, bobId]) expect(JSON.stringify([list, forAnn.body, forBob.body])).not.toContain(playerId);
+
+    // Whoever has the link sees the match's games, but not how to play in it.
+    if (isShared) {
+      expect(game.id).toBe(`${roomCode}:1`);
+      expect((await call("GET", `/matches/${roomCode}`)).body).toMatchObject({ isOver: true });
+      const shared = await call<SharedGames>("GET", `/matches/${roomCode}/games`);
+      expect(shared.body).toEqual({ games: [{ number: 1, record: game.record }] });
+      const sharedGame = await call("GET", `/matches/${roomCode}/games/1`);
+      expect(sharedGame.body).toEqual({ record: forAnn.body.record });
+      for (const secret of [...seats.map(({ seatToken }) => seatToken), annId.playerId, bobId.playerId]) {
+        expect(JSON.stringify([shared.body, sharedGame.body])).not.toContain(secret);
+      }
+      for (const number of ["2", "0", "x"]) expect(await call("GET", `/matches/${roomCode}/games/${number}`)).toMatchObject({ status: 404, body: { code: "GAME_NOT_FOUND" } });
+    }
 
     // Only a release can remove a game, and only with its key.
     for (const key of [undefined, "wrong"]) {

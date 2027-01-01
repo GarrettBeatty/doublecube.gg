@@ -238,14 +238,29 @@ namespace DoubleCube.Presentation
         {
             _audio.PlayUiClick();
             string code = InviteCode.Parse(text);
-            if (code == null) _hud.SetOnlineStatus("A code has 6 letters and numbers, like ABC234.");
-            else OpenInvite(code);
+            if (code == null) _hud.SetOnlineStatus("A code has 8 letters and numbers, like ABCD2345.");
+            else OpenInvite(code, InviteCode.GameNumberFromLink(text));
         }
 
-        private void OpenInvite(string code)
+        /// <param name="gameNumber">Opens that finished game of the match, unless it is 0.</param>
+        private void OpenInvite(string code, int gameNumber)
         {
             _hud.ShowOnlineMenu();
-            RunOnlineRequest("Looking for the match...", FindMatch(code));
+            RunOnlineRequest("Looking for the match...", gameNumber > 0 ? FindGame(code, gameNumber) : FindMatch(code));
+        }
+
+        private IEnumerator FindGame(string code, int number)
+        {
+            yield return MatchApi.LoadSharedGame(_net.ServerUrl, code, number, game =>
+            {
+                FinishOnlineRequest();
+                _returnsHome = WebPage.HasHomePage;
+                // Afterwards, the list of this match's games comes up.
+                _sharedCode = code;
+                _sharedGames = new List<HistoryGame> { HistoryGame.Shared(game.record, number) };
+                OpenSharedGame(code, number, game.record);
+            }, HandleRequestFailed);
+            if (_sharedCode == code) yield return MatchApi.ListSharedGames(_net.ServerUrl, code, list => KeepSharedGames(code, list.games), _ => { });
         }
 
         private IEnumerator FindMatch(string code)
@@ -256,17 +271,32 @@ namespace DoubleCube.Presentation
             if (mine != null)
             {
                 FinishOnlineRequest();
-                WebPage.ShowHomeUrl();
                 OpenMatch(mine);
                 yield break;
             }
 
-            yield return MatchApi.LookUp(_net.ServerUrl, code, info =>
+            MatchInfo info = null;
+            string problem = null;
+            yield return MatchApi.LookUp(_net.ServerUrl, code, found => info = found, message => problem = message);
+            if (info == null || info.isOver)
             {
-                FinishOnlineRequest();
-                if (info.isOpen) _hud.ShowInvitation(info.roomCode, info.hostName, info.matchLength, info.hasClock);
-                else _hud.ShowWatchOffer(info.roomCode, info.hostName, info.guestName, info.matchLength);
-            }, HandleRequestFailed);
+                SharedGame[] games = null;
+                yield return MatchApi.ListSharedGames(_net.ServerUrl, code, list => games = list.games, _ => { });
+                if (games != null && games.Length > 0)
+                {
+                    FinishOnlineRequest();
+                    ShowSharedMatch(code, games);
+                    yield break;
+                }
+            }
+            if (info == null)
+            {
+                HandleRequestFailed(problem);
+                yield break;
+            }
+            FinishOnlineRequest();
+            if (info.isOpen) _hud.ShowInvitation(info.roomCode, info.hostName, info.matchLength, info.hasClock);
+            else _hud.ShowWatchOffer(info.roomCode, info.hostName, info.guestName, info.matchLength);
         }
 
         private void HandleJoinInvite(string code, string playerName)
@@ -301,7 +331,6 @@ namespace DoubleCube.Presentation
             FinishOnlineRequest();
             // Somebody who plays a friend doesn't need asking whether they know the game.
             TutorialStore.WasWelcomed = true;
-            WebPage.ShowHomeUrl();
             OpenSeat(grant.roomCode, grant.seatToken, hasStarted);
             RefreshOnlineMatches();
         }
@@ -389,7 +418,7 @@ namespace DoubleCube.Presentation
         private void HandleNetReconnectFailed(string reason)
         {
             // Once a match is on, its session deals with this.
-            if (_session is ServerSession) return;
+            if (_session is ServerSession || _sessionBehindReplay is ServerSession) return;
             _hud.HideConnectionDialog();
             if (_hud.IsShowingOpenInvite)
             {
@@ -412,7 +441,7 @@ namespace DoubleCube.Presentation
 
         private void HandleNetWatching(string whiteName, string blackName, bool isNewGame, SerializedBoardState serialized, SerializedMatchState match)
         {
-            var session = _session as WatchSession;
+            WatchSession session = _session as WatchSession ?? _sessionBehindReplay as WatchSession;
             if (session == null)
             {
                 session = new WatchSession(_net);
@@ -424,6 +453,7 @@ namespace DoubleCube.Presentation
         private OnlineSession OpenOnlineSession()
         {
             if (_session is OnlineSession current) return current;
+            if (_sessionBehindReplay is OnlineSession behind) return behind;
             if (_onlineRequest != null) StopCoroutine(_onlineRequest);
             FinishOnlineRequest();
             _lastOpened = _net.RoomCode;

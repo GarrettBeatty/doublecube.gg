@@ -28,6 +28,7 @@ namespace DoubleCube.Presentation
         private void HandleOpenHistory()
         {
             _audio.PlayUiClick();
+            _sharedCode = null;
             PlayerCredentials player = PlayerAccount.Load(_net.ServerUrl);
             _onlineHistory = player == null ? null : OnlineGameStore.LoadHistory(player.playerId);
             _isLoadingHistory = false;
@@ -39,6 +40,11 @@ namespace DoubleCube.Presentation
         /// <summary>Shows what is known so far.</summary>
         private void ShowHistory()
         {
+            if (_sharedCode != null)
+            {
+                ShowSharedGames();
+                return;
+            }
             _historyProblem = null;
             _openingGame = null;
             RefreshHistory();
@@ -93,11 +99,16 @@ namespace DoubleCube.Presentation
         private void HandleHistoryGameClicked(HistoryGame game)
         {
             _audio.PlayUiClick();
+            if (game.SharedNumber > 0)
+            {
+                HandleSharedGameClicked(game);
+                return;
+            }
             OnlineGame online = game.Online;
             GameRecord record = online == null ? game.Record : OnlineGameStore.LoadGame(online);
             if (record != null)
             {
-                OpenReplay(record, online?.Color);
+                OpenReplay(record, online?.Color, InviteCode.GamePath(online?.id));
                 return;
             }
 
@@ -112,7 +123,7 @@ namespace DoubleCube.Presentation
                 _openingGame = null;
                 ShowHistoryStatus();
                 if (!_hud.IsHistoryOpen) return;
-                if (isPlayable) OpenReplay(loaded.record, loaded.Color);
+                if (isPlayable) OpenReplay(loaded.record, loaded.Color, InviteCode.GamePath(online.id));
                 else ShowDamagedRecording();
             }, message =>
             {
@@ -124,9 +135,10 @@ namespace DoubleCube.Presentation
         }
 
         /// <param name="viewer">Whose game this was, if the recording doesn't say.</param>
-        private void OpenReplay(GameRecord record, PlayerColor? viewer)
+        /// <param name="path">The end of the link to it, or null when it has none.</param>
+        private void OpenReplay(GameRecord record, PlayerColor? viewer, string path)
         {
-            ReplaySession replay = ReplaySession.Create(record, viewer);
+            ReplaySession replay = record != null && record.IsPlayable ? ReplaySession.Create(record, viewer) : null;
             if (replay == null)
             {
                 ShowDamagedRecording();
@@ -136,6 +148,7 @@ namespace DoubleCube.Presentation
             AskBeforeLeaving("WATCH", () =>
             {
                 OpenSession(replay);
+                _replayPath = path;
                 replay.Begin();
             });
         }

@@ -2,11 +2,13 @@ import { DurableObject } from "cloudflare:workers";
 import { matchNotFound } from "../../server/src/api.js";
 import type { MatchInfo, MatchLength, MatchSummary, SeatGrant } from "../../server/src/protocol.js";
 import { type MatchReport, reportOn } from "../../server/src/report.js";
-import { type KeptGame, MatchRoom, RoomError, type Place, type RoomOptions, type SavedRoom } from "../../server/src/room.js";
+import { type KeptGame, isPermanent, MatchRoom, RoomError, type Place, type RoomOptions, type SavedRoom } from "../../server/src/room.js";
 import { archiveGame } from "./archive.js";
 import { type Connection, receive, release } from "../../server/src/table.js";
 
 const ROOM_KEY = "room";
+/** All that is left of a match with a permanent code, so that its link never leads to another one. */
+const USED_KEY = "used";
 /** Followed by the ID of a finished game that isn't in the database yet. */
 const UNSENT_KEY = "unsent:";
 const RETRY_MS = 5 * 60_000;
@@ -71,7 +73,7 @@ export class MatchObject extends DurableObject {
 
   /** Returns null when this code is already in use. */
   async create(code: string, hostName: string, length: MatchLength, hasClock: boolean): Promise<SeatGrant | null> {
-    if (this.room) return null;
+    if (this.room || this.ctx.storage.kv.get(USED_KEY)) return null;
     this.room = MatchRoom.create(code, hostName, length, Date.now(), this.options, hasClock);
     await this.settle();
     return this.room.hostGrant();
@@ -170,9 +172,11 @@ export class MatchObject extends DurableObject {
     }
 
     if (this.room && !this.room.tick(now) && this.unsent.size === 0) {
+      const code = this.room.hostGrant().roomCode;
       this.room = null;
       await this.ctx.storage.deleteAlarm();
       await this.ctx.storage.deleteAll();
+      if (isPermanent(code)) this.ctx.storage.kv.put(USED_KEY, true);
       return;
     }
     await this.settle();

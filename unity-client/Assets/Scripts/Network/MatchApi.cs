@@ -56,6 +56,18 @@ namespace DoubleCube.Network
             return SendAsPlayer(server, $"games/{id}", null, done, failed);
         }
 
+        /// <summary>The finished games of a match, for anyone with its link.</summary>
+        public static IEnumerator ListSharedGames(string server, string code, Action<SharedGameList> done, Action<string> failed)
+        {
+            return Send(server, $"matches/{code}/games", null, null, done, (_, message) => failed(message));
+        }
+
+        /// <summary>One of them, with its moves.</summary>
+        public static IEnumerator LoadSharedGame(string server, string code, int number, Action<SharedGame> done, Action<string> failed)
+        {
+            return Send(server, $"matches/{code}/games/{number}", null, null, done, (_, message) => failed(message));
+        }
+
         /// <summary>Tells the server that a game is open, and gets how many are.</summary>
         /// <param name="session">A random ID that is only used until the game closes.</param>
         public static IEnumerator CheckIn(string server, string session, Action<PresenceInfo> done)

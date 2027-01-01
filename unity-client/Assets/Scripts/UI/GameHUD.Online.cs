@@ -58,6 +58,9 @@ namespace DoubleCube.UI
         /// <summary>Whether the player wants a turn clock in matches against friends.</summary>
         public bool WantsClock { get; private set; }
 
+        /// <summary>The code of the match that the player is being invited to or may watch, while that is on screen.</summary>
+        public string InvitationOnScreen => _onlinePanel.activeSelf && _invitation.activeSelf ? _invitationCode : null;
+
         public bool IsShowingOpenInvite => _onlinePanel.activeSelf && _openInvite.activeSelf;
 
         private void BuildOnlinePanel()
@@ -119,7 +122,7 @@ namespace DoubleCube.UI
             CreateDivider(group, "MenuDivider", new Vector2(0f, -52f), 540f);
             CreateText(group, "LblCode", "GOT A CODE FROM A FRIEND?", 14, FontStyle.Bold, Palette.TextMuted,
                 new Vector2(0f, -84f), new Vector2(540f, 24f), TextAnchor.MiddleLeft);
-            _onlineCode = CreateInputField(group, "InputCode", "", "Like ABC234", new Vector2(-95f, -126f), new Vector2(350f, 54f));
+            _onlineCode = CreateInputField(group, "InputCode", "", "Like ABCD2345", new Vector2(-95f, -126f), new Vector2(350f, 54f));
             CreateButton(group, "BtnOpenCode", "OPEN", new Vector2(180f, -126f), new Vector2(180f, 54f),
                 Palette.ButtonGo, Palette.TextCream, 20, () => OnCodeEntered?.Invoke(_onlineCode.text), outlineColor: Palette.ButtonGoEdge);
         }

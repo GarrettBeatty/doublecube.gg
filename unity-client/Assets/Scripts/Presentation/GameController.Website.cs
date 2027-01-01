@@ -33,7 +33,7 @@ namespace DoubleCube.Presentation
             string code = InviteCode.FromLink(WebPage.Url);
             if (code != null)
             {
-                OpenInvite(code);
+                OpenInvite(code, InviteCode.GameNumberFromLink(WebPage.Url));
                 return;
             }
 

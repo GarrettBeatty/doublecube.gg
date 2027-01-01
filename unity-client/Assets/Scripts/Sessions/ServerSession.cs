@@ -28,6 +28,12 @@ namespace DoubleCube.Sessions
             }
         }
 
+        /// <summary>The end of the link to the game that decided the match, or null when there is none.</summary>
+        public string LastGamePath => State.Phase == TurnPhase.GameOver && Match.IsOver && Net.LastGameNumber > 0 ? $"{RoomCode}/{Net.LastGameNumber}" : null;
+
+        /// <summary>How the match was cut off, or null while it can go on. For when nobody was listening at the time.</summary>
+        public SessionEvent Ending { get; private set; }
+
         /// <summary>How many others are watching.</summary>
         public abstract int OtherWatchers { get; }
 
@@ -221,18 +227,24 @@ namespace DoubleCube.Sessions
 
         private void HandleReconnectFailed(string reason)
         {
-            Raise(SessionEventType.MatchAborted, NearSide, reason);
+            RaiseEnding(new SessionEvent { Type = SessionEventType.MatchAborted, Player = NearSide, Message = reason });
         }
 
         private void HandleMatchClosed(bool playerLeft, PlayerColor? winner)
         {
-            Raise(new SessionEvent
+            RaiseEnding(new SessionEvent
             {
                 Type = SessionEventType.MatchAborted,
                 Player = winner ?? NearSide.Opponent(),
                 IsMatchWon = winner.HasValue,
                 Message = DescribeClosing(playerLeft, winner)
             });
+        }
+
+        private void RaiseEnding(SessionEvent e)
+        {
+            Ending = e;
+            Raise(e);
         }
 
         private void HandleServerError(string code, string message)

@@ -112,11 +112,17 @@ namespace DoubleCube.Core
         /// <summary>Null for a game that was played on this device.</summary>
         public readonly OnlineGame Online;
 
-        private HistoryGame(GameRecord record, OnlineGame online)
+        /// <summary>The game's place in the match whose link was opened, or 0 for the player's own games.</summary>
+        public readonly int SharedNumber;
+
+        private HistoryGame(GameRecord record, OnlineGame online, int sharedNumber = 0)
         {
             Record = record;
             Online = online;
+            SharedNumber = sharedNumber;
         }
+
+        public static HistoryGame Shared(GameRecord record, int number) => new HistoryGame(record, null, number);
 
         public string NameOf(PlayerColor color)
         {

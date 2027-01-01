@@ -79,6 +79,7 @@ namespace DoubleCube.Presentation
             UpdateSession();
             UpdatePuzzle();
             UpdateReturnHome();
+            UpdateAddress();
             UpdateOnline(Time.unscaledDeltaTime);
         }
 

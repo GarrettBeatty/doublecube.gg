@@ -23,6 +23,9 @@ namespace DoubleCube.Network
         private static extern void OB_ShowHomeUrl();
 
         [DllImport("__Internal")]
+        private static extern void OB_ShowMatchUrl(string path);
+
+        [DllImport("__Internal")]
         private static extern void OB_TellHomePage(string key, string text);
 
         [DllImport("__Internal")]
@@ -44,8 +47,12 @@ namespace DoubleCube.Network
 
         public static void Copy(string text) => OB_CopyText(text);
 
-        /// <summary>Takes an invite that has been dealt with out of the address bar, so reloading doesn't open it again.</summary>
+        /// <summary>Takes a match or a request that has been dealt with out of the address bar, so reloading doesn't open it again.</summary>
         public static void ShowHomeUrl() => OB_ShowHomeUrl();
+
+        /// <summary>Puts the link to a match in the address bar, so that reloading comes back to it.</summary>
+        /// <param name="path">The match's code, and for one of its games a slash and the number.</param>
+        public static void ShowMatchUrl(string path) => OB_ShowMatchUrl(path);
 
         /// <summary>Leaves a line for the home page to show, or takes it away when empty.</summary>
         public static void TellHomePage(string key, string text) => OB_TellHomePage(key, text);
@@ -61,6 +68,10 @@ namespace DoubleCube.Network
         public static void Copy(string text) => GUIUtility.systemCopyBuffer = text;
 
         public static void ShowHomeUrl()
+        {
+        }
+
+        public static void ShowMatchUrl(string path)
         {
         }
 

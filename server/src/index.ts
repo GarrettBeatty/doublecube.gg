@@ -60,11 +60,14 @@ export function createAppServer(heartbeatIntervalMs = HEARTBEAT_INTERVAL_MS): Ap
     if (!player) throw unknownPlayer();
     return player;
   };
+  /** A link must not lead to another match later. */
+  const usedCodes = new Set<string>();
   const games = new GameShelf();
   const presence = new PresenceCounter();
   const directory: Directory = {
     async createMatch(code, hostName, length, hasClock) {
-      if (tables.has(code)) return null;
+      if (usedCodes.has(code)) return null;
+      usedCodes.add(code);
       const table = new Table(
         (send) => MatchRoom.create(code, hostName, length, Date.now(), { send, keepGame: (game) => games.add(game) }, hasClock),
         () => tables.delete(code),
@@ -91,6 +94,8 @@ export function createAppServer(heartbeatIntervalMs = HEARTBEAT_INTERVAL_MS): Ap
     dropSeats: async (id, seatTokens) => playerOf(id).dropSeats(seatTokens),
     gamesOf: async (id, after, count) => games.list(id, after, count),
     gameOf: async (id, gameId) => games.get(id, gameId),
+    gamesIn: async (code) => games.ofMatch(code),
+    gameIn: async (code, number) => games.inMatch(code, number),
   };
 
   const queue = new Set<QueueConnection>();

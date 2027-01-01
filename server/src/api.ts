@@ -1,5 +1,5 @@
 import { describeCrash, MAX_CRASH_BYTES } from "./crashes.js";
-import { GameList, GAMES_PER_PAGE, ListedGame, PlayedGame } from "./history.js";
+import { GameList, GAMES_PER_PAGE, ListedGame, PlayedGame, SharedGame, SharedGames } from "./history.js";
 import { hashSecret, MAX_MATCHES, unknownPlayer } from "./players.js";
 import {
   MatchInfo,
@@ -12,11 +12,14 @@ import {
   PresenceInfo,
   SeatGrant,
 } from "./protocol.js";
-import { RoomError } from "./room.js";
+import { GameRecord } from "./record.js";
+import { isPermanent, PERMANENT_CODE_LENGTH, RoomError } from "./room.js";
 
 // Without 0/O, 1/I/L, which are easy to mix up when read aloud.
 const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-const CODE_LENGTH = 6;
+const CODE_LENGTHS = [6, PERMANENT_CODE_LENGTH];
+// Becomes PERMANENT_CODE_LENGTH once the live version knows such codes, so that going back to it loses no match.
+export const NEW_CODE_LENGTH: number = 6;
 const MAX_BODY_BYTES = 1024;
 
 const STATUS: Record<string, number> = {
@@ -56,6 +59,11 @@ export interface Directory {
   gamesOf(id: string, after: string | null, count: number): Promise<ListedGame[]>;
   /** Returns null when there is no such game, or this player wasn't in it. */
   gameOf(id: string, gameId: string): Promise<PlayedGame | null>;
+
+  /** The finished games of the match with a permanent code, in order. */
+  gamesIn(code: string): Promise<SharedGame[]>;
+  /** One of them with its moves, or null when there is no such game. */
+  gameIn(code: string, number: number): Promise<GameRecord | null>;
 }
 
 export function matchNotFound(): RoomError {
@@ -65,7 +73,7 @@ export function matchNotFound(): RoomError {
 /** Accepts a code the way people type it. Returns null when it can't be one. */
 export function parseCode(text: string): string | null {
   const code = text.replace(/[\s-]/g, "").toUpperCase();
-  return code.length === CODE_LENGTH && [...code].every((c) => CODE_ALPHABET.includes(c)) ? code : null;
+  return CODE_LENGTHS.includes(code.length) && [...code].every((c) => CODE_ALPHABET.includes(c)) ? code : null;
 }
 
 /**
@@ -79,6 +87,8 @@ export function parseCode(text: string): string | null {
  *     GET  /api/matches/{code}                                       ->  MatchInfo
  *     POST /api/matches/{code}/join  *  { playerName }               ->  SeatGrant
  *     POST /api/matches/{code}/clear *                               ->  MatchList, without that match if it was closed
+ *     GET  /api/matches/{code}/games                                 ->  SharedGames, for anyone with a permanent code
+ *     GET  /api/matches/{code}/games/{number}                        ->  { record }, with its moves
  *     POST /api/crashes                 { message, stack, version, isLoading }  ->  {}, and the server logs it
  *     GET  /api/games                *                               ->  GameList, the player's latest finished games
  *     GET  /api/games?after={id}     *                               ->  GameList, the ones before that game
@@ -99,12 +109,12 @@ export function errorResponse(error: RoomError): Response {
   return withCors(Response.json({ code: error.code, message: error.message }, { status: STATUS[error.code] ?? 400 }));
 }
 
-type Answer = PresenceInfo | PlayerCredentials | MatchList | SeatGrant | MatchInfo | GameList | PlayedGame | Record<string, never>;
+type Answer = PresenceInfo | PlayerCredentials | MatchList | SeatGrant | MatchInfo | GameList | PlayedGame | SharedGames | { record: GameRecord } | Record<string, never>;
 
 async function route(request: Request, directory: Directory): Promise<Answer> {
   const { pathname, searchParams } = new URL(request.url);
-  const [, api, collection, codeText, action, ...rest] = pathname.split("/");
-  const endpoint = `${request.method} ${collection}${codeText === undefined ? "" : "/code"}${action === undefined ? "" : `/${action}`}`;
+  const [, api, collection, codeText, action, number, ...rest] = pathname.split("/");
+  const endpoint = `${request.method} ${collection}${codeText === undefined ? "" : "/code"}${action === undefined ? "" : `/${action}`}${number === undefined ? "" : "/number"}`;
   if (api !== "api" || rest.length > 0) throw new RoomError("NOT_FOUND", "Not found.");
 
   switch (endpoint) {
@@ -140,6 +150,19 @@ async function route(request: Request, directory: Directory): Promise<Answer> {
 
     case "GET matches/code":
       return directory.matchInfo(requireCode(codeText));
+
+    case "GET matches/code/games": {
+      const games = await sharedGames(directory, requireCode(codeText));
+      if (games.length === 0) throw matchNotFound();
+      return { games };
+    }
+
+    case "GET matches/code/games/number": {
+      const code = requireCode(codeText);
+      const record = isPermanent(code) && /^[1-9]\d{0,5}$/.test(number) ? await directory.gameIn(code, Number(number)) : null;
+      if (!record) throw new RoomError("GAME_NOT_FOUND", "This match has no such game.");
+      return { record };
+    }
 
     case "POST matches/code/join": {
       const code = requireCode(codeText);
@@ -180,6 +203,11 @@ async function route(request: Request, directory: Directory): Promise<Answer> {
     default:
       throw new RoomError("NOT_FOUND", "Not found.");
   }
+}
+
+/** Older codes can be used again, so they say nothing about which finished games are meant. */
+export async function sharedGames(directory: Directory, code: string): Promise<SharedGame[]> {
+  return isPermanent(code) ? directory.gamesIn(code) : [];
 }
 
 function requireCode(text: string): string {
@@ -253,7 +281,7 @@ export async function createMatch(directory: Directory, hostName: string, length
 function randomCode(): string {
   const limit = 256 - (256 % CODE_ALPHABET.length); // Above this, some letters would come up more often.
   let code = "";
-  while (code.length < CODE_LENGTH) {
+  while (code.length < NEW_CODE_LENGTH) {
     const [byte] = crypto.getRandomValues(new Uint8Array(1));
     if (byte < limit) code += CODE_ALPHABET[byte % CODE_ALPHABET.length];
   }

@@ -84,7 +84,6 @@ namespace DoubleCube.Presentation
             bool wasLesson = _session is TutorialSession;
             if (_session is OnlineSession online && online.Match.IsOver) _givenUp.Add(online.RoomCode);
             CloseSession();
-            WebPage.ShowHomeUrl(); // The link to a match stays while watching, so that reloading returns to it.
             _net.Disconnect(); // Also stops opening a match that hasn't answered yet.
             _hud.SetNotice(null);
             _hud.HideConnectionDialog();
@@ -120,19 +119,33 @@ namespace DoubleCube.Presentation
         private void HandleReviewLastGame()
         {
             OpenLastGame(playing: false);
-            HandleReviewClicked();
         }
 
         private void OpenLastGame(bool playing)
         {
+            if (_session is ServerSession server && server.LastGamePath != null)
+            {
+                _audio.PlayUiClick();
+                if (!_isFetchingLastGame) StartCoroutine(FetchLastGame(server, playing));
+                return;
+            }
             ReplaySession replay = _session?.LastRecord != null ? ReplaySession.Create(_session.LastRecord) : null;
             if (replay == null) return;
 
             _audio.PlayUiClick();
+            OpenReplayOfSession(replay, null, playing);
+        }
+
+        /// <summary>The session waits behind the recording, to go back to.</summary>
+        /// <param name="playing">Whether to play the game, or else to review it.</param>
+        private void OpenReplayOfSession(ReplaySession replay, string path, bool playing)
+        {
             _sessionBehindReplay = DetachSession();
             _session = replay;
             _session.Happened += HandleSessionEvent;
+            _replayPath = path;
             replay.Begin(playing);
+            if (!playing) HandleReviewClicked();
         }
 
         private void ReturnToFinishedGame()
@@ -145,7 +158,10 @@ namespace DoubleCube.Presentation
             ClearMoveTrail();
             SyncBoard(animate: false);
             RefreshTurnState();
-            ShowGameResult();
+            // An online match can have gone on in the meantime.
+            if (_session is ServerSession server && server.Ending != null) HandleSessionEvent(server.Ending);
+            else if (State.Phase != TurnPhase.GameOver) HandleSessionEvent(new SessionEvent { Type = SessionEventType.GameRestored, Player = State.CurrentTurn });
+            else ShowGameResult();
         }
 
         // ------------------------------------------------------------------
@@ -332,7 +348,7 @@ namespace DoubleCube.Presentation
         {
             WinInfo win = State.Winner.Value;
             _hud.ShowGameOver(win, _session.Match, _session.NameOf(win.Winner),
-                _session.NameOf(PlayerColor.White), _session.NameOf(PlayerColor.Black), canReplay: _session.LastRecord != null, isWatching: _session is WatchSession, matchLoss: _session.MatchLoss);
+                _session.NameOf(PlayerColor.White), _session.NameOf(PlayerColor.Black), canReplay: _session.LastRecord != null || (_session as ServerSession)?.LastGamePath != null, isWatching: _session is WatchSession, matchLoss: _session.MatchLoss);
         }
 
         private void StopGameOverDelay()

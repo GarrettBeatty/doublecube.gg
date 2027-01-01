@@ -25,6 +25,21 @@ export interface GameList {
   hasMore: boolean;
 }
 
+/** A finished game as anyone with the link to its match sees it. */
+export interface SharedGame {
+  /** Its place among all games of the match, rematches included, from 1 on. */
+  number: number;
+  record: ListedGame["record"];
+}
+
+export interface SharedGames {
+  /** In the order they were played. */
+  games: SharedGame[];
+}
+
+/** The most games of a match that its link lists, the latest ones. */
+export const MAX_SHARED_GAMES = 200;
+
 /** Finished games in memory, for a server without a database. The oldest are dropped beyond a limit. */
 export class GameShelf {
   /** Oldest first. */
@@ -45,11 +60,27 @@ export class GameShelf {
     return own.slice(start, start + count).map(({ record: { events: _, ...record }, ...game }) => ({ ...game, record }));
   }
 
+  /** All finished games of a match, in order. */
+  public ofMatch(matchId: string): SharedGame[] {
+    return this.games
+      .filter((game) => game.matchId === matchId)
+      .slice(-MAX_SHARED_GAMES)
+      .map(({ id, record: { events: _, ...record } }) => ({ number: numberOf(id), record }));
+  }
+
+  public inMatch(matchId: string, number: number): GameRecord | null {
+    return this.games.find(({ id }) => id === `${matchId}:${number}`)?.record ?? null;
+  }
+
   /** Returns null when there is no such game, or this player wasn't in it. */
   public get(playerId: string, gameId: string): PlayedGame | null {
     const game = this.games.find(({ id }) => id === gameId);
     return game ? seenBy(playerId, game) : null;
   }
+}
+
+function numberOf(gameId: string): number {
+  return Number(gameId.slice(gameId.indexOf(":") + 1));
 }
 
 function seenBy(playerId: string, { id, players, record }: KeptGame): PlayedGame | null {

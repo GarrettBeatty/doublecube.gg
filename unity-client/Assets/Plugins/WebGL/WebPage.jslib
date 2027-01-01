@@ -19,7 +19,12 @@ mergeInto(LibraryManager.library, {
   },
 
   OB_ShowHomeUrl: function () {
-    if (location.search) history.replaceState(null, "", location.pathname);
+    var home = window.doubleCubeHome || location.pathname;
+    if (location.search || location.pathname !== home) history.replaceState(null, "", home);
+  },
+
+  OB_ShowMatchUrl: function (pathPtr) {
+    history.replaceState(null, "", "/j/" + UTF8ToString(pathPtr));
   },
 
   // The home page can't read the game's saves, so the game leaves it a line of text.

@@ -149,6 +149,8 @@ export interface MatchInfo {
   /** Empty while the second seat is free. */
   guestName: string;
   hasClock: boolean;
+  /** Whether it has been played to the end. Its players may still start a rematch. */
+  isOver?: boolean;
 }
 
 export interface ApiError {
@@ -224,6 +226,8 @@ export type ServerMessage =
       match: SerializedMatchState;
       /** Set when the loser lost the whole match without playing it out. */
       endedBy?: MatchLoss;
+      /** The game's place in the link to it, /j/{code}/{number}. Missing when the match has no permanent code. */
+      number?: number;
       clock?: ClockState;
     }
   /** What someone watching gets instead of match_started and match_resumed: when they come, and for every new game. */

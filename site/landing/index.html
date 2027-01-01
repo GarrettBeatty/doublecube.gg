@@ -160,7 +160,7 @@
           <h2>Got a code from a friend?</h2>
           <p class="soft"><label for="code">Type it here, or just open their link.</label></p>
           <form class="code" id="join">
-            <input id="code" name="code" placeholder="ABC234" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="code-problem">
+            <input id="code" name="code" placeholder="ABCD2345" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="code-problem">
             <button>Join</button>
             <p id="code-problem" role="alert"></p>
           </form>
@@ -245,9 +245,9 @@
     find("join").addEventListener("submit", (event) => {
       event.preventDefault();
       // People paste whole links too.
-      const typed = find("code").value.trim().replace(/^.*\/j\//, "").replace(/[\s-]/g, "").toUpperCase();
-      if (/^[A-HJKMNP-Z2-9]{6}$/.test(typed)) location.href = "/j/" + typed;
-      else find("code-problem").textContent = "Codes have six letters and digits, such as ABC234.";
+      const typed = find("code").value.trim().replace(/^.*\/j\//, "").replace(/[/?#].*$/, "").replace(/[\s-]/g, "").toUpperCase();
+      if (/^[A-HJKMNP-Z2-9]{6}([A-HJKMNP-Z2-9]{2})?$/.test(typed)) location.href = "/j/" + typed;
+      else find("code-problem").textContent = "Codes have eight letters and digits, such as ABCD2345.";
     });
 
     // An almost empty room isn't an invitation, so small numbers stay out of sight.
