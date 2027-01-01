@@ -406,7 +406,7 @@ The FIBS formula, backgammon's long-standing standard. It accounts for match len
 
 ### 3.13 Cost
 
-The free plan allows 100,000 Durable Object rows written per day. Assuming about 5 writes per turn and 50 turns per game, that's roughly **400 online games a day** before paying. This is an estimate to replace with measurements. The paid plan starts at $5 a month and includes 50 million rows a month. Computer games, reviews and hints cost nothing, since they run on the device.
+Measured on staging on 2027-01-01 ([PRESSURE.md](PRESSURE.md)): a match writes a little over one row for each action, and a game has about 200 actions. The free plan allows 100,000 Durable Object rows written per day, which is roughly **450 online games a day**. The lobby object, which counts who is online, is awake whenever a few people are around. Awake all day, it would use most of the free plan's allowance of time, which all projects on the account share. The paid plan starts at $5 a month and includes 50 million rows a month. Computer games, reviews and hints cost nothing, since they run on the device.
 
 ### 3.14 The owner's dashboard
 

@@ -21,6 +21,7 @@ What could come next, as of 2026-12-31. [DESIGN.md](DESIGN.md) and [MATCHMAKING.
 - Chat in online matches, where players can type anything, and a way to mute the opponent
 - Dice in online games that anyone can check after the game
 - Limits on how many matches someone can start and how much a connection can send, against spam
+- A pressure test that plays many matches with watchers at once
 - Watching a match live, by the same link that invited the players
 - A live count of players online
 - Save and resume, a history of online games and the last 50 local ones, replays and game review
@@ -39,14 +40,13 @@ What could come next, as of 2026-12-31. [DESIGN.md](DESIGN.md) and [MATCHMAKING.
 
 ## Queue
 
-Work from the top. On 2027-01-01 the owner decided to move the game out of Unity with nothing lost, which is P7 and P8. Until that is done, build nothing new in Unity, and leave items 1 and 10b, which are about the Unity phone apps, for the new ones. Later on 2027-01-01 the owner put accounts next, as item A, which is built. On 2027-01-01 the owner put A to C first, so that strangers can be paired after them, and then D and E, about the dice. On 2026-12-31 the owner put online play ahead of the remaining learning features. An item leaves this list when it is live, and moves to "Built".
+Work from the top. On 2027-01-01 the owner decided to move the game out of Unity with nothing lost, which is P7 and P8. Until that is done, build nothing new in Unity, and leave items 1 and 10b, which are about the Unity phone apps, for the new ones. Later on 2027-01-01 the owner put accounts next, as item A, which is built. On 2027-01-01 the owner put A to C first, so that strangers can be paired after them (C, the pressure test, is done: [PRESSURE.md](PRESSURE.md)), and then D and E, about the dice. On 2026-12-31 the owner put online play ahead of the remaining learning features. An item leaves this list when it is live, and moves to "Built".
 
 | # | Item | Done when |
 |---|---|---|
 | P7 | **The new game: online** | Section 7 is ticked. Built, and leaves this list once it is confirmed live |
 | P8 | **The new game goes live, and Unity goes** | Sections 8 and 9 are ticked |
 | B | **House rules page** | A short page of conduct and terms, linked from the home page and the game. The text goes live when the owner has approved it |
-| C | **Pressure test** | A script plays many matches with watchers at once against staging. What the server can take, and what gave way first, is written down |
 | D | **"How our dice work" page** | A short page in plain language, linked from the home page and from CHECK THESE DICE. It says how online dice are made and checked, and also what the check can't show, and that games against the computer and pass and play have ordinary random dice. See [DESIGN.md](DESIGN.md), section 2.7 |
 | E | **Dice statistics** | Players see how often they rolled each number and doubles, next to what is expected, and whether the difference is normal for that many rolls. Online and local games are counted apart |
 | 1 | **Firebase in the phone apps** | Analytics and crash reports from test builds for iPhone and Android arrive in the Firebase console, and nothing is sent before the player agrees. The browser version, its download size and a fresh copy of the repository without the SDK must keep building. See "Keep in mind" in STATUS.md |

@@ -65,6 +65,8 @@ cd site && npm install && npx vite --port 5199
 cd server && SERVER_URL=http://localhost:5199 npm test
 ```
 
+`npm run pressure` plays many matches at once against staging or a local server. Read [docs/PRESSURE.md](docs/PRESSURE.md) first.
+
 To self-host with Docker:
 
 ```bash
