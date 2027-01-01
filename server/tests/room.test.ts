@@ -115,8 +115,8 @@ describe("an invite", () => {
   it("waits for a friend, and starts when they join", () => {
     const host = new TestHost(5);
     const ann = host.connect(host.room.hostGrant().seatToken);
-    expect(ann.last("waiting")).toEqual({ type: "waiting", roomCode: "ABC234", matchLength: 5 });
-    expect(host.room.info()).toEqual({ roomCode: "ABC234", hostName: "Ann", matchLength: 5, isOpen: true, guestName: "", hasClock: false, isOver: false });
+    expect(ann.last("waiting")).toEqual({ type: "waiting", roomCode: "ABC234", matchLength: 5, nextDiceHash: expect.stringMatching(/^[0-9a-f]{64}$/) });
+    expect(host.room.info()).toEqual({ roomCode: "ABC234", hostName: "Ann", matchLength: 5, isOpen: true, guestName: "", hasClock: false, isOver: false, nextDiceHash: expect.any(String) });
 
     const bob = host.connect(host.join("Bob"));
     expect(ann.last("match_started")).toMatchObject({ playerColor: "white", opponentName: "Bob", match: { length: 5 } });

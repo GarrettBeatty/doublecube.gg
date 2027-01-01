@@ -76,9 +76,9 @@ export function createAppServer(heartbeatIntervalMs = HEARTBEAT_INTERVAL_MS): Ap
       return table.room.hostGrant();
     },
     matchInfo: async (code) => tableOf(code).room.info(),
-    async joinMatch(code, name) {
+    async joinMatch(code, name, diceSeed) {
       const table = tableOf(code);
-      const grant = table.room.join(name, Date.now());
+      const grant = table.room.join(name, Date.now(), diceSeed);
       table.schedule();
       return grant;
     },

@@ -771,7 +771,8 @@ namespace DoubleCube.Presentation
                     Stop = replay.Stop,
                     LastStop = replay.LastStop,
                     IsPlaying = replay.IsPlaying,
-                    CanReview = _reviewCoroutine == null
+                    CanReview = _reviewCoroutine == null,
+                    HasDiceProof = replay.Record.dice.Exists
                 },
                 Lesson = DescribeLesson() ?? DescribePuzzle(),
                 IsOnline = _session is OnlineSession,

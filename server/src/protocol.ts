@@ -1,3 +1,4 @@
+import { type DiceSeed, parseDiceSeed } from "./dice.js";
 export type PlayerColor = "white" | "black";
 export type CubeOwner = "none" | "white" | "black";
 export type TurnPhase = "roll" | "move" | "double_response" | "game_over";
@@ -158,6 +159,8 @@ export interface MatchInfo {
   hasClock: boolean;
   /** Whether it has been played to the end. Its players may still start a rematch. */
   isOver?: boolean;
+  /** While a seat is free: the hash of the first game's dice, for which whoever joins can add a number. */
+  nextDiceHash?: string;
 }
 
 export interface ApiError {
@@ -181,6 +184,8 @@ export type ClientMessage =
   | { type: "leave_match" }
   /** Says one of the ready-made phrases. */
   | { type: "chat"; phrase: ChatPhrase }
+  /** Adds this player's random number to the dice of the next game. Only the first one counts. */
+  | ({ type: "dice_seed" } & DiceSeed)
   | GameAction
   | { type: "ping" };
 
@@ -204,7 +209,7 @@ export type GameAction =
 
 export type ServerMessage =
   /** Seated, but nobody has joined yet. */
-  | { type: "waiting"; roomCode: string; matchLength: MatchLength }
+  | { type: "waiting"; roomCode: string; matchLength: MatchLength; nextDiceHash?: string }
   | {
       type: "match_started" | "match_resumed";
       roomCode: string;
@@ -215,6 +220,8 @@ export type ServerMessage =
       bothArrived?: boolean;
       state: SerializedBoardState;
       match: SerializedMatchState;
+      /** The hash of the next game's dice, which the players can add a number to until it begins. See dice.ts. */
+      nextDiceHash?: string;
       clock?: ClockState;
     }
   | {
@@ -321,6 +328,11 @@ export function parseClientMessage(raw: string): ClientMessage | null {
     case "chat":
       if (!CHAT_PHRASES.includes(msg.phrase as ChatPhrase)) return null;
       return { type: "chat", phrase: msg.phrase as ChatPhrase };
+
+    case "dice_seed": {
+      const seed = parseDiceSeed(msg.hash, msg.seed);
+      return seed && { type: "dice_seed", ...seed };
+    }
 
     case "roll_dice":
       return { type: "roll_dice" };

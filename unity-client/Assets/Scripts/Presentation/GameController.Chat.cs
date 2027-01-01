@@ -19,12 +19,14 @@ namespace DoubleCube.Presentation
                 _hud.OnChatClicked += HandleChatClicked;
                 _hud.OnChatPhraseClicked += HandleChatPhrase;
                 _hud.OnMuteClicked += HandleMuteClicked;
+                _hud.OnCheckDiceClicked += HandleCheckDice;
             }
             else
             {
                 _hud.OnChatClicked -= HandleChatClicked;
                 _hud.OnChatPhraseClicked -= HandleChatPhrase;
                 _hud.OnMuteClicked -= HandleMuteClicked;
+                _hud.OnCheckDiceClicked -= HandleCheckDice;
             }
         }
 

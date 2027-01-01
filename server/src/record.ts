@@ -1,3 +1,4 @@
+import type { DiceProof } from "./dice.js";
 import type { SavedMatch } from "./match.js";
 import type { MatchLoss, PlayerColor } from "./protocol.js";
 import type { GameOverResult } from "./rules.js";
@@ -39,6 +40,8 @@ export interface GameRecord {
   points: number;
   /** Set when the loser gave up the whole match, which also leaves a resignation as the last event. */
   endedBy?: MatchLoss;
+  /** Shows that the rolls were fixed before the game. Missing in older games. */
+  dice?: DiceProof;
   events: GameEvent[];
 }
 
@@ -53,6 +56,7 @@ export function createRecord(
   names: { whiteName: string; blackName: string },
   cubeEnabled: boolean,
   now: number,
+  dice?: DiceProof,
 ): GameRecord {
   const { length: matchLength, whiteScore, blackScore, gameNumber, isCrawfordGame } = match;
   return {
@@ -69,6 +73,7 @@ export function createRecord(
     winType: WIN_TYPES[result.winType],
     points: result.pointsAwarded,
     ...(result.endedBy ? { endedBy: result.endedBy } : {}),
+    ...(dice ? { dice } : {}),
     events: events.map((event) => ({ ...event })),
   };
 }

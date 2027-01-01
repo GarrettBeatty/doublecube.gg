@@ -15,23 +15,20 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 
 ## In progress
 
-| Item | Mostly changes |
-|---|---|
-| Eight-character codes (below), then checkable dice | `room.ts`, `rules.ts`, `protocol.ts`, `record.ts` and `api.ts` in `server/src`, `site/src`, the online session, match screens and replay in `unity-client` |
+Nothing.
 
 ## Finished
 
+- **2027-01-01: Checkable dice.** CHECK THESE DICE in the replay of an online game recomputes every roll from numbers that were fixed before the game, and the player's device adds one of its own. Section 2.7 of `docs/DESIGN.md` explains it, also for checking with other tools. Older games have no such numbers.
 - **2027-01-01: Releases wait until the new version answers everywhere.** The release "Keep the computer from refusing a fair resignation" failed on staging and didn't reach the live site: its test began two seconds after publishing, and a match still ran the version before, which refused the new protocol version. Nothing was wrong with the game. The release's tests now wait first, on staging and on the live site. Tried against Cloudflare's local runtime, not yet in a real release.
 - **2026-12-31: Quick chat.** In an online match, CHAT beside the board opens six phrases and a button that mutes the opponent for this match. It still works after the last game, for a "Good game!". Tried in a desktop browser with two players, in all three layouts.
-- **2026-12-31: One permanent link per match.** `/j/CODE` stays in the address bar and leads to the same match for good, and `/j/CODE/2` to its second game. After an online match, the result offers the replay and the review at once. This goes live in two steps: first a version that understands the new eight-character codes, then one that hands them out (`NEW_CODE_LENGTH` in `server/src/api.ts`), so that going back one version never loses a match. Tried in a desktop browser, also at phone size, with two players.
+- **2026-12-31: One permanent link per match.** `/j/CODE` stays in the address bar and leads to the same match for good, and `/j/CODE/2` to its second game. After an online match, the result offers the replay and the review at once. New codes have eight characters. The version before already understood them, so that going back one version loses no match. Tried in a desktop browser, also at phone size, with two players.
 - **2026-12-31: Proper resigning.** A player offers a single game, a gammon or a backgammon, and the opponent accepts or plays on, online and against the computer. Before, resigning always cost a single game, which was a way out of a gammon. Games that were opened before this release have to be reloaded to play online, because they wouldn't understand an offer. Matches in progress go on.
 - **2027-01-01: Release tests stay out of the live numbers.** A release still plays a game on doublecube.gg and reads it back, then takes it out of the database. Until then, a few seconds, the dashboard counts it. Only the release can do that, with a key it makes for itself, as section 3.12 of `docs/DESIGN.md` describes. Tried against Cloudflare's local runtime, not yet in a real release. If a release fails before its game was stored, the game can still turn up later and stay.
 - **2027-01-01: Crash reports from browsers.** When the game crashes, logs an error or can't load in a browser, its page tells our own server, and `npm run errors` lists it with the game's version and commit, the browser and the system. What goes into the log and what is taken out is in section 3.12 of `docs/DESIGN.md`. Tried with a real build in a desktop browser, in which loading failed and then errors were set off by hand.
 - **2027-01-01: Levels 1 to 5 instead of named computer opponents.** Players choose a number, and the computer is just called Computer. The strengths are the same. Matches in progress go on, older games in the history show their level, and older links work. Statistics still call the levels by their former names, so that the numbers stay comparable.
 - **2027-01-01: A new home page that is the main menu.** Its buttons open the game directly in every mode, such as `/play?mode=puzzle`, and `/play` shows only the board and its menu. Unfinished matches are offered at the top of the page. Menus now have the color of the board, and Midnight is the default theme everywhere. Players who picked a theme keep theirs. The website's icon, the picture in shared links and the emblem in the phone apps have Midnight's colors too. The phone apps keep their title screen. The owner approved the design.
 - **2027-01-01: Online games can be replayed and reviewed.** The history screen lists them beside the games against the computer. The list loads when the history is opened, older games follow page by page, and a game that was opened once opens again without a connection. Matches that began before 2027-01-01 may be missing, because nobody noted who played them.
-- **2026-12-31: Turn clock.** Whoever invites a friend can switch it on, and matches between strangers always have it. Running out of time loses the match, also for someone who is away. Matches that were already going have no clock. What was decided along the way is in section 8 of `docs/MATCHMAKING.md`. Not tried yet: a real phone, and whether the warning sound is right.
-- **2027-01-01: A private dashboard for the owner** at `admin.doublecube.gg`, behind Cloudflare's sign-in. It shows how the game is doing, closes matches and replaces offensive names, on the live site or on staging. It is published by hand from `admin/`, not by the release. Its actions were tried on a real match on staging, and the owner has signed in.
 
 ## Not tested yet
 
@@ -52,4 +49,5 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 
 ## Problems seen
 
+- For some seconds after a release that raises `PROTOCOL_VERSION`, a match can still run on the version before, and then refuses players with the new game. Reloading helps. The release's own tests wait for that, and get more tries.
 - The local site (`npx vite --port 5199` in `site/`) can't serve Unity's `.br` files: Cloudflare's local runtime fails in its own Brotli code, and the game doesn't start there. The matches and the API work. Seen on 2026-12-31 on a Mac. doublecube.gg isn't affected. Until it is solved, try a build with `unity-client/Tools/serve-webgl.mjs`.

@@ -1,12 +1,13 @@
-import { NEW_CODE_LENGTH } from "../src/api.js";
-import { PERMANENT_CODE_LENGTH } from "../src/room.js";
 import { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { WebSocket } from "ws";
+import { NEW_CODE_LENGTH } from "../src/api.js";
+import { isProven } from "../src/dice.js";
 import type { GameList, PlayedGame, SharedGames } from "../src/history.js";
 import { createAppServer } from "../src/index.js";
 import {
   ClientMessage,
+  MatchInfo,
   MatchList,
   MatchSummary,
   PlayerCredentials,
@@ -16,6 +17,7 @@ import {
   SeatGrant,
   ServerMessage,
 } from "../src/protocol.js";
+import { PERMANENT_CODE_LENGTH } from "../src/room.js";
 
 // Runs against a server of its own, or against any other one, such as the Cloudflare version:
 // SERVER_URL=http://localhost:5173 npm test
@@ -151,9 +153,13 @@ class Player {
   }
 }
 
+const BOB_SEED = "b2".repeat(16);
+
 async function startMatch(matchLength: number): Promise<[SeatGrant, SeatGrant]> {
   const { body: host } = await call<SeatGrant>("POST", "/matches", { playerName: "Ann", matchLength }, annId);
-  const { body: guest } = await call<SeatGrant>("POST", `/matches/${host.roomCode}/join`, { playerName: "Bob" }, bobId);
+  const { nextDiceHash } = (await call<MatchInfo>("GET", `/matches/${host.roomCode}`)).body;
+  const body = { playerName: "Bob", diceHash: nextDiceHash, diceSeed: BOB_SEED };
+  const { body: guest } = await call<SeatGrant>("POST", `/matches/${host.roomCode}/join`, body, bobId);
   return [host, guest];
 }
 
@@ -167,7 +173,7 @@ describe("playing online", () => {
     await ann.next("pong");
 
     const info = await call("GET", `/matches/${host.roomCode.toLowerCase()}`);
-    expect(info.body).toEqual({ roomCode: host.roomCode, hostName: "Ann", matchLength: 3, isOpen: true, guestName: "", hasClock: false, isOver: false });
+    expect(info.body).toEqual({ roomCode: host.roomCode, hostName: "Ann", matchLength: 3, isOpen: true, guestName: "", hasClock: false, isOver: false, nextDiceHash: expect.any(String) });
     expect((await call("POST", `${path}/join`, { playerName: "Ann" }, annId)).body).toEqual(host);
     const { body: guest } = await call<SeatGrant>("POST", `${path}/join`, { playerName: "Bob" }, bobId);
     expect((await ann.next("match_started")).opponentName).toBe("Bob");
@@ -298,6 +304,9 @@ describe("playing online", () => {
       }
       for (const number of ["2", "0", "x"]) expect(await call("GET", `/matches/${roomCode}/games/${number}`)).toMatchObject({ status: 404, body: { code: "GAME_NOT_FOUND" } });
     }
+
+    expect(forAnn.body.record.dice).toMatchObject({ whiteSeed: "", blackSeed: BOB_SEED });
+    expect(isProven(forAnn.body.record.events, forAnn.body.record.dice!)).toBe(true);
 
     // Only a release can remove a game, and only with its key.
     for (const key of [undefined, "wrong"]) {

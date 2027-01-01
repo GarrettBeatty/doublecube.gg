@@ -26,9 +26,15 @@ namespace DoubleCube.Network
             return Send(server, $"matches/{code}", null, null, done, (_, message) => failed(message));
         }
 
-        public static IEnumerator Join(string server, string code, string playerName, Action<SeatGrant> done, Action<string> failed)
+        public static IEnumerator Join(string server, string code, string playerName, string diceHash, Action<SeatGrant> done, Action<string> failed)
         {
-            return SendAsPlayer(server, $"matches/{code}/join", new JoinMatchRequest { playerName = playerName }, done, failed);
+            var request = new JoinMatchRequest { playerName = playerName };
+            if (!string.IsNullOrEmpty(diceHash))
+            {
+                request.diceHash = diceHash;
+                request.diceSeed = DiceNotes.SeedFor(diceHash);
+            }
+            return SendAsPlayer(server, $"matches/{code}/join", request, done, failed);
         }
 
         /// <summary>The player's own matches.</summary>

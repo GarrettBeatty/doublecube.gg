@@ -495,7 +495,7 @@ export class BackgammonGame {
     // If no legal moves exist immediately after rolling, automatically pass the turn.
     if (this.getLegalMoves().length === 0) {
       this.events?.push(gameEvent("endTurn", player));
-    this.refusedResign = 0;
+      this.refusedResign = 0;
       this.turn = opponentOf(this.turn);
       this.remainingDice = [];
       this.turnPhase = "roll";

@@ -16,6 +16,8 @@ namespace DoubleCube.UI
         public int LastStop;
         public bool IsPlaying;
         public bool CanReview;
+        /// <summary>Whether the recording shows what its dice followed from.</summary>
+        public bool HasDiceProof;
     }
 
     /// <summary>The list of finished games.</summary>

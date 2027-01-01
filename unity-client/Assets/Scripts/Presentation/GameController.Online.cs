@@ -34,6 +34,9 @@ namespace DoubleCube.Presentation
         private readonly string _checkInSession = Guid.NewGuid().ToString();
         private float _checkInTimer;
 
+        /// <summary>The hash of the first game's dice in the match that the player is invited to.</summary>
+        private string _invitationDiceHash;
+
         private void WireOnlineEvents(bool subscribe)
         {
             WireChatEvents(subscribe);
@@ -296,6 +299,7 @@ namespace DoubleCube.Presentation
                 yield break;
             }
             FinishOnlineRequest();
+            _invitationDiceHash = info.nextDiceHash;
             if (info.isOpen) _hud.ShowInvitation(info.roomCode, info.hostName, info.matchLength, info.hasClock);
             else _hud.ShowWatchOffer(info.roomCode, info.hostName, info.guestName, info.matchLength);
         }
@@ -303,7 +307,7 @@ namespace DoubleCube.Presentation
         private void HandleJoinInvite(string code, string playerName)
         {
             _audio.PlayUiClick();
-            RunOnlineRequest("Joining...", MatchApi.Join(_net.ServerUrl, code, playerName,
+            RunOnlineRequest("Joining...", MatchApi.Join(_net.ServerUrl, code, playerName, _invitationDiceHash,
                 grant => TakeSeat(grant, hasStarted: true), HandleRequestFailed));
         }
 

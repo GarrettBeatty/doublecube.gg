@@ -6,6 +6,7 @@ import type { MatchLength, PlayerColor, SerializedBoardState } from "../src/prot
 import { MatchRoom } from "../src/room.js";
 import { BackgammonGame } from "../src/rules.js";
 import { boardText, countWays, fromText, legalMoves, parseMove, type GameCase, type MatchCase, type PositionCase, type RecordCase, type RulesCases, type WinCase } from "./rules-cases.js";
+import { diceOf, hashOf } from "../src/dice.js";
 
 const COLORS: PlayerColor[] = ["white", "black"];
 
@@ -163,4 +164,13 @@ const sections = Object.entries(cases).map(([name, list]) => `"${name}": [\n${li
 const folder = new URL("../../shared/", import.meta.url);
 mkdirSync(folder, { recursive: true });
 writeFileSync(new URL("rules-cases.json", folder), `{\n${sections.join(",\n")}\n}\n`);
+// The dice of a few made-up games, for DiceProof.cs.
+const diceCases = ["", "0123456789abcdef".repeat(2)].flatMap((blackSeed) =>
+  ["first", "second", "third"].map((name) => {
+    const proof = { secret: hashOf(name), whiteSeed: "f0".repeat(16), blackSeed };
+    const all = diceOf(proof);
+    return { proof: { hash: hashOf(proof.secret), ...proof }, dice: Array.from({ length: 200 }, () => all.next().value).join("") };
+  }),
+);
+writeFileSync(new URL("dice-cases.json", folder), `[\n${diceCases.map((item) => JSON.stringify(item)).join(",\n")}\n]\n`);
 console.log(sections.map((text) => `${text.slice(0, text.indexOf(":"))} ${text.split("\n").length - 2}`).join(", "));

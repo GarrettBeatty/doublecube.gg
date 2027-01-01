@@ -1,7 +1,8 @@
+import { type DiceProof, type DiceSeed, hashOf, isProven, prepareDice, type PreparedDice, rollerOf, type SavedDice } from "./dice.js";
 import { type SavedClock, TurnClock } from "./clock.js";
 import { Match, SavedMatch } from "./match.js";
 import { ChatPhrase, GameAction, ClockState, MatchInfo, MatchLength, MatchLoss, MatchSummary, Move, PlayerColor, SeatGrant, ServerMessage } from "./protocol.js";
-import { createRecord, type GameRecord } from "./record.js";
+import { type GameEvent, createRecord, type GameRecord } from "./record.js";
 import { BackgammonGame, DieRoller, GameOverResult, opponentOf, RuleError, SavedGame } from "./rules.js";
 
 const DAY = 24 * 60 * 60_000;
@@ -59,6 +60,10 @@ export interface SavedRoom {
   id?: string;
   /** When each seat last said something, for limiting how often. What was said isn't kept. */
   chatTimes?: [number[], number[]];
+  /** The dice of the current game. Missing when it began in an older version, whose rolls can't be checked. */
+  dice?: SavedDice;
+  /** The dice of the next game. */
+  nextDice?: PreparedDice;
 }
 
 /** A finished game, and whose it is. */
@@ -111,7 +116,8 @@ export class MatchRoom {
     private readonly options: RoomOptions,
   ) {
     this.match = Match.restore(data.match);
-    this.game = data.game && BackgammonGame.restore(data.game, options.rollDie);
+    this.game = data.game && BackgammonGame.restore(data.game, options.rollDie ?? (data.dice && rollerOf(data.dice)));
+    data.nextDice ??= prepareDice();
     this.clock = data.clock ? TurnClock.restore(data.clock) : null;
   }
 
@@ -172,6 +178,7 @@ export class MatchRoom {
       guestName: this.data.seats[1]?.name ?? "",
       hasClock: this.clock !== null,
       isOver: this.match.isOver,
+      ...(this.data.seats[1] === null ? this.nextDiceHash() : {}),
     };
   }
 
@@ -181,10 +188,11 @@ export class MatchRoom {
   }
 
   /** Takes the free seat, which starts the match. Whoever isn't here sees the start when they come. */
-  public join(name: string, now: number): SeatGrant {
+  public join(name: string, now: number, diceSeed: DiceSeed | null = null): SeatGrant {
     if (!this.info().isOpen) throw new RoomError("MATCH_FULL", "This match already has two players.");
     const seat = createSeat(name, "black");
     this.data.seats[1] = seat;
+    if (diceSeed) this.addDiceSeed(1, diceSeed);
     this.startGame(now);
     return { roomCode: this.data.code, seatToken: seat.token };
   }
@@ -205,7 +213,7 @@ export class MatchRoom {
   public connect(index: SeatIndex, now: number): void {
     this.seat(index).connected = true;
     if (!this.game) {
-      this.options.send(index, { type: "waiting", roomCode: this.data.code, matchLength: this.match.length });
+      this.options.send(index, { type: "waiting", roomCode: this.data.code, matchLength: this.match.length, ...this.nextDiceHash() });
       return;
     }
     const hadArrived = this.data.bothArrived;
@@ -471,7 +479,7 @@ export class MatchRoom {
   }
 
   private startGame(now: number): void {
-    this.game = new BackgammonGame(this.options.rollDie, false, this.match.isCubeInPlay);
+    this.game = this.createGame();
     this.data.votes = [];
     this.data.nextGameAt = null;
     this.touch(now);
@@ -482,13 +490,43 @@ export class MatchRoom {
     this.options.send("watchers", this.describeGame(true, now));
   }
 
+  /** A new game, with the dice that were prepared for it. */
+  private createGame(): BackgammonGame {
+    const { secret, seeds } = this.data.nextDice ?? prepareDice();
+    const seedOf = (color: PlayerColor) => seeds[this.data.seats.findIndex((seat) => seat?.color === color)] ?? "";
+    this.data.dice = { secret, whiteSeed: seedOf("white"), blackSeed: seedOf("black"), used: 0 };
+    this.data.nextDice = prepareDice();
+    return new BackgammonGame(this.options.rollDie ?? rollerOf(this.data.dice), false, this.match.isCubeInPlay);
+  }
+
+  /** A player's device adds its number to the next game's dice. One for another game, or a second one, doesn't count. */
+  public addDiceSeed(index: SeatIndex, { hash, seed }: DiceSeed): void {
+    const next = this.data.nextDice;
+    if (next && !next.seeds[index] && hashOf(next.secret) === hash) next.seeds[index] = seed;
+  }
+
+  private nextDiceHash(): { nextDiceHash?: string } {
+    return this.data.nextDice && !this.options.rollDie ? { nextDiceHash: hashOf(this.data.nextDice.secret) } : {};
+  }
+
+  /**
+   * What the dice of the game that just ended followed from, or undefined when its rolls can't be checked. That's so
+   * in a game that an older version of the server began, or went on with after a rollback.
+   */
+  private revealDice(events: readonly GameEvent[]): DiceProof | undefined {
+    if (!this.data.dice || this.options.rollDie) return undefined;
+    const { used: _, ...dice } = this.data.dice;
+    const proof = { hash: hashOf(dice.secret), ...dice };
+    return isProven(events, proof) ? proof : undefined;
+  }
+
   /** Gives the whole match to the other player. */
   private forfeit(loser: SeatIndex, reason: MatchLoss, now: number): void {
     if (!this.game) throw new Error("The match hasn't started.");
     if (this.game.turnPhase === "game_over") {
       // Between two games, the next one is lost right after its opening roll, so that there is a record of how the match ended.
       this.match.startNextGame();
-      this.game = new BackgammonGame(this.options.rollDie, false, this.match.isCubeInPlay);
+      this.game = this.createGame();
     }
     const points = this.match.pointsToWin(this.seat(other(loser)).color);
     const result = this.game.forfeit(this.seat(loser).color, points, reason);
@@ -519,7 +557,7 @@ export class MatchRoom {
     this.options.keepGame?.({
       id: `${matchId}:${this.data.recorded}`,
       matchId,
-      record: createRecord(events, result, this.match.save(), names, this.game.cubeEnabled, now),
+      record: createRecord(events, result, this.match.save(), names, this.game.cubeEnabled, now, this.revealDice(events)),
       players: this.data.seats.flatMap((seat) => (seat?.playerId ? [{ color: seat.color, playerId: seat.playerId }] : [])),
     });
   }
@@ -573,6 +611,7 @@ export class MatchRoom {
       bothArrived: this.data.bothArrived ?? false,
       state: this.game.serialize(),
       match: this.match.serialize(),
+      ...this.nextDiceHash(),
       ...this.timeLeft(now),
     });
   }

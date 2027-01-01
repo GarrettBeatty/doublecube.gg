@@ -36,6 +36,9 @@ namespace DoubleCube.Core
         /// <summary>"left" or "time" when the loser lost the whole match, by leaving it or running out of time. Empty for every other game.</summary>
         public string endedBy;
 
+        /// <summary>For checking the dice of an online game. It is never null, but usually empty.</summary>
+        public DiceProof dice = new DiceProof();
+
         public List<GameEvent> events = new List<GameEvent>();
 
         /// <summary>False when the moves are missing, or this comes from a newer version of the app.</summary>

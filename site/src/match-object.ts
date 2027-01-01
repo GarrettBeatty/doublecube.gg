@@ -1,3 +1,4 @@
+import type { DiceSeed } from "../../server/src/dice.js";
 import { DurableObject } from "cloudflare:workers";
 import { matchNotFound } from "../../server/src/api.js";
 import type { MatchInfo, MatchLength, MatchSummary, SeatGrant } from "../../server/src/protocol.js";
@@ -83,8 +84,8 @@ export class MatchObject extends DurableObject {
     return this.attempt((room) => room.info());
   }
 
-  async join(name: string): Promise<Result<SeatGrant>> {
-    const result = this.attempt((room) => room.join(name, Date.now()));
+  async join(name: string, diceSeed?: DiceSeed | null): Promise<Result<SeatGrant>> {
+    const result = this.attempt((room) => room.join(name, Date.now(), diceSeed));
     await this.settle();
     return result;
   }

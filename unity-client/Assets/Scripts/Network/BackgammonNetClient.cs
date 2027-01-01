@@ -270,12 +270,19 @@ namespace DoubleCube.Network
             IsReconnecting = false;
             _isQuiet = false;
             if (_seat.isWatching) return;
+            AddToDice(envelope.nextDiceHash);
             _seat.hasStarted = envelope.type != "waiting";
             if (!_seat.hasStarted) return;
             LocalColor = NetProtocol.ParsePlayerColor(envelope.playerColor);
             OpponentIsHere = envelope.opponentIsHere;
             BothArrived = envelope.bothArrived;
             SaveSeat();
+        }
+
+        /// <summary>Adds this device's random number to the next game's dice, as soon as the server has fixed its own.</summary>
+        private void AddToDice(string hash)
+        {
+            if (!string.IsNullOrEmpty(hash)) SendRaw(new DiceSeedRequest { hash = hash, seed = DiceNotes.SeedFor(hash) });
         }
 
         private void SaveSeat()

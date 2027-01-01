@@ -1,4 +1,5 @@
 import { describeCrash, MAX_CRASH_BYTES } from "./crashes.js";
+import { type DiceSeed, parseDiceSeed } from "./dice.js";
 import { GameList, GAMES_PER_PAGE, ListedGame, PlayedGame, SharedGame, SharedGames } from "./history.js";
 import { hashSecret, MAX_MATCHES, unknownPlayer } from "./players.js";
 import {
@@ -19,7 +20,7 @@ import { isPermanent, PERMANENT_CODE_LENGTH, RoomError } from "./room.js";
 const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const CODE_LENGTHS = [6, PERMANENT_CODE_LENGTH];
 // Becomes PERMANENT_CODE_LENGTH once the live version knows such codes, so that going back to it loses no match.
-export const NEW_CODE_LENGTH: number = 6;
+export const NEW_CODE_LENGTH: number = PERMANENT_CODE_LENGTH;
 const MAX_BODY_BYTES = 1024;
 
 const STATUS: Record<string, number> = {
@@ -39,7 +40,7 @@ export interface Directory {
   /** Returns null when the code is taken. */
   createMatch(code: string, hostName: string, length: MatchLength, hasClock: boolean): Promise<SeatGrant | null>;
   matchInfo(code: string): Promise<MatchInfo>;
-  joinMatch(code: string, name: string): Promise<SeatGrant>;
+  joinMatch(code: string, name: string, diceSeed?: DiceSeed | null): Promise<SeatGrant>;
   /** Returns null when the match has nothing more to tell this player. */
   matchSummary(seat: SeatGrant): Promise<MatchSummary | null>;
 
@@ -85,7 +86,7 @@ export function parseCode(text: string): string | null {
  *     GET  /api/matches              *                               ->  MatchList, the player's own
  *     POST /api/matches              *  { playerName, matchLength }  ->  SeatGrant, and with hasClock: true the match has a clock
  *     GET  /api/matches/{code}                                       ->  MatchInfo
- *     POST /api/matches/{code}/join  *  { playerName }               ->  SeatGrant
+ *     POST /api/matches/{code}/join  *  { playerName, diceHash, diceSeed }  ->  SeatGrant
  *     POST /api/matches/{code}/clear *                               ->  MatchList, without that match if it was closed
  *     GET  /api/matches/{code}/games                                 ->  SharedGames, for anyone with a permanent code
  *     GET  /api/matches/{code}/games/{number}                        ->  { record }, with its moves
@@ -167,12 +168,13 @@ async function route(request: Request, directory: Directory): Promise<Answer> {
     case "POST matches/code/join": {
       const code = requireCode(codeText);
       const player = await identify(request, directory);
-      const name = parsePlayerName((await readBody(request)).playerName);
+      const body = await readBody(request);
+      const name = parsePlayerName(body.playerName);
       // Following the link to a match you're already in just brings you back to it.
       const existing = player.seats.find((seat) => seat.roomCode === code);
       if (existing && (await directory.matchSummary(existing))) return existing;
       await requireRoom(directory, player);
-      const grant = await directory.joinMatch(code, name);
+      const grant = await directory.joinMatch(code, name, parseDiceSeed(body.diceHash, body.diceSeed));
       await directory.addSeat(player.id, grant);
       return grant;
     }

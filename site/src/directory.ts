@@ -17,7 +17,7 @@ export function directory(env: DirectoryEnv): Directory {
   return {
     createMatch: (code, hostName, length, hasClock) => env.MATCHES.getByName(code).create(code, hostName, length, hasClock),
     matchInfo: async (code) => unwrap(await env.MATCHES.getByName(code).info()),
-    joinMatch: async (code, name) => unwrap(await env.MATCHES.getByName(code).join(name)),
+    joinMatch: async (code, name, diceSeed) => unwrap(await env.MATCHES.getByName(code).join(name, diceSeed)),
     matchSummary: ({ roomCode, seatToken }) => env.MATCHES.getByName(roomCode).summary(seatToken),
     playersOnline: () => env.LOBBY.getByName("everyone").count(),
     checkIn: (session) => env.LOBBY.getByName("everyone").checkIn(session),

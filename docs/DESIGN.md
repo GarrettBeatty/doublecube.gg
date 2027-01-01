@@ -139,12 +139,22 @@ Each one misjudges positions by a set amount and has its own habits, such as lik
 
 Complaints about dice are the loudest ones in online backgammon, so we make them checkable:
 
-1. Before the game, the server commits to a secret by publishing its hash.
-2. Each player's device then adds its own random value.
-3. Every roll is computed from the secret, both values and the roll number.
-4. After the game, the secret is revealed, and a **"Check these dice"** screen recomputes every roll.
+1. Before the game, the server makes up a secret and shows the players its hash (SHA-256). For the first game that is in the invitation, and for every other one it comes with the game before.
+2. Then each player's device adds a random number of its own. A device that is too slow or too old adds nothing, and the game doesn't wait for it.
+3. Every roll is computed from the secret, both numbers and its place in the game.
+4. The secret is stored with the finished game. **CHECK THESE DICE**, in the menu of its replay, recomputes every roll on the player's own device, and also looks whether that device had noted the hash before the game.
 
-Neither the server nor a player can steer a roll without the check failing. (The server does know upcoming rolls, so it must never log or expose the secret during a game.) A stats page also shows your real roll distribution, which answers most suspicion by itself.
+**Exists**, in online games that began after 2027-01-01. Neither the server nor a player can steer a roll without the check failing. The server does know the coming rolls, so it must never log, report or send the secret during a game. What the check can't show someone who only has the link is when the hash was published: that takes one of the two devices. Strangers who are paired (`matchmaker.ts`) start at once, so their first game has no numbers of theirs yet.
+
+To check a game with other tools, press COPY THE NUMBERS and compute:
+
+- The hash is the SHA-256 of the secret's text, as 64 hexadecimal digits.
+- The dice come from the SHA-256 of `secret:white's number:black's number:block`, with block 0, 1, 2 and so on. Each byte below 252 gives one die, its remainder when divided by 6, plus 1. Bytes from 252 on are skipped.
+- Each roll takes the next two dice. In the opening roll the first is White's and the second Black's, and equal dice are thrown again.
+
+The calculation exists twice, in `server/src/dice.ts` and `DiceProof.cs`, with shared cases in `shared/dice-cases.json`. Stored games depend on it, so it must never change. When an older version of the server began a game or went on with it, its rolls don't follow from the secret, and the game is stored without these numbers.
+
+Later, a stats page could show your real roll distribution, which answers most suspicion by itself.
 
 ### 2.8 Reasons to come back
 

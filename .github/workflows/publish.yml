@@ -196,8 +196,10 @@ jobs:
       - name: Check staging
         run: node check-live.mjs "$STAGING_URL"
         working-directory: site
+      # The tests wait for the new version themselves. They get more tries because they can only tell it apart in a match
+      # when PROTOCOL_VERSION has changed.
       - name: Play online on staging
-        run: SERVER_URL="$STAGING_URL" npx vitest run tests/online.test.ts --testTimeout 90000
+        run: SERVER_URL="$STAGING_URL" npx vitest run tests/online.test.ts --testTimeout 90000 --retry.count 3 --retry.delay 20000
         working-directory: server
       # Not a secret: every visitor's browser gets these settings. Without them the site has no analytics.
       - name: Add the analytics settings
@@ -223,7 +225,7 @@ jobs:
           sleep 15
           node check-live.mjs "$LIVE_URL"
           cd ../server
-          SERVER_URL="$LIVE_URL" npx vitest run tests/online.test.ts -t "plays a whole game" --testTimeout 90000
+          SERVER_URL="$LIVE_URL" npx vitest run tests/online.test.ts -t "plays a whole game" --testTimeout 90000 --retry.count 3 --retry.delay 20000
         working-directory: site
       # The job still fails, so the problem gets noticed.
       - name: Bring back the version before

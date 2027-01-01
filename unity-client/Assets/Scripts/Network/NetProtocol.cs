@@ -245,6 +245,9 @@ namespace DoubleCube.Network
     public class JoinMatchRequest
     {
         public string playerName;
+        /// <summary>The hash of the first game's dice, from the invitation, and what this device adds to them.</summary>
+        public string diceHash;
+        public string diceSeed;
     }
 
     /// <summary>The answer to creating or joining a match, which adds it to the player's matches. The token proves whose seat it is.</summary>
@@ -269,6 +272,8 @@ namespace DoubleCube.Network
         public bool hasClock;
         /// <summary>Whether it has been played to the end.</summary>
         public bool isOver;
+        /// <summary>The hash of the first game's dice, while the second seat is free.</summary>
+        public string nextDiceHash;
     }
 
     /// <summary>A finished game as anyone with the link to its match sees it.</summary>
@@ -326,6 +331,7 @@ namespace DoubleCube.Network
         public string endedBy;
         public int number;
         public string phrase;
+        public string nextDiceHash;
         public SerializedClock clock;
         public string code;
         public string message;
@@ -400,6 +406,14 @@ namespace DoubleCube.Network
     {
         public string type = "resign";
         public string winType;
+    }
+
+    [Serializable]
+    public class DiceSeedRequest
+    {
+        public string type = "dice_seed";
+        public string hash;
+        public string seed;
     }
 
     [Serializable]
