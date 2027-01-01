@@ -139,7 +139,7 @@ input[type=range] { flex: 1; accent-color: var(--accent); }
   header .quiet { flex: none; padding: 0 12px; }
   .player { gap: 6px; padding: 0 10px; }
   .pips span { display: none; }
-  main { grid-template: 52px auto 1fr / 1fr 190px; padding: 8px 10px; }
+  main { grid-template: 52px auto minmax(0, 1fr) / 1fr 190px; padding: 8px 10px; }
   #table { grid-area: 1 / 1 / 4 / 2; }
   #score { grid-area: 2 / 2; flex-direction: column; }
   .player { flex: none; }
@@ -155,6 +155,22 @@ input[type=range] { flex: 1; accent-color: var(--accent); }
   #learning .go { min-height: 46px; }
   #learning .answer { flex: 1 0 40%; padding: 0 4px; font-size: 1rem; }
   #learning .quiet { flex: 1 0 28%; }
+}
+/* Safari's bars leave this little on an iPhone held sideways. The column beside the board must fit. */
+@media (orientation: landscape) and (max-height: 340px) {
+  header.wrap { min-height: 44px; }
+  header .quiet { min-height: 38px; }
+  main { grid-template-rows: 40px auto minmax(0, 1fr); gap: 6px 10px; padding-block: 4px; }
+  #score { gap: 4px; }
+  .player { min-height: 36px; }
+  #controls { gap: 4px; }
+  #controls .buttons { gap: 6px; }
+  #controls .go { min-height: 44px; }
+  #controls .quiet { min-height: 38px; }
+  main:has(#replay:not([hidden])) #news { min-height: 2.4em; font-size: .875rem; line-height: 1.2; }
+  main:has(#replay:not([hidden])) .player { min-height: 32px; }
+  #replay input { height: 16px; margin-block: 0; }
+  #replay .go { min-height: 38px; }
 }
 @media (prefers-reduced-motion: reduce) { :root { --slide: 1ms; } .die.rolling, .player.turn { animation: none; } }
 

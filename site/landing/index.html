@@ -118,7 +118,7 @@
 
     // An almost empty room isn't an invitation, so small numbers stay out of sight.
     presence.then(({ playersOnline }) => {
-      if (playersOnline >= 5) document.getElementById("players").textContent = `\u00a0${playersOnline} players online now.`;
+      if (playersOnline >= 5) document.getElementById("players").textContent = ` ${playersOnline} players online now.`;
     }).catch(() => {});
   </script>
 </body>

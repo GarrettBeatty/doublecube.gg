@@ -84,7 +84,7 @@ On 2027-01-01 the owner tried the board in `app/`, liked it, and decided that th
 - [x] The website's tools no longer read C# files. `site/landing.mjs` takes the colors and lessons from `app/`
 - [x] Old `/play` addresses lead to the same thing in the new game (`site/prepare.mjs`). Until Unity is removed, `/play?unity` still opens its game, to compare the two
 - [x] The engine trainer has its own copy of the C# engine and rules (`engine-trainer/`), and gives the same answers as before. The brain and the puzzles are in `app/data/`. Unity keeps its own copies until it goes, so a new brain or new puzzles before then go to both places
-- [ ] Checked in Safari and Firefox on a computer
+- [x] Checked in Firefox on a computer and in Safari on a simulated iPhone: every mode, with an online match between the two. Safari on a computer has the same engine, but nobody has looked at it there
 - [x] A real iPhone and a real Android phone. The owner tried it on both on 2027-01-01, before the computer was added
 - [ ] Every mode has been live on the new version for a while without new crash reports
 
