@@ -18,7 +18,7 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 
 ## In progress
 
-- Queue item 10a: signing in with Google on staging (2027-01-01).
+- Queue item 10a: signing in with Google on staging (2027-01-01). `SIGN_IN` is set to "on" for staging, but the release of `56fc93a` stopped before staging, and the live site kept the version before. **Every release stops there for now:** the Google secrets were saved in Cloudflare's dashboard, and `cf deploy` refuses to replace a version that was made there. Compared with the release before, both Workers only gained the two secrets, which a release keeps. So replacing it once with `cf deploy --force` loses nothing. The owner is asked whether to. Later, store secrets with `npx wrangler secret put <name> --name <Worker>`, not in the dashboard.
 
 
 ## Finished
