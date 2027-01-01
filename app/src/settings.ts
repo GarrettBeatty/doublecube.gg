@@ -39,6 +39,8 @@ export function setUpSettings(): void {
   listThemes();
   theme.addEventListener("change", () => { useTheme(theme.value); listThemes(); });
   setUpThemeEditor();
+  // The phone apps have no page with the settings, so the menu is the only place for it there.
+  find("edit-theme").hidden = !Capacitor.isNativePlatform();
 
   const sharing = find<HTMLInputElement>("share");
   find("sharing").hidden = !statistics.isAvailable;

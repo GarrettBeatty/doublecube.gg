@@ -354,6 +354,7 @@ dialog:not(:modal) { position: fixed; inset: 0; z-index: 20; margin: auto; heigh
 #friend fieldset { margin: 0; padding: 0; border: 0; }
 #friend legend { padding: 0; margin-bottom: 6px; }
 #friend .chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+#friend .chips.three { grid-template-columns: repeat(3, 1fr); }
 #friend .chips label { position: relative; }
 #friend .chips input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 #friend .chips span { display: grid; place-items: center; min-height: 44px; border-radius: 9px; background: var(--key); font-weight: 600; }

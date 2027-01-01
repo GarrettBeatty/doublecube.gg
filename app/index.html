@@ -82,6 +82,7 @@
       <p>You get a link to send them. They need no account.</p>
       <label>Your name <input name="name" maxlength="24" autocomplete="nickname" required></label>
       <fieldset><legend>Match length in points</legend><div class="chips"></div></fieldset>
+      <fieldset><legend>Your color</legend><div class="chips three"><label><input type="radio" name="color" value="white"><span>White</span></label><label><input type="radio" name="color" value="random" checked><span>Random</span></label><label><input type="radio" name="color" value="black"><span>Black</span></label></div></fieldset>
       <label class="switch"><input type="checkbox" name="clock"> <span>With a clock<small></small></span></label>
       <p class="problem" role="alert"></p>
       <div class="buttons"><button class="go">Make the link</button><button type="button" class="quiet back">Back</button></div>
@@ -184,7 +185,7 @@
     </div>
     <label class="switch">Sound <input type="range" id="volume" min="0" max="100"></label>
     <label class="switch">Theme <select id="theme"></select></label>
-    <button class="quiet" id="edit-theme"></button>
+    <button class="quiet" id="edit-theme" hidden></button>
     <label class="switch" id="flipping"><input type="checkbox" id="flip"> Turn the board to Black's side on Black's turn</label>
     <div id="automatic">
       <label class="switch"><input type="checkbox" id="auto-roll"> Roll for me when I can't double</label>

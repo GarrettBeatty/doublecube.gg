@@ -14,6 +14,8 @@ import {
   PresenceInfo,
   SeatGrant,
   SignInStart,
+  parseColorChoice,
+  type ColorChoice,
 } from "./protocol.js";
 import { GameRecord } from "./record.js";
 import type { RollCounts } from "./rolls.js";
@@ -42,7 +44,7 @@ const STATUS: Record<string, number> = {
 /** What the HTTP API needs from whoever keeps the matches and players. Problems are thrown as {@link RoomError}. */
 export interface Directory {
   /** Returns null when the code is taken. */
-  createMatch(code: string, hostName: string, length: MatchLength, hasClock: boolean, isForStrangers: boolean, computerLevel: number | null, regions?: readonly (string | undefined)[]): Promise<SeatGrant | null>;
+  createMatch(code: string, hostName: string, length: MatchLength, hasClock: boolean, isForStrangers: boolean, computerLevel: number | null, regions?: readonly (string | undefined)[], color?: ColorChoice): Promise<SeatGrant | null>;
   matchInfo(code: string): Promise<MatchInfo>;
   joinMatch(code: string, name: string, diceSeed?: DiceSeed | null): Promise<SeatGrant>;
   /** Returns null when the match has nothing more to tell this player. */
@@ -210,8 +212,10 @@ async function route(request: Request, directory: Directory): Promise<Answer> {
       if (length === null) throw new RoomError("INVALID_REQUEST", "That match length isn't supported.");
       const level = body.computerLevel === undefined ? null : parseLevel(body.computerLevel);
       if (level === null && body.computerLevel !== undefined) throw new RoomError("INVALID_REQUEST", "The computer doesn't have that level.");
+      const color = parseColorChoice(body.color);
+      if (color === null) throw new RoomError("INVALID_REQUEST", "There is no such color.");
       await (level ? makeRoomForComputer(directory, player) : requireRoom(directory, player));
-      const grant = await createMatch(directory, parsePlayerName(body.playerName), length, !level && body.hasClock === true, false, level);
+      const grant = await createMatch(directory, parsePlayerName(body.playerName), length, !level && body.hasClock === true, false, level, undefined, color);
       await directory.addSeat(player.id, grant);
       return grant;
     }
@@ -368,9 +372,10 @@ export async function createMatch(
   isForStrangers = false,
   computerLevel: number | null = null,
   regions?: readonly (string | undefined)[],
+  color: ColorChoice = "random",
 ): Promise<SeatGrant> {
   for (let attempt = 0; attempt < 5; attempt++) {
-    const grant = await directory.createMatch(randomCode(), hostName, length, hasClock, isForStrangers, computerLevel, regions);
+    const grant = await directory.createMatch(randomCode(), hostName, length, hasClock, isForStrangers, computerLevel, regions, color);
     if (grant) return grant;
   }
   throw new Error("Couldn't find a free code.");

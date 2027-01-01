@@ -1,5 +1,7 @@
 import { type DiceSeed, parseDiceSeed } from "./dice.js";
 export type PlayerColor = "white" | "black";
+/** What someone asks for when they start a match. */
+export type ColorChoice = PlayerColor | "random";
 export type CubeOwner = "none" | "white" | "black";
 export type TurnPhase = "roll" | "move" | "double_response" | "game_over";
 export type WinType = "normal" | "gammon" | "backgammon";
@@ -320,6 +322,11 @@ export function parseMatchLength(value: unknown): MatchLength | null {
 }
 
 /** Returns null for anything but one of the computer's levels. */
+/** Random when nothing was asked for, as by older games. Null when there is no such color. */
+export function parseColorChoice(value: unknown): ColorChoice | null {
+  return value === undefined ? "random" : value === "white" || value === "black" || value === "random" ? value : null;
+}
+
 export function parseLevel(value: unknown): number | null {
   return isInteger(value) && value >= 1 && value <= LEVEL_COUNT ? value : null;
 }

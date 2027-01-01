@@ -48,6 +48,7 @@ describe("players", () => {
     expect(JSON.stringify([...directory.players.values()].map((player) => player.save()))).not.toContain(me.secret);
 
     expect(await directory.call("POST", "matches", auth, { matchLength: 4 })).toMatchObject({ status: 400 });
+    expect(await directory.call("POST", "matches", auth, { matchLength: 1, color: "red" })).toMatchObject({ status: 400 });
     const create = () => directory.call("POST", "matches", auth, { matchLength: 1 });
     for (let i = 0; i < MAX_MATCHES; i++) expect((await create()).status).toBe(200);
     expect(await create()).toMatchObject({ status: 409, body: { code: "TOO_MANY_MATCHES" } });

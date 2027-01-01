@@ -1,6 +1,6 @@
 import { Capacitor } from "@capacitor/core";
 import type { PlayedGame, SharedGames } from "../../../server/src/history";
-import type { ApiError, MatchInfo, MatchLength, MatchList, PlayerCredentials, PresenceInfo, SeatGrant } from "../../../server/src/protocol";
+import type { ApiError, ColorChoice, MatchInfo, MatchLength, MatchList, PlayerCredentials, PresenceInfo, SeatGrant } from "../../../server/src/protocol";
 import type { GameRecord } from "../../../server/src/record";
 import { seedFor } from "./dice-notes";
 
@@ -80,11 +80,11 @@ async function sendAsPlayer<T>(method: string, path: string, body?: object, isRe
 }
 
 export const server = {
-  createMatch: (name: string, matchLength: MatchLength, hasClock: boolean) =>
-    sendAsPlayer<SeatGrant>("POST", "matches", { playerName: name, matchLength, hasClock }),
+  createMatch: (name: string, matchLength: MatchLength, hasClock: boolean, color: ColorChoice) =>
+    sendAsPlayer<SeatGrant>("POST", "matches", { playerName: name, matchLength, hasClock, color }),
   /** Against the computer. Players who never chose a name are called "Player". */
-  createComputerMatch: (matchLength: MatchLength, computerLevel: number) =>
-    sendAsPlayer<SeatGrant>("POST", "matches", { playerName: playerName.value, matchLength, computerLevel }),
+  createComputerMatch: (matchLength: MatchLength, computerLevel: number, color: ColorChoice) =>
+    sendAsPlayer<SeatGrant>("POST", "matches", { playerName: playerName.value, matchLength, computerLevel, color }),
   /** @param diceHash The hash of the first game's dice, for which this device adds a number. */
   joinMatch: (code: string, name: string, diceHash?: string) =>
     sendAsPlayer<SeatGrant>("POST", `matches/${code}/join`, { playerName: name, ...(diceHash && { diceHash, diceSeed: seedFor(diceHash) }) }),

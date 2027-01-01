@@ -64,7 +64,7 @@ export async function start(request: URLSearchParams): Promise<void> {
   const leave = () => (request.get("from") === "game" ? location.replace(location.pathname) : location.assign(`${SITE}/games`));
   const record = finishedGames().find(({ finishedAt }) => String(finishedAt) === request.get("game"));
   if (!record) return ask("This game isn't here any more", "Only the last 50 games stay on this device.", [{ label: "My games", act: () => location.assign(`${SITE}/games`) }]);
-  openGame(record, leave, record.whiteName === "You" ? "white" : null);
+  openGame(record, leave, record.whiteName === "You" ? "white" : record.blackName === "You" ? "black" : null);
 }
 
 async function startOwn(id: string): Promise<void> {

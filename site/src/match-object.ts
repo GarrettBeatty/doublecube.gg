@@ -3,7 +3,7 @@ import { DurableObject } from "cloudflare:workers";
 import brain from "../../server/data/brain.bin";
 import { matchNotFound } from "../../server/src/api.js";
 import { computers } from "../../server/src/computer.js";
-import type { MatchInfo, MatchLength, MatchSummary, SeatGrant } from "../../server/src/protocol.js";
+import type { ColorChoice, MatchInfo, MatchLength, MatchSummary, SeatGrant } from "../../server/src/protocol.js";
 import { type MatchReport, reportOn } from "../../server/src/report.js";
 import { withoutPlayer } from "../../server/src/history.js";
 import { type KeptGame, isPermanent, MatchRoom, RoomError, type Place, type RoomOptions, type SavedRoom } from "../../server/src/room.js";
@@ -80,9 +80,9 @@ export class MatchObject extends DurableObject {
   // ------------------------------------------------------------------
 
   /** Returns null when this code is already in use. */
-  async create(code: string, hostName: string, length: MatchLength, hasClock: boolean, isForStrangers = false, computerLevel: number | null = null): Promise<SeatGrant | null> {
+  async create(code: string, hostName: string, length: MatchLength, hasClock: boolean, isForStrangers = false, computerLevel: number | null = null, color: ColorChoice = "random"): Promise<SeatGrant | null> {
     if (this.room || this.ctx.storage.kv.get(USED_KEY)) return null;
-    this.room = MatchRoom.create(code, hostName, length, Date.now(), this.options, hasClock, isForStrangers, computerLevel);
+    this.room = MatchRoom.create(code, hostName, length, Date.now(), this.options, hasClock, isForStrangers, computerLevel, color);
     await this.settle();
     return this.room.hostGrant();
   }

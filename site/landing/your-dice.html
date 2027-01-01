@@ -75,18 +75,19 @@
 
     const find = (id) => document.getElementById(id);
 
-    /** Games from this device. Against the computer, the player is always White. */
+    /** Games from this device. Against the computer, the player is "You". */
     const localGames = [...(stored("board.games")?.games ?? []), ...(Number(storage.get("board.imported") ?? 0) >= 5 ? [] : stored("games")?.games ?? [])];
 
     function localKind(name, isIncluded, sides, where) {
       const games = localGames.filter(isIncluded);
-      const groups = games.flatMap(({ events }) => rollsIn(events ?? []));
+      // The first side is White, or the player if there is a computer.
+      const groups = games.flatMap(({ events, blackName }) => rollsIn(events ?? []).map((group) => (blackName === "You" ? { ...group, player: 1 - group.player } : group)));
       return { name, games: games.length, where, sides, tallies: [tallyOf(groups, 0), tallyOf(groups, 1)] };
     }
 
     const kinds = [
-      localKind("Computer", ({ whiteName }) => whiteName === "You", ["You", "Computer"], "against the computer on this device"),
-      localKind("Pass and play", ({ whiteName }) => whiteName !== "You", ["White", "Black"], "of pass and play on this device"),
+      localKind("Computer", ({ whiteName, blackName }) => whiteName === "You" || blackName === "You", ["You", "Computer"], "against the computer on this device"),
+      localKind("Pass and play", ({ whiteName, blackName }) => whiteName !== "You" && blackName !== "You", ["White", "Black"], "of pass and play on this device"),
     ];
     let chosen = null;
 

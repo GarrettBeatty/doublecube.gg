@@ -133,7 +133,9 @@
       for (const [line, address, key] of [[storage.get("board.match"), "/board", "board.saved"], [earlier, "/board?mode=earlier", "board.earlier"]]) {
         if (!line) continue;
         const [who, score] = line.split(/\s+\u00b7\s+/);
-        addPlaying(others, who.replace(/^vs /, ""), [score?.replace("-", "\u2013"), "Saved on this device"], "Continue", address, stored(key)?.game?.state);
+        const saved = stored(key);
+        const state = saved?.game?.state;
+        addPlaying(others, who.replace(/^vs /, ""), [score?.replace("-", "\u2013"), "Saved on this device"], "Continue", address, state && { ...state, yourColor: saved.level ? saved.color : "white" });
       }
       for (const list of [yours, others]) list.parentElement.hidden = list.children.length === 0;
     }
@@ -157,9 +159,9 @@
     // Finished
     // ------------------------------------------------------------------
 
-    /** Games from this device. The computer's opponent is always White. */
+    /** Games from this device. The computer's opponent is "You". */
     const localGames = [...(stored("board.games")?.games ?? []), ...(hasMoved ? [] : stored("games")?.games ?? [])]
-      .map((record) => ({ record, color: record.whiteName === "You" ? "white" : null, address: "/board?mode=replay&game=" + record.finishedAt }));
+      .map((record) => ({ record, color: record.whiteName === "You" ? "white" : record.blackName === "You" ? "black" : null, address: "/board?mode=replay&game=" + record.finishedAt }));
     let onlineGames = [];
 
     const scores = new Map(reviews.map((game) => [game.finishedAt, scoreOver([game])]));
@@ -201,8 +203,8 @@
 
     function addFinished(list, { record, color, address }) {
       const whiteWon = record.winner === 0;
-      const level = record.blackName === "Computer" && record.opponentDetail ? `, ${record.opponentDetail}` : "";
-      const who = color === "white" ? record.blackName + level : color === "black" ? record.whiteName : `${record.whiteName} vs ${record.blackName}`;
+      const level = [record.whiteName, record.blackName].includes("Computer") && record.opponentDetail ? `, ${record.opponentDetail}` : "";
+      const who = color === "white" ? record.blackName + level : color === "black" ? record.whiteName + level : `${record.whiteName} vs ${record.blackName}`;
       const won = color ? whiteWon === (color === "white") : null;
       const points = `${record.points} ${record.points === 1 ? "point" : "points"}`;
       const result = won === null ? `${whiteWon ? record.whiteName : record.blackName} won ${points}` : `${won ? "Won" : "Lost"} ${points}`;

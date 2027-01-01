@@ -316,7 +316,7 @@ export function openMatch(code: string, seatToken: string | null, level?: number
         names = { white: message.whiteName, black: message.blackName };
         begin(message.match, message.state, message.isNewGame, message.isNewGame
           ? message.match.gameNumber === 1 ? "They're playing again!" : `Game ${message.match.gameNumber}.${message.match.isCrawfordGame ? " Crawford game, no doubling." : ""}`
-          : `You're watching ${message.whiteName} play ${computerLevel ? `the computer, level ${computerLevel}` : message.blackName}.`);
+          : `You're watching ${computerLevel ? `${names.white === "Computer" ? names.black : names.white} play the computer, level ${computerLevel}` : `${message.whiteName} play ${message.blackName}`}.`);
         return;
 
       case "state_update": {

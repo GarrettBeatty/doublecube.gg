@@ -71,11 +71,11 @@ export function createAppServer(heartbeatIntervalMs = HEARTBEAT_INTERVAL_MS): Ap
   const games = new GameShelf();
   const presence = new PresenceCounter();
   const directory: Directory = {
-    async createMatch(code, hostName, length, hasClock, isForStrangers, computerLevel) {
+    async createMatch(code, hostName, length, hasClock, isForStrangers, computerLevel, _regions, color) {
       if (usedCodes.has(code)) return null;
       usedCodes.add(code);
       const table = new Table(
-        (send) => MatchRoom.create(code, hostName, length, Date.now(), { send, keepGame: (game) => games.add(game), computer }, hasClock, isForStrangers, computerLevel),
+        (send) => MatchRoom.create(code, hostName, length, Date.now(), { send, keepGame: (game) => games.add(game), computer }, hasClock, isForStrangers, computerLevel, color),
         () => tables.delete(code),
       );
       tables.set(code, table);

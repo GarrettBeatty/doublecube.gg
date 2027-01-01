@@ -10,7 +10,7 @@ import { feel } from "./feel";
 import { describeMatch, rememberMatch, SAVE_KEY, saveGame, swapWithEarlier } from "./history";
 import { adviseOnDouble, hintFor } from "./hints";
 import { isOff, pathsFrom, quickMove, resignChoices, swapDice, targetsFrom, undoLast, type PlayedMove } from "./paths";
-import { lengthIn, levelIn } from "./requests";
+import { colorIn, lengthIn, levelIn } from "./requests";
 import { ask, asStep, find, points, showPlayers, wait, type Answer } from "./screen";
 import { HAS_WEBSITE, settings } from "./settings";
 import { statistics } from "./statistics";
@@ -21,7 +21,6 @@ const PASS_MS = 1700;
 const RESULT_MS = 1100;
 const WIN_NAMES: Record<WinType, string> = { normal: "Single game", gammon: "Gammon", backgammon: "Backgammon" };
 const FACTORS: Record<WinType, number> = { normal: 1, gammon: 2, backgammon: 3 };
-const COMPUTER: PlayerColor = "black";
 
 interface Turn { player: PlayerColor; moves: PlayedMove[] }
 export interface Saved {
@@ -31,6 +30,10 @@ export interface Saved {
   lastTurn?: Turn | null;
   /** The computer's, from 1 to 5. Missing in pass and play. */
   level?: number | null;
+  /** The color of whoever plays the computer. Missing in older matches, where it was always White. */
+  color?: PlayerColor;
+  /** Whether they picked it, so that the next match doesn't swap it. */
+  keepsColor?: boolean;
   /** When the last game ended, which is how its replay is found. */
   finishedAt?: number;
   /** Checkers moved in the finished games of this match, for the statistics. */
@@ -41,6 +44,9 @@ const [main, undo, double, hint] = ["main", "undo", "double", "hint"].map((id) =
 const menu = find<HTMLDialogElement>("options");
 
 let level: number | null = null;
+/** The computer's, when there is one. */
+let computerColor: PlayerColor = "black";
+let keepsColor = false;
 let finishedAt = 0;
 let moveCount = 0;
 let match: Match;
@@ -86,8 +92,8 @@ const automatic = new Automatic({
   act: (step) => (step === "roll" ? void roll() : step === "done" ? endTurn() : void play([step])),
 });
 
-const nameOf = (color: PlayerColor) => (level === null ? (color === "white" ? "White" : "Black") : color === COMPUTER ? "Computer" : "You");
-const isComputer = (color: PlayerColor) => level !== null && color === COMPUTER;
+const nameOf = (color: PlayerColor) => (level === null ? (color === "white" ? "White" : "Black") : color === computerColor ? "Computer" : "You");
+const isComputer = (color: PlayerColor) => level !== null && color === computerColor;
 /** "You win", but "Computer wins" and "White wins". */
 const does = (color: PlayerColor, verb: string) => `${nameOf(color)} ${nameOf(color) === "You" ? verb : `${verb}s`}`;
 
@@ -241,7 +247,7 @@ function announce(result: GameOverResult): void {
   const kind = result.winType === "normal" ? "" : ` with a ${result.winType}`;
   const score = `${nameOf("white")} ${match.whiteScore}, ${nameOf("black")} ${match.blackScore}`;
   const replay: Answer[] = finishedAt ? [{ label: "Analyze game", act: () => location.assign(`?mode=replay&game=${finishedAt}&from=game`) }] : [];
-  if (match.isOver) ask(`${does(result.winner, "win")} the match${kind}`, score, [{ label: "New match", act: () => startMatch(match.length, level) }, ...replay]);
+  if (match.isOver) ask(`${does(result.winner, "win")} the match${kind}`, score, [{ label: "New match", act: () => startMatch(match.length, level, nextColor()) }, ...replay]);
   else ask(`${does(result.winner, "win")} ${points(result.pointsAwarded)}${kind}`, `${score}, playing to ${match.length}`, [{ label: "Next game", act: () => { match.startNextGame(); startGame(); } }, ...replay]);
 }
 
@@ -300,7 +306,7 @@ function considerDouble(): Promise<void> {
     const [takes] = await Promise.all([think("takesDouble", game, match.save(), { level: level! }), wait(750)]);
     if (!isCurrent()) return;
     isBusy = false;
-    const { gameOver } = game.respondDouble(COMPUTER, takes);
+    const { gameOver } = game.respondDouble(computerColor, takes);
     if (gameOver) return finish(gameOver);
     show({ news: `Computer takes. The cube is now at ${game.doublingCube}.` });
   });
@@ -310,10 +316,10 @@ function considerResign(): Promise<void> {
   return asComputer(async (isCurrent) => {
     refreshControls("Computer is considering your offer...");
     const { winType } = game.getResignOffer()!;
-    const [accepts] = await Promise.all([think("acceptsResign", game, match.save(), { level: level!, winType, me: COMPUTER }), wait(750)]);
+    const [accepts] = await Promise.all([think("acceptsResign", game, match.save(), { level: level!, winType, me: computerColor }), wait(750)]);
     if (!isCurrent()) return;
     isBusy = false;
-    const result = game.respondResign(COMPUTER, accepts);
+    const result = game.respondResign(computerColor, accepts);
     if (result) return finish(result);
     show({ news: "Computer refuses, and plays on to win more." });
   });
@@ -343,9 +349,13 @@ async function giveHint(): Promise<void> {
   }
 }
 
-function startMatch(length: MatchLength, computerLevel: number | null): void {
+/** For another match against the computer: the same color if the player picked it, and otherwise the other one. */
+const nextColor = (): PlayerColor => (keepsColor ? opponentOf(computerColor) : computerColor);
+
+function startMatch(length: MatchLength, computerLevel: number | null, color: PlayerColor): void {
   match = new Match(length);
   level = computerLevel;
+  computerColor = opponentOf(color);
   moveCount = 0;
   statistics.matchStarted(level);
   startGame();
@@ -370,7 +380,8 @@ function startGame(): void {
 
 function show({ isNewRoll = false, news }: { isNewRoll?: boolean; news?: string } = {}): void {
   const state = game.serialize();
-  if (state.turnPhase !== "game_over") board.flip(level === null && state.turn === "black" && settings.flips);
+  if (level !== null) board.flip(computerColor === "white");
+  else if (state.turnPhase !== "game_over") board.flip(state.turn === "black" && settings.flips);
   board.show(state);
   // Before a roll, the last one stays there to be tapped.
   board.showDice(state.turnPhase === "game_over" ? [] : state.dice, state.remainingDice, state.turn, isNewRoll);
@@ -407,7 +418,7 @@ function refreshControls(news?: string): void {
 // ------------------------------------------------------------------
 
 function save(): void {
-  const saved: Saved = { match: match.save(), game: game.save(), moves, lastTurn, level, finishedAt, moveCount };
+  const saved: Saved = { match: match.save(), game: game.save(), moves, lastTurn, level, color: opponentOf(computerColor), keepsColor, finishedAt, moveCount };
   localStorage.setItem(SAVE_KEY, JSON.stringify(saved));
   rememberMatch(match.isOver ? null : describeMatch(level, match));
 }
@@ -430,6 +441,8 @@ function resume(): boolean {
     moves = saved.moves ?? [];
     lastTurn = saved.lastTurn ?? null;
     level = saved.level ?? null;
+    computerColor = opponentOf(saved.color ?? "white");
+    keepsColor = saved.keepsColor ?? false;
     finishedAt = saved.finishedAt ?? 0;
     moveCount = saved.moveCount ?? 0;
   } catch {
@@ -466,7 +479,7 @@ menu.querySelector(".lengths")!.append(...MATCH_LENGTHS.map((length) => {
   button.textContent = String(length);
   button.addEventListener("click", () => {
     menu.close();
-    ask("Start a new match?", "Your unfinished match will be lost.", [{ label: "Start new", act: () => startMatch(length, level) }, { label: "Cancel", act: () => {} }]);
+    ask("Start a new match?", "Your unfinished match will be lost.", [{ label: "Start new", act: () => startMatch(length, level, nextColor()) }, { label: "Cancel", act: () => {} }]);
   });
   return button;
 }));
@@ -487,6 +500,11 @@ export function start(request: URLSearchParams): void {
   document.body.classList.add("at-table");
   const mode = request.get("mode");
   const length = lengthIn(request);
+  const wantedColor = colorIn(request);
+  const startWanted = () => {
+    keepsColor = wantedColor !== "random";
+    startMatch(length, wantedLevel, wantedColor !== "random" ? wantedColor : Math.random() < 0.5 ? "white" : "black");
+  };
   const wantedLevel = mode === "computer" ? levelIn(request) : null;
   // So that loading the page again goes on with the match.
   history.replaceState(null, "", location.pathname);
@@ -495,15 +513,15 @@ export function start(request: URLSearchParams): void {
     if (resume()) return;
     // With nothing to go on with, the website asks what to play.
     if (HAS_WEBSITE) return location.replace("/new");
-    return startMatch(length, null);
+    return startMatch(length, null, "white");
   }
   const saved = load();
-  if (!saved || Match.restore(saved.match).isOver || !resume()) return startMatch(length, wantedLevel);
+  if (!saved || Match.restore(saved.match).isOver || !resume()) return startWanted();
   // Shown over the unfinished match, which waits for the answer.
   round++;
   isBusy = true;
   ask("Start a new match?", "Your unfinished match on this device will be lost.", [
-    { label: "Start new", act: () => startMatch(length, wantedLevel) },
+    { label: "Start new", act: startWanted },
     { label: "Keep playing", act: () => void resume() },
   ]);
 }

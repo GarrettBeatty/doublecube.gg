@@ -178,6 +178,12 @@ describe("a match", () => {
 
   const comeBack = (player: Client) => host.connect(tokens.get(player)!);
 
+  it("gives a friend the color that the host didn't pick", () => {
+    const room = MatchRoom.create("ABCD2345", "Ann", 1, 0, { send: () => {} }, false, false, null, "black");
+    room.join("Bob", 0);
+    expect(room.save().seats.map((seat) => seat!.color)).toEqual(["black", "white"]);
+  });
+
   it("keeps score and colors between games, then swaps colors for a rematch", () => {
     bob.resign();
     expect(ann.last("game_over").match).toMatchObject({ whiteScore: 1, blackScore: 0 });

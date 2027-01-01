@@ -19,6 +19,7 @@
     legend { padding: 0; margin-bottom: 6px; color: var(--soft); }
     .chips { display: grid; gap: 6px; grid-template-columns: repeat(4, 1fr); }
     .chips.levels { grid-template-columns: repeat(5, 1fr); }
+    .chips.colors { grid-template-columns: repeat(3, 1fr); }
     .chips label { position: relative; }
     .chips input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
     .chips input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 3px; }
@@ -80,6 +81,14 @@
         <legend>Match length in points</legend>
         <div class="chips"><!-- LENGTHS --></div>
       </fieldset>
+      <fieldset>
+        <legend>Your color</legend>
+        <div class="chips colors">
+          <label><input type="radio" name="color" value="white"><span>White</span></label>
+          <label><input type="radio" name="color" value="random" checked><span>Random</span></label>
+          <label><input type="radio" name="color" value="black"><span>Black</span></label>
+        </div>
+      </fieldset>
       <button class="go">Start</button>
     </form>
 
@@ -109,10 +118,10 @@
 
     const find = (id) => document.getElementById(id);
 
-    // The level and match length, as chosen last here or in the game
+    // The level, match length and color, as chosen last here or in the game
     const computer = find("computer");
     function showChoices() {
-      for (const name of ["level", "length"]) {
+      for (const name of ["level", "length", "color"]) {
         const saved = [...computer.querySelectorAll(`[name=${name}]`)].find((choice) => choice.value === storage.get(name));
         if (saved) saved.checked = true;
       }

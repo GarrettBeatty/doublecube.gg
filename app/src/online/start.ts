@@ -1,5 +1,5 @@
 import { MATCH_LENGTHS, type SeatGrant } from "../../../server/src/protocol";
-import { lengthIn, levelIn } from "../requests";
+import { colorIn, lengthIn, levelIn } from "../requests";
 import { ask, find, wait } from "../screen";
 import { SITE } from "../settings";
 import { askForInvite, showGames, showInvitation } from "./lobby";
@@ -20,7 +20,7 @@ export async function startAgainstComputer(request: URLSearchParams): Promise<bo
   if (!navigator.onLine) return false;
   showEmptyBoard("Computer");
   const level = levelIn(request);
-  const grant = await Promise.race([server.createComputerMatch(lengthIn(request), level), wait(PATIENCE_MS)]).catch((error) => {
+  const grant = await Promise.race([server.createComputerMatch(lengthIn(request), level, colorIn(request)), wait(PATIENCE_MS)]).catch((error) => {
     if (!(error instanceof ServerProblem)) console.error(error);
   });
   if (!grant) { showForDevice(); return false; }

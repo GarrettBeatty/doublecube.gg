@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { computers } from "../src/computer.js";
-import type { ServerMessage } from "../src/protocol.js";
+import type { ColorChoice, ServerMessage } from "../src/protocol.js";
 import { COMPUTER_IDLE_LIMIT_MS, type KeptGame, MatchRoom, type RoomOptions } from "../src/room.js";
 import { isProven } from "../src/dice.js";
 import { BackgammonGame } from "../src/rules.js";
@@ -16,7 +16,7 @@ class Table {
   public room: MatchRoom;
   private readonly options: RoomOptions;
 
-  constructor(level: number, length: 1 | 3 = 1, options: Partial<RoomOptions> = {}) {
+  constructor(level: number, length: 1 | 3 = 1, options: Partial<RoomOptions> = {}, color?: ColorChoice) {
     this.options = {
       send: (to, message) => {
         if (to === 0) this.sent.push(structuredClone(message));
@@ -26,7 +26,7 @@ class Table {
       computer,
       ...options,
     };
-    this.room = MatchRoom.create("ABCD2345", "Ann", length, 0, this.options, false, false, level);
+    this.room = MatchRoom.create("ABCD2345", "Ann", length, 0, this.options, false, false, level, color);
     this.room.assign(this.room.hostGrant().seatToken, "ann");
   }
 
@@ -102,6 +102,33 @@ describe("a match against the computer", () => {
     }
     expect(table.games[0].record.dice?.whiteSeed).toBe("a1".repeat(16));
     expect(table.watched.filter((message) => message.type === "game_over")).toHaveLength(2);
+  });
+
+  it("plays White when the player picked Black, also in a rematch", () => {
+    const table = new Table(1, 1, {}, "black");
+    table.begin();
+    for (let games = 0; games < 2; ) {
+      if (table.game.turnPhase !== "game_over") {
+        expect(table.game.turn).toBe("black");
+        table.playOn();
+      } else if (++games < 2) table.act({ type: "rematch" });
+    }
+    for (const { record, players } of table.games) {
+      expect(record).toMatchObject({ whiteName: "Computer", blackName: "Ann" });
+      expect(players).toEqual([{ color: "black", playerId: "ann" }]);
+    }
+  });
+
+  it("gives out both colors by chance, and swaps them for a rematch", () => {
+    const colors = new Set(Array.from({ length: 60 }, () => new Table(1, 1, {}, "random").room.save().seats[0].color));
+    expect(colors.size).toBe(2);
+
+    const table = new Table(1, 1, {}, "random");
+    table.begin();
+    const first = table.room.save().seats[0].color;
+    while (table.game.turnPhase !== "game_over") table.playOn();
+    table.act({ type: "rematch" });
+    expect(table.room.save().seats.map((seat) => seat!.color)).toEqual([first === "white" ? "black" : "white", first]);
   });
 
   it("answers a double and an offer to resign at once", () => {

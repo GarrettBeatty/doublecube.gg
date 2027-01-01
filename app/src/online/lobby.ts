@@ -1,4 +1,4 @@
-import { MATCH_LENGTHS, type MatchInfo, type MatchLength, type SeatGrant } from "../../../server/src/protocol";
+import { MATCH_LENGTHS, type ColorChoice, type MatchInfo, type MatchLength, type SeatGrant } from "../../../server/src/protocol";
 import type { SharedGame } from "../../../server/src/history";
 import { feel } from "../feel";
 import { find, points, share } from "../screen";
@@ -10,6 +10,7 @@ import { linkTo, playerName, server, ServerProblem } from "./server";
 
 // Shared with the New game page.
 const LENGTH_KEY = "doublecube.length";
+const COLOR_KEY = "doublecube.color";
 const CLOCK_KEY = "doublecube.board.clock";
 
 const dialog = find<HTMLDialogElement>("friend");
@@ -91,14 +92,17 @@ export function askForInvite(length: MatchLength | undefined, done: (seat: SeatG
   const form = open("new-invite") as HTMLFormElement;
   const wanted = length ?? MATCH_LENGTHS.find((known) => String(known) === localStorage.getItem(LENGTH_KEY)) ?? 3;
   showLengths(form, "radio", [wanted]);
+  const color = form.elements.namedItem("color") as RadioNodeList;
+  color.value = localStorage.getItem(COLOR_KEY) ?? "random";
   const clock = form.elements.namedItem("clock") as HTMLInputElement;
   clock.checked = localStorage.getItem(CLOCK_KEY) === "on";
   form.querySelector("small")!.textContent = `${FREE_SECONDS} free seconds a turn, then your own ${MINUTES_PER_POINT} minutes per point`;
   onSubmit(form, async (name) => {
     const chosen = Number(new FormData(form).get("length")) as MatchLength;
     localStorage.setItem(LENGTH_KEY, String(chosen));
+    localStorage.setItem(COLOR_KEY, color.value);
     localStorage.setItem(CLOCK_KEY, clock.checked ? "on" : "off");
-    done(await server.createMatch(name, chosen, clock.checked));
+    done(await server.createMatch(name, chosen, clock.checked, color.value as ColorChoice));
   });
 }
 

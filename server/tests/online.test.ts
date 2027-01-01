@@ -158,7 +158,7 @@ class Player {
 const BOB_SEED = "b2".repeat(16);
 
 async function startMatch(matchLength: number): Promise<[SeatGrant, SeatGrant]> {
-  const { body: host } = await call<SeatGrant>("POST", "/matches", { playerName: "Ann", matchLength }, annId);
+  const { body: host } = await call<SeatGrant>("POST", "/matches", { playerName: "Ann", color: "white", matchLength }, annId);
   const { nextDiceHash } = (await call<MatchInfo>("GET", `/matches/${host.roomCode}`)).body;
   const body = { playerName: "Bob", diceHash: nextDiceHash, diceSeed: BOB_SEED };
   const { body: guest } = await call<SeatGrant>("POST", `/matches/${host.roomCode}/join`, body, bobId);
@@ -231,7 +231,7 @@ describe("finding an opponent", () => {
 
 describe("playing online", () => {
   it("goes from an invite to a match, and tells others what became of it", async () => {
-    const { body: host } = await call<SeatGrant>("POST", "/matches", { playerName: "Ann", matchLength: 3 }, annId);
+    const { body: host } = await call<SeatGrant>("POST", "/matches", { playerName: "Ann", color: "white", matchLength: 3 }, annId);
     const path = `/matches/${host.roomCode}`;
     const ann = new Player(host);
     await ann.next("waiting");
@@ -257,7 +257,7 @@ describe("playing online", () => {
   });
 
   it("keeps the time in a match with a clock, also for someone who comes back", async () => {
-    const { body: host } = await call<SeatGrant>("POST", "/matches", { playerName: "Ann", matchLength: 1, hasClock: true }, annId);
+    const { body: host } = await call<SeatGrant>("POST", "/matches", { playerName: "Ann", color: "white", matchLength: 1, hasClock: true }, annId);
     expect((await call("GET", `/matches/${host.roomCode}`)).body).toMatchObject({ hasClock: true });
     const { body: guest } = await call<SeatGrant>("POST", `/matches/${host.roomCode}/join`, { playerName: "Bob" }, bobId);
     const ann = new Player(host);
@@ -412,7 +412,7 @@ describe("playing online", () => {
 
 describe("against the computer", () => {
   it("plays its side at full strength, and lets others watch", async () => {
-    const { body: grant } = await call<SeatGrant>("POST", "/matches", { playerName: "Ann", matchLength: 1, computerLevel: 5 }, annId);
+    const { body: grant } = await call<SeatGrant>("POST", "/matches", { playerName: "Ann", color: "white", matchLength: 1, computerLevel: 5 }, annId);
     expect((await call("GET", `/matches/${grant.roomCode}`)).body).toMatchObject({ hostName: "Ann", guestName: "Computer", isOpen: false, computerLevel: 5 });
     const ann = new Player(grant);
     const { nextDiceHash } = await ann.next("waiting");
@@ -435,14 +435,14 @@ describe("against the computer", () => {
     await ann.closed;
     expect(await eve.next("match_closed")).not.toHaveProperty("winner");
     // Elsewhere, every try counts towards the limit for new matches, which these tests nearly reach.
-    if (own) expect((await call("POST", "/matches", { playerName: "Ann", matchLength: 1, computerLevel: 6 }, annId)).status).toBe(400);
+    if (own) expect((await call("POST", "/matches", { playerName: "Ann", color: "white", matchLength: 1, computerLevel: 6 }, annId)).status).toBe(400);
   });
 });
 
 describe("deleting a profile", () => {
   it("gives up the player's matches, and leaves their games to the opponent without the name", async () => {
     const { body: carolId } = await call<PlayerCredentials>("POST", "/players");
-    const { body: annSeat } = await call<SeatGrant>("POST", "/matches", { playerName: "Ann", matchLength: 3 }, annId);
+    const { body: annSeat } = await call<SeatGrant>("POST", "/matches", { playerName: "Ann", color: "white", matchLength: 3 }, annId);
     const { body: carolSeat } = await call<SeatGrant>("POST", `/matches/${annSeat.roomCode}/join`, { playerName: "Carol" }, carolId);
     const [ann, carol] = [new Player(annSeat), new Player(carolSeat)];
     await carol.next("match_started");
@@ -477,11 +477,14 @@ async function gameOf(who: PlayerCredentials, roomCode: string) {
 /** Two players and someone watching, from the opening roll to the end. */
 async function playGame(annSeat: SeatGrant, bobSeat: SeatGrant): Promise<void> {
   const [ann, bob] = [new Player(annSeat), new Player(bobSeat)];
-  const players = { white: ann, black: bob };
-  let { state } = await ann.next("match_started");
+  // Strangers get their colors by chance.
+  const started = await ann.next("match_started");
+  const isAnnWhite = started.playerColor === "white";
+  const players = isAnnWhite ? { white: ann, black: bob } : { white: bob, black: ann };
+  let { state } = started;
   await bob.next("match_started"); // Either of them may have the first turn.
   const cy = new Player({ roomCode: annSeat.roomCode });
-  expect(await cy.next("watching")).toMatchObject({ whiteName: "Ann", blackName: "Bob", state });
+  expect(await cy.next("watching")).toMatchObject({ whiteName: isAnnWhite ? "Ann" : "Bob", blackName: isAnnWhite ? "Bob" : "Ann", state });
   expect((await ann.next("watchers")).count).toBe(1);
   for (;;) {
     const mover = players[state.turn];

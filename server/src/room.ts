@@ -3,7 +3,7 @@ import { type SavedClock, TurnClock } from "./clock.js";
 import { COMPUTER_NAME, type ComputerPlayer } from "./computer.js";
 import { Match, SavedMatch } from "./match.js";
 import { DELETED_NAME } from "./players.js";
-import { GameAction, ClockState, MatchInfo, MatchLength, MatchLoss, MatchSummary, Move, PlayerColor, SeatGrant, ServerMessage } from "./protocol.js";
+import { type ColorChoice, GameAction, ClockState, MatchInfo, MatchLength, MatchLoss, MatchSummary, Move, PlayerColor, SeatGrant, ServerMessage } from "./protocol.js";
 import { EventType, type GameEvent, createRecord, type GameRecord } from "./record.js";
 import { BackgammonGame, canDouble, DieRoller, GameOverResult, opponentOf, RuleError, SavedGame } from "./rules.js";
 
@@ -91,6 +91,8 @@ export interface SavedRoom {
   calledOff?: SeatIndex;
   /** Set when the second seat is the computer's. */
   computerLevel?: number;
+  /** Against the computer: whether the player picked their color, so that a rematch doesn't swap it. */
+  keepsColors?: boolean;
 }
 
 /** A finished game, and whose it is. */
@@ -159,11 +161,13 @@ export class MatchRoom {
     hasClock = false,
     isForStrangers = false,
     computerLevel: number | null = null,
+    color: ColorChoice = "white",
   ): MatchRoom {
+    const hostColor = color !== "random" ? color : crypto.getRandomValues(new Uint8Array(1))[0] < 128 ? "white" : "black";
     return new MatchRoom(
       {
         code,
-        seats: [createSeat(hostName, "white"), computerLevel ? { ...createSeat(COMPUTER_NAME, "black"), connected: true } : null],
+        seats: [createSeat(hostName, hostColor), computerLevel ? { ...createSeat(COMPUTER_NAME, opponentOf(hostColor)), connected: true } : null],
         match: new Match(length).save(),
         game: null,
         votes: [],
@@ -175,7 +179,7 @@ export class MatchRoom {
         id: isPermanent(code) ? code : crypto.randomUUID(),
         ...(hasClock ? { clock: TurnClock.forMatch(length).save() } : {}),
         // Nobody loses by leaving the computer, so both are never said to have been there.
-        ...(computerLevel ? { computerLevel, bothArrived: false } : {}),
+        ...(computerLevel ? { computerLevel, bothArrived: false, keepsColors: color !== "random" } : {}),
         ...(isForStrangers ? { start: { by: now + START_MS, acted: [] } } : {}),
       },
       options,
@@ -225,7 +229,7 @@ export class MatchRoom {
   /** Takes the free seat, which starts the match. Whoever isn't here sees the start when they come. Strangers' matches start once both are here. */
   public join(name: string, now: number, diceSeed: DiceSeed | null = null): SeatGrant {
     if (!this.info().isOpen) throw new RoomError("MATCH_FULL", "This match already has two players.");
-    const seat = createSeat(name, "black");
+    const seat = createSeat(name, opponentOf(this.seat(0).color));
     this.data.seats[1] = seat;
     if (diceSeed) this.addDiceSeed(1, diceSeed, now);
     if (this.data.start) {
@@ -589,8 +593,8 @@ export class MatchRoom {
           this.broadcastState(`${player}_requested_rematch`, now);
           return;
         }
-        // Swap colors for the rematch and start a fresh match. Against the computer, people always have White.
-        if (!this.data.computerLevel) [this.seat(0).color, this.seat(1).color] = [this.seat(1).color, this.seat(0).color];
+        // Swap colors for the rematch and start a fresh match. Who picked a color against the computer keeps it.
+        if (!this.data.keepsColors) [this.seat(0).color, this.seat(1).color] = [this.seat(1).color, this.seat(0).color];
         this.match = new Match(this.match.length);
         if (this.clock) this.clock = TurnClock.forMatch(this.match.length);
         this.startGame(now);

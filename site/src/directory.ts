@@ -33,9 +33,9 @@ export function directory(env: DirectoryEnv): Directory {
         )
       : null;
   return {
-    createMatch: (code, hostName, length, hasClock, isForStrangers, computerLevel, regions) => {
+    createMatch: (code, hostName, length, hasClock, isForStrangers, computerLevel, regions, color) => {
       const locationHint = chooseLocationHint(regions);
-      return env.MATCHES.getByName(code, locationHint ? { locationHint } : undefined).create(code, hostName, length, hasClock, isForStrangers, computerLevel);
+      return env.MATCHES.getByName(code, locationHint ? { locationHint } : undefined).create(code, hostName, length, hasClock, isForStrangers, computerLevel, color);
     },
     matchInfo: async (code) => unwrap(await env.MATCHES.getByName(code).info()),
     joinMatch: async (code, name, diceSeed) => unwrap(await env.MATCHES.getByName(code).join(name, diceSeed)),
