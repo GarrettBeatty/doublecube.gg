@@ -67,11 +67,12 @@ namespace DoubleCube.Presentation
         {
             _idleState.ResetStandard();
             _boardView.SyncBoard(_idleState, animate: false);
+            PlayerAccount.TellWebsite(_net.ServerUrl);
+            _hud.TakeNameFromWebsite();
             TakeSignInReturn();
             ShowTitleScreen();
             TellHomePageAboutMatch();
             TellWebsiteAboutGames();
-            PlayerAccount.TellWebsite(_net.ServerUrl);
             OpenFromAddress();
         }
 

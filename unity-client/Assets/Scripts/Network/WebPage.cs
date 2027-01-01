@@ -33,6 +33,9 @@ namespace DoubleCube.Network
         private static extern void OB_TellHomePage(string key, string text);
 
         [DllImport("__Internal")]
+        private static extern string OB_ReadFromWebsite(string key);
+
+        [DllImport("__Internal")]
         private static extern int OB_CameFromGames();
 
         [DllImport("__Internal")]
@@ -63,6 +66,9 @@ namespace DoubleCube.Network
 
         /// <summary>Leaves a line for the home page to show, or takes it away when empty.</summary>
         public static void TellHomePage(string key, string text) => OB_TellHomePage(key, text);
+
+        /// <summary>What was left under a key by <see cref="TellHomePage"/> or by the website, or null.</summary>
+        public static string ReadFromWebsite(string key) => OB_ReadFromWebsite(key);
 
         public static void OpenHomePage() => OB_Open(HomePage);
 
@@ -100,6 +106,8 @@ namespace DoubleCube.Network
         public static void TellHomePage(string key, string text)
         {
         }
+
+        public static string ReadFromWebsite(string key) => null;
 
         public static void OpenHomePage()
         {

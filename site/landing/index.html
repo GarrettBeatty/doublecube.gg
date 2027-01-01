@@ -56,9 +56,10 @@
 <body>
   <header class="wrap">
     <a class="name" href="/">DoubleCube</a>
-    <a href="/play?mode=puzzle"><span><span class="wide">Daily puzzle</span><span class="narrow">Puzzle</span></span></a>
+    <a class="puzzle" href="/play?mode=puzzle"><span><span class="wide">Daily puzzle</span><span class="narrow">Puzzle</span></span></a>
     <a class="wide" href="#learn">Learn</a>
     <a href="/games">My games<span class="badge" id="waiting" role="img" hidden></span></a>
+    <a class="button" id="account" href="/sign-in" hidden></a>
   </header>
 
   <main>
@@ -97,8 +98,9 @@
   </main>
 
   <footer class="wrap">
+    <a href="/play?mode=puzzle">Daily puzzle</a>
     <a href="https://github.com/GarrettBeatty/doublecube.gg">Support us on GitHub</a>
-    <a href="/play?mode=profile">Profile</a>
+    <a href="/profile">Profile</a>
     <a href="/play?mode=settings">Settings</a>
   </footer>
 
@@ -106,7 +108,7 @@
     /* THE SHARED SCRIPT */
 
     // An almost empty room isn't an invitation, so small numbers stay out of sight.
-    fetch("/api/presence").then((response) => response.json()).then(({ playersOnline }) => {
+    presence.then(({ playersOnline }) => {
       if (playersOnline >= 5) document.getElementById("players").textContent = `\u00a0${playersOnline} players online now.`;
     }).catch(() => {});
   </script>

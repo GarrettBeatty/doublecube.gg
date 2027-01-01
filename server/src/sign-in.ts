@@ -5,7 +5,7 @@ import { RoomError } from "./room.js";
 /**
  * Signing in, so that someone is the same player on every device. It goes through the browser:
  *
- * 1. The game asks for a sign-in, keeps the ticket it gets, and opens the address that comes with it.
+ * 1. The game, or the website's sign-in page, asks for a sign-in, keeps the ticket it gets, and opens the address that comes with it.
  * 2. The provider sends the browser back here, and the server asks the provider who it was.
  * 3. The browser goes on to the game with a code, and the game hands in ticket and code together.
  *
@@ -15,6 +15,9 @@ import { RoomError } from "./room.js";
 export const SIGN_IN_MS = 10 * 60_000;
 
 const PROVIDER_TIMEOUT_MS = 10_000;
+
+/** Ends the state of a sign-in that the website asked for, so that the browser comes back there and not to the game. */
+const FOR_WEBSITE = ".website";
 
 /** What Google calls an "OAuth client", made by the owner. */
 export interface GoogleClient {
@@ -72,8 +75,8 @@ export function signInFailed(): RoomError {
   return new RoomError("SIGN_IN_FAILED", "Signing in didn't work. Please try again.");
 }
 
-export async function startSignIn(accounts: Accounts, origin: string, now: number): Promise<SignInStart> {
-  const [state, ticket, verifier] = [randomText(), randomText(), randomText()];
+export async function startSignIn(accounts: Accounts, origin: string, isForWebsite: boolean, now: number): Promise<SignInStart> {
+  const [state, ticket, verifier] = [randomText() + (isForWebsite ? FOR_WEBSITE : ""), randomText(), randomText()];
   await accounts.addSignIn(
     { stateHash: await hashSecret(state), provider: "google", ticketHash: await hashSecret(ticket), verifier, expiresAt: now + SIGN_IN_MS },
     now,
@@ -93,12 +96,14 @@ export async function startSignIn(accounts: Accounts, origin: string, now: numbe
   return { url: url.href, ticket };
 }
 
-/** The browser comes back from Google. Whatever happened, it goes on to the game, which tells the player. */
+/** The browser comes back from Google. Whatever happened, it goes on to the page that asked, which tells the player. */
 export async function returnFromGoogle(accounts: Accounts, request: Request, now: number): Promise<Response> {
   const { origin, searchParams } = new URL(request.url);
+  const state = searchParams.get("state") ?? "";
+  const page = state.endsWith(FOR_WEBSITE) ? "/sign-in" : "/play";
   let outcome = "failed";
   try {
-    const stateHash = await hashSecret(searchParams.get("state") ?? "");
+    const stateHash = await hashSecret(state);
     const signIn = await accounts.signIn(stateHash, now);
     const googleCode = searchParams.get("code");
     if (signIn && googleCode) {
@@ -111,7 +116,7 @@ export async function returnFromGoogle(accounts: Accounts, request: Request, now
     console.error(error);
   }
   // Behind the #, because that part never reaches a server or its logs.
-  return new Response(null, { status: 302, headers: { Location: `${origin}/play#sign-in=${outcome}`, "Referrer-Policy": "no-referrer" } });
+  return new Response(null, { status: 302, headers: { Location: `${origin}${page}#sign-in=${outcome}`, "Referrer-Policy": "no-referrer" } });
 }
 
 /**

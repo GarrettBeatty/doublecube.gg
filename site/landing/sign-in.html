@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Sign in - DoubleCube</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="/* PAGE COLOR */">
+  <link rel="icon" href="/icon.png">
+  <link rel="apple-touch-icon" href="/icon.png">
+  <style>
+    /* THE SHARED STYLES */
+    main { display: flex; flex-direction: column; gap: 20px; width: 100%; max-width: 460px; margin-inline: auto; padding: clamp(12px, 6vh, 56px) 20px 40px; }
+    .choices { display: grid; gap: 10px; }
+    .go { min-height: 60px; font-size: 1.1875rem; text-align: center; }
+    .go.second { font-size: 1.0625rem; border: 2px solid var(--accent); background: transparent; color: inherit; }
+    .go:disabled { opacity: .6; cursor: default; }
+    small { font-size: .9375rem; color: var(--soft); }
+  </style>
+</head>
+<body>
+  <header class="wrap">
+    <a class="name" href="/">DoubleCube</a>
+    <a class="puzzle" href="/play?mode=puzzle"><span><span class="wide">Daily puzzle</span><span class="narrow">Puzzle</span></span></a>
+    <a class="wide" href="/#learn">Learn</a>
+    <a href="/games">My games<span class="badge" id="waiting" role="img" hidden></span></a>
+    <a class="button" id="account" href="/sign-in" hidden></a>
+  </header>
+
+  <main>
+    <p id="status" role="status">Loading...</p>
+    <h1 id="title" hidden>Take your games with you</h1>
+    <div id="offer" hidden>
+      <p>Sign in to see the same online matches on every device, finished ones too. What you've played online in this browser joins your account for good.</p>
+    </div>
+    <p id="problem" role="alert" hidden></p>
+    <div class="choices" id="choices" hidden>
+      <button class="go" id="google">Continue with Google</button>
+      <a class="go second" href="/">Keep playing without an account</a>
+    </div>
+    <small id="privacy" hidden>We don't ask Google for your name or email address.</small>
+  </main>
+
+  <script>
+    // The code from Google leaves the address first of all, and only works with the ticket this browser kept.
+    const outcome = /^#sign-in=(.*)$/.exec(location.hash)?.[1];
+    if (outcome !== undefined) history.replaceState(null, "", location.pathname);
+
+    /* THE SHARED SCRIPT */
+
+    const find = (id) => document.getElementById(id);
+    const FAILED = "Signing in didn't work. You can try again any time.";
+
+    function showProblem(text) {
+      find("problem").textContent = text;
+      find("problem").hidden = !text;
+    }
+
+    function showStatus(text) {
+      find("status").textContent = text;
+      find("status").hidden = !text;
+    }
+
+    async function post(path, body, player) {
+      const headers = { "Content-Type": "application/json", ...(player && { Authorization: `Bearer ${player.playerId}.${player.secret}` }) };
+      return fetch("/api/" + path, { method: "POST", headers, body: JSON.stringify(body) });
+    }
+
+    async function finish(code) {
+      const ticket = storage.get("ticket");
+      storage.set("ticket", "");
+      if (!ticket || !/^[\w-]{20,100}$/.test(code)) throw new Error(FAILED);
+      const player = stored("player");
+      let response = await post("sign-in/finish", { ticket, code }, player?.playerId ? player : null);
+      // The player from before is gone, such as after deleting the profile on another device. That's no obstacle.
+      if (response.status === 401) response = await post("sign-in/finish", { ticket, code });
+      changePlayer(await answerOf(response));
+    }
+
+    async function open() {
+      let problem = "";
+      if (outcome !== undefined) {
+        showStatus("Signing you in...");
+        try {
+          await finish(outcome);
+          location.replace("/profile");
+          return;
+        } catch (error) {
+          problem = error instanceof TypeError ? FAILED : error.message;
+        }
+      }
+      try {
+        const { offersSignIn, isSignedIn } = await askForProfile();
+        if (isSignedIn) return location.replace("/profile");
+        showStatus(offersSignIn ? "" : "You can't sign in here yet. Everything works without an account.");
+        for (const part of ["title", "offer", "choices", "privacy"]) find(part).hidden = !offersSignIn;
+        showProblem(problem);
+      } catch {
+        showStatus("The server didn't answer. Reload the page to try again.");
+        showProblem(problem);
+      }
+    }
+
+    find("google").addEventListener("click", async () => {
+      const button = find("google");
+      button.disabled = true;
+      showProblem("");
+      try {
+        const { url, ticket } = await answerOf(await post("sign-in", { isForWebsite: true }));
+        storage.set("ticket", ticket);
+        location.href = url;
+      } catch (error) {
+        showProblem(error instanceof TypeError ? "The server didn't answer. Please try again." : error.message);
+        button.disabled = false;
+      }
+    });
+    // Coming back from Google with the browser's own button
+    addEventListener("pageshow", (event) => event.persisted && (find("google").disabled = false));
+
+    open();
+  </script>
+</body>
+</html>

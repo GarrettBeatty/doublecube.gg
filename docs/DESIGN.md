@@ -62,6 +62,8 @@ Most people who want to play backgammon online meet the same three problems: the
 - The bar at the top has the daily puzzle, the lessons and *My games*, with the number of matches that wait for the player's move. On phones it leaves out the lessons, which are further down the home page.
 - Below the first screen, for those who scroll, are the six lessons and *Why DoubleCube?*. *Support us on GitHub* at the bottom goes straight there, because the game's support screen (`mode=support`, still there for older links) has no other way to help. Once there are tip pages, give them a page on the website.
 - *My games* (`/games`, `site/landing/games.html`) is a page of its own. It lists the matches still being played, those waiting for the player first, and the finished games from the server and from this device by date. Each opens in the game, and closing a recording returns to the page. Someone who played before this page existed sees their games there once the game has been open again.
+- *Your profile* (`/profile`) has the name, the online results and deleting the profile, without loading the game. Where the server offers sign-in, it also has signing out, *Sign in* or the player's name is at the top right of every page, and `/sign-in` leads to Google. On phones, that takes the puzzle's place in the bar, so the puzzle is at the bottom of the home page too.
+- Who the player is and their name can change on both sides, so the copies `doublecube.player` and `doublecube.name` count for the game too: it reads them when it starts, and who the player is before every request. An empty text means nobody, and a missing one that nobody has written yet, so the game keeps its own (`PlayerAccount.cs`).
 - What the pages share is in `base.css` and `player.js`. `landing.mjs` puts both into each page, so that it arrives as one file.
 - *Find an opponent* shows up after *Play a friend* once `/api/presence` says that the server pairs strangers.
 - `WebPage.HasHomePage` is the one switch between the two. The phone apps have no website around them, so they keep the full title screen. The rest of this section is the plan for it.
@@ -349,7 +351,7 @@ A session accepts player actions and emits events. The presenter turns events in
 2. **Optional sign-in** with Apple or Google links to that ID, so progress moves between devices. For Google in the browser version it **exists**, switched off.
 3. **Deletion** from inside the app removes the profile and how the player signed in. Finished games stay for the opponent, showing "Deleted player". **Exists.**
 
-**The profile (exists)** is a screen under Settings with the player's name and online results. The name is kept on the device and sent with each new match, so a new one counts from the next match on. Results are counted from the stored games each time. A match counts once it is decided, also when someone left it.
+**The profile (exists)** is a page of the website, and a screen under Settings in the game, with the player's name and online results. The name is kept on the device and sent with each new match, so a new one counts from the next match on. Results are counted from the stored games each time. A match counts once it is decided, also when someone left it.
 
 **How deletion works.** Each of the player's matches gives up their seat first: the match is lost if it was really on, and the name and the player's ID go. Then the name goes from their stored games, along with the rows in `game_players` that say they played. The player object goes last, so if anything fails on the way, the player still exists and can try again. Three places can still hold something:
 
@@ -357,7 +359,7 @@ A session accepts player actions and emits events. The presenter turns events in
 - `admin_log`, if the owner once replaced the player's name.
 - Games from matches that began before 2027-01-01, where nobody noted who played.
 
-**How signing in works.** It goes through the browser, on every kind of device. The game gets a ticket and an address at Google, and opens the address. Google sends the browser back to the server, which asks Google who it was and sends the browser on to the game with a code. Only ticket and code together finish the sign-in, once and within ten minutes. So nobody can talk someone else into signing in for them: the code arrives in that person's browser, and the ticket stays in the game that asked.
+**How signing in works.** It goes through the browser, on every kind of device. The game gets a ticket and an address at Google, and opens the address. Google sends the browser back to the server, which asks Google who it was and sends the browser on to whoever asked, the game or the website's `/sign-in`, with a code. Only ticket and code together finish the sign-in, once and within ten minutes. So nobody can talk someone else into signing in for them: the code arrives in that person's browser, and the ticket stays in the game that asked.
 
 - **What is kept:** Google's own ID for the person. The server doesn't ask for the e-mail address or the name.
 - **The first time,** the player stays who they are, and the identity is linked to them.

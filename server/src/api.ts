@@ -99,8 +99,9 @@ export function parseCode(text: string): string | null {
  *     POST /api/presence                { session }                  ->  PresenceInfo
  *     POST /api/players                                              ->  PlayerCredentials
  *     DELETE /api/players            *                               ->  {}, and the player is gone for good
- *     POST /api/sign-in                                              ->  SignInStart
- *     GET  /api/sign-in/google/callback                              ->  the way back to the game, for the browser
+ *     POST /api/sign-in                 {}                           ->  SignInStart. With isForWebsite: true, the browser
+ *                                                                        comes back to the sign-in page, not to the game
+ *     GET  /api/sign-in/google/callback                              ->  the way back to whoever asked, for the browser
  *     POST /api/sign-in/finish          { ticket, code }             ->  PlayerCredentials, who this device is from now on.
  *                                                                        A device that has a player sends it along
  *     GET  /api/profile              *                               ->  PlayerResults
@@ -165,8 +166,11 @@ async function route(request: Request, directory: Directory): Promise<Answer> {
       return {};
     }
 
-    case "POST sign-in":
-      return startSignIn(requireAccounts(directory), new URL(request.url).origin, Date.now());
+    case "POST sign-in": {
+      const accounts = requireAccounts(directory);
+      const { isForWebsite } = await readBody(request);
+      return startSignIn(accounts, new URL(request.url).origin, isForWebsite === true, Date.now());
+    }
 
     case "GET sign-in/code/callback":
       if (codeText !== "google") throw new RoomError("NOT_FOUND", "Not found.");

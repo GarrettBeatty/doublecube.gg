@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Profile - DoubleCube</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="/* PAGE COLOR */">
+  <link rel="icon" href="/icon.png">
+  <link rel="apple-touch-icon" href="/icon.png">
+  <style>
+    /* THE SHARED STYLES */
+    main { display: flex; flex-direction: column; gap: 20px; width: 100%; max-width: 460px; margin-inline: auto; padding: clamp(12px, 6vh, 56px) 20px 40px; }
+    label { display: block; margin-bottom: 6px; font-weight: 600; }
+    input { width: 100%; min-height: 48px; padding: 0 14px; border: 1px solid var(--soft); border-radius: 10px; background: transparent; }
+    input::placeholder { color: var(--soft); font-weight: 400; opacity: 1; }
+    small { display: block; margin-top: 6px; font-size: .9375rem; color: var(--soft); }
+    .line { display: flex; align-items: center; gap: 12px; min-height: 70px; padding: 12px 12px 12px 16px; border-radius: 12px; background: var(--shade); }
+    .line p { flex: 1; }
+    #delete { align-self: flex-start; min-height: 44px; padding: 0; border: 0; background: none; color: var(--soft); font-weight: 400; text-decoration: underline; text-underline-offset: 4px; }
+    dialog { width: min(440px, calc(100vw - 40px)); padding: 22px; border: 1px solid var(--accent); border-radius: 16px; background: var(--page); color: inherit; }
+    dialog::backdrop { background: rgb(0 0 0 / .6); }
+    dialog h2 { margin: 0 0 8px; font-size: 1.25rem; font-weight: 750; }
+    dialog form { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+    dialog .sure { background: var(--accent); color: #1B120B; }
+  </style>
+</head>
+<body>
+  <header class="wrap">
+    <a class="name" href="/">DoubleCube</a>
+    <a class="puzzle" href="/play?mode=puzzle"><span><span class="wide">Daily puzzle</span><span class="narrow">Puzzle</span></span></a>
+    <a class="wide" href="/#learn">Learn</a>
+    <a href="/games">My games<span class="badge" id="waiting" role="img" hidden></span></a>
+    <a class="button" id="account" href="/sign-in" hidden></a>
+  </header>
+
+  <main>
+    <h1>Your profile</h1>
+    <div>
+      <label for="name">Name other players see</label>
+      <input id="name" maxlength="24" placeholder="Player" autocomplete="nickname" spellcheck="false" aria-describedby="name-help">
+      <small id="name-help" role="status">A new name counts from your next online match on.</small>
+    </div>
+    <div class="line">
+      <p id="results" role="status">Loading your results...</p>
+      <a class="button" href="/games">My games</a>
+    </div>
+    <div class="line" id="signed-in" hidden>
+      <p>Signed in with Google</p>
+      <button class="button" id="sign-out">Sign out</button>
+    </div>
+    <div class="line" id="signed-out" hidden>
+      <p>Play on your other devices too</p>
+      <a class="button" href="/sign-in">Sign in</a>
+    </div>
+    <button id="delete" hidden>Delete my profile</button>
+    <p id="news" role="status" hidden></p>
+  </main>
+
+  <dialog id="sign-out-question" aria-labelledby="sign-out-title">
+    <h2 id="sign-out-title">Sign out?</h2>
+    <p>Your online matches and games leave this browser, and stay in your account. Matches with a clock go on without you.</p>
+    <form method="dialog"><button class="button">Cancel</button><button class="button sure" value="yes">Sign out</button></form>
+  </dialog>
+  <dialog id="delete-question" aria-labelledby="delete-title">
+    <h2 id="delete-title">Delete your profile?</h2>
+    <p>You give up your online matches, and lose your online games and results. Opponents keep the games, without your name. This can't be undone.</p>
+    <form method="dialog"><button class="button">Cancel</button><button class="button sure" value="yes">Delete</button></form>
+  </dialog>
+
+  <script>
+    /* THE SHARED SCRIPT */
+
+    const find = (id) => document.getElementById(id);
+
+    function showNews(text) {
+      find("news").textContent = text;
+      find("news").hidden = !text;
+    }
+
+    async function load() {
+      find("name").value = storage.get("name") ?? "";
+      try {
+        const { profile, offersSignIn, isSignedIn } = await askForProfile();
+        find("results").textContent = profile?.matches > 0
+          ? `${profile.matchesWon} of ${profile.matches} online ${profile.matches === 1 ? "match" : "matches"} won`
+          : "Your results appear here once you've finished an online match.";
+        find("signed-in").hidden = !isSignedIn;
+        find("signed-out").hidden = !offersSignIn || isSignedIn;
+        find("delete").hidden = !profile;
+      } catch {
+        find("results").textContent = "Your results couldn't be loaded. Reload the page to try again.";
+      }
+    }
+
+    find("name").addEventListener("change", () => {
+      const name = cleanName(find("name").value);
+      find("name").value = name;
+      storage.set("name", name);
+      find("name-help").textContent = (storage.get("name") === name ? "Saved." : "This browser doesn't let us save your name.") + " A new name counts from your next online match on.";
+      updateAccount().catch(() => {});
+    });
+
+    /** Closing a question in any other way means no. */
+    function ask(id, then) {
+      const question = find(id);
+      question.querySelector("form").onsubmit = ({ submitter }) => {
+        if (submitter?.value === "yes") then();
+      };
+      question.showModal();
+    }
+
+    async function leave(news) {
+      changePlayer(null);
+      showNews(news);
+      await Promise.all([load(), updateAccount().catch(() => {})]);
+    }
+
+    find("sign-out").addEventListener("click", () => ask("sign-out-question", () => leave("You're signed out in this browser.")));
+
+    find("delete").addEventListener("click", () => ask("delete-question", async () => {
+      const button = find("delete");
+      button.disabled = true;
+      showNews("Deleting your profile...");
+      try {
+        await askAsPlayer("players", "DELETE");
+        await leave("Your profile is deleted. If you play online again, you start a new one.");
+      } catch (error) {
+        showNews(`Your profile wasn't deleted. ${error instanceof TypeError ? "The server didn't answer." : error.message}`);
+      }
+      button.disabled = false;
+    }));
+
+    load();
+    // Coming back with the browser's own button can show the page as it was before the game.
+    addEventListener("pageshow", (event) => event.persisted && load());
+  </script>
+</body>
+</html>

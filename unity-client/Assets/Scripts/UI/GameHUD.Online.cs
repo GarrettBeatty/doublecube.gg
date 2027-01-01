@@ -14,6 +14,7 @@ namespace DoubleCube.UI
     public partial class GameHUD
     {
         private const string PlayerNamePrefKey = "obg_player_name";
+        private const string WebsiteNameKey = "name";
         private const int MaxNameLength = 24;
 
         /// <summary>Passes the player's name.</summary>
@@ -258,12 +259,19 @@ namespace DoubleCube.UI
             return playerName;
         }
 
+        /// <summary>The name can be changed on the website too.</summary>
+        public void TakeNameFromWebsite()
+        {
+            SavePlayerName(WebPage.ReadFromWebsite(WebsiteNameKey) ?? PlayerPrefs.GetString(PlayerNamePrefKey, ""));
+        }
+
         /// <summary>The name is asked for on two screens, which always show the same one.</summary>
         private void SavePlayerName(string playerName)
         {
             playerName = playerName.Trim();
             PlayerPrefs.SetString(PlayerNamePrefKey, playerName);
             PlayerPrefs.Save();
+            WebPage.TellHomePage(WebsiteNameKey, playerName);
             if (_onlineName.text.Trim() != playerName) _onlineName.text = playerName;
             if (_profileName.text.Trim() != playerName) _profileName.text = playerName;
         }

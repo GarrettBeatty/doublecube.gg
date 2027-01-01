@@ -19,6 +19,9 @@ async function check() {
   expect((await (await get("/new")).text()).includes("mode=friend"), "The page for a new game is wrong");
   expect((await (await get("/games")).text()).includes("My games"), "The list of games is missing");
 
+  expect((await (await get("/profile")).text()).includes("Your profile"), "The profile is missing");
+  expect((await (await get("/sign-in")).text()).includes("Continue with Google"), "The page for signing in is missing");
+
   const game = await (await get("/play")).text();
   const files = [...new Set(game.match(/Build\/[\w.-]+/g))];
   expect(files.length >= 4, `The game's page names ${files.length} files, not 4`);

@@ -13,7 +13,7 @@ What could come next, as of 2026-12-31. [DESIGN.md](DESIGN.md) and [MATCHMAKING.
 - Playing a friend by link or code, with rematches and reconnecting
 - Several online matches at once, kept open while you are away
 - A player ID made automatically, with no sign-up
-- A profile with your name and online results, which you can delete from inside the game
+- A profile with your name and online results, which you can delete from inside the game or on the website
 - Giving up a match counts as losing it
 - Resigning a single game, gammon or backgammon, which the opponent or the computer can refuse
 - A turn clock, as an option against friends: 12 free seconds a turn, then a time bank
@@ -39,11 +39,10 @@ What could come next, as of 2026-12-31. [DESIGN.md](DESIGN.md) and [MATCHMAKING.
 
 ## Queue
 
-Work from the top. Later on 2027-01-01 the owner put accounts next, as item A. On 2027-01-01 the owner put A to C first, so that strangers can be paired after them, and then D and E, about the dice. On 2026-12-31 the owner put online play ahead of the remaining learning features. An item leaves this list when it is live, and moves to "Built".
+Work from the top. Later on 2027-01-01 the owner put accounts next, as item A, which is built. On 2027-01-01 the owner put A to C first, so that strangers can be paired after them, and then D and E, about the dice. On 2026-12-31 the owner put online play ahead of the remaining learning features. An item leaves this list when it is live, and moves to "Built".
 
 | # | Item | Done when |
 |---|---|---|
-| A | **Profile, sign-in and account pages on the website** | The name, online results and deleting the profile are on a page of the website, which opens without loading the game, and the link at the bottom of the home page leads there. On the website, *Sign in* at the top right leads to a page with *Continue with Google* and *Keep playing without an account*. Signed in, it shows the player's name and leads to the account: name, sign out, delete. *My games* says when games are only in this browser. All of it only shows where the server offers sign-in, so it can be built before item 10a. The designs are on the canvas "DoubleCube home page ideas", page "Accounts and games" |
 | A2 | **Invite a friend on the website** | *Play a friend* makes the link, shares it and waits for the friend on the website. The board opens once the friend has joined. The screens in the game stay for the phone apps |
 | B | **House rules page** | A short page of conduct and terms, linked from the home page and the game. The text goes live when the owner has approved it |
 | C | **Pressure test** | A script plays many matches with watchers at once against staging. What the server can take, and what gave way first, is written down |

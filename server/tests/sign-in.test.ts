@@ -41,16 +41,16 @@ function openSite() {
     for (const seat of seats) players.get(body.playerId)!.addSeat({ roomCode: `code-${seat}`, seatToken: seat }, 0);
     return body;
   };
-  const start = async (): Promise<SignInStart & { state: string }> => {
-    const { body } = await call("POST", "sign-in");
+  const start = async (options = {}): Promise<SignInStart & { state: string }> => {
+    const { body } = await call("POST", "sign-in", undefined, options);
     return { ...body, state: new URL(body.url).searchParams.get("state") };
   };
   /** What the game finds behind the # when the browser is back. */
-  const comeBack = async (query: string): Promise<string> => {
+  const comeBack = async (query: string, expectedPage = "/play"): Promise<string> => {
     const response = await send("GET", `sign-in/google/callback?${query}`);
     expect(response.status).toBe(302);
     const [page, outcome] = response.headers.get("Location")!.split("#sign-in=");
-    expect(page).toBe(`${SITE}/play`);
+    expect(page).toBe(SITE + expectedPage);
     return outcome;
   };
   const signIn = async (who?: PlayerCredentials) => {
@@ -126,6 +126,18 @@ describe("signing in", () => {
     expect(await seatsOf(phone)).toEqual(["a", "b"]);
     expect(sqlite.prepare("SELECT player_id FROM game_players").all()).toMatchObject([{ player_id: phone.playerId }]);
     expect(players.has(laptop.playerId)).toBe(false);
+  });
+
+  it("brings the browser back to the website when the website asked", async () => {
+    const { start, comeBack, newPlayer, call } = openSite();
+    const ann = await newPlayer();
+    const { ticket, state } = await start({ isForWebsite: true });
+    const code = await comeBack(`code=google-code&state=${state}`, "/sign-in");
+    expect((await call("POST", "sign-in/finish", ann, { ticket, code })).body).toEqual(ann);
+
+    // Also when the player changed their mind at Google
+    const second = await start({ isForWebsite: true });
+    expect(await comeBack(`error=access_denied&state=${second.state}`, "/sign-in")).toBe("failed");
   });
 
   it("makes a player for someone who signs in before they ever played", async () => {

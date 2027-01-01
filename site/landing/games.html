@@ -17,8 +17,7 @@
     h2 { margin: 0 0 12px; font-size: 1.25rem; font-weight: 750; letter-spacing: -.01em; }
     ul { margin: 0; padding: 0; list-style: none; }
 
-    .button, #older { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 92px; padding: 0 16px; border: 1px solid var(--accent); border-radius: 10px; background: transparent; font-weight: 600; text-decoration: none; }
-    .button:hover, #older:hover { filter: brightness(1.1); }
+    main .button { min-width: 92px; }
     .start { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
 
     #playing ul { display: grid; gap: 8px; }
@@ -38,14 +37,18 @@
     #finished .result, #finished .score { text-align: right; }
     #finished .result { font-weight: 600; }
     #older { margin-top: 12px; }
+    #here { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 10px 16px; border: 1px solid var(--line); border-radius: 12px; }
+    #here p { flex: 1 1 240px; color: inherit; }
+    #here a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
   </style>
 </head>
 <body>
   <header class="wrap">
     <a class="name" href="/">DoubleCube</a>
-    <a href="/play?mode=puzzle"><span><span class="wide">Daily puzzle</span><span class="narrow">Puzzle</span></span></a>
+    <a class="puzzle" href="/play?mode=puzzle"><span><span class="wide">Daily puzzle</span><span class="narrow">Puzzle</span></span></a>
     <a class="wide" href="/#learn">Learn</a>
     <a href="/games" aria-current="page">My games</a>
+    <a class="button" id="account" href="/sign-in" hidden></a>
   </header>
 
   <main class="wrap">
@@ -54,11 +57,15 @@
       <p id="results" hidden></p>
     </div>
     <p id="status" role="status">Loading your games...</p>
+    <div id="here" hidden>
+      <p>You can only see these games in this browser.</p>
+      <a href="/sign-in">Sign in to take online games along</a>
+    </div>
     <section id="playing" hidden><h2>Still playing</h2><ul></ul></section>
     <section id="finished" hidden>
       <h2>Finished</h2>
       <ul></ul>
-      <button id="older" hidden>Show older games</button>
+      <button class="button" id="older" hidden>Show older games</button>
     </section>
     <div id="none" hidden>
       <p>The games you play in this browser show up here.</p>
@@ -183,21 +190,23 @@
     async function load() {
       showPlaying([]);
       showFinished();
-      const [matches, games, results] = await Promise.allSettled(["matches", "games", "profile"].map(askAsPlayer));
+      const [matches, games, results] = await Promise.allSettled([askAsPlayer("matches"), askAsPlayer("games"), askForProfile()]);
       if (matches.value) showPlaying(matches.value.matches);
       if (games.value) {
         onlineGames = games.value.games.map(fromServer);
         hasOlder = games.value.hasMore;
         showFinished();
       }
-      if (results.value?.matches > 0) {
-        const { matches: played, matchesWon } = results.value;
+      if (results.value?.profile?.matches > 0) {
+        const { matches: played, matchesWon } = results.value.profile;
         find("results").textContent = `You won ${matchesWon} of ${played} online ${played === 1 ? "match" : "matches"}.`;
         find("results").hidden = false;
       }
       const hasFailed = matches.reason || games.reason;
       showStatus(hasFailed ? "Your online games couldn't be loaded. Reload the page to try again." : "");
-      find("none").hidden = Boolean(hasFailed) || !find("playing").hidden || !find("finished").hidden;
+      const hasGames = !find("playing").hidden || !find("finished").hidden;
+      find("here").hidden = !hasGames || !results.value?.offersSignIn || results.value.isSignedIn;
+      find("none").hidden = Boolean(hasFailed) || hasGames;
     }
 
     find("older").addEventListener("click", async () => {

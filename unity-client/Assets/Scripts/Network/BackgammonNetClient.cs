@@ -240,6 +240,14 @@ namespace DoubleCube.Network
             return true;
         }
 
+        /// <summary>Doesn't come back to the match that was on screen last, unless it still is.</summary>
+        public void ForgetSavedSeat()
+        {
+            if (_seat != null) return;
+            PlayerPrefs.DeleteKey(SeatPrefKey);
+            PlayerPrefs.Save();
+        }
+
         /// <summary>The server let us in.</summary>
         private void ConfirmSeat(ServerEnvelope envelope)
         {

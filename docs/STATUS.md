@@ -17,10 +17,11 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 
 ## In progress
 
-- Sign-in and account pages on the website (queue item A), on the branch `account-pages`. Changes `site/landing/` and the scripts around it.
+Nothing.
 
 ## Finished
 
+- **2027-01-01: Your profile on the website.** The new page `/profile` has the name, the online results and deleting the profile, without loading the game. *Profile* at the bottom of the home page leads there, and *Daily puzzle* is there now too. What is changed there also counts in the game, and the other way round. Built with it, but hidden while sign-in is off: *Sign in* at the top right, the page `/sign-in`, signing out, and the note at *My games* that games are only in this browser. Tried with a real build in a desktop browser at phone size, against the server's own code with players in memory and a stand-in for Google: signing in for the first time and on a second device, a sign-in that failed, signing out, deleting, and a game that was open during a change. Not tried: the real Google, a phone, signing in on the website during an online match in another tab. Someone who played before sees an empty name on the page until they have opened the game once.
 - **2027-01-01: A trial of the board without Unity.** `app/` has pass and play as a web page, and the same files as an iPhone app made with Capacitor. It isn't on the website. Tried in a desktop browser, where a script played about 190 turns and the end of a match, and in the iPhone simulator, where only one drag was tried. Not tried: a real phone, Safari, Android, and how sound and haptics feel. Missing on purpose: resigning, the computer, and reading the board aloud for blind players.
 - **2027-01-01: The game's menu leads to the website.** In browsers, NEW GAME and PAST GAMES open the website's pages instead of a second version inside the game, and puzzles, lessons and replays lead back to the website. The phone apps keep their own screens.
 - **2027-01-01: Only Play on the home page.** It leads to the new page *New game* (`/new`) with every way to play, and the field for a friend's code. Looked at in a desktop browser at phone and desktop sizes, with a local copy of the whole site.
@@ -56,7 +57,7 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 ## Keep in mind
 
 - For signing in in the phone apps (queue item 10b): the code comes back in the address as `/play#sign-in=CODE`, or `#sign-in=failed`, which has to lead to the app there. `GameController.SignIn.cs` does the rest, and `WebPage.CanComeBack` keeps the button out of the apps until then.
-- Before signing in goes live, compare the button with Google's branding rules for it. It is a plain button of the game, without Google's logo.
+- Before signing in goes live, compare the buttons in the game and on `/sign-in` with Google's branding rules. They are plain buttons, without Google's logo. And `/sign-in` needs the link to the privacy policy that its design has, once that page exists.
 - The Firebase Unity SDK 14.3.0 is on the owner's Mac as `~/Downloads/firebase-unity-sdk-14.3.0/sdk.zip`, downloaded from Google with the owner's approval on 2026-12-31. Only `FirebaseAnalytics` and `FirebaseCrashlytics` are needed. Keep the SDK and the apps' Firebase configuration files out of this public repository, and describe how to install them instead. The iPhone and Android apps may still have to be registered in the Firebase project, which belongs to the garrettbdev account: if that needs a sign-in, ask the owner.
 - People can watch matches now. Whatever is added to the match protocol, such as forfeits, clocks and resign offers, has to reach watchers too, and they must never be able to act.
 - Cloudflare can't bring back a version from before a Durable Object class was added. So a new class goes out in a release of its own, before the code that uses it. The release that adds `MatchmakerObject` is now the oldest one to return to.

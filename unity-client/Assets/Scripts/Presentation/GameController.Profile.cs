@@ -18,6 +18,7 @@ namespace DoubleCube.Presentation
             {
                 _hud.OnOpenProfileClicked += HandleOpenProfile;
                 _hud.OnDeleteProfileClicked += HandleDeleteProfileClicked;
+                PlayerAccount.OnChangedByWebsite += HandlePlayerChangedByWebsite;
                 _hud.OnSignInClicked += HandleSignInClicked;
                 _hud.OnSignOutClicked += HandleSignOutClicked;
             }
@@ -25,6 +26,7 @@ namespace DoubleCube.Presentation
             {
                 _hud.OnOpenProfileClicked -= HandleOpenProfile;
                 _hud.OnDeleteProfileClicked -= HandleDeleteProfileClicked;
+                PlayerAccount.OnChangedByWebsite -= HandlePlayerChangedByWebsite;
                 _hud.OnSignInClicked -= HandleSignInClicked;
                 _hud.OnSignOutClicked -= HandleSignOutClicked;
             }
@@ -108,6 +110,21 @@ namespace DoubleCube.Presentation
         {
             _isDeletingProfile = false;
             _hud.SetProfileBusy(false);
+        }
+
+        /// <summary>
+        /// Takes what belongs to the player from before off this device. A match that is on screen goes on, because its
+        /// seat works without the player.
+        /// </summary>
+        private void HandlePlayerChangedByWebsite()
+        {
+            StopSearching();
+            OnlineGameStore.Clear();
+            _net.ForgetSavedSeat();
+            _hud.TakeNameFromWebsite();
+            _onlineHistory = null;
+            _onlineMatches = null;
+            _hud.SetOnlineMatches(new OnlineMatch[0]);
         }
 
         /// <summary>Removes what this device knows about the player's online matches, and closes the one that is open.</summary>

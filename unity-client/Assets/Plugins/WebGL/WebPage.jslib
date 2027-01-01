@@ -32,7 +32,19 @@ mergeInto(LibraryManager.library, {
     try {
       localStorage.setItem("doublecube." + UTF8ToString(keyPtr), UTF8ToString(textPtr));
     } catch (e) {
-      // Without storage, the website just doesn't mention it.
+      // Without storage, the website just doesn't mention it. An old text would be wrong, and the game reads some back.
+      try { localStorage.removeItem("doublecube." + UTF8ToString(keyPtr)); } catch (e) {}
+    }
+  },
+
+  // Null when nobody has left anything there.
+  OB_ReadFromWebsite__deps: ["$stringToNewUTF8"],
+  OB_ReadFromWebsite: function (keyPtr) {
+    try {
+      var text = localStorage.getItem("doublecube." + UTF8ToString(keyPtr));
+      return text === null ? 0 : stringToNewUTF8(text);
+    } catch (e) {
+      return 0;
     }
   },
 
