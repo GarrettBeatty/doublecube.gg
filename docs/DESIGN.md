@@ -348,7 +348,7 @@ The FIBS formula, backgammon's long-standing standard. It accounts for match len
 - **Product numbers:** finished first games, players returning after a day and a week, and how often reviews are opened. Analytics are off until the player agrees.
 - **Backups:** D1 can be restored to any minute in the last 30 days on the paid plan, 7 on free.
 
-**Games played by releases.** The release plays a game on staging and on the live site, and then removes it with `DELETE /api/games/{id}`, so that it isn't counted. That needs a key, which each release makes for itself. The site only gets the key's hash (`RELEASE_KEY_HASH`), and nobody keeps the key. It also only works for a player who was in the game. Any other request gets the same answer as an address that doesn't exist, and so does every request on a site published by hand (`site/src/release-tests.ts`).
+**Games played by releases.** The release plays a game on staging and on the live site, and then removes it with `DELETE /api/games/{id}`, so that it isn't counted. That needs a key, which each release makes for itself. The site only gets the key's hash (`RELEASE_KEY_HASH`), and nobody keeps the key. It also only works for a player who was in the game. Any other request gets the same answer as an address that doesn't exist, and so does every request on a site published by hand (`site/src/release-tests.ts`). The key also tells the tests when to begin: right after a release, some requests and matches still reach the version before, so they wait until the new one has answered five times in a row.
 
 ### 3.13 Cost
 

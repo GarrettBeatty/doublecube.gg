@@ -56,6 +56,41 @@ beforeAll(async () => {
   bobId = (await call<PlayerCredentials>("POST", "/players")).body;
 });
 
+// For a moment after a release, some requests and matches still get the version before. Without waiting, a good release
+// fails, and on the live site it would even be taken back.
+beforeAll(async () => {
+  const key = process.env.RELEASE_KEY;
+  if (!key) return;
+  const inARow = 5;
+  for (let attempt = 1, good = 0; good < inARow; attempt++) {
+    if (attempt > 30) throw new Error("The new version still doesn't answer everywhere.");
+    if (attempt > 1) await new Promise((resolve) => setTimeout(resolve, 2000));
+    good = (await knowsKey(key).catch(() => false)) && (await matchSpeaksProtocol().catch(() => false)) ? good + 1 : 0;
+  }
+}, 180_000);
+
+/** Only the version that was just published knows the release's key. There is no such game, so nothing is removed. */
+async function knowsKey(key: string): Promise<boolean> {
+  return (await call("DELETE", "/games/none", undefined, annId, key)).status === 200;
+}
+
+/** Matches can change versions later than the rest. Each try asks another one, which doesn't exist. */
+async function matchSpeaksProtocol(): Promise<boolean> {
+  const letters = Array.from({ length: 3 }, () => "ABCDEFGHJKMNPQRSTUVWXYZ"[Math.floor(Math.random() * 23)]).join("");
+  const ws = new WebSocket(`${baseUrl.replace(/^http/, "ws")}/ws/match/ZZZ${letters}`);
+  try {
+    return await new Promise<boolean>((resolve, reject) => {
+      setTimeout(() => reject(new Error("No answer")), 10_000).unref();
+      ws.on("error", reject);
+      ws.on("close", () => resolve(false));
+      ws.on("open", () => ws.send(JSON.stringify({ type: "watch", protocol: PROTOCOL_VERSION })));
+      ws.on("message", (data) => resolve(JSON.parse(data.toString()).code === "REJOIN_FAILED"));
+    });
+  } finally {
+    ws.terminate();
+  }
+}
+
 // A release takes its games out of the database again, also after a failed test, so that they aren't counted.
 // A new version can take a moment to answer everywhere, and until then it doesn't know the key.
 afterAll(async () => {
