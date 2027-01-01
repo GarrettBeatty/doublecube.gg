@@ -7,11 +7,11 @@ A backgammon game at [doublecube.gg](https://doublecube.gg). `README.md` covers 
 
 ## How work gets done
 
-1. Look at "In progress" in `docs/STATUS.md`, and add your item there when you start. Leave files that another item in progress is changing. Work on one queue item at a time, in a worktree of its own made from `origin/main`. Other sessions may be using the main folder: don't switch its branch, commit there, or touch changes you didn't make.
+1. Look at "In progress" in `docs/STATUS.md`, and add your item there when you start. Leave files that another item in progress is changing. Work on one queue item at a time, in a worktree of its own made from `origin/main`. The main folder is the owner's copy of finished work: don't work there, switch its branch, or touch changes you didn't make. It only moves forward, as in step 5.
 2. Build the smallest version that meets the item's "Done when". Split an item that is too big for one session in the roadmap, and finish the first part.
 3. Add tests for new rules, server messages and stored data. Run the checks below.
 4. Update the roadmap, `docs/STATUS.md`, and any part of the README or design document that is no longer true.
-5. Rebase on `origin/main`, commit, and push to `main`. No pull requests. Before committing, check that no secret is included: this repository is public.
+5. Rebase on `origin/main`, commit, and push to `main`. No pull requests. Before committing, check that no secret is included: this repository is public. Then bring the main folder up to date, if it is on `main`: `git -C <main folder> pull --ff-only`. If git refuses, because of changes or commits there, leave it as it is and tell the owner. Never force, reset or stash there.
 6. Follow the release until it ends. If a newer push takes the place of your waiting release, follow that one, which includes your work. Check that the Publish job really ran: it is skipped when a secret is missing. It publishes to staging, plays online there, publishes to doublecube.gg, checks it, and goes back to the previous version if the check fails. **A task isn't done until its release has succeeded**, or, for documents only, until it is pushed. If a release fails, fixing it comes before anything new. Releases that leave `unity-client/` and `shared/` alone skip Unity and are much quicker, so push server work on its own when it can stand alone. If the game starts reading files from anywhere else, add them to the build's cache key in `publish.yml`.
 
 Write commit messages, documents and the game's text in plain language, the way the existing ones are.
