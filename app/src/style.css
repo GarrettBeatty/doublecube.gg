@@ -24,6 +24,8 @@ main { flex: 1; min-height: 0; display: grid; grid-template: auto 1fr auto / 1fr
 #white i { background: var(--light); }
 .player b { white-space: nowrap; }
 .pips { color: var(--soft); font-size: .875rem; white-space: nowrap; }
+.lead { display: none; }
+.player i { overflow: hidden; font-size: 0; }
 .points { margin-left: auto; font-weight: 750; font-variant-numeric: tabular-nums; }
 
 #table { grid-row: 2; min-height: 0; position: relative; }
@@ -85,14 +87,15 @@ input[type=range] { flex: 1; accent-color: var(--accent); }
 #replay .arrow { flex: none; width: 46px; }
 #replay .buttons > :not(.arrow) { flex: 1 0 auto; width: auto; padding: 0 12px; white-space: nowrap; }
 #replay .buttons > .go { flex-grow: 2; }
+@media (max-width: 599px), (orientation: landscape) and (max-height: 500px) { #replay .buttons { flex-wrap: wrap; } #replay .buttons > .go { flex-basis: 100%; } }
 
 /* A replay has the board on one side, and what the review says, the moves and the chance to win around it. */
 #coach, #chances, #moves { padding: 14px; border-radius: 14px; background: color-mix(in srgb, var(--page) 72%, #000); }
 #coach h2, #chances h2, #moves h2 { margin: 0; font-size: 1.0625rem; line-height: 1.3; letter-spacing: -.01em; }
 #coach { display: flex; flex-direction: column; gap: 12px; min-height: 236px; }
-#coach .top { display: flex; align-items: center; gap: 10px; }
-#coach .top h2 { flex: 1; font-size: 1.1875rem; }
-#coach .top span { color: var(--soft); font-size: .9375rem; white-space: nowrap; }
+#coach > .top { display: flex; align-items: center; gap: 10px; }
+#coach > .top h2 { flex: 1; font-size: 1.1875rem; }
+#coach > .top span { color: var(--soft); font-size: .9375rem; white-space: nowrap; }
 #coach .body { display: grid; gap: 10px; align-content: start; flex: 1; }
 #coach .body p { line-height: 1.4; }
 #coach .buttons > * { min-height: 48px; font-size: 1.0625rem; }
@@ -122,6 +125,18 @@ input[type=range] { flex: 1; accent-color: var(--accent); }
 .steps i { flex: 1; height: 7px; border-radius: 4px; background: rgb(255 255 255 / .2); }
 .steps .found { background: #6FCF97; }
 .steps .missed { background: #F2C14E; }
+/* The best plays belong to what the review says. Away from the game, its own words and moves make room. */
+#coach #analyze-panel:empty, .branching :is(#coach, #moves, #chances) { display: none; }
+#coach .analyze-card { padding: 12px 0 0; border-top: 1px solid var(--line); border-radius: 0; background: none; }
+#coach .analyze-card h2 { font-size: 1rem; }
+#coach .play-row { min-height: 38px; padding-block: 3px; }
+#coach .play-stats { display: flex; gap: 10px; align-items: baseline; justify-content: flex-end; }
+#coach .analyze-tools button { padding: 0 6px; white-space: nowrap; }
+.play-row.played { background: rgb(255 255 255 / .1); }
+.play-row.mistake { background: rgb(242 193 78 / .2); }
+.play-row.blunder { background: rgb(255 107 82 / .24); }
+div.play-row:hover { background: rgb(255 255 255 / .1); }
+.play-notation small { color: var(--soft); font-weight: 500; }
 .practicing :is(#replay, #chances, #moves, #coach > .buttons) { display: none; }
 .replaying #learning > * { padding: 0 6px; white-space: nowrap; }
 .practicing #coach { min-height: 150px; }
@@ -150,7 +165,11 @@ input[type=range] { flex: 1; accent-color: var(--accent); }
 #chances input::-moz-range-thumb { width: 20px; border: 0; }
 
 #moves ol { display: grid; align-content: start; gap: 2px; margin: 8px -6px 0; padding: 0; overflow: auto; list-style: none; position: relative; max-height: 320px; }
-#moves button { display: grid; grid-template-columns: 24px minmax(0, 5.2em) 2.4em 1fr; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 0 8px; border: 0; border-radius: 9px; background: none; font-size: .9375rem; font-weight: 500; text-align: left; }
+#moves ol { grid-template-columns: 1fr 1fr; gap: 2px 6px; }
+#moves .names { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; color: var(--soft); font-size: .875rem; }
+#moves .first { grid-column: 1; }
+#moves .second { grid-column: 2; }
+#moves button { display: grid; grid-template-columns: 22px 1.9em 1fr; align-items: center; gap: 6px; width: 100%; min-height: 40px; padding: 2px 6px; border: 0; border-radius: 9px; background: none; font-size: .875rem; font-weight: 500; line-height: 1.2; text-align: left; }
 #moves button:hover { background: var(--key); }
 #moves [aria-current] { background: rgb(255 255 255 / .17); }
 #moves span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -243,24 +262,25 @@ input[type=range] { flex: 1; accent-color: var(--accent); }
 .replaying #table { aspect-ratio: 1020 / 724; }
 /* The board and its buttons keep their height and stay together at the top, however long the column beside them gets. */
 @media (min-width: 800px) and (min-height: 501px) and (min-aspect-ratio: 1/1) {
-  .replaying main { flex: 1 0 auto; grid-template: auto auto auto 1fr auto / minmax(0, 1fr) minmax(340px, 380px); gap: 10px 20px; }
+  .replaying main { flex: 1 0 auto; grid-template: auto auto auto auto 1fr / minmax(0, 1fr) minmax(340px, 380px); gap: 10px 20px; }
   .replaying #score { grid-area: 1 / 1; }
   .replaying #table { grid-area: 2 / 1; max-height: max(300px, 100dvh - 212px); }
   .replaying #controls { grid-area: 3 / 1; }
   .replaying #replay .buttons, .replaying #learning { max-width: 520px; margin-inline: auto; }
-  .replaying #side { grid-area: 1 / 2 / 5 / 3; }
-  .replaying #chances { grid-area: 5 / 1 / 6 / 3; }
+  .replaying #side { grid-area: 1 / 2 / 6 / 3; }
+  .replaying #chances { grid-area: 4 / 1; }
   #side { display: flex; flex-direction: column; gap: 10px; }
   #moves { position: relative; flex: 1; min-height: 140px; }
-  #moves ol { position: absolute; inset: 40px 14px 10px; margin: 0 -6px; max-height: none; }
+  #moves ol { position: absolute; inset: 64px 14px 10px; margin: 0 -6px; max-height: none; }
 }
 /* Low windows show everything at once: the line stays in view, and the column above it scrolls. */
-@media (min-width: 800px) and (min-height: 501px) and (max-height: 859px) and (min-aspect-ratio: 1/1) {
+@media (min-width: 800px) and (min-height: 501px) and (max-height: 929px) and (min-aspect-ratio: 1/1) {
   .replaying main { grid-template: auto auto 82px 54px / minmax(0, 1fr) minmax(340px, 380px); }
   .replaying #table { grid-area: 2 / 1 / 4 / 2; }
   .replaying #controls { grid-area: 4 / 1; }
   .replaying #side { grid-area: 1 / 2 / 3 / 3; contain: size; overflow: auto; border-radius: 14px; }
   .replaying #side > * { flex-shrink: 0; }
+  .branching #side { grid-row: 1 / 5; }
   .replaying #chances { grid-area: 3 / 2 / 5 / 3; }
 }
 
@@ -317,7 +337,7 @@ input[type=range] { flex: 1; accent-color: var(--accent); }
 #chat ol { flex: 1; min-height: 0; margin: 0; padding: 0; overflow: auto; list-style: none; line-height: 1.35; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
 #chat ol:empty::before { content: attr(data-empty); color: var(--soft); }
 #chat form { display: flex; gap: 8px; }
-#chat .go { flex: none; width: auto; min-height: 46px; padding: 0 16px; }
+#chat .go { display: grid; flex: none; place-items: center; width: 46px; min-height: 46px; padding: 0; }
 #chat form input { flex: 1; width: auto; }
 #looking { flex: none; margin-left: auto; padding: 0 12px; font-weight: 600; }
 header.wrap:has(#looking:not([hidden])) { flex-wrap: nowrap; }
@@ -383,7 +403,15 @@ header a.site, header #account.site { display: none; }
   .at-table main { grid-template: auto minmax(0, 1fr) auto auto auto / minmax(0, 1fr) 320px; gap: 10px 20px; padding: 0 20px 16px; }
   .at-table :is(#score, #controls) { display: contents; }
   .at-table #table { grid-area: 1 / 1 / 6 / 2; }
-  .at-table .player { grid-area: 3 / 2; min-height: 52px; }
+  .at-table .player { grid-area: 3 / 2; display: grid; grid-template: auto auto / auto 1fr auto auto; gap: 0 12px; min-height: 68px; padding: 8px 14px; line-height: 1.3; }
+  .at-table .player i { display: grid; grid-row: 1 / 3; place-items: center; width: 44px; height: 44px; color: var(--light); font: 700 1.125rem/1 system-ui, sans-serif; }
+  .at-table #white i { color: var(--dark); }
+  .at-table .player b { align-self: end; font-size: 1.0625rem; }
+  .at-table .player .pips { display: block; grid-area: 2 / 2; }
+  .at-table .lead { display: inline; }
+  .at-table .player .clock { grid-area: 1 / 3 / 3; align-self: center; margin: 0; }
+  .at-table .player .points { grid-area: 1 / 4 / 3; align-self: center; margin: 0; color: var(--ink); font-size: 1.625rem; }
+  .at-table .points span { color: var(--soft); font-size: .9375rem; }
   .at-table #black, .at-table.flipped #white { grid-row: 1; }
   .at-table.flipped #black { grid-row: 3; }
   .at-table #chat { position: static; grid-area: 2 / 2; width: auto; height: auto; min-height: 0; box-shadow: none; background: var(--shade); }
@@ -391,13 +419,15 @@ header a.site, header #account.site { display: none; }
   /* Over the board, so that the chat stays free */
   .at-table dialog:not(:modal) { inset-inline: calc((100vw - var(--wide)) / 2) calc((100vw - var(--wide)) / 2 + 360px); }
   .at-table #news { grid-area: 4 / 2; align-self: end; min-height: 3em; display: grid; align-content: center; text-align: left; }
+  .at-table #news.unseen { opacity: 1; color: var(--soft); }
   .at-table #playing { grid-area: 5 / 2; flex-wrap: wrap; }
   .at-table #playing .quiet { padding: 0 6px; }
   .at-table #playing .go { flex: 1 0 100%; order: 1; min-height: 60px; }
 }
 
 /* Analysis & practice board */
-#share-position { flex: none; margin-left: auto; padding: 0 12px; font-weight: 600; }
+#share-position { display: inline-grid; flex: none; place-items: center; width: 48px; margin-left: auto; padding: 0; }
+#share-position[hidden] { display: none; }
 #share-position:not([hidden]) ~ #menu { margin-left: 0; }
 @media (max-width: 599px) { header.wrap:has(#share-position:not([hidden])) { flex-wrap: nowrap; gap: 8px; } header.wrap #share-position { white-space: nowrap; } }
 .analyzing main { flex: none; grid-template: none; }

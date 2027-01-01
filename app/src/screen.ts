@@ -1,5 +1,6 @@
 import type { Match } from "../../server/src/match";
 import type { PlayerColor } from "../../server/src/protocol";
+import { opponentOf } from "../../server/src/rules";
 import { placeOf, type Step } from "./board";
 import type { PlayedMove } from "./paths";
 
@@ -97,16 +98,30 @@ export function asStep({ from, to, hits }: PlayedMove): Step {
 
 interface Checkers { points: number[]; whiteBar: number; blackBar: number; turn: PlayerColor }
 
+/** Whose turn it is, for the line with the news. @param whose "Your", or a name with its ending. */
+export function describeTurnOf(whose: string, length: number): string {
+  return `${whose} turn, ${length === 1 ? "one game" : `match to ${length}`}.`;
+}
+
 export function showPlayers(position: Checkers, match: Pick<Match, "length" | "whiteScore" | "blackScore"> | null, names: Record<PlayerColor, string>, isPlaying: boolean): void {
   for (const color of ["white", "black"] as const) {
     const row = find(color);
     row.classList.toggle("turn", position.turn === color && isPlaying);
     row.querySelector("b")!.textContent = names[color];
-    const word = document.createElement("span");
-    word.textContent = " pips";
-    row.querySelector(".pips")!.replaceChildren(String(pipsOf(position, color)), word);
-    row.querySelector(".points")!.textContent = match ? `${color === "white" ? match.whiteScore : match.blackScore}/${match.length}` : "";
+    row.querySelector("i")!.textContent = [...names[color]][0]?.toUpperCase() ?? "";
+    const pips = pipsOf(position, color);
+    const ahead = pipsOf(position, opponentOf(color)) - pips;
+    // Fewer pips left is better. Only the cards beside the board have room for this.
+    row.querySelector(".pips")!.replaceChildren(String(pips), small(" pips"), ...(ahead > 0 ? [small(`, ${ahead} ahead`, "lead")] : []));
+    row.querySelector(".points")!.replaceChildren(...(match ? [String(color === "white" ? match.whiteScore : match.blackScore), small(`/${match.length}`)] : []));
   }
+}
+
+function small(text: string, className = ""): HTMLElement {
+  const element = document.createElement("span");
+  element.className = className;
+  element.textContent = text;
+  return element;
 }
 
 function pipsOf({ points, whiteBar, blackBar }: Checkers, color: PlayerColor): number {

@@ -9,7 +9,7 @@ import { feel } from "../feel";
 import { adviseOnDouble, hintFor } from "../hints";
 import { HOUSE_RULES } from "../house-rules";
 import { isOff, pathsFrom, quickMove, resignChoices, swapDice, targetsFrom } from "../paths";
-import { ask, asStep, closeQuestion, find, points, share, showPlayers, wait, type Answer } from "../screen";
+import { ask, asStep, closeQuestion, find, points, share, describeTurnOf, showPlayers, wait, type Answer } from "../screen";
 import { settings, SITE } from "../settings";
 import { statistics } from "../statistics";
 import { Chat } from "./chat";
@@ -612,9 +612,9 @@ export function openMatch(code: string, seatToken: string | null, level?: number
     wasShort = isShort;
     const line = find("news");
     const text = notice(now) || news || problem(isShort) || (match && !me && watchers > 0 ? `${watchers} ${watchers === 1 ? "other is" : "others are"} watching.` : "");
-    const turnText = !match || result ? "" : `${table.isMyTurn ? "Your" : `${nameOf(table.game.turn)}'s`} turn.`;
+    const turnText = !match || result ? "" : describeTurnOf(table.isMyTurn ? "Your" : `${nameOf(table.game.turn)}'s`, match.length);
     if (line.textContent !== (text || turnText)) line.textContent = text || turnText;
-    // The boxes at the top show whose turn it is, so that is only said to those who can't see them.
+    // The boxes at the top show whose turn it is. Only the panel beside the board has room to say it too.
     line.classList.toggle("unseen", !text);
   }
 

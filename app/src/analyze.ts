@@ -22,7 +22,7 @@ import { isOff, pathsFrom, quickMove, swapDice, targetsFrom, undoLast, withHits,
 import { practise, type Practice } from "./practice";
 import { ReviewPanel } from "./review-panel";
 import { statistics } from "./statistics";
-import { describeTrend } from "./review-words";
+import { choicesOf, describeTrend } from "./review-words";
 import { ask, asStep, find, percent, points, share, showPlayers } from "./screen";
 import { SITE } from "./settings";
 import { timelineOf, type Stop } from "./timeline";
@@ -42,6 +42,8 @@ for (let a = 6; a >= 1; a--) for (let b = a; b >= 1; b--) ROLLS.push([a, b]);
 const PAUSES: Partial<Record<number, number>> = { [EventType.roll]: 1250, [EventType.double]: 1800, [EventType.take]: 1800 };
 const MOVE_PAUSE = 800;
 const TREND_BARS = 12;
+/** How many of the best plays show beside a finished game before asking for more. */
+const FEW_PLAYS = 3;
 
 const SIGNS: Record<Verdict, string> = { best: "\u2713", fine: "\u2713", mistake: "?", blunder: "??" };
 const VERDICT_LABEL: Record<Verdict, string> = { best: "Best move", fine: "Good move", mistake: "Mistake", blunder: "Blunder" };
@@ -103,6 +105,9 @@ function openBoard(tree: AnalysisTree, gameCtx: GameContext | null): void {
   let mode: Mode = "live";
   let editor: PositionEditor | null = null;
   let hoveredPlay: number | null = null;
+  let showsAllPlays = false;
+  /** What the review says about the moment on the board. */
+  let shown: Decision | undefined;
   let testVerdict: { loss: number; best: Move[]; played: Move[] } | null = null;
   let testHintShown = false;
 
@@ -649,7 +654,7 @@ function openBoard(tree: AnalysisTree, gameCtx: GameContext | null): void {
         blackScore: Math.min(record.matchLength, record.blackScore + (blackWon ? record.points : 0)),
       }, { white: record.whiteName, black: record.blackName }, !isOver);
 
-      const decision = panel.show(at, isOver ? describeResult(record) : describeStop(stop, nameOf), timer > 0);
+      const decision = shown = panel.show(at, isOver ? describeResult(record) : describeStop(stop, nameOf), timer > 0);
       if (decision?.kind === "play") board.compare(decision.player, decision.best.map(asStep), verdictOf(decision) === "best" ? null : decision.played.map(asStep));
 
       runBtn.textContent = timer ? "Pause" : isOver ? "Replay" : "Play";
@@ -737,6 +742,12 @@ function openBoard(tree: AnalysisTree, gameCtx: GameContext | null): void {
     panelEl.replaceChildren();
     if (practice) return;
 
+    // At a moment of the game, the plays belong to what the review says about it. Anything else takes the review's place.
+    const isReviewing = Boolean(gameCtx) && tree.isOnMainGame && moves.length === 0 && mode !== "edit";
+    document.body.classList.toggle("branching", Boolean(gameCtx) && !isReviewing);
+    if (isReviewing) find("coach").querySelector(".body")!.after(panelEl);
+    else find("side").prepend(panelEl);
+
     if (mode === "edit" && editor) {
       panelEl.append(buildEditPanel(editor));
       return;
@@ -800,11 +811,12 @@ function openBoard(tree: AnalysisTree, gameCtx: GameContext | null): void {
       if (!onMainGame && mode === "test" && target.game.turnPhase === "move") {
         card.append(...buildTestCard());
       } else {
-        card.append(...buildEngineContent(target.game, onMainGame));
+        card.append(...buildEngineContent(target.game, onMainGame, onMainGame ? shown : undefined));
       }
 
       if (onMainGame) {
         card.append(el("div", "analyze-tools",
+          ...(engine.plays.length > FEW_PLAYS ? [btn(showsAllPlays ? "Fewer moves" : "More moves", "quiet", () => { showsAllPlays = !showsAllPlays; renderSidePanel(); })] : []),
           btn("Pick dice", "quiet", () => { dicePopover.hidden = !dicePopover.hidden; }),
           btn("Edit board", "quiet", openEdit),
         ));
@@ -819,11 +831,15 @@ function openBoard(tree: AnalysisTree, gameCtx: GameContext | null): void {
     }
   }
 
-  function buildEngineContent(targetGame: BackgammonGame, onMainGame: boolean): Node[] {
+  /** The same play, however an engine writes it. */
+  const playKey = (notation: string) => notation.split(/[\s,]+/).sort().join(" ");
+
+  /** @param decision What the player did here, in a finished game. */
+  function buildEngineContent(targetGame: BackgammonGame, onMainGame: boolean, decision?: Decision): Node[] {
     const turnName = targetGame.turn === "white" ? "White" : "Black";
     const isRoll = targetGame.turnPhase === "roll";
-    const title = isRoll ? `${turnName} to roll` : `Top moves for ${turnName} (${targetGame.dice.join("-")})`;
-    const status = engine.loading ? (engine.provider === "gnubg" ? "Asking GNUBG..." : "Thinking...") : isRoll ? "" : onMainGame ? "Click to branch" : "Click to play";
+    const title = onMainGame && !isRoll ? "Best moves" : isRoll ? `${turnName} to roll` : `Top moves for ${turnName} (${targetGame.dice.join("-")})`;
+    const status = engine.loading ? (engine.provider === "gnubg" ? "Asking GNUBG..." : "Thinking...") : isRoll || onMainGame ? "" : "Click to play";
     const head = el("div", "analyze-head", el("h2", "", title), el("span", "", status));
 
     if (engine.error) return [head, el("p", "analyze-note", engine.error), btn("Try again", "quiet", () => engine.evaluate(activeAnalysisTarget()))];
@@ -843,11 +859,15 @@ function openBoard(tree: AnalysisTree, gameCtx: GameContext | null): void {
     if (engine.plays.length === 0) return [head, el("p", "analyze-note", isRoll ? "Roll or pick dice to see top moves." : "No legal moves.")];
 
     const list = el("ol", "play-list");
+    const did = onMainGame && decision?.kind === "play" ? choicesOf(decision).did : null;
+    const isTheirs = (notation: string) => did !== null && playKey(notation) === playKey(did);
+    const played = decision?.player === gameCtx?.viewer ? "yours" : "played";
     engine.plays.forEach((entry, i) => {
-      const row = el("button", `play-row ${i === 0 ? "selected" : ""}`) as HTMLButtonElement;
+      if (onMainGame && !showsAllPlays && i >= FEW_PLAYS && !isTheirs(entry.notation)) return;
+      const row = el("button", `play-row ${i === 0 ? "selected" : isTheirs(entry.notation) ? `played ${verdictOf(decision!)}` : ""}`) as HTMLButtonElement;
       row.append(
         el("span", `play-rank ${i === 0 ? "top" : ""}`, String(i + 1)),
-        el("b", "play-notation", entry.notation),
+        el("b", "play-notation", entry.notation, ...(isTheirs(entry.notation) ? [el("small", "", ` ${played}`)] : [])),
         el("span", "play-stats",
           el("em", i === 0 ? "top" : "", entry.diffText),
           el("small", "", entry.chances ? `${percent(entry.chances.win)} win` : ""),
@@ -862,7 +882,11 @@ function openBoard(tree: AnalysisTree, gameCtx: GameContext | null): void {
       row.addEventListener("click", () => { if (entry.moves.length > 0) playMoves(entry.moves); });
       list.append(el("li", "", row));
     });
-    const tip = el("p", "analyze-note", moves.length > 0 ? "Tap End turn to record this move, or click another play." : "Hover a move to preview arrows; click to play it.");
+    if (did && !engine.loading && !engine.plays.some(({ notation }) => isTheirs(notation))) {
+      list.append(el("li", "", el("div", `play-row played ${verdictOf(decision!)}`,
+        el("span", "play-rank", "\u2013"), el("b", "play-notation", did, el("small", "", ` ${played}`)), el("span", "play-stats", el("em", "", `\u2212${decision!.loss.toFixed(3)}`)))));
+    }
+    const tip = el("p", "analyze-note", onMainGame ? "Click a move to try it on the board." : moves.length > 0 ? "Tap End turn to record this move, or click another play." : "Hover a move to preview arrows; click to play it.");
     return [head, list, tip];
   }
 

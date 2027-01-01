@@ -1,5 +1,6 @@
 import type { PlayerColor } from "../../server/src/protocol";
 import { EventType, type GameRecord } from "../../server/src/record";
+import { opponentOf } from "../../server/src/rules";
 import { describePlay } from "./engine/notation";
 import { chancesOf, highlight, mistakesOf, turningPointsOf, verdictOf, type Decision, type Review, type TurningPoint, type Verdict } from "./engine/review";
 import { exercisesOf } from "./exercises";
@@ -131,19 +132,21 @@ export class ReviewPanel {
   private showWay(at: number): void {
     const { before, practice, next } = this.ways();
     const isEnd = at === this.last;
-    practice.parentElement!.hidden = this.mistakes.length === 0;
+    next.hidden = this.mistakes.length === 0;
     practice.hidden = !isEnd || exercisesOf(this.review!).length === 0;
-    before.hidden = isEnd;
-    before.disabled = !this.mistakes.some((stop) => stop < at);
+    before.hidden = isEnd || !this.mistakes.some((stop) => stop < at);
+    practice.parentElement!.hidden = practice.hidden && before.hidden;
     const isLast = !this.mistakes.some((stop) => stop > at);
     next.textContent = isEnd ? (this.viewer ? "Show my mistakes" : "Show the mistakes") : isLast ? "Summary" : "Next mistake";
+    // At the end the summary is already there, and after the last mistake the big button leads to it.
+    find("summary").hidden = isEnd || (isLast && !next.hidden);
     const number = this.mistakes.indexOf(at);
     this.say(number >= 0 && !isEnd ? `${number + 1} of ${this.mistakes.length}` : "");
   }
 
   private ways() {
-    const [before, practice, next] = this.coach.querySelectorAll<HTMLButtonElement>(":scope > .buttons button");
-    return { before, practice, next };
+    const [before, practice] = this.coach.querySelectorAll<HTMLButtonElement>(":scope > .buttons button");
+    return { before, practice, next: find<HTMLButtonElement>("next-mistake") };
   }
 
   private explain(decision: Decision): Node[] {
@@ -243,12 +246,17 @@ export class ReviewPanel {
       const moves = this.stops.slice(stop + 1, end).map(({ event }, i) => ({ from: event!.a, to: event!.b, hits: this.stops[stop + i].position.points[event!.b] === (player === "white" ? -1 : 1) }));
       const what = event.type === EventType.roll ? describePlay(moves, player) || (stop === this.last ? "" : "No move")
         : event.type === EventType.double ? "Doubles" : event.type === EventType.take ? "Accepts" : event.type === EventType.drop ? "Drops" : "Resigns";
-      const button = made("button", player, made("i", ""), made("span", "", this.nameOf(player)), made("span", "", event.type === EventType.roll ? dice.join("-") : ""), made("b", "", what)) as HTMLButtonElement;
+      const button = made("button", player, made("i", ""), made("span", "", event.type === EventType.roll ? dice.join("-") : ""), made("b", "", what)) as HTMLButtonElement;
+      button.setAttribute("aria-label", [this.nameOf(player), event.type === EventType.roll ? dice.join("-") : "", what].filter(Boolean).join(", "));
       const row: Row = { stop, player, button, target: stop };
       button.addEventListener("click", () => this.goTo(row.target));
       rows.push(row);
     });
-    find("moves").querySelector("ol")!.replaceChildren(...rows.map(({ button }) => made("li", "", button)));
+    // One column for each player, the viewer's own first.
+    const first = this.viewer ?? "white";
+    const names = find("moves").querySelectorAll(".names span");
+    [first, opponentOf(first)].forEach((player, i) => { names[i].textContent = this.nameOf(player); });
+    find("moves").querySelector("ol")!.replaceChildren(...rows.map(({ button, player }) => made("li", player === first ? "first" : "second", button)));
     return rows;
   }
 
