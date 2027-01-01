@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import type { SavedMatch } from "../../server/src/match";
-import { afterMoves, Analyst } from "../src/engine/analyst";
-import { toCells, type Position } from "../src/engine/cells";
-import { Brain } from "../src/engine/network";
+import { afterMoves, Analyst } from "../../server/src/engine/analyst";
+import { toCells, type Position } from "../../server/src/engine/cells";
+import { Brain } from "../../server/src/engine/network";
 
 export interface Case {
   state: Position;
@@ -16,7 +16,7 @@ export interface Case {
 export const cases: Case[] = JSON.parse(readFileSync(new URL("engine-cases.json", import.meta.url), "utf8"));
 
 export function newAnalyst(): Analyst {
-  const file = readFileSync(new URL("../data/brain.bytes", import.meta.url));
+  const file = readFileSync(new URL("../../server/data/brain.bin", import.meta.url));
   return new Analyst(new Brain(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer));
 }
 

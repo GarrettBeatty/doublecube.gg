@@ -103,6 +103,7 @@
         const length = match.matchLength === 1 ? "one game" : `match to ${match.matchLength}`;
         const isYours = waitsForYou(match);
         if (match.status === "waiting") addPlaying(list, "Waiting for a friend", `Nobody has joined yet, ${length}`, "Open", "/j/" + match.roomCode);
+        else if (match.computerLevel) addPlaying(list, `Computer, level ${match.computerLevel}`, `${match.yourScore}\u2013${match.opponentScore}, ${length}`, "Continue", "/j/" + match.roomCode);
         else {
           const turn = isYours ? "Your turn" : `${match.opponentName}'s turn`;
           addPlaying(list, match.opponentName, `${match.yourScore}\u2013${match.opponentScore}, ${length}. ${turn}`, isYours ? "Play" : "Open", "/j/" + match.roomCode, isYours);

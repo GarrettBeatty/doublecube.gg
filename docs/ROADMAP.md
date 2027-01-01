@@ -70,7 +70,6 @@ Updating dependencies and fixing problems that players can see may go ahead of t
 | Feature | What it does | Size |
 |---|---|---|
 | ☐ Find an opponent | Matches you with a stranger while you play the computer. Done, and switched off on doublecube.gg | M |
-| ☐ Links for games against the computer (**idea**) | The match runs on the server like one against a friend: a link of its own, watching live, coming back later and on another device. The owner prefers that the server also works out the computer's moves. Measured on a Mac on 2027-01-01: 0.1 ms a turn for levels 1 to 3, 4 ms for level 4, and for level 5 120 ms on average and 460 ms at worst. What counts more is a row written for each action, about 200 a game, of which the free plan allows enough for 450 games a day. Without a connection, the game on the device has to stay | L |
 | ☐ Sign in with Apple or Google | Optional. Moves your matches between devices, and gets them back after clearing a browser. Google in the browser version is done, and switched off | M |
 | ☐ Ratings | A visible number for rated matches | M |
 | ☐ Friends list | Challenge someone again without a new link | M |

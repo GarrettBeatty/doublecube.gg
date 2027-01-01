@@ -1,5 +1,5 @@
 import type { Move } from "../../server/src/protocol";
-import { BackgammonGame } from "../../server/src/rules";
+import { BackgammonGame, canDouble } from "../../server/src/rules";
 import { AUTO_MOVE_KEY, AUTO_ROLL_KEY } from "./settings-keys";
 
 const ROLL_MS = 500;
@@ -12,11 +12,6 @@ export type Step = "roll" | "done" | Move;
 type Storage = Pick<globalThis.Storage, "getItem">;
 
 const isOn = (key: string, storage: Storage) => storage.getItem(key) !== "off";
-
-/** Whether the player whose turn it is may double before rolling. */
-export function canDouble(game: BackgammonGame): boolean {
-  return game.cubeEnabled && game.turnPhase === "roll" && (game.cubeOwner === "none" || game.cubeOwner === game.turn) && game.doublingCube < 64;
-}
 
 /** The next move when the player has no choice: it is the only one, or every way to play the rest ends the same. */
 export function forcedMove(game: BackgammonGame): Move | null {

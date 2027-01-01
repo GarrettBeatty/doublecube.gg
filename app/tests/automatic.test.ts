@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { BackgammonGame } from "../../server/src/rules";
-import { Automatic, canDouble, forcedMove, type Step } from "../src/automatic";
+import { BackgammonGame, canDouble } from "../../server/src/rules";
+import { Automatic, forcedMove, type Step } from "../src/automatic";
 
 /** White to play. Negative counts are Black's. */
 function position(points: Record<number, number>, dice: number[], rest: object = {}): BackgammonGame {

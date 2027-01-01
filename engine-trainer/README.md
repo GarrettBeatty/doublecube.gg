@@ -1,7 +1,7 @@
 # Engine trainer
 
 Teaches DoubleCube's backgammon engine by letting it play itself, and measures how good it has become.
-The game's engine is TypeScript (`app/src/engine`). The C# in `Core/` and `Engine/` is the same engine and the same rules, kept because training needs the speed.
+The game's engine is TypeScript (`server/src/engine`, and `app/src/engine` for what only the game needs). The C# in `Core/` and `Engine/` is the same engine and the same rules, kept because training needs the speed.
 After a change to either engine or to the brain, run `cases` and `reviews` as below, and then the tests in `app/`, which hold the two to the same answers.
 
 ```bash
@@ -22,7 +22,7 @@ Nothing comes from another backgammon program: no code, weights, or tables. The 
 ./run.sh tournament 5 hard 400 5  # 5-point matches with the doubling cube, as in the game
 ```
 
-Training files go in `runs/`, which Git ignores. To ship a new brain, copy it to `app/data/brain.bytes`.
+Training files go in `runs/`, which Git ignores. To ship a new brain, copy it to `server/data/brain.bin`.
 
 ## Finding daily puzzles
 

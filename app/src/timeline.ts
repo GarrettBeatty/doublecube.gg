@@ -1,8 +1,8 @@
 import type { Move, PlayerColor } from "../../server/src/protocol";
 import { EventType, type GameEvent, type GameRecord } from "../../server/src/record";
 import { createInitialPoints } from "../../server/src/rules";
-import { afterMoves } from "./engine/analyst";
-import type { Position } from "./engine/cells";
+import { afterMoves } from "../../server/src/engine/analyst";
+import type { Position } from "../../server/src/engine/cells";
 import type { PlayedMove } from "./paths";
 
 /** One thing that happened in a finished game, and where everything stood then. */

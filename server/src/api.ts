@@ -1,12 +1,13 @@
 import { describeCrash, MAX_CRASH_BYTES } from "./crashes.js";
 import { type DiceSeed, parseDiceSeed } from "./dice.js";
 import { GameList, GAMES_PER_PAGE, ListedGame, PlayedGame, PlayerResults, SharedGame, SharedGames } from "./history.js";
-import { hashSecret, MAX_MATCHES, MAX_NEW_MATCHES, unknownPlayer } from "./players.js";
+import { hashSecret, MAX_COMPUTER_MATCHES, MAX_MATCHES, MAX_NEW_MATCHES, unknownPlayer } from "./players.js";
 import {
   MatchInfo,
   MatchLength,
   MatchList,
   MatchSummary,
+  parseLevel,
   parseMatchLength,
   parsePlayerName,
   PlayerCredentials,
@@ -41,7 +42,7 @@ const STATUS: Record<string, number> = {
 /** What the HTTP API needs from whoever keeps the matches and players. Problems are thrown as {@link RoomError}. */
 export interface Directory {
   /** Returns null when the code is taken. */
-  createMatch(code: string, hostName: string, length: MatchLength, hasClock: boolean, isForStrangers: boolean): Promise<SeatGrant | null>;
+  createMatch(code: string, hostName: string, length: MatchLength, hasClock: boolean, isForStrangers: boolean, computerLevel: number | null): Promise<SeatGrant | null>;
   matchInfo(code: string): Promise<MatchInfo>;
   joinMatch(code: string, name: string, diceSeed?: DiceSeed | null): Promise<SeatGrant>;
   /** Returns null when the match has nothing more to tell this player. */
@@ -110,6 +111,7 @@ export function parseCode(text: string): string | null {
  *     GET  /api/rolls                *                               ->  RollCounts, how the dice fell in the player's games
  *     GET  /api/matches              *                               ->  MatchList, the player's own
  *     POST /api/matches              *  { playerName, matchLength }  ->  SeatGrant, and with hasClock: true the match has a clock
+ *                                                                        With computerLevel: 1 to 5, the computer has the other seat
  *     GET  /api/matches/{code}                                       ->  MatchInfo
  *     POST /api/matches/{code}/join  *  { playerName, diceHash, diceSeed }  ->  SeatGrant
  *     POST /api/matches/{code}/clear *                               ->  MatchList, without that match if it was closed
@@ -204,8 +206,10 @@ async function route(request: Request, directory: Directory): Promise<Answer> {
       const body = await readBody(request);
       const length = parseMatchLength(body.matchLength);
       if (length === null) throw new RoomError("INVALID_REQUEST", "That match length isn't supported.");
-      await requireRoom(directory, player);
-      const grant = await createMatch(directory, parsePlayerName(body.playerName), length, body.hasClock === true);
+      const level = body.computerLevel === undefined ? null : parseLevel(body.computerLevel);
+      if (level === null && body.computerLevel !== undefined) throw new RoomError("INVALID_REQUEST", "The computer doesn't have that level.");
+      await (level ? makeRoomForComputer(directory, player) : requireRoom(directory, player));
+      const grant = await createMatch(directory, parsePlayerName(body.playerName), length, !level && body.hasClock === true, false, level);
       await directory.addSeat(player.id, grant);
       return grant;
     }
@@ -325,15 +329,27 @@ async function openMatches(directory: Directory, player: Player): Promise<MatchS
   return summaries.filter((summary) => summary !== null).sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
-/** Throws when the player has as many matches as anyone may have, or keeps making new ones. */
+/** Throws when the player has as many matches with people as anyone may have, or keeps making new ones. */
 export async function requireRoom(directory: Directory, player: Player): Promise<void> {
-  if ((await directory.newMatchesOf(player.id)) >= MAX_NEW_MATCHES) {
-    throw new RoomError("TOO_MANY_REQUESTS", "You've started a lot of matches in the last hour. Please take a short break.");
-  }
+  await limitNewMatches(directory, player);
   if (player.seats.length < MAX_MATCHES) return;
-  const open = (await openMatches(directory, player)).filter((match) => match.status !== "closed");
+  const open = (await openMatches(directory, player)).filter((match) => match.status !== "closed" && !match.computerLevel);
   if (open.length >= MAX_MATCHES) {
     throw new RoomError("TOO_MANY_MATCHES", `You already have ${MAX_MATCHES} matches going. Finish or leave one first.`);
+  }
+}
+
+/** Forgets the matches against the computer that were left longest ago, so that a new one never has to wait. */
+async function makeRoomForComputer(directory: Directory, player: Player): Promise<void> {
+  await limitNewMatches(directory, player);
+  if (player.seats.length < MAX_COMPUTER_MATCHES) return;
+  const tooMany = (await openMatches(directory, player)).filter((match) => match.computerLevel).slice(MAX_COMPUTER_MATCHES - 1);
+  if (tooMany.length > 0) await directory.dropSeats(player.id, tooMany.map((match) => match.seatToken));
+}
+
+async function limitNewMatches(directory: Directory, player: Player): Promise<void> {
+  if ((await directory.newMatchesOf(player.id)) >= MAX_NEW_MATCHES) {
+    throw new RoomError("TOO_MANY_REQUESTS", "You've started a lot of matches in the last hour. Please take a short break.");
   }
 }
 
@@ -348,9 +364,10 @@ export async function createMatch(
   length: MatchLength,
   hasClock: boolean,
   isForStrangers = false,
+  computerLevel: number | null = null,
 ): Promise<SeatGrant> {
   for (let attempt = 0; attempt < 5; attempt++) {
-    const grant = await directory.createMatch(randomCode(), hostName, length, hasClock, isForStrangers);
+    const grant = await directory.createMatch(randomCode(), hostName, length, hasClock, isForStrangers, computerLevel);
     if (grant) return grant;
   }
   throw new Error("Couldn't find a free code.");

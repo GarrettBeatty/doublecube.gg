@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { Match } from "../../server/src/match";
 import type { Move } from "../../server/src/protocol";
 import { BackgammonGame } from "../../server/src/rules";
-import { adviseCube } from "../src/engine/cube";
+import { adviseCube } from "../../server/src/engine/cube";
 import { copyFrom } from "../src/import";
 import { whyNot } from "../src/lessons/explain";
 import { LESSONS } from "../src/lessons/lessons";

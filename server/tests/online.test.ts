@@ -337,6 +337,35 @@ describe("playing online", () => {
   });
 });
 
+describe("against the computer", () => {
+  it("plays its side at full strength, and lets others watch", async () => {
+    const { body: grant } = await call<SeatGrant>("POST", "/matches", { playerName: "Ann", matchLength: 1, computerLevel: 5 }, annId);
+    expect((await call("GET", `/matches/${grant.roomCode}`)).body).toMatchObject({ hostName: "Ann", guestName: "Computer", isOpen: false, computerLevel: 5 });
+    const ann = new Player(grant);
+    const { nextDiceHash } = await ann.next("waiting");
+    ann.send({ type: "dice_seed", hash: nextDiceHash!, seed: "a1".repeat(16) });
+    let { state } = await ann.next("match_started");
+    const eve = new Player({ roomCode: grant.roomCode });
+    expect(await eve.next("watching")).toMatchObject({ whiteName: "Ann", blackName: "Computer", computerLevel: 5 });
+
+    // Four turns, so that the computer has to think about a few. Who begins is up to the dice.
+    for (let turns = 0; turns < 4; ) {
+      if (state.turn === "white" && state.turnPhase === "roll") ann.send({ type: "roll_dice" });
+      else if (state.turn === "white" && state.legalMoves.length > 0) ann.send({ type: "make_move", ...state.legalMoves[0] });
+      else if (state.turn === "white") { ann.send({ type: "end_turn" }); turns++; }
+      ({ state } = await ann.next("state_update"));
+      while (state.turn === "black") ({ state } = await ann.next("state_update"));
+    }
+    expect((await matchesOf(annId)).find((match) => match.roomCode === grant.roomCode)).toMatchObject({ computerLevel: 5, status: "playing", opponentName: "Computer" });
+    await eve.next("state_update");
+    ann.send({ type: "leave_match" });
+    await ann.closed;
+    expect(await eve.next("match_closed")).not.toHaveProperty("winner");
+    // Elsewhere, every try counts towards the limit for new matches, which these tests nearly reach.
+    if (own) expect((await call("POST", "/matches", { playerName: "Ann", matchLength: 1, computerLevel: 6 }, annId)).status).toBe(400);
+  });
+});
+
 describe("deleting a profile", () => {
   it("gives up the player's matches, and leaves their games to the opponent without the name", async () => {
     const { body: carolId } = await call<PlayerCredentials>("POST", "/players");

@@ -1,4 +1,4 @@
-import type { PlayerColor } from "../../../server/src/protocol";
+import type { PlayerColor } from "../protocol.js";
 
 /** What the engine needs to know about a game. */
 export interface Position {

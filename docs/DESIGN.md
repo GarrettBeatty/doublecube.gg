@@ -42,7 +42,7 @@ Most people who want to play backgammon online meet the same three problems: the
 |---|---|
 | `/board` | The unfinished match on this device, else *New game* |
 | `/board?mode=earlier` | The unfinished match from before the game moved here, where another one was begun since. The two change places |
-| `/board?mode=computer&level=3&length=3` | A match against the computer, at level 1 to 5. Older links name the level, such as `opponent=odette` |
+| `/board?mode=computer&level=3&length=3` | Begins a match against the computer, at level 1 to 5, which then has the address `/j/{code}` like every online match. Older links name the level, such as `opponent=odette` |
 | `/board?mode=local&length=3` | Pass and play |
 | `/board?mode=friend` | A new invite for a friend. The matches that are still open are in *My games* |
 | `/board?mode=opponent` | Finding an opponent. The New game page only links to it where the server pairs strangers |
@@ -305,7 +305,7 @@ This is the most valuable piece to build, because **five features depend on it**
 **Exists:** a small neural network trained by playing itself, the method that TD-Gammon proved on backgammon in the 1990s.
 
 - **In:** the position. **Out:** the chance of winning, and of winning or losing a gammon or backgammon.
-- **Size:** 270 KB. It is TypeScript (`app/src/engine`) and works in a web worker, so the board never waits for it. It reads `app/data/brain.bytes`.
+- **Size:** 270 KB. It is TypeScript (`server/src/engine`, shared by the server and the game). On a device it works in a web worker, so the board never waits for it. It reads `server/data/brain.bin`.
 - **Speed:** the deepest look ahead takes about 60 ms in a desktop browser. It hasn't been timed on a real phone yet.
 - **Training:** `engine-trainer/` has the engine and the rules once more in C#, because training needs the speed. It writes down what its engine decides (`app/tests/engine-cases.json`) and what its game review says (`review-cases.json`), and the tests in `app/` hold the two to the same answers, so what's measured is what ships. After a change to either engine or to the brain, write both files again. Its README has the commands and results.
 - **Strength:** Level 5 and hints look two rolls ahead, level 4 one, and the others none.
@@ -313,7 +313,7 @@ This is the most valuable piece to build, because **five features depend on it**
 - **Hints:** the best play drawn on the board, whether to double, and whether to accept. Local games only.
 - **License:** GNU Backgammon is GPL. Don't copy its code, weights or tables into this MIT project. Comparing results against it as a separate program is fine.
 
-It runs **on the device**, so analysis is free, private and works offline. If ranked cheating becomes a problem, the server can analyze suspicious games later.
+It runs **on the device**, so analysis is free, private and works offline. Only the computer's moves in a match with a link come from the server (3.15). If ranked cheating becomes a problem, the server can analyze suspicious games later.
 
 **Strength so far:** in 20,000 single games it won 79% against the old Hard AI and gained 0.99 points a game, even without looking ahead. Level 5 won 90% of 5-point matches against it. The old AI now lives in the trainer as the yardstick. How it compares with established programs such as GNU Backgammon hasn't been measured.
 
@@ -323,7 +323,7 @@ It runs **on the device**, so analysis is free, private and works offline. If ra
 
 ```
 board.ts         draws the board and takes drags, taps and keys; knows no rules
-play.ts          a match against the computer, or pass and play
+play.ts          pass and play, and the computer without a connection
 online/          start.ts: what a /j/ link opens      match.ts: the match
                  server-game.ts: own moves before the server has answered
                  search.ts: looks for an opponent, from page to page in the same tab
@@ -420,6 +420,16 @@ Measured on staging on 2027-01-01 ([PRESSURE.md](PRESSURE.md)): a match writes a
 - Searching by name reads every stored game. That is fine for some hundred thousand of them.
 
 **Left for later:** deleting players or games, blocking a player, undoing a name change with a button, renaming someone in all their open matches at once, a message of its own for players whose match was closed (today they read that nobody played for three days), and server errors on the page.
+
+### 3.15 Matches against the computer
+
+They run on the server like a match between two people, so they have a link, can be watched, and can be gone on with on any device of the same player.
+
+- **The computer has the second seat.** `MatchRoom` plays for it (`playComputer`) with the engine in `server/src/engine`, which the game uses too. It does its whole turn as soon as the player's ends. So the match is stored once for that turn, and nothing has to wake up later. The game shows the turn step by step (`app/src/online/pace.ts`).
+- **The dice** are like those between two people: the game begins once the player's device has added its number, and the replay can check them.
+- **Nobody waits,** so there is no clock, leaving is no loss, and a match stays for 30 days. A player's list keeps the latest five, and they don't count towards the 20 matches with people or the results in the profile.
+- **Without the server,** the device plays alone as before (`app/src/play.ts`). That's so without a connection, when the server takes over five seconds, and beyond the limits for new matches. Such a match has no link. Matches that began on the device also go on there.
+- **Going back to a version from before this** leaves these matches standing still, without losing them.
 
 ## 4. Build order
 

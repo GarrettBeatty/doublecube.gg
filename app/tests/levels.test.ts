@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { Opponent } from "../src/engine/opponent";
+import { Opponent } from "../../server/src/engine/opponent";
 import { after, cases, newAnalyst } from "./engine-cases";
 
 const TYPES = ["normal", "gammon", "backgammon"] as const;

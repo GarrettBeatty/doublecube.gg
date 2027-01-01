@@ -1,12 +1,12 @@
 import type { SavedMatch } from "../../../server/src/match";
 import type { Move, PlayerColor, WinType } from "../../../server/src/protocol";
-import brainFile from "../../data/brain.bytes?url";
+import brainFile from "../../../server/data/brain.bin?url";
 import { judgePlay, judgePuzzle } from "../puzzle/judge";
-import { Analyst } from "./analyst";
-import type { Position } from "./cells";
-import { adviseCube } from "./cube";
-import { Brain } from "./network";
-import { Opponent } from "./opponent";
+import { Analyst } from "../../../server/src/engine/analyst";
+import type { Position } from "../../../server/src/engine/cells";
+import { adviseCube } from "../../../server/src/engine/cube";
+import { Brain } from "../../../server/src/engine/network";
+import { Opponent } from "../../../server/src/engine/opponent";
 import { reviewGame } from "./review";
 
 export interface Details { level?: number; winType?: WinType; me?: PlayerColor; played?: Move[] }

@@ -1,17 +1,17 @@
 import { Match, type SavedMatch } from "../../server/src/match";
 import { MATCH_LENGTHS, type MatchLength, type Move, type PlayerColor, type WinType } from "../../server/src/protocol";
 import { createRecord, EventType } from "../../server/src/record";
-import { BackgammonGame, opponentOf, RuleError, type GameOverResult, type SavedGame } from "../../server/src/rules";
-import { Automatic, canDouble } from "./automatic";
+import { BackgammonGame, canDouble, opponentOf, RuleError, type GameOverResult, type SavedGame } from "../../server/src/rules";
+import { Automatic } from "./automatic";
 import { Board, indexOf, placeOf, type Place } from "./board";
 import { celebrate } from "./confetti";
 import { think } from "./engine/think";
-import { describePlay } from "./engine/notation";
 import { feel } from "./feel";
 import { describeMatch, rememberMatch, SAVE_KEY, saveGame, swapWithEarlier } from "./history";
-import { levelOfOldName } from "./unity-games";
-import { isOff, pathsFrom, quickMove, resignChoices, swapDice, targetsFrom, undoLast, withHits, type PlayedMove } from "./paths";
-import { ask, asStep, find, LEVEL_COUNT, percent, points, showPlayers, wait, type Answer } from "./screen";
+import { adviseOnDouble, hintFor } from "./hints";
+import { isOff, pathsFrom, quickMove, resignChoices, swapDice, targetsFrom, undoLast, type PlayedMove } from "./paths";
+import { lengthIn, levelIn } from "./requests";
+import { ask, asStep, find, points, showPlayers, wait, type Answer } from "./screen";
 import { askAboutStatistics, HAS_WEBSITE, settings } from "./settings";
 import { statistics } from "./statistics";
 
@@ -169,10 +169,7 @@ function askAboutDouble(player: PlayerColor, newValue: number): void {
   ask(`${does(player, "double")} to ${newValue}`, `${you} on for ${newValue}, or give up the game and lose ${points(newValue / 2)}?`, [
     { label: "Take", act: () => { game.respondDouble(other, true); feel.click(); show(); } },
     { label: "Drop", act: () => void finish(game.respondDouble(other, false).gameOver!) },
-    { label: "Hint", help: async () => {
-      const { chances, advice } = await think("position", game, match.save());
-      return `${advice.shouldTake ? "Take" : "Drop"}: you'd win ${percent(1 - chances.win)} of games from here.`;
-    } },
+    { label: "Hint", help: () => adviseOnDouble(game, match.save()) },
   ]);
 }
 
@@ -327,7 +324,6 @@ function considerResign(): Promise<void> {
 // Hints
 // ------------------------------------------------------------------
 
-/** What the engine would do here at full strength, and how the player stands. */
 async function giveHint(): Promise<void> {
   if (hint.disabled || isHinting) return;
   const thisRound = round;
@@ -336,22 +332,10 @@ async function giveHint(): Promise<void> {
   feel.click();
   refreshControls("Thinking...");
   try {
-    if (game.turnPhase === "move") {
-      const best = await think("bestPlay", game, match.save());
-      if (thisRound !== round || before !== JSON.stringify(game.save())) return;
-      const steps = withHits(game, best.moves);
-      board.showTrail(game.turn, steps.map(asStep), true);
-      refreshControls(`Best: ${describePlay(steps, game.turn)}. ${percent(best.chances.win)} to win.`);
-    } else {
-      const { chances, advice } = await think("position", game, match.save());
-      if (thisRound !== round || before !== JSON.stringify(game.save())) return;
-      const text = !canDouble(game) ? "Roll the dice"
-        : advice.isTooGood ? "Don't double, play on for a gammon"
-        : !advice.shouldDouble ? "Don't double yet"
-        : advice.shouldTake ? "Double, and expect them to take"
-        : "Double, they should drop";
-      refreshControls(`${text}. ${percent(chances.win)} to win.`);
-    }
+    const { text, steps } = await hintFor(game, match.save());
+    if (thisRound !== round || before !== JSON.stringify(game.save())) return;
+    if (steps.length > 0) board.showTrail(game.turn, steps.map(asStep), true);
+    refreshControls(text);
   } catch (error) {
     console.error(error);
     refreshControls("The hint didn't load. Please try again.");
@@ -502,8 +486,8 @@ addEventListener("keydown", (event) => {
 /** Opens what the address asks for, such as "?mode=computer&level=3&length=5", or else goes on with the saved match. */
 export function start(request: URLSearchParams): void {
   const mode = request.get("mode");
-  const length = MATCH_LENGTHS.find((length) => String(length) === request.get("length")) ?? 3;
-  const wantedLevel = mode === "computer" ? Math.min(LEVEL_COUNT, Math.max(1, Math.round(Number(request.get("level"))) || levelOfOldName(request.get("opponent")) || 2)) : null;
+  const length = lengthIn(request);
+  const wantedLevel = mode === "computer" ? levelIn(request) : null;
   // So that loading the page again goes on with the match.
   history.replaceState(null, "", location.pathname);
   if (mode !== "computer" && mode !== "local") {

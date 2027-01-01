@@ -68,7 +68,8 @@ async function updateAccount() {
 showAccount(storage.get("account") ?? "");
 addEventListener("pageshow", () => updateAccount().catch(() => {}));
 
-const waitsForYou = (match) => match.status === "playing" && match.isYourTurn;
+// The computer never has to wait for anyone.
+const waitsForYou = (match) => match.status === "playing" && match.isYourTurn && !match.computerLevel;
 
 // How many matches wait for this player, at My games. Also runs when the browser brings a page back from its memory.
 addEventListener("pageshow", () => {

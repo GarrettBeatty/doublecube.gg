@@ -323,6 +323,11 @@ function computeLegalMoveOptions(
   return options;
 }
 
+/** Whether the player whose turn it is may double before rolling. */
+export function canDouble(game: BackgammonGame): boolean {
+  return game.cubeEnabled && game.turnPhase === "roll" && (game.cubeOwner === "none" || game.cubeOwner === game.turn) && game.doublingCube < 64;
+}
+
 export class BackgammonGame {
   public points: number[];
   public whiteBar: number;

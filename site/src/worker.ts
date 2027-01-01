@@ -124,7 +124,7 @@ async function describeMatch(env: Env, code: string): Promise<{ title: string; d
   const info: MatchInfo | null = await matches.matchInfo(code).catch(() => null);
   if (info && !info.isOver) {
     return {
-      title: info.isOpen ? `${info.hostName} invited you to play backgammon` : `Watch ${info.hostName} play ${info.guestName} at backgammon`,
+      title: info.isOpen ? `${info.hostName} invited you to play backgammon` : `Watch ${info.hostName} play ${info.computerLevel ? "the computer" : info.guestName} at backgammon`,
       details: `A match to ${info.matchLength}. No account or download needed.`,
     };
   }

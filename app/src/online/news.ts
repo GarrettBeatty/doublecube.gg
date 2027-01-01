@@ -19,7 +19,8 @@ export function followMatches(): void {
 
   let known: MatchSummary[] | null = null;
   const look = async (): Promise<void> => {
-    if (document.hidden) return;
+    // Nothing happens by itself in matches against the computer.
+    if (document.hidden || known?.every((match) => match.computerLevel)) return;
     const matches = await server.matches();
     const { joined, yourTurn } = newsBetween(known ?? matches, matches, currentLink()?.code);
     known = matches;

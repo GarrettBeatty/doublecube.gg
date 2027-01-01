@@ -39,7 +39,7 @@ export interface SharedGames {
   games: SharedGame[];
 }
 
-/** How a player has done in their finished games. */
+/** How a player has done in their finished games against people. */
 export interface PlayerResults {
   games: number;
   gamesWon: number;
@@ -76,6 +76,7 @@ export class GameShelf {
   public results(playerId: string): PlayerResults {
     const results: PlayerResults = { games: 0, gamesWon: 0, matches: 0, matchesWon: 0 };
     for (const { color, record } of this.games.flatMap((game) => seenBy(playerId, game) ?? [])) {
+      if (record.opponentDetail) continue;
       const isWon = (record.winner === 0) === (color === "white");
       const score = (record.winner === 0 ? record.whiteScore : record.blackScore) + record.points;
       const isDecided = score >= record.matchLength;

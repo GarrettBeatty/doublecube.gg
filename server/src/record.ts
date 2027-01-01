@@ -28,6 +28,8 @@ export interface GameRecord {
   finishedAt: number;
   whiteName: string;
   blackName: string;
+  /** The computer's level, such as "level 3". Missing between people. */
+  opponentDetail?: string;
   // The match as it stood when the game began
   matchLength: number;
   whiteScore: number;
@@ -53,7 +55,7 @@ export function createRecord(
   events: readonly GameEvent[],
   result: GameOverResult,
   match: SavedMatch,
-  names: { whiteName: string; blackName: string },
+  names: Pick<GameRecord, "whiteName" | "blackName" | "opponentDetail">,
   cubeEnabled: boolean,
   now: number,
   dice?: DiceProof,

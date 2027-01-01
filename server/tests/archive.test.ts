@@ -154,6 +154,7 @@ describe.each(Object.entries(keepers))("finished games in %s", (_, open) => {
     await add("c", { whiteScore: 2, blackScore: 2, winner: 1, points: 1 });
     await add("d", { blackScore: 2, points: 4 }, "bob-id", "ann-id"); // The other way round
     await add("e", { whiteScore: 1 }, "ann-id", "eve-id");
+    await add("f", { opponentDetail: "level 3", points: 3 }, "ann-id", "nobody"); // Against the computer, which doesn't count
     expect(await games.results("ann-id")).toEqual({ games: 5, gamesWon: 2, matches: 3, matchesWon: 1 });
     expect(await games.results("bob-id")).toEqual({ games: 4, gamesWon: 3, matches: 2, matchesWon: 2 });
     expect(await games.results("eve-id")).toEqual({ games: 1, gamesWon: 0, matches: 1, matchesWon: 0 });

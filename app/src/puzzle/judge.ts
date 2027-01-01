@@ -1,7 +1,7 @@
 import type { SavedMatch } from "../../../server/src/match";
 import type { Move } from "../../../server/src/protocol";
-import { afterMoves, type Analyst } from "../engine/analyst";
-import { toCells, type Position } from "../engine/cells";
+import { afterMoves, type Analyst } from "../../../server/src/engine/analyst";
+import { toCells, type Position } from "../../../server/src/engine/cells";
 import { verdictOf } from "../engine/review";
 
 export interface Judgement { loss: number; best: Move[] }

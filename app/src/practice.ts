@@ -3,7 +3,7 @@ import type { Move, PlayerColor } from "../../server/src/protocol";
 import type { BackgammonGame } from "../../server/src/rules";
 import { indexOf, placeOf, type Board, type BoardEvents } from "./board";
 import { celebrate } from "./confetti";
-import type { Position } from "./engine/cells";
+import type { Position } from "../../server/src/engine/cells";
 import { describePlay } from "./engine/notation";
 import { verdictOf, type Decision, type Verdict } from "./engine/review";
 import { think } from "./engine/think";

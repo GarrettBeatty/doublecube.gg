@@ -1,7 +1,7 @@
 import type { PlayerColor } from "../../server/src/protocol";
 import type { GameRecord } from "../../server/src/record";
-import { afterMoves } from "./engine/analyst";
-import type { Position } from "./engine/cells";
+import { afterMoves } from "../../server/src/engine/analyst";
+import type { Position } from "../../server/src/engine/cells";
 import { describePlay } from "./engine/notation";
 import { costOf, luckOf, verdictOf, type Decision, type Review, type TurningPoint, type Verdict } from "./engine/review";
 import { scoreOfSkill, skillOf, type SkillHistory } from "./engine/skill";

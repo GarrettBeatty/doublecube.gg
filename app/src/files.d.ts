@@ -3,7 +3,7 @@ declare module "*.txt?raw" {
   export default text;
 }
 
-declare module "*.bytes?url" {
+declare module "*.bin?url" {
   const address: string;
   export default address;
 }

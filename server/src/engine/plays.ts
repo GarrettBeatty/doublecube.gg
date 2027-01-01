@@ -1,4 +1,4 @@
-import { BAR, furthest, LENGTH, OFF, SIDE } from "./cells";
+import { BAR, furthest, LENGTH, OFF, SIDE } from "./cells.js";
 
 const SLOTS = 4096;
 

@@ -4,6 +4,9 @@ import { RoomError } from "./room.js";
 /** How many matches someone can have at once, invites included. */
 export const MAX_MATCHES = 20;
 
+/** How many unfinished matches against the computer stay in someone's list, besides the ones above. */
+export const MAX_COMPUTER_MATCHES = 5;
+
 /** How many matches someone can begin or join within {@link NEW_MATCHES_MS}, also when they leave them again. */
 export const MAX_NEW_MATCHES = 40;
 export const NEW_MATCHES_MS = 60 * 60_000;

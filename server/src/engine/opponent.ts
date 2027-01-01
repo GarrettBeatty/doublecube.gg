@@ -1,10 +1,10 @@
-import type { SavedMatch } from "../../../server/src/match";
-import { opponentOf } from "../../../server/src/rules";
-import type { Move, PlayerColor, WinType } from "../../../server/src/protocol";
-import type { Analyst, Effort } from "./analyst";
-import { BAR, furthest, pipsLeft, SIDE, toCells, type Position } from "./cells";
-import { scoreOf, shifted, turned, won, type Chances } from "./chances";
-import { adviseCube, valuesFor } from "./cube";
+import type { SavedMatch } from "../match.js";
+import { opponentOf } from "../rules.js";
+import type { Move, PlayerColor, WinType } from "../protocol.js";
+import type { Analyst, Effort } from "./analyst.js";
+import { BAR, furthest, pipsLeft, SIDE, toCells, type Position } from "./cells.js";
+import { scoreOf, shifted, turned, won, type Chances } from "./chances.js";
+import { adviseCube, valuesFor } from "./cube.js";
 
 /**
  * The computer at one level of difficulty. All levels hear the same opinion from the engine. The weaker ones misjudge it

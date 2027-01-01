@@ -1,5 +1,5 @@
-import { BAR, hasContact, LENGTH, OFF, SIDE, winSize } from "./cells";
-import { turned, won, type Chances } from "./chances";
+import { BAR, hasContact, LENGTH, OFF, SIDE, winSize } from "./cells.js";
+import { turned, won, type Chances } from "./chances.js";
 
 const INPUTS_PER_CELL = 4;
 const INPUTS = LENGTH * INPUTS_PER_CELL;

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import type { SavedMatch } from "../../server/src/match";
 import { BackgammonGame } from "../../server/src/rules";
-import { Opponent } from "../src/engine/opponent";
+import { Opponent } from "../../server/src/engine/opponent";
 import { createRecord } from "../../server/src/record";
 import { timelineOf } from "../src/timeline";
 import { newAnalyst } from "./engine-cases";

@@ -1,6 +1,8 @@
 import type { DiceSeed } from "../../server/src/dice.js";
 import { DurableObject } from "cloudflare:workers";
+import brain from "../../server/data/brain.bin";
 import { matchNotFound } from "../../server/src/api.js";
+import { computers } from "../../server/src/computer.js";
 import type { MatchInfo, MatchLength, MatchSummary, SeatGrant } from "../../server/src/protocol.js";
 import { type MatchReport, reportOn } from "../../server/src/report.js";
 import { withoutPlayer } from "../../server/src/history.js";
@@ -8,6 +10,9 @@ import { type KeptGame, isPermanent, MatchRoom, RoomError, type Place, type Room
 import { archiveGame } from "./archive.js";
 import { MessageLimit } from "../../server/src/limits.js";
 import { type Connection, receive, release } from "../../server/src/table.js";
+
+/** Shared by all matches in this process. */
+const computer = computers(() => brain);
 
 const ROOM_KEY = "room";
 /** All that is left of a match with a permanent code, so that its link never leads to another one. */
@@ -49,6 +54,7 @@ export class MatchObject extends DurableObject {
     },
     // Stored together with the match, right after this, or not at all. So no game is lost when the database has trouble.
     keepGame: (game) => this.keep(game),
+    computer,
   };
 
   constructor(
@@ -74,9 +80,9 @@ export class MatchObject extends DurableObject {
   // ------------------------------------------------------------------
 
   /** Returns null when this code is already in use. */
-  async create(code: string, hostName: string, length: MatchLength, hasClock: boolean, isForStrangers = false): Promise<SeatGrant | null> {
+  async create(code: string, hostName: string, length: MatchLength, hasClock: boolean, isForStrangers = false, computerLevel: number | null = null): Promise<SeatGrant | null> {
     if (this.room || this.ctx.storage.kv.get(USED_KEY)) return null;
-    this.room = MatchRoom.create(code, hostName, length, Date.now(), this.options, hasClock, isForStrangers);
+    this.room = MatchRoom.create(code, hostName, length, Date.now(), this.options, hasClock, isForStrangers, computerLevel);
     await this.settle();
     return this.room.hostGrant();
   }

@@ -1,5 +1,5 @@
 import { indexOf, placeOf, type Place, type Target } from "./board";
-import { afterMoves } from "./engine/analyst";
+import { afterMoves } from "../../server/src/engine/analyst";
 import type { Move, PlayerColor, WinType } from "../../server/src/protocol";
 import { BackgammonGame } from "../../server/src/rules";
 

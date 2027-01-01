@@ -1,10 +1,10 @@
-import type { SavedMatch } from "../../../server/src/match";
-import type { Move } from "../../../server/src/protocol";
-import { LENGTH, OFF, SIDE, toCells, toPoint, type Position } from "./cells";
-import { add, noChances, scoreOf, turned, turnedValues, type Chances, type ResultValues } from "./chances";
-import { valuesFor } from "./cube";
-import type { Brain } from "./network";
-import { Plays } from "./plays";
+import type { SavedMatch } from "../match.js";
+import type { Move } from "../protocol.js";
+import { LENGTH, OFF, SIDE, toCells, toPoint, type Position } from "./cells.js";
+import { add, noChances, scoreOf, turned, turnedValues, type Chances, type ResultValues } from "./chances.js";
+import { valuesFor } from "./cube.js";
+import type { Brain } from "./network.js";
+import { Plays } from "./plays.js";
 
 /** How many rolls to look ahead. */
 export type Effort = 0 | 1 | 2;

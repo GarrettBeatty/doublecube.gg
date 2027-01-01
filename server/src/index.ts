@@ -1,8 +1,10 @@
+import { readFileSync } from "node:fs";
 import http from "node:http";
 import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { WebSocket, WebSocketServer } from "ws";
 import { Directory, handleApi, matchNotFound, parseCode } from "./api.js";
+import { computers } from "./computer.js";
 import { GameShelf } from "./history.js";
 import { MessageLimit } from "./limits.js";
 import { Matchmaker, QueueConnection } from "./matchmaker.js";
@@ -10,6 +12,9 @@ import { PlayerRecord, unknownPlayer } from "./players.js";
 import { PresenceCounter } from "./presence.js";
 import { MatchRoom, Place } from "./room.js";
 import { Connection, receive, release } from "./table.js";
+
+/** The same place from src/ and from dist/. */
+const computer = computers(() => new Uint8Array(readFileSync(new URL("../data/brain.bin", import.meta.url))).buffer);
 
 /** A connection that stays silent for a whole interval is treated as lost. */
 const HEARTBEAT_INTERVAL_MS = 10_000;
@@ -66,11 +71,11 @@ export function createAppServer(heartbeatIntervalMs = HEARTBEAT_INTERVAL_MS): Ap
   const games = new GameShelf();
   const presence = new PresenceCounter();
   const directory: Directory = {
-    async createMatch(code, hostName, length, hasClock, isForStrangers) {
+    async createMatch(code, hostName, length, hasClock, isForStrangers, computerLevel) {
       if (usedCodes.has(code)) return null;
       usedCodes.add(code);
       const table = new Table(
-        (send) => MatchRoom.create(code, hostName, length, Date.now(), { send, keepGame: (game) => games.add(game) }, hasClock, isForStrangers),
+        (send) => MatchRoom.create(code, hostName, length, Date.now(), { send, keepGame: (game) => games.add(game), computer }, hasClock, isForStrangers, computerLevel),
         () => tables.delete(code),
       );
       tables.set(code, table);

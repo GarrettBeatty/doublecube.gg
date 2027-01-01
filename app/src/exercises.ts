@@ -1,5 +1,5 @@
 import { BackgammonGame } from "../../server/src/rules";
-import type { Position } from "./engine/cells";
+import type { Position } from "../../server/src/engine/cells";
 import { describePlay } from "./engine/notation";
 import { mistakesOf, type Decision, type Review } from "./engine/review";
 import type { PlayedMove } from "./paths";

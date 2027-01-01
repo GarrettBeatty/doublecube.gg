@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
 import type { SavedMatch } from "../../server/src/match";
-import type { Effort } from "../src/engine/analyst";
-import type { Position } from "../src/engine/cells";
-import type { Chances } from "../src/engine/chances";
-import { adviseCube, chanceToWinMatch, valuesFor } from "../src/engine/cube";
+import type { Effort } from "../../server/src/engine/analyst";
+import type { Position } from "../../server/src/engine/cells";
+import type { Chances } from "../../server/src/engine/chances";
+import { adviseCube, chanceToWinMatch, valuesFor } from "../../server/src/engine/cube";
 import { describePlay } from "../src/engine/notation";
 import { after, cases, newAnalyst } from "./engine-cases";
 

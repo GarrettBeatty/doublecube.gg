@@ -4,10 +4,10 @@ import { EventType, type GameRecord } from "../../../server/src/record";
 import { opponentOf } from "../../../server/src/rules";
 import type { PlayedMove } from "../paths";
 import { timelineOf } from "../timeline";
-import { afterMoves, type Analyst, type Effort } from "./analyst";
-import { toCells, type Position } from "./cells";
-import { scoreOf } from "./chances";
-import { adviseCube, scoreUnitFor, valuesFor } from "./cube";
+import { afterMoves, type Analyst, type Effort } from "../../../server/src/engine/analyst";
+import { toCells, type Position } from "../../../server/src/engine/cells";
+import { scoreOf } from "../../../server/src/engine/chances";
+import { adviseCube, scoreUnitFor, valuesFor } from "../../../server/src/engine/cube";
 
 export type Verdict = "best" | "fine" | "mistake" | "blunder";
 
@@ -51,7 +51,7 @@ export function verdictOf({ loss }: { loss: number }): Verdict {
 }
 
 /** The match as it stood when a recorded game began. */
-export function matchOf({ matchLength, whiteScore, blackScore, gameNumber, isCrawfordGame }: GameRecord): SavedMatch {
+export function matchOf({ matchLength, whiteScore, blackScore, gameNumber, isCrawfordGame }: Pick<GameRecord, "matchLength" | "whiteScore" | "blackScore" | "gameNumber" | "isCrawfordGame">): SavedMatch {
   // Someone one point from winning means that this is the Crawford game, or that it has been played.
   const isOneAway = matchLength > 1 && Math.max(whiteScore, blackScore) === matchLength - 1;
   return { length: matchLength as SavedMatch["length"], whiteScore, blackScore, gameNumber, isCrawfordGame, crawfordPlayed: isOneAway && !isCrawfordGame };

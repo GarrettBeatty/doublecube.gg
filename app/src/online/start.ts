@@ -1,12 +1,33 @@
 import { MATCH_LENGTHS, type SeatGrant } from "../../../server/src/protocol";
-import { ask, find } from "../screen";
+import { lengthIn, levelIn } from "../requests";
+import { ask, find, wait } from "../screen";
 import { SITE } from "../settings";
 import { askForInvite, showGames, showInvitation } from "./lobby";
-import { openMatch, showEmptyBoard } from "./match";
+import { openMatch, showEmptyBoard, showForDevice } from "./match";
 import { boardAddress, matchAddress } from "./links";
 import { startSearchPage } from "./search";
 import { searchNotes } from "./search-notes";
 import { server, ServerProblem } from "./server";
+
+/** How long the server may take to begin a match against the computer, before this device plays it alone. */
+const PATIENCE_MS = 5000;
+
+/**
+ * Begins a match against the computer on the server, which gives it a link. Returns false when that isn't possible, such
+ * as without a connection, and then the device can play it alone.
+ */
+export async function startAgainstComputer(request: URLSearchParams): Promise<boolean> {
+  if (!navigator.onLine) return false;
+  showEmptyBoard("Computer");
+  const level = levelIn(request);
+  const grant = await Promise.race([server.createComputerMatch(lengthIn(request), level), wait(PATIENCE_MS)]).catch((error) => {
+    if (!(error instanceof ServerProblem)) console.error(error);
+  });
+  if (!grant) { showForDevice(); return false; }
+  history.replaceState(null, "", matchAddress(grant.roomCode));
+  openMatch(grant.roomCode, grant.seatToken, level);
+  return true;
+}
 
 /** Opens what a link such as /j/ABCD2345 leads to, or without one makes a new link for a friend, or looks for a stranger. */
 export async function start(request: URLSearchParams, link: { code: string; number: number } | null): Promise<void> {
@@ -30,7 +51,7 @@ export async function start(request: URLSearchParams, link: { code: string; numb
   try {
     // Following the link to your own match just brings you back to it.
     const mine = (await server.matches().catch(() => [])).find((match) => match.roomCode === code && match.status !== "closed");
-    if (mine) return open(code, mine.seatToken);
+    if (mine) { find("menu").removeEventListener("click", openMenu); return openMatch(code, mine.seatToken, mine.computerLevel); }
 
     let problem: unknown;
     const info = await server.matchInfo(code).catch((error) => { problem = error; return null; });
@@ -40,7 +61,8 @@ export async function start(request: URLSearchParams, link: { code: string; numb
     }
     if (!info) throw problem;
     if (info.isOpen) return showInvitation(info, takeSeat);
-    ask(`${info.hostName} is playing ${info.guestName}`, `A match to ${info.matchLength}. Both seats are taken, but you can watch.`, [
+    const { computerLevel } = info;
+    ask(`${info.hostName} is playing ${computerLevel ? `the computer, level ${computerLevel}` : info.guestName}`, `A match to ${info.matchLength}. ${computerLevel ? "You" : "Both seats are taken, but you"} can watch.`, [
       { label: "Watch", act: () => open(code, null) },
       { label: "Home page", act: () => location.assign(`${SITE}/`) },
     ]);

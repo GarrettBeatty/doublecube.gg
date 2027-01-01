@@ -61,6 +61,9 @@ export interface ResignOffer {
 export const MATCH_LENGTHS = [1, 3, 5, 7] as const;
 export type MatchLength = (typeof MATCH_LENGTHS)[number];
 
+/** The computer's levels are 1 to this. */
+export const LEVEL_COUNT = 5;
+
 export interface SerializedMatchState {
   length: MatchLength;
   whiteScore: number;
@@ -149,6 +152,8 @@ export interface MatchSummary extends SeatGrant {
   /** Whether the match is over and this player won it. */
   youWon?: boolean;
   hasClock?: boolean;
+  /** Set when the opponent is the computer. */
+  computerLevel?: number;
   isYourTurn: boolean;
   yourScore: number;
   opponentScore: number;
@@ -172,6 +177,8 @@ export interface MatchInfo {
   hasClock: boolean;
   /** Whether it has been played to the end. Its players may still start a rematch. */
   isOver?: boolean;
+  /** Set when the second player is the computer. */
+  computerLevel?: number;
   /** While a seat is free: the hash of the first game's dice, for which whoever joins can add a number. */
   nextDiceHash?: string;
 }
@@ -223,15 +230,17 @@ export type GameAction =
 export type ServerMessage =
   /**
    * Seated, but nobody has joined yet. Between strangers: joined, but not here yet. Then it has the opponent's name, and
-   * how long they have left to come.
+   * how long they have left to come. Against the computer: the game begins once this player has added a number to the dice.
    */
-  | { type: "waiting"; roomCode: string; matchLength: MatchLength; nextDiceHash?: string; opponentName?: string; startMs?: number }
+  | { type: "waiting"; roomCode: string; matchLength: MatchLength; nextDiceHash?: string; opponentName?: string; startMs?: number; computerLevel?: number }
   | {
       type: "match_started" | "match_resumed";
       roomCode: string;
       playerColor: PlayerColor;
       opponentName: string;
       opponentIsHere: boolean;
+      /** Set when the opponent is the computer. Its whole turn arrives at once, for the game to show at its own pace. */
+      computerLevel?: number;
       /** Whether both players have been in this match. From then on, whoever leaves it loses it. */
       bothArrived?: boolean;
       state: SerializedBoardState;
@@ -268,6 +277,8 @@ export type ServerMessage =
       roomCode: string;
       whiteName: string;
       blackName: string;
+      /** Set when Black or White is the computer, whose name is then "Computer". */
+      computerLevel?: number;
       isNewGame: boolean;
       state: SerializedBoardState;
       match: SerializedMatchState;
@@ -301,6 +312,11 @@ function isInteger(value: unknown): value is number {
 /** Returns null for unsupported lengths. */
 export function parseMatchLength(value: unknown): MatchLength | null {
   return MATCH_LENGTHS.find((length) => length === value) ?? null;
+}
+
+/** Returns null for anything but one of the computer's levels. */
+export function parseLevel(value: unknown): number | null {
+  return isInteger(value) && value >= 1 && value <= LEVEL_COUNT ? value : null;
 }
 
 /** Cleans up a name for showing to others. */

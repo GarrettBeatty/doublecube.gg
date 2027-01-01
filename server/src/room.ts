@@ -1,10 +1,11 @@
 import { type DiceProof, type DiceSeed, hashOf, isProven, prepareDice, type PreparedDice, rollerOf, type SavedDice } from "./dice.js";
 import { type SavedClock, TurnClock } from "./clock.js";
+import { COMPUTER_NAME, type ComputerPlayer } from "./computer.js";
 import { Match, SavedMatch } from "./match.js";
 import { DELETED_NAME } from "./players.js";
 import { GameAction, ClockState, MatchInfo, MatchLength, MatchLoss, MatchSummary, Move, PlayerColor, SeatGrant, ServerMessage } from "./protocol.js";
 import { type GameEvent, createRecord, type GameRecord } from "./record.js";
-import { BackgammonGame, DieRoller, GameOverResult, opponentOf, RuleError, SavedGame } from "./rules.js";
+import { BackgammonGame, canDouble, DieRoller, GameOverResult, opponentOf, RuleError, SavedGame } from "./rules.js";
 
 const DAY = 24 * 60 * 60_000;
 
@@ -12,6 +13,8 @@ const DAY = 24 * 60 * 60_000;
 export const INVITE_LIMIT_MS = DAY;
 /** How long a match may stand still. Players come and go in the meantime, and may have other matches going. */
 export const IDLE_LIMIT_MS = 3 * DAY;
+/** The same against the computer, which has nobody waiting. */
+export const COMPUTER_IDLE_LIMIT_MS = 30 * DAY;
 /** With a clock, the next game begins by itself after this, so that nobody has to wait for an opponent who is away. */
 export const NEXT_GAME_MS = 30_000;
 /**
@@ -86,6 +89,8 @@ export interface SavedRoom {
   start?: Start;
   /** Who was away, or left, when a match between strangers was called off before it had begun. */
   calledOff?: SeatIndex;
+  /** Set when the second seat is the computer's. */
+  computerLevel?: number;
 }
 
 /** A finished game, and whose it is. */
@@ -122,6 +127,8 @@ export interface RoomOptions {
   rollDie?: DieRoller;
   /** Called with each finished game, so the host can keep it. */
   keepGame?: (game: KeptGame) => void;
+  /** Gives the computer at a level, for matches against it. */
+  computer?: (level: number) => ComputerPlayer;
 }
 
 /**
@@ -151,21 +158,24 @@ export class MatchRoom {
     options: RoomOptions,
     hasClock = false,
     isForStrangers = false,
+    computerLevel: number | null = null,
   ): MatchRoom {
     return new MatchRoom(
       {
         code,
-        seats: [createSeat(hostName, "white"), null],
+        seats: [createSeat(hostName, "white"), computerLevel ? { ...createSeat(COMPUTER_NAME, "black"), connected: true } : null],
         match: new Match(length).save(),
         game: null,
         votes: [],
         updatedAt: now,
-        expiresAt: now + INVITE_LIMIT_MS,
+        expiresAt: now + (computerLevel ? COMPUTER_IDLE_LIMIT_MS : INVITE_LIMIT_MS),
         isClosed: false,
         leftBy: null,
         // A code that is never used again is also what the link to the finished games needs.
         id: isPermanent(code) ? code : crypto.randomUUID(),
         ...(hasClock ? { clock: TurnClock.forMatch(length).save() } : {}),
+        // Nobody loses by leaving the computer, so both are never said to have been there.
+        ...(computerLevel ? { computerLevel, bothArrived: false } : {}),
         ...(isForStrangers ? { start: { by: now + START_MS, acted: [] } } : {}),
       },
       options,
@@ -202,6 +212,7 @@ export class MatchRoom {
       guestName: this.data.seats[1]?.name ?? "",
       hasClock: this.clock !== null,
       isOver: this.match.isOver,
+      ...this.computerLevel(),
       ...(this.data.seats[1] === null ? this.nextDiceHash() : {}),
     };
   }
@@ -249,16 +260,20 @@ export class MatchRoom {
         roomCode: this.data.code,
         matchLength: this.match.length,
         ...this.nextDiceHash(),
+        ...this.computerLevel(),
         ...(stranger ? { opponentName: stranger.name, startMs: Math.max(1, start.by - now) } : {}),
       });
       if (start && seats.every((seat) => seat?.connected)) start.diceBy ??= now + DICE_WAIT_MS;
       this.startIfReady(now);
+      // Otherwise it starts with this player's number for the dice.
+      if (this.data.computerLevel && this.options.rollDie) this.startAgainstComputer(now);
       return;
     }
     const hadArrived = this.data.bothArrived;
     this.describeMatch(index, now);
     this.sendResult(index, now);
     this.announcePresence(index);
+    this.playComputer(now);
     const { clock } = this.timeLeft(now);
     if (clock && !hadArrived && this.data.bothArrived) this.broadcast({ type: "clock", clock });
   }
@@ -272,7 +287,7 @@ export class MatchRoom {
   /** The player closed the match or lost the connection. The seat stays theirs. */
   public disconnect(index: SeatIndex): void {
     const seat = this.data.seats[index];
-    if (!seat?.connected || this.data.isClosed) return;
+    if (!seat?.connected || this.data.isClosed || this.isComputer(index)) return;
     seat.connected = false;
     if (!this.game) delete this.data.start?.diceBy;
     this.announcePresence(index);
@@ -340,13 +355,14 @@ export class MatchRoom {
       roomCode: this.data.code,
       seatToken: token,
       matchLength: this.match.length,
-      status: this.data.isClosed ? "closed" : !this.game && !this.data.start ? "waiting" : this.match.isOver ? "finished" : "playing",
+      status: this.data.isClosed ? "closed" : !this.game && !this.data.start && !this.data.computerLevel ? "waiting" : this.match.isOver ? "finished" : "playing",
       opponentName: opponent?.name ?? "",
       opponentIsHere: opponent?.connected ?? false,
       opponentLeft: this.data.leftBy === other(index),
       ...(endedBy ? { endedBy } : {}),
       youWon: this.match.pointsToWin(color) === 0,
       hasClock: this.clock !== null,
+      ...this.computerLevel(),
       isYourTurn: !this.data.isClosed && this.isWaitingFor(index),
       yourScore: color === "white" ? whiteScore : blackScore,
       opponentScore: color === "white" ? blackScore : whiteScore,
@@ -361,7 +377,7 @@ export class MatchRoom {
 
   /** Whether the match can't go on without this player. */
   private isWaitingFor(index: SeatIndex): boolean {
-    if (!this.game) return this.data.start !== undefined && !this.seat(index).connected;
+    if (!this.game) return this.data.computerLevel !== undefined || this.data.start !== undefined && !this.seat(index).connected;
     if (this.game.turnPhase === "game_over") return !this.match.isOver && !this.data.votes.includes(index);
     return this.playerToAct() === this.seat(index).color;
   }
@@ -476,6 +492,7 @@ export class MatchRoom {
       // First, because what is sent to the players says so.
       this.noteActed(index, now);
       this.apply(this.game, index, action, now);
+      this.playComputer(now);
     } catch (error) {
       // It wasn't allowed, so it doesn't count.
       if (start) Object.assign(this.data, { start, bothArrived });
@@ -497,7 +514,7 @@ export class MatchRoom {
 
   private touch(now: number): void {
     this.data.updatedAt = now;
-    this.data.expiresAt = now + IDLE_LIMIT_MS;
+    this.data.expiresAt = now + (this.data.computerLevel ? COMPUTER_IDLE_LIMIT_MS : IDLE_LIMIT_MS);
   }
 
   private apply(game: BackgammonGame, index: SeatIndex, action: GameAction, now: number): void {
@@ -570,8 +587,8 @@ export class MatchRoom {
           this.broadcastState(`${player}_requested_rematch`, now);
           return;
         }
-        // Swap colors for the rematch and start a fresh match
-        [this.seat(0).color, this.seat(1).color] = [this.seat(1).color, this.seat(0).color];
+        // Swap colors for the rematch and start a fresh match. Against the computer, people always have White.
+        if (!this.data.computerLevel) [this.seat(0).color, this.seat(1).color] = [this.seat(1).color, this.seat(0).color];
         this.match = new Match(this.match.length);
         if (this.clock) this.clock = TurnClock.forMatch(this.match.length);
         this.startGame(now);
@@ -584,10 +601,50 @@ export class MatchRoom {
     else this.broadcastState(otherwise, now);
   }
 
-  /** Returns true once both players have voted. */
+  // ------------------------------------------------------------------
+  // The computer
+  // ------------------------------------------------------------------
+
+  private isComputer(index: SeatIndex): boolean {
+    return index === 1 && this.data.computerLevel !== undefined;
+  }
+
+  private computerLevel(): { computerLevel?: number } {
+    return this.data.computerLevel ? { computerLevel: this.data.computerLevel } : {};
+  }
+
+  private startAgainstComputer(now: number): void {
+    this.startGame(now);
+    this.playComputer(now);
+  }
+
+  /** Does everything that the computer has to do now, such as its whole turn. The host stores the match once, afterwards. */
+  private playComputer(now: number): void {
+    const { computerLevel, isClosed } = this.data;
+    if (!computerLevel || isClosed) return;
+    const { color } = this.seat(1);
+    if (this.playerToAct() !== color) return;
+    const computer = this.options.computer?.(computerLevel);
+    if (!computer) throw new Error("This server can't play the computer's side.");
+    while (this.game && this.playerToAct() === color) {
+      const { game } = this;
+      const [position, match] = [game.serialize(), this.match.save()];
+      const act = (action: GameAction) => this.apply(game, 1, action, now);
+      const offer = game.getResignOffer();
+      if (offer) act({ type: "respond_resign", accept: computer.acceptsResign(position, match, offer.winType, color) });
+      else if (game.turnPhase === "double_response") act({ type: "respond_double", accept: computer.takesDouble(position, match) });
+      else if (game.turnPhase === "roll") act({ type: canDouble(game) && computer.offersDouble(position, match) ? "offer_double" : "roll_dice" });
+      else {
+        for (const { from, to } of computer.chooseMoves(position, match)) act({ type: "make_move", from, to });
+        if (game.turnPhase === "move") act({ type: "end_turn" });
+      }
+    }
+  }
+
+  /** Returns true once both players have voted. The computer is always ready. */
   private vote(index: SeatIndex): boolean {
     if (!this.data.votes.includes(index)) this.data.votes.push(index);
-    return this.data.votes.length === 2;
+    return this.data.votes.length === 2 || this.data.computerLevel !== undefined;
   }
 
   private startGame(now: number): void {
@@ -615,7 +672,8 @@ export class MatchRoom {
   public addDiceSeed(index: SeatIndex, { hash, seed }: DiceSeed, now: number): void {
     const next = this.data.nextDice;
     if (next && !next.seeds[index] && hashOf(next.secret) === hash) next.seeds[index] = seed;
-    this.startIfReady(now);
+    if (this.data.computerLevel && !this.game) this.startAgainstComputer(now);
+    else this.startIfReady(now);
   }
 
   private nextDiceHash(): { nextDiceHash?: string } {
@@ -665,7 +723,7 @@ export class MatchRoom {
   private recordGame(result: GameOverResult, now: number): void {
     const events = this.game?.getEvents();
     if (!this.game || !events) return;
-    const names = { whiteName: this.nameOf("white"), blackName: this.nameOf("black") };
+    const names = { whiteName: this.nameOf("white"), blackName: this.nameOf("black"), ...(this.data.computerLevel ? { opponentDetail: `level ${this.data.computerLevel}` } : {}) };
     const matchId = (this.data.id ??= crypto.randomUUID());
     this.data.recorded = (this.data.recorded ?? 0) + 1;
     this.options.keepGame?.({
@@ -718,13 +776,14 @@ export class MatchRoom {
     const opponent = this.seat(other(index));
     const isNew = !seat.sawStart;
     seat.sawStart = true;
-    if (opponent.sawStart && !this.data.start) this.data.bothArrived = true;
+    if (opponent.sawStart && !this.data.start && !this.data.computerLevel) this.data.bothArrived = true;
     this.options.send(index, {
       type: isNew ? "match_started" : "match_resumed",
       roomCode: this.data.code,
       playerColor: seat.color,
       opponentName: opponent.name,
       opponentIsHere: opponent.connected,
+      ...this.computerLevel(),
       bothArrived: this.data.bothArrived ?? false,
       state: this.game.serialize(),
       match: this.match.serialize(),
@@ -760,6 +819,7 @@ export class MatchRoom {
       roomCode: this.data.code,
       whiteName: this.nameOf("white"),
       blackName: this.nameOf("black"),
+      ...this.computerLevel(),
       isNewGame,
       state: this.game.serialize(),
       match: this.match.serialize(),

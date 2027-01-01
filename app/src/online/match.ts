@@ -1,9 +1,12 @@
+import { MATCH_LENGTHS } from "../../../server/src/protocol";
 import type { MatchLoss, PlayerColor, SerializedMatchState, ServerMessage, WinType } from "../../../server/src/protocol";
-import { BackgammonGame, opponentOf } from "../../../server/src/rules";
-import { Automatic, canDouble } from "../automatic";
+import { BackgammonGame, canDouble, opponentOf } from "../../../server/src/rules";
+import { Automatic } from "../automatic";
 import { Board, indexOf, placeOf, type BoardEvents } from "../board";
 import { celebrate } from "../confetti";
+import { matchOf } from "../engine/review";
 import { feel } from "../feel";
+import { adviseOnDouble, hintFor } from "../hints";
 import { HOUSE_RULES } from "../house-rules";
 import { isOff, pathsFrom, quickMove, resignChoices, swapDice, targetsFrom } from "../paths";
 import { ask, asStep, closeQuestion, find, points, share, showPlayers, wait, type Answer } from "../screen";
@@ -14,6 +17,7 @@ import { formatTime, FREE_SECONDS, MatchClock } from "./clock";
 import { MatchConnection } from "./connection";
 import { seedFor } from "./dice-notes";
 import { boardAddress, matchAddress } from "./links";
+import { pauseBefore } from "./pace";
 import { closeLobby, showOpenInvite } from "./lobby";
 import { searchNotes } from "./search-notes";
 import { linkTo, SERVER } from "./server";
@@ -25,6 +29,8 @@ const RESULT_MS = 1100;
 const AWAY_MS = 6000;
 const WIN_NAMES: Record<WinType, string> = { normal: "Single game", gammon: "Gammon", backgammon: "Backgammon" };
 const FACTORS: Record<WinType, number> = { normal: 1, gammon: 2, backgammon: 3 };
+
+const NOBODY_PLAYED = "Nobody played for a long time.";
 
 const nothing = () => {};
 /** What touching the board does, which is nothing before a match is open. */
@@ -45,17 +51,26 @@ export function showEmptyBoard(opponent: string): void {
   showPlayers(position, null, { white: "You", black: opponent }, false);
 }
 
+const OFFLINE_ONLY = ["match", "flipping", "resign", "hint", "playing"];
+
 function hideForOnline(): void {
-  for (const id of ["match", "flipping", "resign", "hint", "playing"]) find(id).hidden = true;
+  for (const id of OFFLINE_ONLY) find(id).hidden = true;
 }
 
-/** Opens one match, to play in it, or to watch it without a token. */
-export function openMatch(code: string, seatToken: string | null): void {
+/** When a match can't be played on the server after all. */
+export function showForDevice(): void {
+  for (const id of OFFLINE_ONLY) find(id).hidden = false;
+}
+
+/** Opens one match, to play in it, or to watch it without a token. @param level The computer's, if it is the opponent. */
+export function openMatch(code: string, seatToken: string | null, level?: number): void {
   hideForOnline();
-  const [main, undo, double] = ["main", "undo", "double"].map((id) => find<HTMLButtonElement>(id));
+  const [main, undo, double, hint] = ["main", "undo", "double", "hint"].map((id) => find<HTMLButtonElement>(id));
   const menu = find<HTMLDialogElement>("options");
 
   let me: PlayerColor | null = null;
+  let computerLevel = level ?? null;
+  let isHinting = false;
   let names: Record<PlayerColor, string> = { white: "White", black: "Black" };
   let match: SerializedMatchState | null = null;
   let table = new ServerGame(null, () => false);
@@ -110,7 +125,7 @@ export function openMatch(code: string, seatToken: string | null): void {
       hasLost = !isConnected;
       isAsking = false;
       if (match) show();
-      else if (!isConnected && !awaited) showOpenInvite(code, "Connecting...", cancelInvite);
+      else if (!isConnected && !awaited && !computerLevel) showOpenInvite(code, "Connecting...", cancelInvite);
     },
     fail: (reason) => end("This match isn't open here", reason),
   });
@@ -198,6 +213,12 @@ export function openMatch(code: string, seatToken: string | null): void {
       : isMatchOver() ? "It's already decided, so this only closes it."
       : clock?.startsWithin(performance.now()) != null ? "It hasn't really begun, so nobody loses."
       : `${opponent()} hasn't been here yet, so nobody loses.`;
+    if (computerLevel) {
+      return ask("Give up this match?", "It goes away for good, and doesn't count as a loss. To take a break, just leave the page. You can come back from My games.", [
+        { label: "Give up", isDanger: true, act: () => { if (!leave()) ask("There's no connection right now", "Please try again in a moment.", [{ label: "OK", act: () => {} }]); } },
+        { label: "Cancel", act: () => {} },
+      ]);
+    }
     ask("Give up this match?", effect + (isTimed() || awaited ? "" : " To take a break, just leave the page. Nothing is lost."), [
       { label: "Give up", isDanger: true, act: () => {
         // The opponent may have arrived while the question was open.
@@ -230,6 +251,8 @@ export function openMatch(code: string, seatToken: string | null): void {
   // ------------------------------------------------------------------
 
   async function receive(message: ServerMessage): Promise<void> {
+    if ("computerLevel" in message && message.computerLevel) computerLevel = message.computerLevel;
+    if (computerLevel && !document.hidden) await wait(pauseBefore(message, opponentOf(me ?? "white"), table));
     if ("clock" in message && message.clock) {
       clock = new MatchClock(message.clock, performance.now());
       // Strangers can both be here without the match counting yet.
@@ -239,6 +262,7 @@ export function openMatch(code: string, seatToken: string | null): void {
 
     switch (message.type) {
       case "waiting":
+        if (computerLevel) return refresh();
         awaited = message.opponentName ? { name: message.opponentName, until: performance.now() + (message.startMs ?? 0) } : null;
         if (message.opponentName) {
           names = { white: message.opponentName, black: message.opponentName };
@@ -261,9 +285,9 @@ export function openMatch(code: string, seatToken: string | null): void {
         if (isNew && message.match.gameNumber === 1) {
           hasBothArrived = message.bothArrived ?? false;
           moveCount = 0;
-          statistics.matchStarted("online");
+          statistics.matchStarted(computerLevel ?? "online");
         }
-        chat.setOpponent(message.opponentName);
+        if (!computerLevel) chat.setOpponent(message.opponentName);
         begin(message.match, message.state, isNew, isNew ? describeStart(message.match) : isFirst ? "You're back in the match." : "");
         return;
       }
@@ -272,7 +296,7 @@ export function openMatch(code: string, seatToken: string | null): void {
         names = { white: message.whiteName, black: message.blackName };
         begin(message.match, message.state, message.isNewGame, message.isNewGame
           ? message.match.gameNumber === 1 ? "They're playing again!" : `Game ${message.match.gameNumber}.${message.match.isCrawfordGame ? " Crawford game, no doubling." : ""}`
-          : `You're watching ${message.whiteName} play ${message.blackName}.`);
+          : `You're watching ${message.whiteName} play ${computerLevel ? `the computer, level ${computerLevel}` : message.blackName}.`);
         return;
 
       case "state_update": {
@@ -283,7 +307,11 @@ export function openMatch(code: string, seatToken: string | null): void {
         news = "";
         if (action === "moved") { moveCount++; if (table.moves.length > 0) soundOf(table.moves.at(-1)!)(); }
         else if (action === "ended_turn") feel.turn();
-        else if (action === "rolled") { automatic.begin(); feel.roll(); }
+        else if (action === "rolled") {
+          automatic.begin();
+          feel.roll();
+          if (computerLevel && actor !== me) news = `${nameOf(actor)} rolled ${message.state.dice.join("-")}.`;
+        }
         else if (action === "rolled_no_moves") return showPass(actor, message.state.dice);
         else if (action === "offered_double") news = actor === me ? `You doubled. Waiting for ${opponent()}...` : me ? "" : `${does(actor, "double")} to ${message.state.doublingCube * 2}.`;
         else if (action === "accepted_double") news = `${does(actor, "take")}. The cube is now at ${message.state.doublingCube}.`;
@@ -336,12 +364,56 @@ export function openMatch(code: string, seatToken: string | null): void {
     find("playing").hidden = me === null;
     find("resign").hidden = find("give-up").hidden = me === null;
     find("share-watching").hidden = false;
+    if (me && computerLevel) offerForComputer();
     board.flip(me === "black");
     table.load(state, isNewGame);
     if (isNewGame) automatic.begin();
     news = words;
     if (isNewGame) feel.roll();
     show(isNewGame);
+  }
+
+  /** What only makes sense against the computer. */
+  function offerForComputer(): void {
+    hint.hidden = false;
+    const again = find("match");
+    if (!again.hidden) return;
+    again.hidden = false;
+    again.querySelector("p")!.textContent = `New match against level ${computerLevel}, in points`;
+    // The one on screen stays in the player's list.
+    again.querySelector(".lengths")!.replaceChildren(...MATCH_LENGTHS.map((length) => {
+      const button = Object.assign(document.createElement("button"), { className: "quiet", textContent: String(length) });
+      button.addEventListener("click", () => location.assign(boardAddress(`?mode=computer&level=${computerLevel}&length=${length}`)));
+      return button;
+    }));
+  }
+
+  async function giveHint(): Promise<void> {
+    if (hint.hidden || hint.disabled || isHinting || !canAct()) return;
+    const { game } = table;
+    const before = JSON.stringify(game.save());
+    isHinting = true;
+    feel.click();
+    news = "Thinking...";
+    refresh();
+    try {
+      const { text, steps } = await hintFor(game, savedMatch());
+      if (before !== JSON.stringify(table.game.save())) return;
+      if (steps.length > 0) board.showTrail(game.turn, steps.map(asStep), true);
+      news = text;
+    } catch (error) {
+      console.error(error);
+      news = "The hint didn't load. Please try again.";
+    } finally {
+      isHinting = false;
+      if (news === "Thinking...") news = "";
+      refresh();
+    }
+  }
+
+  /** The score in the form that the engine reads. */
+  function savedMatch() {
+    return matchOf({ ...match!, matchLength: match!.length });
   }
 
   function describeStart({ gameNumber, isCrawfordGame, length }: SerializedMatchState): string {
@@ -373,7 +445,7 @@ export function openMatch(code: string, seatToken: string | null): void {
     table.finish(message.state);
     news = me ? "" : describeResult(message);
     if (isRepeated) return show();
-    if (me && isMatchOver()) statistics.matchEnded("online", message.winner, message.winType, moveCount);
+    if (me && isMatchOver()) statistics.matchEnded(computerLevel ?? "online", message.winner, message.winType, moveCount);
     isBusy = true;
     show();
     if (message.winner === me) { feel.win(); celebrate(); } else feel.turn();
@@ -401,10 +473,10 @@ export function openMatch(code: string, seatToken: string | null): void {
     if (!me) {
       return end("The match is over", winner ? `${names[opponentOf(winner)]} left, so ${names[winner]} wins the match.`
         : isMatchOver() ? "The players have left."
-        : opponentLeft ? "One of the players left." : "Nobody played for three days.");
+        : opponentLeft ? "One of the players left." : NOBODY_PLAYED);
     }
     if (winner === me) { feel.win(); celebrate(); }
-    end(winner === me ? "You win the match" : "The match is over", opponentLeft ? `${opponent()} left.` : "Nobody played for three days.");
+    end(winner === me ? "You win the match" : "The match is over", opponentLeft ? `${opponent()} left.` : NOBODY_PLAYED);
   }
 
   function end(title: string, text: string): void {
@@ -448,6 +520,7 @@ export function openMatch(code: string, seatToken: string | null): void {
     undo.disabled = !canAct() || !table.canUndo;
     double.hidden = !game.cubeEnabled;
     double.disabled = !canAct() || !canDouble(game);
+    hint.disabled = !canAct() || isDone;
     showQuestion();
     tick();
   }
@@ -469,6 +542,7 @@ export function openMatch(code: string, seatToken: string | null): void {
       ask(`${opponent()} doubles to ${value}`, `Play on for ${value}, or give up the game and lose ${points(value / 2)}?`, [
         { label: "Take", act: () => request(() => connection.send({ type: "respond_double", accept: true })) },
         { label: "Drop", act: () => request(() => connection.send({ type: "respond_double", accept: false })) },
+        ...(computerLevel ? [{ label: "Hint", help: () => adviseOnDouble(game, savedMatch()) }] : []),
       ], false);
     } else if (wanted === "resign") {
       const { winType } = resignOffer!;
@@ -493,7 +567,7 @@ export function openMatch(code: string, seatToken: string | null): void {
       refresh();
     };
     ask(describeResult(over).slice(0, -1), `${(over.endedBy && reason[over.endedBy]) ?? ""}${score}${isOver ? "." : `, playing to ${match!.length}.`}${ready}`, isOver ? [
-      { label: "Rematch", act: again },
+      { label: computerLevel ? "New match" : "Rematch", act: again },
       ...(lastNumber ? [{ label: "Review", act: () => askAboutStatistics(review) }] : []),
       { label: "Leave", act: () => askAboutStatistics(() => { if (!leave()) location.assign(`${SITE}/`); }) },
     ] : [{ label: "Next game", act: again }], false);
@@ -552,6 +626,7 @@ export function openMatch(code: string, seatToken: string | null): void {
   main.addEventListener("click", goOn);
   undo.addEventListener("click", () => { if (!undo.disabled) { automatic.stop(); table.undo(); feel.click(); news = ""; show(); } });
   double.addEventListener("click", offerDouble);
+  hint.addEventListener("click", () => void giveHint());
   const openMenu = () => {
     find<HTMLButtonElement>("resign").disabled = !canAct();
     menu.showModal();
@@ -581,6 +656,7 @@ export function openMatch(code: string, seatToken: string | null): void {
     const isOnButton = event.target instanceof HTMLButtonElement;
     if ((event.key === " " || event.key === "Enter") && !isOnButton) { event.preventDefault(); if (!main.disabled) goOn(); }
     else if (event.key === "z") undo.click();
+    else if (event.key === "h") hint.click();
     else if (event.key === "Escape") openMenu();
   });
 }

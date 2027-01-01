@@ -1,8 +1,8 @@
-import type { SavedMatch } from "../../../server/src/match";
-import { opponentOf } from "../../../server/src/rules";
-import type { PlayerColor } from "../../../server/src/protocol";
-import { pipsLeft, SIDE, toCells, type Position } from "./cells";
-import { noChances, type Chances, type ResultValues } from "./chances";
+import type { SavedMatch } from "../match.js";
+import { opponentOf } from "../rules.js";
+import type { PlayerColor } from "../protocol.js";
+import { pipsLeft, SIDE, toCells, type Position } from "./cells.js";
+import { noChances, type Chances, type ResultValues } from "./chances.js";
 
 const MAX_LENGTH = 15;
 /** The one assumption behind the match table: how many wins are gammons. */

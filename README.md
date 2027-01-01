@@ -8,7 +8,7 @@ An open-source backgammon game for the browser, written in **TypeScript**. Its m
 
 - **Play Anywhere**: In any current browser, on a computer or a phone, with nothing to install. The iPhone app is in the works.
 - **3 Game Modes**:
-  - **vs Computer** — Five levels of difficulty, from 1, which moves and hopes, to 5, which plays the best move it can find. They share one neural network that taught itself by playing, and runs entirely on your device.
+  - **vs Computer** — Five levels of difficulty, from 1, which moves and hopes, to 5, which plays the best move it can find. They share one neural network that taught itself by playing, and runs on our server, or on your device when there is no connection. Every match has a link, for others to watch and for you to come back to.
   - **Local Pass & Play** — Two players on the same device.
   - **Play a Friend Online** — Send a link such as `doublecube.gg/j/ABCD2345`, or read out its code. The link always leads to the same match: afterwards it opens the replay and review, for anyone who has it. No account needed. The invite stays open for a day, and you can play the computer while you wait. Have as many as 20 matches going at once: **My games** lists them, with your turns on top. The server rolls the dice and checks every move.
   - **Watch a Match** — Once both players have joined, the same link lets anyone who has it watch live. Players can share it again from the match menu, and see how many are watching.

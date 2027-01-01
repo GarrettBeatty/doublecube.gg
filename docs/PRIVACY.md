@@ -8,7 +8,7 @@ DoubleCube is a free backgammon game at doublecube.gg, run by [name and address 
 
 ## Playing without an account
 
-Games against the computer, puzzles, lessons and settings stay on your device. You don't have to sign up for anything.
+Puzzles, lessons, settings and games without a connection stay on your device. Games against the computer are played and kept on our server like online games, and anyone who has the link to one can watch or replay it. You don't have to sign up for anything.
 
 ## Playing online
 

@@ -15,6 +15,7 @@ followMatches();
 if (link?.number === 0 || request.get("mode") === "friend") endSearch();
 else goOnSearching();
 if (link || request.get("mode") === "friend" || request.get("mode") === "opponent") await (await import("./online/start")).start(request, link);
+else if (request.get("mode") === "computer" && (await (await import("./online/start")).startAgainstComputer(request))) { /* On the server, so that the match has a link. */ }
 else if (request.get("mode") === "replay") (await import("./replay")).start(request);
 else if (request.get("mode") === "learn") (await import("./learn")).start(request);
 else if (request.get("mode") === "puzzle") (await import("./daily-puzzle")).start();

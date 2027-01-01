@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import type { Move } from "../../server/src/protocol";
-import { afterMoves } from "../src/engine/analyst";
-import { toCells } from "../src/engine/cells";
+import { afterMoves } from "../../server/src/engine/analyst";
+import { toCells } from "../../server/src/engine/cells";
 import { verdictOf } from "../src/engine/review";
 import { copyFrom } from "../src/import";
 import { describeForOthers, PuzzleAnswers, PUZZLES_KEY } from "../src/puzzle/answers";

@@ -47,7 +47,7 @@ export async function readGame(database: D1Database, playerId: string, gameId: s
   return row && { ...row, record: JSON.parse(row.record) };
 }
 
-/** A match is decided by the game that takes the winner to its length. */
+/** Only against people. A match is decided by the game that takes the winner to its length. */
 export async function readResults(database: D1Database, playerId: string): Promise<PlayerResults> {
   const results = await database
     .prepare(
@@ -57,7 +57,7 @@ export async function readResults(database: D1Database, playerId: string): Promi
          FROM (
            SELECT p.color, g.record ->> '$.winner' AS winner, g.record ->> '$.points' AS points, g.record ->> '$.matchLength' AS length,
              g.record ->> '$.whiteScore' AS white, g.record ->> '$.blackScore' AS black
-           FROM game_players p JOIN games g ON g.id = p.game_id WHERE p.player_id = ?
+           FROM game_players p JOIN games g ON g.id = p.game_id WHERE p.player_id = ? AND g.record ->> '$.opponentDetail' IS NULL
          )
        )`,
     )

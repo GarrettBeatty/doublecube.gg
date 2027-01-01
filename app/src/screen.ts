@@ -3,8 +3,6 @@ import type { PlayerColor } from "../../server/src/protocol";
 import { placeOf, type Step } from "./board";
 import type { PlayedMove } from "./paths";
 
-export const LEVEL_COUNT = 5;
-
 export const find = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 /** An answer closes the question, and help only adds to its text. */
