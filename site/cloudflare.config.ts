@@ -13,6 +13,8 @@ export default defineConfig(({ mode }) => {
       name,
       entrypoint,
       compatibilityDate: "2026-12-17",
+      // Lets the site Worker reach the separate doublecube-gnubg container Worker on the same account.
+      compatibilityFlags: ["global_fetch_strictly_public"],
       // One address each, because browsers keep saved games separately for every address.
       domains: isStaging ? [] : ["doublecube.gg"],
       workersDev: isStaging,
