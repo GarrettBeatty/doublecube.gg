@@ -108,7 +108,6 @@ function limitFor(request: Request, env: Env): RateLimit {
     case "POST /api/matches":
     case "POST /api/players":
     case "POST /api/sign-in":
-    case "POST /api/analyze/gnubg":
       return env.CREATE_LIMIT;
     case "GET /api/profile":
     case "GET /api/rolls":

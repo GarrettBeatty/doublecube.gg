@@ -31,7 +31,15 @@ type GnubgResult =
   | { engine: "gnubg"; plies: number; kind: "play"; plays: GnubgPlay[] }
   | { engine: "gnubg"; plies: number; kind: "cube"; action: string; rows: { label: string; equity: number; diff: number }[]; chances?: Chances };
 
-interface Snapshot {
+/** One position in the analysis move tree, supporting back/forward and branching lines. */
+interface MoveNode {
+  id: number;
+  parent: MoveNode | null;
+  children: MoveNode[];
+  activeChild: number;
+  label: string;
+  player: PlayerColor | null;
+  dice: number[];
   game: SavedGame;
   match: SavedMatch;
   lastTurn: { player: PlayerColor; moves: PlayedMove[] } | null;
@@ -45,17 +53,53 @@ for (let a = 6; a >= 1; a--) for (let b = a; b >= 1; b--) ROLLS.push([a, b]);
 
 const SIGNS: Record<Verdict, string> = { best: "\u2713", fine: "\u2713", mistake: "?", blunder: "??" };
 const VERDICT_LABEL: Record<Verdict, string> = { best: "Best move", fine: "Good move", mistake: "Mistake", blunder: "Blunder" };
+const GNUBG_DEBOUNCE_MS = 350;
 
-/** Standalone analysis & practice board: play both sides, pick dice, edit positions, and import/share XGIDs. */
+/** Standalone analysis & practice board: play both sides, pick dice, explore branches, edit positions, and import/share XGIDs. */
 export function start(request: URLSearchParams): void {
   const fromUrl = decodeXgid(location.hash || request.get("xgid") || "");
   const initial = fromUrl ?? initialDecoded(5);
 
+  let nextNodeId = 1;
   let match: SavedMatch = { ...initial.match };
   let game: BackgammonGame = gameFromPosition(initial, match);
   let moves: PlayedMove[] = [];
   let lastTurn: { player: PlayerColor; moves: PlayedMove[] } | null = null;
-  let history: Snapshot[] = [];
+
+  function makeNode(
+    parent: MoveNode | null,
+    label: string,
+    player: PlayerColor | null,
+    dice: number[],
+    savedGame: SavedGame,
+    savedMatch: SavedMatch,
+    turn: { player: PlayerColor; moves: PlayedMove[] } | null,
+  ): MoveNode {
+    return {
+      id: nextNodeId++,
+      parent,
+      children: [],
+      activeChild: 0,
+      label,
+      player,
+      dice: [...dice],
+      game: structuredClone(savedGame),
+      match: { ...savedMatch },
+      lastTurn: turn ? { player: turn.player, moves: [...turn.moves] } : null,
+    };
+  }
+
+  let root: MoveNode = makeNode(
+    null,
+    initial.dice.length === 2 ? `Start (${initial.dice.join("-")})` : "Start",
+    initial.dice.length === 2 ? initial.turn : null,
+    initial.dice,
+    game.save(),
+    match,
+    null,
+  );
+  let current: MoveNode = root;
+
   let mode: Mode = "live";
   let editTool: EditTool = "white";
   let editDraft: DecodedXgid | null = null;
@@ -67,13 +111,18 @@ export function start(request: URLSearchParams): void {
   let preRollEval: { chances: Chances; advice: CubeAdvice } | null = null;
   let rankedPlays: RankedEntry[] = [];
   let turnStartGame: BackgammonGame | null = game.turnPhase === "move" ? BackgammonGame.restore(game.save()) : null;
-  let selectedPlay = 0;
+  let hoveredPlay: number | null = null;
   let testVerdict: { loss: number; best: Move[]; played: Move[] } | null = null;
   let testHintShown = false;
+
+  // Sticky GNU Backgammon (2-ply) state + client XGID cache
   let hasGnubg = false;
+  let gnubgEnabled = false;
   let gnubgLoading = false;
   let gnubgError = "";
   let gnubgResult: GnubgResult | null = null;
+  let gnubgTimer = 0;
+  const gnubgCache = new Map<string, GnubgResult>();
 
   void fetch("/api/presence")
     .then((r) => (r.ok ? r.json() : null))
@@ -155,13 +204,77 @@ export function start(request: URLSearchParams): void {
   });
 
   // ------------------------------------------------------------------
-  // Gameplay & rolling
+  // Move tree navigation & branching
   // ------------------------------------------------------------------
 
-  function pushHistory(): void {
-    history.push({ game: game.save(), match: { ...match }, lastTurn: lastTurn ? { player: lastTurn.player, moves: [...lastTurn.moves] } : null });
-    if (history.length > 60) history.shift();
+  function appendBranch(
+    label: string,
+    player: PlayerColor | null,
+    dice: number[],
+    savedGame: SavedGame,
+    savedMatch: SavedMatch,
+    turn: { player: PlayerColor; moves: PlayedMove[] } | null,
+  ): void {
+    // Reuse an identical existing child instead of creating a duplicate branch.
+    const existing = current.children.findIndex(
+      (child) => child.label === label && child.player === player && child.dice.join("-") === dice.join("-"),
+    );
+    if (existing >= 0) {
+      current.activeChild = existing;
+      current = current.children[existing];
+      return;
+    }
+    const child = makeNode(current, label, player, dice, savedGame, savedMatch, turn);
+    current.children.push(child);
+    current.activeChild = current.children.length - 1;
+    current = child;
   }
+
+  function jumpTo(node: MoveNode): void {
+    // Update activeChild pointers along the path from root to node so Forward follows this line.
+    let child: MoveNode | null = node;
+    let parent = node.parent;
+    while (parent && child) {
+      const idx = parent.children.indexOf(child);
+      if (idx >= 0) parent.activeChild = idx;
+      child = parent;
+      parent = parent.parent;
+    }
+    current = node;
+    game = BackgammonGame.restore(node.game);
+    match = { ...node.match };
+    lastTurn = node.lastTurn ? { player: node.lastTurn.player, moves: [...node.lastTurn.moves] } : null;
+    moves = [];
+    turnStartGame = game.turnPhase === "move" ? BackgammonGame.restore(game.save()) : null;
+    hoveredPlay = null;
+    testVerdict = null;
+    testHintShown = false;
+    rankedPlays = [];
+    preRollEval = null;
+    feel.click();
+    render();
+    void analyzePosition();
+  }
+
+  function resetTree(label: string, player: PlayerColor | null, dice: number[]): void {
+    root = makeNode(null, label, player, dice, game.save(), match, null);
+    current = root;
+  }
+
+  /** Returns the active line from root down through each node's activeChild. */
+  function activeLine(): MoveNode[] {
+    const line: MoveNode[] = [];
+    let cursor: MoveNode | null = root;
+    while (cursor) {
+      line.push(cursor);
+      cursor = cursor.children[cursor.activeChild] ?? null;
+    }
+    return line;
+  }
+
+  // ------------------------------------------------------------------
+  // Gameplay & rolling
+  // ------------------------------------------------------------------
 
   function playSteps(steps: Move[]): void {
     const player = game.turn;
@@ -170,11 +283,9 @@ export function start(request: URLSearchParams): void {
       const { gameOver } = game.makeMove(player, from, to);
       moves.push({ from, to, hits });
       (hits ? feel.hit : isOff(to) ? feel.off : feel.move)();
-      if (gameOver) {
-        // In analysis mode, keep the final board visible and allow undo/reset.
-        break;
-      }
+      if (gameOver) break;
     }
+    hoveredPlay = null;
     testVerdict = null;
     render();
   }
@@ -186,8 +297,10 @@ export function start(request: URLSearchParams): void {
 
   function applyRoll(d1: number, d2: number): void {
     if (mode === "edit") return;
-    pushHistory();
-    // If already mid-turn (re-picking dice), reset to the turn's starting position first.
+    // If re-picking dice on an already-rolled node, branch from its parent so both rolls stay in the tree.
+    if (turnStartGame && current.parent && current.dice.length === 2) {
+      current = current.parent;
+    }
     const base = turnStartGame ? turnStartGame.save().state : game.save().state;
     const pos: Omit<DecodedXgid, "match"> = {
       points: [...base.points],
@@ -204,8 +317,9 @@ export function start(request: URLSearchParams): void {
     moves = [];
     testVerdict = null;
     testHintShown = false;
-    selectedPlay = 0;
+    hoveredPlay = null;
     turnStartGame = BackgammonGame.restore(game.save());
+    appendBranch(`Rolled ${d1}-${d2}`, base.turn, [d1, d2], game.save(), match, lastTurn);
     feel.roll();
     render(true);
     void analyzePosition();
@@ -213,13 +327,15 @@ export function start(request: URLSearchParams): void {
 
   function endTurn(): void {
     if (game.turnPhase !== "move") return;
-    pushHistory();
-    lastTurn = { player: game.turn, moves: [...moves] };
+    const mover = game.turn;
+    const rolled = [...game.dice];
+    const played = [...moves];
+    const notation = describePlay(played, mover) || "No move";
+    lastTurn = { player: mover, moves: played };
     moves = [];
     if (game.getLegalMoves().length === 0) {
-      game.endTurn(game.turn);
+      game.endTurn(mover);
     } else {
-      // Allow advancing turn even if player didn't move (e.g. exploring opponent roll)
       const s = game.save().state;
       game = gameFromPosition({ ...s, turn: opponentOf(s.turn), dice: [] }, match);
     }
@@ -227,7 +343,8 @@ export function start(request: URLSearchParams): void {
     rankedPlays = [];
     testVerdict = null;
     testHintShown = false;
-    selectedPlay = 0;
+    hoveredPlay = null;
+    appendBranch(notation, mover, rolled, game.save(), match, lastTurn);
     feel.turn();
     render();
     void analyzePosition();
@@ -235,7 +352,6 @@ export function start(request: URLSearchParams): void {
 
   function undo(): void {
     if (testVerdict) {
-      // Restore turnStartGame so user can try again
       if (turnStartGame) game = BackgammonGame.restore(turnStartGame.save());
       moves = [];
       testVerdict = null;
@@ -250,19 +366,12 @@ export function start(request: URLSearchParams): void {
       render();
       return;
     }
-    const prev = history.pop();
-    if (!prev) return;
-    game = BackgammonGame.restore(prev.game);
-    match = { ...prev.match };
-    lastTurn = prev.lastTurn;
-    moves = [];
-    turnStartGame = game.turnPhase === "move" ? BackgammonGame.restore(game.save()) : null;
-    testVerdict = null;
-    testHintShown = false;
-    selectedPlay = 0;
-    feel.click();
-    render();
-    void analyzePosition();
+    if (current.parent) jumpTo(current.parent);
+  }
+
+  function stepForward(): void {
+    const next = current.children[current.activeChild];
+    if (next) jumpTo(next);
   }
 
   function playRanked(index: number): void {
@@ -274,17 +383,39 @@ export function start(request: URLSearchParams): void {
   }
 
   // ------------------------------------------------------------------
-  // Engine analysis
+  // Engine analysis (on-device + sticky optional GNU Backgammon)
   // ------------------------------------------------------------------
+
+  function currentXgid(): string {
+    const src = game.turnPhase === "move" && turnStartGame ? turnStartGame.save().state : game.save().state;
+    return encodeXgid(src, match);
+  }
 
   async function analyzePosition(): Promise<void> {
     if (mode === "edit") return;
     const id = ++evalId;
     isThinking = true;
     evalError = "";
-    gnubgResult = null;
+    clearTimeout(gnubgTimer);
     gnubgError = "";
-    gnubgLoading = false;
+
+    // Sticky GNU Backgammon: hit client cache immediately, or debounce a fresh request
+    const xgid = currentXgid();
+    if (hasGnubg && gnubgEnabled && mode === "live") {
+      const cached = gnubgCache.get(xgid);
+      if (cached) {
+        gnubgResult = cached;
+        gnubgLoading = false;
+      } else {
+        gnubgResult = null;
+        gnubgLoading = true;
+        gnubgTimer = window.setTimeout(() => void askGnubg(id, xgid), GNUBG_DEBOUNCE_MS);
+      }
+    } else {
+      gnubgResult = gnubgCache.get(xgid) ?? null;
+      gnubgLoading = false;
+    }
+
     renderSidePanel();
     try {
       if (game.turnPhase === "roll") {
@@ -296,7 +427,7 @@ export function start(request: URLSearchParams): void {
         const list = await think("rankPlays", turnStartGame, match);
         if (id !== evalId) return;
         rankedPlays = list;
-        selectedPlay = 0;
+        hoveredPlay = null;
       }
       isThinking = false;
       render();
@@ -309,21 +440,58 @@ export function start(request: URLSearchParams): void {
     }
   }
 
+  async function askGnubg(id = evalId, xgid = currentXgid()): Promise<void> {
+    const cached = gnubgCache.get(xgid);
+    if (cached) {
+      gnubgResult = cached;
+      gnubgLoading = false;
+      gnubgError = "";
+      renderSidePanel();
+      return;
+    }
+    gnubgLoading = true;
+    gnubgError = "";
+    renderSidePanel();
+    try {
+      const response = await fetch("/api/analyze/gnubg", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ xgid, plies: 2 }),
+      });
+      const raw = await response.text();
+      let data: (GnubgResult & { message?: string; error?: string }) | null = null;
+      try {
+        data = JSON.parse(raw) as GnubgResult & { message?: string; error?: string };
+      } catch {
+        // Non-JSON upstream error
+      }
+      if (id !== evalId) return;
+      if (!response.ok || !data) throw new Error(data?.message ?? data?.error ?? "GNU Backgammon didn't answer. Please try again.");
+      gnubgCache.set(xgid, data);
+      if (gnubgCache.size > 100) gnubgCache.delete(gnubgCache.keys().next().value!);
+      gnubgResult = data;
+    } catch (error) {
+      if (id !== evalId) return;
+      gnubgError = error instanceof Error ? error.message : "GNU Backgammon didn't answer.";
+    } finally {
+      if (id === evalId) {
+        gnubgLoading = false;
+        renderSidePanel();
+      }
+    }
+  }
+
   async function checkTestMove(): Promise<void> {
     if (!turnStartGame || game.getLegalMoves().length > 0) return;
     const id = ++evalId;
     isThinking = true;
     evalError = "";
-    gnubgResult = null;
-    gnubgError = "";
-    gnubgLoading = false;
     renderSidePanel();
     try {
       const played = [...moves];
       const result = await think("play", turnStartGame, match, { played });
       if (id !== evalId) return;
       testVerdict = { loss: result.loss, best: result.best, played };
-      // Show board from turnStart so red/green comparison arrows align cleanly
       game = BackgammonGame.restore(turnStartGame.save());
       moves = [];
       isThinking = false;
@@ -413,7 +581,6 @@ export function start(request: URLSearchParams): void {
 
   function finishEdit(): void {
     if (!editDraft || editDraft.whiteOff === 15 || editDraft.blackOff === 15) return;
-    pushHistory();
     match = { ...editDraft.match };
     game = gameFromPosition(editDraft, match);
     moves = [];
@@ -423,8 +590,10 @@ export function start(request: URLSearchParams): void {
     preRollEval = null;
     testVerdict = null;
     testHintShown = false;
+    hoveredPlay = null;
     editDraft = null;
     mode = "live";
+    resetTree("Edited position", null, []);
     render();
     void analyzePosition();
   }
@@ -470,7 +639,6 @@ export function start(request: URLSearchParams): void {
       status.className = "xgid-status problem";
       return;
     }
-    pushHistory();
     match = { ...decoded.match };
     game = gameFromPosition(decoded, match);
     moves = [];
@@ -480,8 +648,10 @@ export function start(request: URLSearchParams): void {
     preRollEval = null;
     testVerdict = null;
     testHintShown = false;
+    hoveredPlay = null;
     editDraft = null;
     if (mode === "edit") mode = "live";
+    resetTree(decoded.dice.length === 2 ? `Loaded (${decoded.dice.join("-")})` : "Loaded position", decoded.dice.length === 2 ? decoded.turn : null, decoded.dice);
     xgidDialog.close();
     render();
     void analyzePosition();
@@ -492,6 +662,39 @@ export function start(request: URLSearchParams): void {
   // Rendering
   // ------------------------------------------------------------------
 
+  function drawCurrentTrail(): void {
+    if (mode === "edit") {
+      board.showTrail(game.turn, []);
+      return;
+    }
+    if (testVerdict && turnStartGame) {
+      const bestSteps = withHits(turnStartGame, testVerdict.best).map(asStep);
+      const playedSteps = withHits(turnStartGame, testVerdict.played).map(asStep);
+      const isBest = verdictOf({ loss: testVerdict.loss }) === "best";
+      board.compare(turnStartGame.turn, bestSteps, isBest ? null : playedSteps);
+      return;
+    }
+    if (mode === "live" && game.turnPhase === "move" && turnStartGame && hoveredPlay !== null && rankedPlays[hoveredPlay]) {
+      const preview = withHits(turnStartGame, rankedPlays[hoveredPlay].moves).map(asStep);
+      board.showTrail(turnStartGame.turn, preview, true);
+      return;
+    }
+    if (moves.length > 0) {
+      board.showTrail(game.turn, moves.map(asStep));
+      return;
+    }
+    if (mode === "live" && game.turnPhase === "move" && turnStartGame && rankedPlays[0]) {
+      const preview = withHits(turnStartGame, rankedPlays[0].moves).map(asStep);
+      board.showTrail(turnStartGame.turn, preview, true);
+      return;
+    }
+    if (lastTurn) {
+      board.showTrail(lastTurn.player, lastTurn.moves.map(asStep));
+      return;
+    }
+    board.showTrail(game.turn, []);
+  }
+
   function render(isNewRoll = false): void {
     const displayGame = mode === "edit" && editDraft ? gameFromPosition(editDraft, editDraft.match) : game;
     const displayMatch = mode === "edit" && editDraft ? editDraft.match : match;
@@ -500,26 +703,7 @@ export function start(request: URLSearchParams): void {
     board.showDice(now.dice, now.remainingDice, now.turn, isNewRoll);
     const movable = mode === "edit" || testVerdict ? [] : now.legalMoves.map((m) => placeOf(m.from, "from"));
     board.markMovable(movable);
-
-    // Trails
-    if (mode === "edit") {
-      board.showTrail(now.turn, []);
-    } else if (testVerdict && turnStartGame) {
-      const bestSteps = withHits(turnStartGame, testVerdict.best).map(asStep);
-      const playedSteps = withHits(turnStartGame, testVerdict.played).map(asStep);
-      const isBest = verdictOf({ loss: testVerdict.loss }) === "best";
-      board.compare(turnStartGame.turn, bestSteps, isBest ? null : playedSteps);
-    } else if (mode === "live" && game.turnPhase === "move" && turnStartGame && moves.length === 0 && rankedPlays[selectedPlay]) {
-      const preview = withHits(turnStartGame, rankedPlays[selectedPlay].moves).map(asStep);
-      board.showTrail(turnStartGame.turn, preview, true);
-    } else if (moves.length > 0) {
-      board.showTrail(game.turn, moves.map(asStep));
-    } else if (lastTurn) {
-      board.showTrail(lastTurn.player, lastTurn.moves.map(asStep));
-    } else {
-      board.showTrail(now.turn, []);
-    }
-
+    drawCurrentTrail();
     showPlayers(now, displayMatch, { white: "White", black: "Black" }, mode !== "edit");
     renderControls();
     renderSidePanel();
@@ -555,16 +739,16 @@ export function start(request: URLSearchParams): void {
     }
 
     const row = el("div", "buttons");
-    const canUndo = moves.length > 0 || history.length > 0 || testVerdict !== null;
+    const canBack = moves.length > 0 || current.parent !== null || testVerdict !== null;
+    const canForward = moves.length === 0 && !testVerdict && current.children.length > 0;
 
     if (mode === "test" && game.turnPhase === "move") {
       row.append(
-        btn("Undo", "quiet", undo, !canUndo),
+        btn("\u25c0", "quiet arrow", undo, !canBack),
         btn("Hint", "quiet", () => { testHintShown = true; renderSidePanel(); }, testHintShown || Boolean(testVerdict) || !rankedPlays.length),
         btn("Pick dice", "quiet", () => { dicePopover.hidden = !dicePopover.hidden; }),
         testVerdict
           ? btn("Next roll", "go", () => {
-              // Play the best or user move and advance turn
               if (turnStartGame) {
                 game = BackgammonGame.restore(turnStartGame.save());
                 for (const m of testVerdict!.played) game.makeMove(game.turn, m.from, m.to);
@@ -578,8 +762,13 @@ export function start(request: URLSearchParams): void {
       return;
     }
 
+    const backBtn = btn("\u25c0\uFE0E", "quiet arrow", undo, !canBack);
+    backBtn.setAttribute("aria-label", "Step back");
+    const fwdBtn = btn("\u25b6\uFE0E", "quiet arrow", stepForward, !canForward);
+    fwdBtn.setAttribute("aria-label", "Step forward");
     row.append(
-      btn("Undo", "quiet", undo, !canUndo),
+      backBtn,
+      fwdBtn,
       btn("Pick dice", "quiet", () => { dicePopover.hidden = !dicePopover.hidden; }),
       btn("Edit board", "quiet", openEdit),
       game.turnPhase === "roll"
@@ -632,90 +821,29 @@ export function start(request: URLSearchParams): void {
     if (evalError) {
       card.append(el("p", "analyze-note", evalError), btn("Try again", "quiet", () => void analyzePosition()));
       panelEl.append(card);
-      return;
-    }
-
-    if (game.turnPhase === "roll") {
+    } else if (game.turnPhase === "roll") {
       card.append(...buildCubeCard());
+      panelEl.append(card);
     } else if (mode === "test") {
       card.append(...buildTestCard());
+      panelEl.append(card);
     } else {
       card.append(...buildRankedCard());
+      panelEl.append(card);
     }
-    panelEl.append(card);
+
     if (hasGnubg && mode === "live") panelEl.append(buildGnubgCard());
-  }
 
-  async function askGnubg(): Promise<void> {
-    const id = evalId;
-    const src = game.turnPhase === "move" && turnStartGame ? turnStartGame.save().state : game.save().state;
-    const xgid = encodeXgid(src, match);
-    gnubgLoading = true;
-    gnubgError = "";
-    renderSidePanel();
-    try {
-      const response = await fetch("/api/analyze/gnubg", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ xgid, plies: 2 }),
-      });
-      const raw = await response.text();
-      let data: (GnubgResult & { message?: string; error?: string }) | null = null;
-      try {
-        data = JSON.parse(raw) as GnubgResult & { message?: string; error?: string };
-      } catch {
-        // Non-JSON upstream error
-      }
-      if (id !== evalId) return;
-      if (!response.ok || !data) throw new Error(data?.message ?? data?.error ?? "GNU Backgammon didn't answer. Please try again.");
-      gnubgResult = data;
-    } catch (error) {
-      if (id !== evalId) return;
-      gnubgError = error instanceof Error ? error.message : "GNU Backgammon didn't answer.";
-    } finally {
-      if (id === evalId) {
-        gnubgLoading = false;
-        renderSidePanel();
-      }
+    const line = activeLine();
+    if (line.length > 1 || root.children.length > 0) {
+      panelEl.append(buildMovesCard(line));
     }
-  }
-
-  function buildGnubgCard(): HTMLElement {
-    const card = el("section", "analyze-card");
-    const head = el("div", "analyze-head", el("h2", "", "GNU Backgammon (2-ply)"), el("span", "", gnubgLoading ? "Waking container..." : ""));
-    card.append(head);
-    if (gnubgError) card.append(el("p", "analyze-note", gnubgError));
-    if (gnubgResult?.kind === "play") {
-      const list = el("ol", "play-list");
-      for (const play of gnubgResult.plays) {
-        const diffText = play.rank === 1 ? `${play.equity >= 0 ? "+" : ""}${play.equity.toFixed(3)}` : `${play.diff.toFixed(3)}`;
-        const row = el("div", `play-row ${play.rank === 1 ? "selected" : ""}`,
-          el("span", `play-rank ${play.rank === 1 ? "top" : ""}`, String(play.rank)),
-          el("b", "play-notation", play.notation),
-          el("span", "play-stats",
-            el("em", play.rank === 1 ? "top" : "", diffText),
-            el("small", "", play.chances ? `${percent(play.chances.win)} win` : `${play.ply}-ply`),
-          ),
-        );
-        list.append(el("li", "", row));
-      }
-      card.append(list);
-    } else if (gnubgResult?.kind === "cube") {
-      const rows = el("div", "cube-rows");
-      gnubgResult.rows.forEach((row, i) => {
-        const diffText = i === 0 ? "" : ` (${row.diff >= 0 ? "+" : ""}${row.diff.toFixed(3)})`;
-        rows.append(el("div", `cube-row ${i === 0 ? "best" : ""}`, el("span", "", row.label), el("b", "", `${row.equity >= 0 ? "+" : ""}${row.equity.toFixed(3)}${diffText}`)));
-      });
-      card.append(el("p", "analyze-note hint-line", gnubgResult.action), rows);
-    } else if (!gnubgLoading) {
-      card.append(btn("Ask GNU Backgammon", "quiet", () => void askGnubg()));
-    }
-    return card;
   }
 
   function currentChances(): Chances | null {
     if (game.turnPhase === "roll") return preRollEval?.chances ?? null;
-    if (rankedPlays.length > 0) return rankedPlays[selectedPlay]?.chances ?? rankedPlays[0].chances;
+    const idx = hoveredPlay ?? 0;
+    if (rankedPlays.length > 0) return rankedPlays[idx]?.chances ?? rankedPlays[0].chances;
     return preRollEval?.chances ?? null;
   }
 
@@ -751,7 +879,7 @@ export function start(request: URLSearchParams): void {
     const note = !mayDouble
       ? `${turnName} has a ${percent(chances.win)} chance to win this game.`
       : advice.isTooGood
-        ? `${turnName} is too good to double (${percent(chances.winGammon)} gammon chance) — play on.`
+        ? `${turnName} is too good to double (${percent(chances.winGammon)} gammon chance) \u2014 play on.`
         : advice.shouldDouble
           ? `${turnName} should double; ${opponentOf(game.turn) === "white" ? "White" : "Black"} should ${advice.shouldTake ? "take" : "drop"}.`
           : `Not a double yet (${percent(chances.win)} to win).`;
@@ -761,7 +889,7 @@ export function start(request: URLSearchParams): void {
   function buildRankedCard(): Node[] {
     const turnName = (turnStartGame?.turn ?? game.turn) === "white" ? "White" : "Black";
     const diceText = game.dice.join("-");
-    const head = el("div", "analyze-head", el("h2", "", `Top moves for ${turnName} (${diceText})`), el("span", "", isThinking ? "Thinking..." : "Tap to preview"));
+    const head = el("div", "analyze-head", el("h2", "", `Top moves for ${turnName} (${diceText})`), el("span", "", isThinking ? "Thinking..." : "Click to play"));
     if (isThinking && rankedPlays.length === 0) return [head, el("p", "analyze-note", "Analyzing legal plays...")];
     if (rankedPlays.length === 0) return [head, el("p", "analyze-note", "No legal moves.")];
 
@@ -773,29 +901,114 @@ export function start(request: URLSearchParams): void {
       const diff = entry.score - bestScore;
       const diffText = i === 0 ? "Best" : `\u2212${Math.abs(diff).toFixed(3)}`;
       const item = el("li", "");
-      const row = el("button", `play-row ${i === selectedPlay ? "selected" : ""}`) as HTMLButtonElement;
+      const row = el("button", `play-row ${i === 0 ? "selected" : ""}`) as HTMLButtonElement;
       row.append(
         el("span", `play-rank ${i === 0 ? "top" : ""}`, String(i + 1)),
         el("b", "play-notation", notation),
         el("span", "play-stats", el("em", i === 0 ? "top" : "", diffText), el("small", "", `${percent(entry.chances.win)} win`)),
       );
-      row.addEventListener("click", () => {
-        if (selectedPlay === i && moves.length === 0) {
-          playRanked(i);
-        } else {
-          selectedPlay = i;
-          if (turnStartGame) {
-            game = BackgammonGame.restore(turnStartGame.save());
-            moves = [];
-          }
-          render();
-        }
-      });
+      const preview = () => {
+        hoveredPlay = i;
+        drawCurrentTrail();
+      };
+      const clearPreview = () => {
+        if (hoveredPlay !== i) return;
+        hoveredPlay = null;
+        drawCurrentTrail();
+      };
+      row.addEventListener("mouseenter", preview);
+      row.addEventListener("focus", preview);
+      row.addEventListener("mouseleave", clearPreview);
+      row.addEventListener("blur", clearPreview);
+      row.addEventListener("click", () => playRanked(i));
       item.append(row);
       list.append(item);
     });
-    const tip = el("p", "analyze-note", moves.length > 0 ? "Tap End turn to continue, or Undo to try another line." : "Tap a move to preview its arrows; tap again to play it.");
+    const tip = el("p", "analyze-note", moves.length > 0 ? "Tap End turn to record this move, or click another play." : "Hover a move to preview arrows; click to play it.");
     return [head, list, tip];
+  }
+
+  function buildGnubgCard(): HTMLElement {
+    const card = el("section", "analyze-card");
+    const statusOrToggle = gnubgEnabled
+      ? btn(gnubgLoading ? "Thinking..." : "Turn off", "gnubg-toggle", () => {
+          gnubgEnabled = false;
+          clearTimeout(gnubgTimer);
+          gnubgLoading = false;
+          renderSidePanel();
+        })
+      : el("span", "", gnubgLoading ? "Waking container..." : "");
+    card.append(el("div", "analyze-head", el("h2", "", "GNU Backgammon (2-ply)"), statusOrToggle));
+
+    if (gnubgError) card.append(el("p", "analyze-note", gnubgError));
+    if (gnubgResult?.kind === "play") {
+      const list = el("ol", "play-list");
+      for (const play of gnubgResult.plays) {
+        const diffText = play.rank === 1 ? `${play.equity >= 0 ? "+" : ""}${play.equity.toFixed(3)}` : `${play.diff.toFixed(3)}`;
+        const row = el("div", `play-row ${play.rank === 1 ? "selected" : ""}`,
+          el("span", `play-rank ${play.rank === 1 ? "top" : ""}`, String(play.rank)),
+          el("b", "play-notation", play.notation),
+          el("span", "play-stats",
+            el("em", play.rank === 1 ? "top" : "", diffText),
+            el("small", "", play.chances ? `${percent(play.chances.win)} win` : `${play.ply}-ply`),
+          ),
+        );
+        list.append(el("li", "", row));
+      }
+      card.append(list);
+    } else if (gnubgResult?.kind === "cube") {
+      const rows = el("div", "cube-rows");
+      gnubgResult.rows.forEach((row, i) => {
+        const diffText = i === 0 ? "" : ` (${row.diff >= 0 ? "+" : ""}${row.diff.toFixed(3)})`;
+        rows.append(el("div", `cube-row ${i === 0 ? "best" : ""}`, el("span", "", row.label), el("b", "", `${row.equity >= 0 ? "+" : ""}${row.equity.toFixed(3)}${diffText}`)));
+      });
+      card.append(el("p", "analyze-note hint-line", gnubgResult.action), rows);
+    } else if (!gnubgEnabled && !gnubgLoading) {
+      card.append(btn("Ask GNU Backgammon", "quiet", () => {
+        gnubgEnabled = true;
+        void askGnubg();
+      }));
+    } else if (gnubgLoading) {
+      card.append(el("p", "analyze-note", "Analyzing with GNU Backgammon..."));
+    }
+    return card;
+  }
+
+  function buildMovesCard(line: MoveNode[]): HTMLElement {
+    const card = el("section", "analyze-card");
+    card.append(el("div", "analyze-head", el("h2", "", "Moves"), el("span", "", "Click to jump or branch")));
+    const list = el("ol", "move-tree");
+    line.forEach((node, idx) => {
+      const li = el("li", "");
+      const row = el("button", "move-item") as HTMLButtonElement;
+      if (node === current) row.setAttribute("aria-current", "step");
+      const side = node.player === "white" ? "W" : node.player === "black" ? "B" : "";
+      const dice = node.dice.length === 2 ? node.dice.join("-") : "";
+      row.append(
+        el("span", "move-num", idx === 0 ? "" : `${idx}.`),
+        el("span", `move-side ${node.player ?? ""}`, side),
+        el("span", "move-dice", dice),
+        el("b", "move-label", node.label),
+      );
+      row.addEventListener("click", () => jumpTo(node));
+      li.append(row);
+
+      // Show compact branch switcher pills whenever this node has multiple continuations
+      if (node.children.length > 1) {
+        const pills = el("div", "branch-pills");
+        node.children.forEach((child, ci) => {
+          const pill = btn(ci === 0 ? `Main: ${child.label}` : `Line ${ci + 1}: ${child.label}`, ci === node.activeChild ? "branch-pill on" : "branch-pill", () => {
+            node.activeChild = ci;
+            jumpTo(child);
+          });
+          pills.append(pill);
+        });
+        li.append(pills);
+      }
+      list.append(li);
+    });
+    card.append(list);
+    return card;
   }
 
   function buildTestCard(): Node[] {
@@ -821,7 +1034,7 @@ export function start(request: URLSearchParams): void {
       el("div", `choice ${isGood ? "good" : "bad"}`, el("small", "", "You played"), el("b", "", playedText || "No move")),
       ...(isGood ? [] : [el("div", "choice good", el("small", "", "Best move"), el("b", "", bestText || "No move"))]),
     );
-    return [head, choices, el("p", "analyze-note", "Tap Undo to try again, or Next roll to continue.")];
+    return [head, choices, el("p", "analyze-note", "Tap back to try again, or Next roll to continue.")];
   }
 
   function buildEditPanel(d: DecodedXgid): HTMLElement {
@@ -833,13 +1046,11 @@ export function start(request: URLSearchParams): void {
 
     const grid = el("div", "edit-grid");
 
-    // Turn
     const turnSel = selectField("To play", [
       { value: "white", label: "White" },
       { value: "black", label: "Black" },
     ], d.turn, (val) => { d.turn = val as PlayerColor; render(); });
 
-    // Cube value
     const cubeSel = selectField("Cube", [1, 2, 4, 8, 16, 32, 64].map((v) => ({ value: String(v), label: v === 1 ? "Centered (1)" : String(v) })), String(d.doublingCube), (val) => {
       d.doublingCube = Number(val);
       if (d.doublingCube === 1) d.cubeOwner = "none";
@@ -847,7 +1058,6 @@ export function start(request: URLSearchParams): void {
       render();
     });
 
-    // Cube owner
     const ownerSel = selectField("Cube owner", [
       { value: "none", label: "Centered" },
       { value: "white", label: "White" },
@@ -859,7 +1069,6 @@ export function start(request: URLSearchParams): void {
       render();
     });
 
-    // Match length
     const lenSel = selectField("Match to", MATCH_LENGTHS.map((l) => ({ value: String(l), label: `${l} ${l === 1 ? "point" : "points"}` })), String(d.match.length), (val) => {
       const length = Number(val) as MatchLength;
       d.match.length = length;
@@ -902,6 +1111,7 @@ export function start(request: URLSearchParams): void {
     if (document.querySelector("dialog[open]")) return;
     if (event.key === "Escape" && !dicePopover.hidden) { dicePopover.hidden = true; return; }
     if (event.key === "ArrowLeft" && mode !== "edit") undo();
+    else if (event.key === "ArrowRight" && mode !== "edit") stepForward();
     else if (event.key === " " && mode !== "edit" && !(event.target instanceof HTMLButtonElement)) {
       event.preventDefault();
       if (game.turnPhase === "roll") rollRandom();
