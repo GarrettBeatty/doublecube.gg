@@ -9,7 +9,6 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 | Google sign-in credentials, made with the garrettbdev account | Only the owner can create them | Sign-in with Google |
 | Apple Developer membership and sign-in key | Costs money, and only the owner can create them | Sign-in with Apple, App Store |
 | Read and approve a privacy policy | It's a legal text. It has to say that finished online games are kept for good, with the players' names. A draft will come with the accounts work | Opening sign-in to players |
-| Sign in once at `admin.doublecube.gg` and look around. It is published | Only the owner can sign in | Calling the dashboard finished |
 | Try the game on a real iPhone and Android phone | Nothing has been tested on one | App store releases |
 
 ## In progress
@@ -22,7 +21,7 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 
 ## Finished
 
-- **2027-01-01: A private dashboard for the owner** at `admin.doublecube.gg`, behind Cloudflare's sign-in. It shows how the game is doing, closes matches and replaces offensive names, on the live site or on staging. It is published by hand from `admin/`, not by the release. Its actions were tried on a real match on staging.
+- **2027-01-01: A private dashboard for the owner** at `admin.doublecube.gg`, behind Cloudflare's sign-in. It shows how the game is doing, closes matches and replaces offensive names, on the live site or on staging. It is published by hand from `admin/`, not by the release. Its actions were tried on a real match on staging, and the owner has signed in.
 - **2026-12-31: Leaving counts as a loss.** Whoever gives up a match that both players have been in loses it. Both are told why, and so are people watching, and the stored game says so. Matches that were going before this change follow it too.
 - **2027-01-01: The server can pair strangers.** It is switched off on doublecube.gg, where strangers need the turn clock and forfeits first, and on for staging, where every release plays such a match. The game has no button for it yet.
 - **2027-01-01: Names in every script.** In browsers, names outside the Latin alphabet were blank. Now the browser draws them with the device's fonts, so the download didn't grow (`WebGL.data.br` stays at 4.3 MB). Names can also be typed in any script, the longest ones fit every layout, and tags in a name no longer change how the text looks.
