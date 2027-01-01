@@ -333,7 +333,8 @@ describe("playing online", () => {
     const before = await checkIn(mine);
     expect(await checkIn(other)).toBeGreaterThanOrEqual(before + 1);
     const { body } = await call<PresenceInfo>("GET", "/presence");
-    expect(body).toEqual({ playersOnline: expect.any(Number), findsOpponents: expect.any(Boolean) });
+    // A server also names the optional parts it has switched on, which differ between staging, the live site and others.
+    expect(body).toMatchObject({ playersOnline: expect.any(Number), findsOpponents: expect.any(Boolean) });
     expect(body.playersOnline).toBeGreaterThanOrEqual(before + 1);
     expect(await call("POST", "/presence", { session: "x" })).toMatchObject({ status: 400 });
   });
