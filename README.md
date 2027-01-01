@@ -19,11 +19,11 @@ An open-source, cross-platform 2D Backgammon game built with **Unity 6 (URP)** a
 - **Match Play**: 1, 3, 5, or 7-point matches in every mode, with the Crawford rule.
 - **Drag & Drop or Click**: Drag a checker straight to any legal destination, including moves that use several dice, with a dotted preview of its path. The board can turn to Black's side for Pass & Play and online games. Tap the dice to swap which one is played first, and see your opponent's last move traced on the board.
 - **Made for Every Screen**: Separate layouts for desktop, phone landscape, and phone portrait.
-- **Pick Up Where You Left Off**: Unfinished local matches are saved automatically and can be resumed from the title screen. Online matches stay open while either player is away, and end after three days without a move. A dropped connection comes back by itself.
+- **Pick Up Where You Left Off**: Unfinished local matches are saved automatically and can be resumed from the home page, or the title screen on phones. Online matches stay open while either player is away, and end after three days without a move. A dropped connection comes back by itself.
 - **Game History & Replays**: Your online games are listed beside the last 20 local ones, which are kept on the device. Online games you have opened can be watched again without a connection. Play them back, step through them either way, or drag to any point.
 - **Game Review**: After a game, or from any replay, see which of your decisions were good and which cost you the most, with your play and the best one drawn on the board. Each review gives you a score, tells you whether the dice or your mistakes mattered more, and shows how your score is developing over time.
 - **Daily Puzzle**: One position a day, the same for everyone. Find the best play, see it next to yours on the board, keep your streak going, and share how close you were without giving the answer away. It works offline.
-- **Themes**: Nine looks for the board and menus, from Walnut to High Contrast. Or make up to six of your own: pick the eight main colors and see them on the board as you go. Find them under Settings.
+- **Themes**: Nine looks for the board and menus, from Midnight, the default, to High Contrast. Or make up to six of your own: pick the eight main colors and see them on the board as you go. Find them under Settings.
 - **Tactile Parlor Aesthetic**: Warm walnut wood, emerald baize felt, ivory & ebony checkers, brushed brass accents, URP post-processing, and procedural wooden audio.
 - **Open-Source Friendly Monetization & Telemetry Hooks**:
   - Voluntary **Support / Donate** modal (links to GitHub; add your own tip pages in `DonationService.cs`) + ready-to-wire Unity IAP tip-jar interface.
@@ -91,7 +91,7 @@ Then open `http://localhost:8090`.
 
 ### 4. Publish to doublecube.gg
 
-The landing page (`site/landing/`) is at the home address and the game at `/play`. The site is static files plus one small script, served by Cloudflare. Make a WebGL build first, then:
+The home page (`site/landing/`) is at the home address and the game at `/play`. The home page is the main menu: its buttons open the game in a mode, such as `/play?mode=puzzle`. [docs/DESIGN.md](docs/DESIGN.md) lists these addresses. The site is static files plus one small script, served by Cloudflare. Make a WebGL build first, then:
 
 ```bash
 cd site

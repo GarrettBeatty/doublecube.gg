@@ -95,16 +95,21 @@ namespace DoubleCube.Presentation
             if (wasLesson) ShowLessonList();
         }
 
-        /// <summary>Going to the main menu is harmless, except while the clock runs.</summary>
         private void HandleLeaveRequested()
+        {
+            AskBeforeLeaving(LeaveLabel, HandleReturnToMenu);
+        }
+
+        /// <summary>Leaving the board is harmless, except while the clock runs.</summary>
+        private void AskBeforeLeaving(string label, System.Action leave)
         {
             if (!(_session is OnlineSession online) || !online.IsTimed)
             {
-                HandleReturnToMenu();
+                leave();
                 return;
             }
             _hud.ShowConfirm("LEAVE THE BOARD?", "The clock keeps running while you're away, and running out of time loses the match.",
-                "MAIN MENU", HandleReturnToMenu);
+                label, leave);
         }
 
         private void HandleWatchLastGame()
@@ -240,7 +245,7 @@ namespace DoubleCube.Presentation
                         _audio.PlayVictory();
                         _celebration.Play();
                     }
-                    _hud.ShowConnectionDialog(isVictory ? "YOU WIN THE MATCH!" : "MATCH ENDED", e.Message, "MAIN MENU");
+                    _hud.ShowConnectionDialog(isVictory ? "YOU WIN THE MATCH!" : "MATCH ENDED", e.Message, LeaveLabel);
                     RefreshTurnState();
                     return;
             }
@@ -615,7 +620,7 @@ namespace DoubleCube.Presentation
             _hud.SetNotice(_reviewNotice ?? _session.Notice);
             ShowClock();
             string reconnecting = _session.ReconnectingMessage;
-            if (reconnecting != null) _hud.ShowConnectionDialog("CONNECTION LOST", reconnecting, "MAIN MENU");
+            if (reconnecting != null) _hud.ShowConnectionDialog("CONNECTION LOST", reconnecting, LeaveLabel);
         }
 
         private void ShowClock()

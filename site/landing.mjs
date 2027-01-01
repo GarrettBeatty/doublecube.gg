@@ -10,14 +10,19 @@ export function landingPage(templateFile, scriptsFolder) {
   const opponents = findAll(read("Engine/Opponent.cs"), /Name = "([^"]+)",\s*Description = "([^"]+)"/g, 5);
   // The strongest one is defined before the list of the others.
   opponents.push(opponents.shift());
-  const lessons = findAll(read("Core/Tutorial/Lessons.cs"), /new Lesson\("[^"]+", "([^"]+)", "([^"]+)"/g, 6);
+  const lessons = findAll(read("Core/Tutorial/Lessons.cs"), /new Lesson\("([^"]+)", "([^"]+)", "([^"]+)"/g, 6);
+
+  const lengths = JSON.parse(`[${findAll(read("Core/MatchState.cs"), /SupportedLengths = \{([^}]+)\}/g, 1)[0][0]}]`);
+  const [[usualLength]] = findAll(read("Core/MatchState.cs"), /DefaultLength = (\d+)/g, 1);
+  const [[usualOpponent]] = findAll(read("UI/GameHUD.cs"), /DefaultOpponent = (\d+)/g, 1);
 
   const parts = {
     "/* THEME */": variables(themes[0]),
-    "<!-- BOARD -->": board({ isPlaying: true }),
-    "<!-- BOARD AGAIN -->": board({ isPlaying: false }),
-    "<!-- LESSONS -->": rows(lessons),
-    "<!-- OPPONENTS -->": rows(opponents),
+    "/* PAGE COLOR */": variables(themes[0]).match(/--page: ([^;]+)/)[1],
+    "<!-- BOARD -->": board(),
+    "<!-- LESSONS -->": lessons.map(lessonLink).join("\n          "),
+    "<!-- OPPONENTS -->": opponents.map((opponent, i) => opponentChoice(opponent, i === Number(usualOpponent))).join("\n                "),
+    "<!-- LENGTHS -->": lengths.map((length) => lengthChoice(length, length === Number(usualLength))).join("\n                "),
     "<!-- THEMES -->": themes.map(themeButton).join("\n          "),
   };
   let page = readFileSync(templateFile, "utf8");
@@ -35,8 +40,18 @@ function findAll(source, pattern, expected) {
   return found;
 }
 
-function rows(items) {
-  return items.map(([name, text]) => `<div><dt>${escape(name)}</dt><dd>${escape(text)}</dd></div>`).join("\n          ");
+/** The names in the addresses are the ones the game reads (Opponent.Slug and PlayRequest.cs). */
+function opponentChoice([name, about], isUsual) {
+  const short = name.replace("The ", "");
+  return `<label><input type="radio" name="opponent" value="${short.toLowerCase()}" data-name="${escape(name)}" data-about="${escape(about)}"${isUsual ? " checked" : ""}><span>${escape(short)}</span></label>`;
+}
+
+function lengthChoice(length, isUsual) {
+  return `<label><input type="radio" name="length" value="${length}"${isUsual ? " checked" : ""}><span>${length}</span></label>`;
+}
+
+function lessonLink([id, title, summary]) {
+  return `<li><a href="/play?mode=learn&amp;lesson=${id}"><b>${escape(title)}</b><small>${escape(summary)}</small></a></li>`;
 }
 
 function escape(text) {
@@ -58,7 +73,8 @@ function findThemes(source) {
 
 function variables(theme) {
   const colors = Object.entries(SLOTS).map(([slot, name]) => `--${name}: ${theme[slot]};`);
-  return [`--page: ${darkenFor(INK, theme.table, 11)};`, ...colors].join(" ");
+  // The page is the color of the felt, dark enough for its light text and for links in the accent color.
+  return [`--page: ${darkenFor(theme.accent, darkenFor(INK, theme.board, 11), 4.6)};`, ...colors].join(" ");
 }
 
 function themeButton(theme, index) {
@@ -70,7 +86,7 @@ function themeButton(theme, index) {
   return `<button class="theme" type="button" aria-pressed="${index === 0}" data-colors="${variables(theme)}">${swatch}${escape(theme.name)}</button>`;
 }
 
-/** Some themes have a light table. The page's text is always light, so its background has to be dark enough for it. */
+/** The page's text is always light, so its background has to be dark enough for it, even in the lightest themes. */
 function darkenFor(text, background, contrast) {
   let channels = channelsOf(background);
   while ((luminance(channelsOf(text)) + 0.05) / (luminance(channels) + 0.05) < contrast) channels = channels.map((c) => c * 0.96);
@@ -98,7 +114,7 @@ const WIDTH = 2 * EDGE + 12 * POINT + BAR;
 const RADIUS = 27;
 
 /** White to play an opening 3-1, who makes the 5-point: one checker from the 8 and one from the 6. */
-function board({ isPlaying }) {
+function board() {
   const white = { 24: 2, 13: 5, 8: 2, 6: 4 };
   const black = { 1: 2, 12: 5, 17: 3, 19: 5 };
   const points = Array.from({ length: 24 }, (_, i) => i + 1).map((point) => {
@@ -109,12 +125,12 @@ function board({ isPlaying }) {
   const checkers = [
     ...stacks(white, "light"),
     ...stacks(black, "dark"),
-    checker(5, 0, "light", isPlaying && { from: [8, 2], order: "first" }),
-    checker(5, 1, "light", isPlaying && { from: [6, 4], order: "second" }),
+    checker(5, 0, "light", { from: [8, 2], order: "first" }),
+    checker(5, 1, "light", { from: [6, 4], order: "second" }),
   ];
   const half = 6 * POINT;
   const inner = HEIGHT - 2 * EDGE;
-  return `<svg class="board" viewBox="0 0 ${WIDTH} ${HEIGHT}" ${isPlaying ? 'role="img" aria-label="A backgammon board. White has rolled 3 and 1, and makes the 5-point."' : 'aria-hidden="true"'}>
+  return `<svg class="board" viewBox="0 0 ${WIDTH} ${HEIGHT}" role="img" aria-label="A backgammon board. White has rolled 3 and 1, and makes the 5-point.">
         <path fill="var(--frame)" d="M0 0h${WIDTH}v${HEIGHT}H0z"/>
         <g fill="var(--board)" stroke="var(--accent)" stroke-width="2"><rect x="${EDGE}" y="${EDGE}" width="${half}" height="${inner}"/><rect x="${EDGE + half + BAR}" y="${EDGE}" width="${half}" height="${inner}"/></g>
         ${points.join("")}

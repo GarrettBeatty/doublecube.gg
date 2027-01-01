@@ -68,7 +68,8 @@ namespace DoubleCube.Presentation
             _idleState.ResetStandard();
             _boardView.SyncBoard(_idleState, animate: false);
             ShowTitleScreen();
-            StartOnline();
+            TellHomePageAboutMatch();
+            OpenFromAddress();
         }
 
         private void Update()
@@ -77,6 +78,7 @@ namespace DoubleCube.Presentation
             UpdateTheme();
             UpdateSession();
             UpdatePuzzle();
+            UpdateReturnHome();
             UpdateOnline(Time.unscaledDeltaTime);
         }
 
@@ -217,6 +219,17 @@ namespace DoubleCube.Presentation
             WirePuzzleEvents(subscribe);
             WireOnlineEvents(subscribe);
             WireThemeEvents(subscribe);
+
+            if (subscribe)
+            {
+                _hud.OnHomePageClicked += HandleHomePage;
+                LocalGameStore.MatchChanged += TellHomePageAboutMatch;
+            }
+            else
+            {
+                if (_hud != null) _hud.OnHomePageClicked -= HandleHomePage;
+                LocalGameStore.MatchChanged -= TellHomePageAboutMatch;
+            }
         }
 
         // ------------------------------------------------------------------
@@ -226,26 +239,25 @@ namespace DoubleCube.Presentation
         private void ShowTitleScreen()
         {
             SavedMatch saved = LocalGameStore.LoadMatch();
-            string summary = null;
-            if (saved != null)
-            {
-                string opponent = (GameMode)saved.mode == GameMode.VsAI ? $"vs {Opponent.FromIndex(saved.opponent).Name}" : "Pass & Play";
-                string score = saved.matchLength > 1 ? $"  ·  {saved.whiteScore}-{saved.blackScore}" : "";
-                summary = opponent + score;
-            }
-            _hud.ShowTitleScreen(summary);
+            _hud.ShowTitleScreen(saved == null ? null : Describe(saved));
             ShowTutorialEntry(hasSavedMatch: saved != null);
             ShowPuzzleEntry();
             RefreshOnlineMatches();
             if (AnalyticsService.Instance.ShouldAskForConsent) AskForConsent();
         }
 
-        private void AskForConsent()
+        private void AskForConsent(Action andThen = null)
         {
             _hud.ShowQuestion("HELP IMPROVE DOUBLECUBE?",
                 "Share what you play, how matches end, and your type of device and country, using Google Analytics. You can change this in Settings.",
-                "SHARE", () => AnalyticsService.Instance.ConsentEnabled = true,
-                "NO THANKS", () => AnalyticsService.Instance.ConsentEnabled = false);
+                "SHARE", () => Answer(true),
+                "NO THANKS", () => Answer(false));
+
+            void Answer(bool isYes)
+            {
+                AnalyticsService.Instance.ConsentEnabled = isYes;
+                andThen?.Invoke();
+            }
         }
 
         private void HandlePlayVsAI(int opponentIndex)
@@ -268,18 +280,29 @@ namespace DoubleCube.Presentation
         private void HandlePlayLocal()
         {
             _audio.PlayUiClick();
-            ConfirmReplacingSavedMatch(() => StartLocalSession(new LocalSession(this, new MatchState(_hud.SelectedMatchLength))));
+            ConfirmReplacingSavedMatch(StartPassAndPlay);
+        }
+
+        private void StartPassAndPlay()
+        {
+            StartLocalSession(new LocalSession(this, new MatchState(_hud.SelectedMatchLength)));
         }
 
         private void HandleResume()
         {
             _audio.PlayUiClick();
+            ResumeSavedMatch();
+        }
+
+        private void ResumeSavedMatch()
+        {
             SavedMatch saved = LocalGameStore.LoadMatch();
             if (saved != null) StartLocalSession(LocalSession.FromSave(this, saved));
         }
 
         private void StartLocalSession(LocalSession session)
         {
+            StayInGame();
             OpenSession(session);
             session.Begin();
         }

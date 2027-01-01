@@ -12,7 +12,7 @@ namespace DoubleCube.Core
         /// <summary>Goes up with every theme change, so that colors know to look themselves up again.</summary>
         public static int Version { get; private set; }
 
-        public static Theme Current { get; private set; } = Themes.Walnut;
+        public static Theme Current { get; private set; } = Themes.Default;
 
         /// <summary>Changes the values only. To recolor what is on screen as well, use ThemePainter.Apply.</summary>
         public static void Use(Theme theme)
@@ -32,7 +32,7 @@ namespace DoubleCube.Core
         public static readonly PaletteColor ButtonDanger = Fixed("#923D30");
 
         // Menus
-        public static readonly PaletteColor PanelCard = Behind(TextCream, 9f, Shade(ThemeSlot.Table, "#1D140E", 0.95f));
+        public static readonly PaletteColor PanelCard = Behind(TextCream, 9f, Shade(ThemeSlot.Board, "#15301F"));
         public static readonly PaletteColor PanelBg = Behind(TextCream, 9f, Shade(ThemeSlot.Board, "#12261C", 0.92f));
         public static readonly PaletteColor ScrimDark = Behind(TextCream, 14f, Shade(ThemeSlot.Table, "#0B110E", 0.62f));
         public static readonly PaletteColor ButtonDark = Behind(TextCream, 9f, Shade(ThemeSlot.Frame, "#3A2214"));

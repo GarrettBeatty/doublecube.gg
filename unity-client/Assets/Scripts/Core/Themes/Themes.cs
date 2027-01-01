@@ -5,6 +5,11 @@ namespace DoubleCube.Core
     /// <summary>The themes that come with the game.</summary>
     public static class Themes
     {
+        /// <summary>What the game and the website look like until the player picks a theme.</summary>
+        public static readonly Theme Default = Create("midnight", "Midnight",
+            table: "#10131F", frame: "#1B2140", board: "#2A3566", lightPoints: "#A9B8E0", darkPoints: "#6A4FA3",
+            lightCheckers: "#EEF2FF", darkCheckers: "#171826", accent: "#C3CCE8");
+
         /// <summary>The original look. Every shade in <see cref="Palette"/> was picked by hand for this one.</summary>
         public static readonly Theme Walnut = Create("walnut", "Walnut",
             table: "#261A12", frame: "#361B0C", board: "#1F5A3E", lightPoints: "#E2CAA0", darkPoints: "#923D30",
@@ -12,10 +17,8 @@ namespace DoubleCube.Core
 
         public static readonly Theme[] BuiltIn =
         {
+            Default,
             Walnut,
-            Create("midnight", "Midnight",
-                table: "#10131F", frame: "#1B2140", board: "#2A3566", lightPoints: "#A9B8E0", darkPoints: "#6A4FA3",
-                lightCheckers: "#EEF2FF", darkCheckers: "#171826", accent: "#C3CCE8"),
             Create("ocean", "Ocean",
                 table: "#0E2430", frame: "#123C4F", board: "#1C6B7A", lightPoints: "#E8DCC0", darkPoints: "#174258",
                 lightCheckers: "#FBF6EA", darkCheckers: "#B5452F", accent: "#E8B27D"),

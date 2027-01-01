@@ -20,5 +20,26 @@ mergeInto(LibraryManager.library, {
 
   OB_ShowHomeUrl: function () {
     if (location.search) history.replaceState(null, "", location.pathname);
+  },
+
+  // The home page can't read the game's saves, so the game leaves it a line of text.
+  OB_TellHomePage: function (keyPtr, textPtr) {
+    try {
+      localStorage.setItem("doublecube." + UTF8ToString(keyPtr), UTF8ToString(textPtr));
+    } catch (e) {
+      // Without storage, the home page just doesn't mention it.
+    }
+  },
+
+  OB_OpenHomePage__deps: ["$FS"],
+  OB_OpenHomePage: function () {
+    var hasLeft = false;
+    var leave = function () {
+      if (!hasLeft) location.assign("/");
+      hasLeft = true;
+    };
+    // Saves are written in the background, and leaving too soon would lose the last ones.
+    setTimeout(leave, 1000);
+    FS.syncfs(false, leave);
   }
 });

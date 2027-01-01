@@ -4,6 +4,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using DoubleCube.Core;
 using DoubleCube.Engine;
+using DoubleCube.Network;
 using DoubleCube.Presentation;
 using DoubleCube.Services;
 
@@ -21,6 +22,9 @@ namespace DoubleCube.UI
         public event Action OnPlayLocalClicked;
         public event Action OnResumeClicked;
         public event Action OnPlayOnlineClicked;
+
+        /// <summary>Back to the website. Only offered in browsers.</summary>
+        public event Action OnHomePageClicked;
 
         public event Action OnRollClicked;
         public event Action OnUndoClicked;
@@ -65,6 +69,12 @@ namespace DoubleCube.UI
         // Title card, split in two so the resume button can open a gap between the halves
         private const float TitleCardHeight = 794f;
         private const float ResumeRowHeight = 66f;
+        private const float ResumeButtonY = -56f;
+
+        /// <summary>In browsers the website has the game's name and main menu, so this card only starts another game.</summary>
+        private const float TitleRoomSaved = 161f;
+        private static float TitleShift => WebPage.HasHomePage ? TitleRoomSaved * 0.5f : 0f;
+
         private RectTransform _titleCard;
         private RectTransform _titleTopGroup;
         private RectTransform _titleBottomGroup;
@@ -78,6 +88,7 @@ namespace DoubleCube.UI
         private int _selectedOpponent;
         private readonly List<Image> _opponentButtons = new List<Image>();
         private Text _opponentDescription;
+        private Text _playComputerLabel;
 
         // Match length selector (shown on both the title screen and the online lobby)
         private const string MatchLengthPrefKey = "obg_match_length";
@@ -188,10 +199,11 @@ namespace DoubleCube.UI
             bool canResume = resumeSummary != null;
             _resumeButton.gameObject.SetActive(canResume);
             if (canResume) _resumeButtonLabel.text = $"RESUME  ·  {resumeSummary}";
-            _titleCard.sizeDelta = new Vector2(560f, canResume ? TitleCardHeight : TitleCardHeight - ResumeRowHeight);
+            float height = WebPage.HasHomePage ? TitleCardHeight - TitleRoomSaved : TitleCardHeight;
+            _titleCard.sizeDelta = new Vector2(560f, canResume ? height : height - ResumeRowHeight);
             float shift = canResume ? 0f : ResumeRowHeight * 0.5f;
-            _titleTopGroup.anchoredPosition = new Vector2(0f, -shift);
-            _titleBottomGroup.anchoredPosition = new Vector2(0f, shift);
+            _titleTopGroup.anchoredPosition = new Vector2(0f, TitleShift - shift);
+            _titleBottomGroup.anchoredPosition = new Vector2(0f, TitleShift + shift);
 
             _titlePanel.SetActive(true);
             _onlinePanel.SetActive(false);
@@ -362,6 +374,87 @@ namespace DoubleCube.UI
             _titleBottomGroup = CreateGroup(_titleCard, "BottomGroup");
             RectTransform card = _titleTopGroup;
 
+            if (WebPage.HasHomePage)
+            {
+                CreateText(card, "TitleHeading", "NEW GAME", 32, FontStyle.Bold, Palette.AccentBright,
+                    new Vector2(0f, 198f), new Vector2(490f, 46f), TextAnchor.MiddleCenter);
+            }
+            else
+            {
+                BuildTitleName(card);
+            }
+            CreateDivider(card, "TitleDividerTop", new Vector2(0f, 161f), 440f);
+            // Segmented opponent selector inside a recessed rounded pill track
+            CreateText(card, "OpponentLabel", "COMPUTER OPPONENT", 13, FontStyle.Bold, Palette.TextMuted,
+                new Vector2(0f, 137f), new Vector2(440f, 22f), TextAnchor.MiddleCenter);
+
+            RectTransform track = CreateRoundedBox(card, "OpponentTrack", new Vector2(0f, 101f), new Vector2(446f, 44f), Palette.PanelBg, Palette.ButtonMid, 1.2f, false);
+            const float segment = 88f;
+            for (int i = 0; i < Opponent.All.Length; i++)
+            {
+                int index = i;
+                string shortName = Opponent.All[i].Name.Replace("The ", "");
+                float x = (i - (Opponent.All.Length - 1) * 0.5f) * segment;
+                _opponentButtons.Add(CreateButton(track, $"BtnOpponent{shortName}", shortName, new Vector2(x, 0f), new Vector2(segment - 2f, 36f),
+                    Palette.ButtonMid, Palette.TextCream, 16, () => SelectOpponent(index),
+                    outlineColor: Palette.Transparent, addShadow: false).GetComponent<Image>());
+            }
+            _opponentDescription = CreateText(card, "OpponentDescription", "", 15, FontStyle.Italic, Palette.TextCream,
+                new Vector2(0f, 67f), new Vector2(446f, 22f), TextAnchor.MiddleCenter);
+
+            CreateText(card, "MatchLengthLabel", "MATCH LENGTH (POINTS)", 13, FontStyle.Bold, Palette.TextMuted,
+                new Vector2(0f, 38f), new Vector2(440f, 22f), TextAnchor.MiddleCenter);
+            BuildMatchLengthSelector(card, new Vector2(0f, 4f), 446f);
+
+            _resumeButton = CreateButton(_titleCard, "BtnResumeMatch", "", new Vector2(0f, ResumeButtonY + TitleShift), new Vector2(446f, 54f),
+                Palette.PanelBg, Palette.AccentBright, 18, () => OnResumeClicked?.Invoke(), outlineColor: Palette.TextCream);
+            _resumeButtonLabel = _resumeButton.GetComponentInChildren<Text>();
+
+            card = _titleBottomGroup;
+
+            // Primary / Secondary / Tertiary CTAs
+            _playComputerLabel = CreateButton(card, "BtnPlayAI", "PLAY VS COMPUTER", new Vector2(0f, -122f), new Vector2(446f, 56f),
+                Palette.Accent, Palette.PanelCard, 21, () => OnPlayVsAIClicked?.Invoke(_selectedOpponent),
+                outlineColor: Palette.AccentBright).GetComponentInChildren<Text>();
+
+            CreateButton(card, "BtnPlayLocal", "PASS & PLAY", new Vector2(-114f, -188f), new Vector2(218f, 52f),
+                Palette.ButtonLight, Palette.TextCream, 18, () => OnPlayLocalClicked?.Invoke(),
+                outlineColor: Palette.Accent);
+            BuildPuzzleButton(card, new Vector2(114f, -188f), new Vector2(218f, 52f));
+
+            _onlineButtonLabel = CreateButton(card, "BtnPlayOnline", "", new Vector2(0f, -251f), new Vector2(446f, 52f),
+                Palette.ButtonLight, Palette.TextCream, 19, () => OnPlayOnlineClicked?.Invoke(),
+                outlineColor: Palette.Accent).GetComponentInChildren<Text>();
+            RefreshOnlineButton();
+
+            CreateDivider(card, "TitleDividerBottom", new Vector2(0f, -297f), 440f);
+
+            // Compact bottom utility pills
+            BuildLearnButton(card, new Vector2(-171f, -343f), new Vector2(104f, 44f));
+
+            CreateButton(card, "BtnSettings", "Settings", new Vector2(-57f, -343f), new Vector2(104f, 44f),
+                Palette.ButtonDark, Palette.TextCream, 17, () => OnOpenSettingsClicked?.Invoke(),
+                outlineColor: Palette.ButtonLight);
+
+            CreateButton(card, "BtnHistory", WebPage.HasHomePage ? "Past games" : "History", new Vector2(57f, -343f), new Vector2(104f, 44f),
+                Palette.ButtonDark, Palette.TextCream, WebPage.HasHomePage ? 16 : 17, () => OnOpenHistoryClicked?.Invoke(),
+                outlineColor: Palette.ButtonLight);
+
+            if (WebPage.HasHomePage)
+            {
+                CreateButton(card, "BtnHomePage", "Home", new Vector2(171f, -343f), new Vector2(104f, 44f),
+                    Palette.ButtonDark, Palette.TextCream, 17, () => OnHomePageClicked?.Invoke(),
+                    outlineColor: Palette.ButtonLight);
+                return;
+            }
+            CreateButton(card, "BtnSupport", "Support", new Vector2(171f, -343f), new Vector2(104f, 44f),
+                Palette.ButtonDark, Palette.AccentBright, 17, () => OnOpenSupportClicked?.Invoke(),
+                outlineColor: Palette.Accent);
+        }
+
+        /// <summary>The emblem, the game's name and a line below them, for where there is no website to show them.</summary>
+        private void BuildTitleName(RectTransform card)
+        {
             // Emblem medallion at top
             var badgeGo = new GameObject("EmblemBadge");
             badgeGo.transform.SetParent(card, false);
@@ -405,68 +498,6 @@ namespace DoubleCube.UI
 
             _titleTagline = CreateText(card, "TitleSubtitle", TitleTagline, 15, FontStyle.Italic, Palette.TextMuted,
                 new Vector2(0f, 189f), new Vector2(500f, 28f), TextAnchor.MiddleCenter);
-
-            CreateDivider(card, "TitleDividerTop", new Vector2(0f, 161f), 440f);
-
-            // Segmented opponent selector inside a recessed rounded pill track
-            CreateText(card, "OpponentLabel", "COMPUTER OPPONENT", 13, FontStyle.Bold, Palette.TextMuted,
-                new Vector2(0f, 137f), new Vector2(440f, 22f), TextAnchor.MiddleCenter);
-
-            RectTransform track = CreateRoundedBox(card, "OpponentTrack", new Vector2(0f, 101f), new Vector2(446f, 44f), Palette.PanelBg, Palette.ButtonMid, 1.2f, false);
-            const float segment = 88f;
-            for (int i = 0; i < Opponent.All.Length; i++)
-            {
-                int index = i;
-                string shortName = Opponent.All[i].Name.Replace("The ", "");
-                float x = (i - (Opponent.All.Length - 1) * 0.5f) * segment;
-                _opponentButtons.Add(CreateButton(track, $"BtnOpponent{shortName}", shortName, new Vector2(x, 0f), new Vector2(segment - 2f, 36f),
-                    Palette.ButtonMid, Palette.TextCream, 16, () => SelectOpponent(index),
-                    outlineColor: Palette.Transparent, addShadow: false).GetComponent<Image>());
-            }
-            _opponentDescription = CreateText(card, "OpponentDescription", "", 15, FontStyle.Italic, Palette.TextCream,
-                new Vector2(0f, 67f), new Vector2(446f, 22f), TextAnchor.MiddleCenter);
-
-            CreateText(card, "MatchLengthLabel", "MATCH LENGTH (POINTS)", 13, FontStyle.Bold, Palette.TextMuted,
-                new Vector2(0f, 38f), new Vector2(440f, 22f), TextAnchor.MiddleCenter);
-            BuildMatchLengthSelector(card, new Vector2(0f, 4f), 446f);
-
-            _resumeButton = CreateButton(_titleCard, "BtnResumeMatch", "", new Vector2(0f, -56f), new Vector2(446f, 54f),
-                Palette.PanelBg, Palette.AccentBright, 18, () => OnResumeClicked?.Invoke(), outlineColor: Palette.TextCream);
-            _resumeButtonLabel = _resumeButton.GetComponentInChildren<Text>();
-
-            card = _titleBottomGroup;
-
-            // Primary / Secondary / Tertiary CTAs
-            CreateButton(card, "BtnPlayAI", "PLAY VS COMPUTER", new Vector2(0f, -122f), new Vector2(446f, 56f),
-                Palette.Accent, Palette.PanelCard, 21, () => OnPlayVsAIClicked?.Invoke(_selectedOpponent),
-                outlineColor: Palette.AccentBright);
-
-            CreateButton(card, "BtnPlayLocal", "PASS & PLAY", new Vector2(-114f, -188f), new Vector2(218f, 52f),
-                Palette.ButtonLight, Palette.TextCream, 18, () => OnPlayLocalClicked?.Invoke(),
-                outlineColor: Palette.Accent);
-            BuildPuzzleButton(card, new Vector2(114f, -188f), new Vector2(218f, 52f));
-
-            _onlineButtonLabel = CreateButton(card, "BtnPlayOnline", "", new Vector2(0f, -251f), new Vector2(446f, 52f),
-                Palette.ButtonLight, Palette.TextCream, 19, () => OnPlayOnlineClicked?.Invoke(),
-                outlineColor: Palette.Accent).GetComponentInChildren<Text>();
-            RefreshOnlineButton();
-
-            CreateDivider(card, "TitleDividerBottom", new Vector2(0f, -297f), 440f);
-
-            // Compact bottom utility pills
-            BuildLearnButton(card, new Vector2(-171f, -343f), new Vector2(104f, 44f));
-
-            CreateButton(card, "BtnSettings", "Settings", new Vector2(-57f, -343f), new Vector2(104f, 44f),
-                Palette.ButtonDark, Palette.TextCream, 17, () => OnOpenSettingsClicked?.Invoke(),
-                outlineColor: Palette.ButtonLight);
-
-            CreateButton(card, "BtnHistory", "History", new Vector2(57f, -343f), new Vector2(104f, 44f),
-                Palette.ButtonDark, Palette.TextCream, 17, () => OnOpenHistoryClicked?.Invoke(),
-                outlineColor: Palette.ButtonLight);
-
-            CreateButton(card, "BtnSupport", "Support", new Vector2(171f, -343f), new Vector2(104f, 44f),
-                Palette.ButtonDark, Palette.AccentBright, 17, () => OnOpenSupportClicked?.Invoke(),
-                outlineColor: Palette.Accent);
         }
 
         private void BuildDoubleOfferModal()
@@ -649,8 +680,15 @@ namespace DoubleCube.UI
 
             // Moves up when there is no replay to offer
             _gameOverLowerGroup = CreateGroup(card, "LowerGroup");
-            CreateButton(_gameOverLowerGroup, "BtnGameOverMenu", "MAIN MENU", new Vector2(0f, -120f), new Vector2(420f, 52f),
+            bool hasHome = WebPage.HasHomePage;
+            CreateButton(_gameOverLowerGroup, "BtnGameOverMenu", hasHome ? "NEW GAME" : "MAIN MENU",
+                new Vector2(hasHome ? -108f : 0f, -120f), new Vector2(hasHome ? 204f : 420f, 52f),
                 Palette.ButtonMid, Palette.TextCream, 19, () => OnMainMenuFromGameOverClicked?.Invoke(), outlineColor: Palette.ButtonLight);
+            if (hasHome)
+            {
+                CreateButton(_gameOverLowerGroup, "BtnGameOverHome", "HOME PAGE", new Vector2(108f, -120f), new Vector2(204f, 52f),
+                    Palette.ButtonMid, Palette.TextCream, 19, () => OnHomePageClicked?.Invoke(), outlineColor: Palette.ButtonLight);
+            }
 
             CreateButton(_gameOverLowerGroup, "BtnGameOverSupport", "SUPPORT DOUBLECUBE", new Vector2(0f, -190f), new Vector2(420f, 46f),
                 Palette.ButtonDark, Palette.AccentBright, 17, () => OnOpenSupportClicked?.Invoke(), outlineColor: Palette.Accent);
@@ -680,6 +718,7 @@ namespace DoubleCube.UI
             SelectedMatchLength = length;
             PlayerPrefs.SetInt(MatchLengthPrefKey, length);
             PlayerPrefs.Save();
+            WebPage.TellHomePage("length", length.ToString());
             RefreshMatchLengthVisuals();
         }
 
@@ -691,11 +730,21 @@ namespace DoubleCube.UI
             }
         }
 
+        /// <summary>Makes the choices a button on the website asked for, as if they were made here.</summary>
+        public void ChooseSetup(int? opponent, int? matchLength)
+        {
+            if (opponent.HasValue) SelectOpponent(opponent.Value);
+            if (matchLength.HasValue) SelectMatchLength(matchLength.Value);
+        }
+
+        public int SelectedOpponent => _selectedOpponent;
+
         private void SelectOpponent(int index)
         {
             _selectedOpponent = index;
             PlayerPrefs.SetInt(OpponentPrefKey, index);
             PlayerPrefs.Save();
+            WebPage.TellHomePage("opponent", Opponent.All[index].Slug);
             RefreshOpponentVisuals();
         }
 
@@ -703,6 +752,7 @@ namespace DoubleCube.UI
         {
             for (int i = 0; i < _opponentButtons.Count; i++) StyleSegmentButton(_opponentButtons[i], i == _selectedOpponent);
             _opponentDescription.text = Opponent.All[_selectedOpponent].Description;
+            if (WebPage.HasHomePage) _playComputerLabel.text = $"PLAY {Opponent.All[_selectedOpponent].Name.ToUpperInvariant()}";
         }
 
         private static void StyleSegmentButton(Image bg, bool active)

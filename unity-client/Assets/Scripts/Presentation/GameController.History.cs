@@ -132,8 +132,12 @@ namespace DoubleCube.Presentation
                 ShowDamagedRecording();
                 return;
             }
-            OpenSession(replay);
-            replay.Begin();
+            // In browsers the history also opens from the menu of a match.
+            AskBeforeLeaving("WATCH", () =>
+            {
+                OpenSession(replay);
+                replay.Begin();
+            });
         }
 
         private void ShowDamagedRecording()

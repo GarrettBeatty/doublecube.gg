@@ -10,14 +10,14 @@ namespace DoubleCube.Tests
         [TearDown]
         public void RestoreTheme()
         {
-            Palette.Use(Themes.Walnut);
+            Palette.Use(Themes.Default);
         }
 
         [Test]
         public void Walnut_KeepsItsOriginalShades()
         {
             Palette.Use(Themes.Walnut);
-            Assert.AreEqual("#1D140E", ColorMath.ToHex(Palette.PanelCard));
+            Assert.AreEqual("#15301F", ColorMath.ToHex(Palette.PanelCard));
             Assert.AreEqual("#12261C", ColorMath.ToHex(Palette.PanelBg));
             Assert.AreEqual("#0B110E", ColorMath.ToHex(Palette.ScrimDark));
             Assert.AreEqual("#3A2214", ColorMath.ToHex(Palette.ButtonDark));
@@ -27,7 +27,7 @@ namespace DoubleCube.Tests
             Assert.AreEqual("#D4A543", ColorMath.ToHex(Palette.Accent));
             Assert.AreEqual("#F0CA72", ColorMath.ToHex(Palette.AccentBright));
             Assert.AreEqual("#C2B7A6", ColorMath.ToHex(Palette.FrameText));
-            Assert.AreEqual(0.95f, Palette.PanelCard.Value.a, 0.001f);
+            Assert.AreEqual(0.92f, Palette.PanelBg.Value.a, 0.001f);
         }
 
         [Test]
@@ -108,7 +108,7 @@ namespace DoubleCube.Tests
 
             themes.Delete(themes.Current);
             Assert.AreEqual(0, themes.Own.Count);
-            Assert.AreSame(Themes.Walnut, themes.Current);
+            Assert.AreSame(Themes.Default, themes.Current);
         }
 
         [Test]
@@ -124,16 +124,22 @@ namespace DoubleCube.Tests
             CollectionAssert.AllItemsAreUnique(themes.Own.Select(theme => theme.Id));
         }
 
+        [Test]
+        public void Collection_KeepsWalnut_ForPlayersWhoPickedIt()
+        {
+            Assert.AreSame(Themes.Walnut, ThemeCollection.FromJson("{\"current\":\"walnut\",\"own\":[]}").Current);
+        }
+
         [TestCase(null)]
         [TestCase("")]
         [TestCase("not json")]
         [TestCase("{}")]
         [TestCase("{\"current\":\"gone\",\"own\":[{\"id\":\"own-1\",\"name\":\"x\",\"colors\":[\"#12\"]}]}")]
-        [TestCase("{\"current\":\"walnut\",\"own\":[{\"id\":\"ocean\",\"name\":\"x\",\"colors\":[]}]}")]
+        [TestCase("{\"current\":\"midnight\",\"own\":[{\"id\":\"ocean\",\"name\":\"x\",\"colors\":[]}]}")]
         public void Collection_IgnoresDamagedData(string json)
         {
             ThemeCollection themes = ThemeCollection.FromJson(json);
-            Assert.AreSame(Themes.Walnut, themes.Current);
+            Assert.AreSame(Themes.Default, themes.Current);
             Assert.AreEqual(0, themes.Own.Count);
         }
 

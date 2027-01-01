@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using DoubleCube.Core;
+using DoubleCube.Network;
 using DoubleCube.Services;
 using DoubleCube.Sessions;
 using DoubleCube.UI;
@@ -57,7 +58,7 @@ namespace DoubleCube.Presentation
         /// <param name="hasSavedMatch">Somebody with a match to resume clearly isn't new.</param>
         private void ShowTutorialEntry(bool hasSavedMatch)
         {
-            bool isNew = !TutorialStore.WasWelcomed && !TutorialProgress.HasStarted && !hasSavedMatch && LocalGameStore.GameCount == 0;
+            bool isNew = !WebPage.HasHomePage && !TutorialStore.WasWelcomed && !TutorialProgress.HasStarted && !hasSavedMatch && LocalGameStore.GameCount == 0;
             _hud.ShowTutorialEntry(TutorialProgress.DoneCount, Lessons.All.Count, askIfNew: isNew);
         }
 

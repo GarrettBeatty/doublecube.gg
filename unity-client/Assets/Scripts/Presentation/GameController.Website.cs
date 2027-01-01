@@ -1,0 +1,180 @@
+using System;
+using System.Collections;
+using UnityEngine;
+using DoubleCube.Core;
+using DoubleCube.Engine;
+using DoubleCube.Network;
+using DoubleCube.Services;
+using DoubleCube.Sessions;
+
+namespace DoubleCube.Presentation
+{
+    /// <summary>
+    /// How the game works together with the website in browsers, whose home page is the main menu: it opens what the
+    /// address asks for, tells the home page what is unfinished, and goes back there.
+    /// </summary>
+    public partial class GameController
+    {
+        // The home page shows these lines (site/landing/index.html).
+        private const string UnfinishedMatchKey = "match";
+        private const string OnlineMatchesKey = "online";
+
+        // The website opened a list or the settings, so closing them goes back there.
+        private bool _returnsHome;
+        private bool _wasIdle;
+
+        // The same for the screen for playing a friend, which has a button for it.
+        private bool _friendReturnsHome;
+
+        private static string LeaveLabel => WebPage.HasHomePage ? "LEAVE" : "MAIN MENU";
+
+        /// <summary>Opens what the page's address asks for, or else whatever is unfinished.</summary>
+        private void OpenFromAddress()
+        {
+            string code = InviteCode.FromLink(WebPage.Url);
+            if (code != null)
+            {
+                OpenInvite(code);
+                return;
+            }
+
+            PlayRequest request = PlayRequest.FromUrl(WebPage.Url);
+            if (request.Mode == WebMode.Any)
+            {
+                if (!_net.TryRejoinSavedSeat() && WebPage.HasHomePage) ResumeSavedMatch();
+                return;
+            }
+
+            // From here on, reloading goes on with the game instead of starting another one.
+            WebPage.ShowHomeUrl();
+            Open(request);
+        }
+
+        private void Open(PlayRequest request)
+        {
+            int opponent = Opponent.IndexOfSlug(request.Opponent);
+            _hud.ChooseSetup(opponent < 0 ? (int?)null : opponent, request.Length);
+            switch (request.Mode)
+            {
+                case WebMode.Resume:
+                    ResumeSavedMatch();
+                    break;
+                case WebMode.Computer:
+                    StartUnlessUnfinished(() => StartVsAIMatch(_hud.SelectedOpponent));
+                    break;
+                case WebMode.Local:
+                    StartUnlessUnfinished(StartPassAndPlay);
+                    break;
+                case WebMode.Friend:
+                    _friendReturnsHome = true;
+                    _net.Disconnect();
+                    _hud.ShowOnlineMenu();
+                    if (PlayerAccount.Exists(_net.ServerUrl)) RunOnlineRequest("Looking for your matches...", FindOwnMatches());
+                    break;
+                case WebMode.Puzzle:
+                    HandlePuzzleClicked();
+                    break;
+                case WebMode.Learn:
+                    foreach (Lesson lesson in Lessons.All)
+                    {
+                        if (lesson.Id != request.Lesson) continue;
+                        StartLesson(lesson);
+                        return;
+                    }
+                    _returnsHome = true;
+                    ShowLessonList();
+                    break;
+                case WebMode.History:
+                    _returnsHome = true;
+                    HandleOpenHistory();
+                    break;
+                case WebMode.Settings:
+                    _returnsHome = true;
+                    HandleOpenSettings();
+                    break;
+                case WebMode.Support:
+                    _returnsHome = true;
+                    HandleOpenSupport();
+                    break;
+            }
+        }
+
+        private void StartUnlessUnfinished(Action start)
+        {
+            SavedMatch saved = LocalGameStore.LoadMatch();
+            if (saved == null)
+            {
+                start();
+                return;
+            }
+            _hud.ShowQuestion("START A NEW MATCH?", $"Your unfinished match will be lost.\n{Describe(saved)}",
+                "START NEW", start, "RESUME IT", ResumeSavedMatch);
+        }
+
+        private IEnumerator FindOwnMatches()
+        {
+            yield return MatchApi.List(_net.ServerUrl, HandleMatchesLoaded, _ => { });
+            FinishOnlineRequest();
+            _hud.SetOnlineStatus("");
+            if (_onlineMatches != null && _onlineMatches.Length > 0) _hud.ShowMatchList();
+        }
+
+        /// <summary>Two frames in a row with nothing open, because one list often makes way for another.</summary>
+        private void UpdateReturnHome()
+        {
+            if (!_returnsHome) return;
+            bool isIdle = _session == null && !_hud.IsAnyModalOpen();
+            if (isIdle && _wasIdle)
+            {
+                _returnsHome = false;
+                WebPage.OpenHomePage();
+            }
+            _wasIdle = isIdle;
+        }
+
+        /// <summary>The player went on to play, so the game's own card is the place to return to.</summary>
+        private void StayInGame()
+        {
+            _returnsHome = false;
+            _friendReturnsHome = false;
+        }
+
+        private void HandleHomePage()
+        {
+            AskBeforeLeaving("LEAVE", GoToHomePage);
+        }
+
+        private void GoToHomePage()
+        {
+            _audio.PlayUiClick();
+            CloseSession();
+            _net.Disconnect();
+            if (!AnalyticsService.Instance.ShouldAskForConsent)
+            {
+                WebPage.OpenHomePage();
+                return;
+            }
+            // Players who always leave this way would otherwise never be asked.
+            _hud.ShowTitleScreen();
+            AskForConsent(WebPage.OpenHomePage);
+        }
+
+        private void TellHomePageAboutMatch()
+        {
+            SavedMatch saved = LocalGameStore.LoadMatch();
+            WebPage.TellHomePage(UnfinishedMatchKey, saved == null ? "" : Describe(saved));
+        }
+
+        private void TellHomePageAboutOnlineMatches()
+        {
+            int count = _onlineMatches?.Length ?? 0;
+            WebPage.TellHomePage(OnlineMatchesKey, count == 0 ? "" : count == 1 ? "1 online match" : $"{count} online matches");
+        }
+
+        private static string Describe(SavedMatch saved)
+        {
+            string opponent = (GameMode)saved.mode == GameMode.VsAI ? $"vs {Opponent.FromIndex(saved.opponent).Name}" : "Pass & Play";
+            return opponent + (saved.matchLength > 1 ? $"  ·  {saved.whiteScore}-{saved.blackScore}" : "");
+        }
+    }
+}

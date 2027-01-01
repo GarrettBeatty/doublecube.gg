@@ -22,6 +22,15 @@ namespace DoubleCube.Network
         [DllImport("__Internal")]
         private static extern void OB_ShowHomeUrl();
 
+        [DllImport("__Internal")]
+        private static extern void OB_TellHomePage(string key, string text);
+
+        [DllImport("__Internal")]
+        private static extern void OB_OpenHomePage();
+
+        /// <summary>Whether there is a website around the game. Its home page is then the main menu.</summary>
+        public static bool HasHomePage => true;
+
         /// <summary>The address the page was opened with.</summary>
         public static string Url => Application.absoluteURL;
 
@@ -37,7 +46,13 @@ namespace DoubleCube.Network
 
         /// <summary>Takes an invite that has been dealt with out of the address bar, so reloading doesn't open it again.</summary>
         public static void ShowHomeUrl() => OB_ShowHomeUrl();
+
+        /// <summary>Leaves a line for the home page to show, or takes it away when empty.</summary>
+        public static void TellHomePage(string key, string text) => OB_TellHomePage(key, text);
+
+        public static void OpenHomePage() => OB_OpenHomePage();
 #else
+        public static bool HasHomePage => false;
         public static string Url => "";
         public static bool CanShare => false;
 
@@ -46,6 +61,14 @@ namespace DoubleCube.Network
         public static void Copy(string text) => GUIUtility.systemCopyBuffer = text;
 
         public static void ShowHomeUrl()
+        {
+        }
+
+        public static void TellHomePage(string key, string text)
+        {
+        }
+
+        public static void OpenHomePage()
         {
         }
 #endif

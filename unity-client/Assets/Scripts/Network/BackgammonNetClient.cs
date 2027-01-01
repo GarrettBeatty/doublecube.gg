@@ -243,20 +243,21 @@ namespace DoubleCube.Network
         }
 
         /// <summary>
-        /// Quietly tries to return to the match that was on screen when the app closed.
+        /// Quietly tries to return to the match that was on screen when the app closed, and says whether there is one.
         /// Raises <see cref="OnMatchResumed"/> or <see cref="OnMatchStarted"/> if it is on, and no errors otherwise.
         /// </summary>
-        public void TryRejoinSavedSeat()
+        public bool TryRejoinSavedSeat()
         {
             string json = PlayerPrefs.GetString(SeatPrefKey, "");
-            if (string.IsNullOrEmpty(json)) return;
+            if (string.IsNullOrEmpty(json)) return false;
 
             Seat saved = JsonUtility.FromJson<Seat>(json);
-            if (string.IsNullOrEmpty(saved?.seatToken) || string.IsNullOrEmpty(saved.roomCode)) return;
+            if (string.IsNullOrEmpty(saved?.seatToken) || string.IsNullOrEmpty(saved.roomCode)) return false;
 
             _seat = saved;
             BeginReconnect();
             _isQuiet = true;
+            return true;
         }
 
         /// <summary>The server let us in.</summary>

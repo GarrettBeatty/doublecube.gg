@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using DoubleCube.Core;
+using DoubleCube.Network;
 using DoubleCube.Presentation;
 
 namespace DoubleCube.UI
@@ -612,6 +613,8 @@ namespace DoubleCube.UI
         private Button _shareWatchButton;
         private Button _resignButton;
         private Button _leaveButton;
+        private Button _pauseHistoryButton;
+        private Button _pauseHomeButton;
         private Button _endMatchButton;
         private RectTransform _pauseCard;
         private RectTransform _pauseRows;
@@ -647,6 +650,10 @@ namespace DoubleCube.UI
                 Palette.ButtonGo, Palette.TextCream, 19, () => { HidePauseMenu(); OnShareWatchLinkClicked?.Invoke(); }, outlineColor: Palette.ButtonGoEdge);
             _resignButton = CreateButton(card, "BtnResign", "RESIGN GAME", new Vector2(0f, -58f), size,
                 Palette.ButtonDanger, Palette.TextCream, 19, () => { HidePauseMenu(); OnResignRequested?.Invoke(); }, outlineColor: Palette.HighlightDanger);
+            _pauseHistoryButton = CreateButton(card, "BtnPauseHistory", "PAST GAMES", Vector2.zero, size,
+                Palette.ButtonLight, Palette.TextCream, 19, () => { HidePauseMenu(); OnOpenHistoryClicked?.Invoke(); }, outlineColor: Palette.Accent);
+            _pauseHomeButton = CreateButton(card, "BtnPauseHome", "HOME PAGE", Vector2.zero, size,
+                Palette.ButtonDark, Palette.TextCream, 19, () => { HidePauseMenu(); OnHomePageClicked?.Invoke(); }, outlineColor: Palette.ButtonLight);
             _leaveButton = CreateButton(card, "BtnLeaveMatch", "MAIN MENU", new Vector2(0f, -130f), size,
                 Palette.ButtonDark, Palette.TextCream, 19, () => { HidePauseMenu(); OnLeaveMatchRequested?.Invoke(); }, outlineColor: Palette.ButtonLight);
             _endMatchButton = CreateButton(card, "BtnEndMatch", "GIVE UP MATCH", new Vector2(0f, -202f), size,
@@ -725,6 +732,13 @@ namespace DoubleCube.UI
             _connectionModal.SetActive(false);
         }
 
+        private Button[] PauseRows => new[] { _backToGameButton, _pauseSettingsButton, _shareWatchButton, _resignButton, _leaveButton, _endMatchButton };
+
+        private Button[] BrowserPauseRows => new[]
+        {
+            _backToGameButton, _leaveButton, _pauseHistoryButton, _pauseSettingsButton, _shareWatchButton, _resignButton, _pauseHomeButton, _endMatchButton
+        };
+
         public void ShowPauseMenu()
         {
             // There's nothing to resign in a replay or a lesson, or while watching others.
@@ -735,10 +749,13 @@ namespace DoubleCube.UI
             _leaveButton.GetComponentInChildren<Text>().text = _isReplay ? "LEAVE REPLAY"
                 : _isLesson ? _lastModel.Lesson.LeaveLabel
                 : isWatching ? "STOP WATCHING"
+                : WebPage.HasHomePage ? "NEW GAME"
                 : "MAIN MENU";
+            _pauseHistoryButton.gameObject.SetActive(WebPage.HasHomePage && !_isReplay && !_isLesson && !isWatching);
+            _pauseHomeButton.gameObject.SetActive(WebPage.HasHomePage);
 
             int row = 0;
-            foreach (Button button in new[] { _backToGameButton, _pauseSettingsButton, _shareWatchButton, _resignButton, _leaveButton, _endMatchButton })
+            foreach (Button button in WebPage.HasHomePage ? BrowserPauseRows : PauseRows)
             {
                 if (button.gameObject.activeSelf) ((RectTransform)button.transform).anchoredPosition = new Vector2(0f, 86f - PauseRowHeight * row++);
             }

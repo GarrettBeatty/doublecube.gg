@@ -82,14 +82,6 @@ namespace DoubleCube.Presentation
             }
         }
 
-        /// <summary>Opens the link the page was opened with, or else the match that was on screen last time.</summary>
-        private void StartOnline()
-        {
-            string code = InviteCode.FromLink(WebPage.Url);
-            if (code != null) OpenInvite(code);
-            else _net.TryRejoinSavedSeat();
-        }
-
         private void UpdateOnline(float deltaTime)
         {
             _matchRefreshTimer -= deltaTime;
@@ -134,6 +126,7 @@ namespace DoubleCube.Presentation
             _onlineMatches = matches;
             _lastOpened = _net.RoomCode;
             _hud.SetOnlineMatches(matches);
+            TellHomePageAboutOnlineMatches();
             TellNews(news);
         }
 
@@ -177,10 +170,11 @@ namespace DoubleCube.Presentation
 
         private void OpenSeat(string code, string seatToken, bool hasStarted)
         {
+            StayInGame();
             CloseSession();
             _lastOpened = code;
             _net.TakeSeat(code, seatToken, hasStarted);
-            if (hasStarted) _hud.ShowConnectionDialog("OPENING YOUR MATCH", "Connecting...", "MAIN MENU");
+            if (hasStarted) _hud.ShowConnectionDialog("OPENING YOUR MATCH", "Connecting...", LeaveLabel);
             else ShowInvite();
         }
 
@@ -193,7 +187,7 @@ namespace DoubleCube.Presentation
             string effect = isLoss ? $"You lose it, and {opponent} wins."
                           : session.Match.IsOver ? "It's already decided, so this only closes it."
                           : $"{opponent} hasn't been here yet, so nobody loses.";
-            string advice = session.IsTimed ? "" : "\nTo just take a break, go to the main menu instead.";
+            string advice = session.IsTimed ? "" : "\nTo take a break, just leave without giving up.";
             _hud.ShowConfirm("GIVE UP THIS MATCH?", effect + advice, "GIVE UP", () =>
             {
                 if (_session != session) return;
@@ -287,7 +281,7 @@ namespace DoubleCube.Presentation
             _audio.PlayUiClick();
             CloseSession();
             _net.Watch(code);
-            _hud.ShowConnectionDialog("OPENING THE MATCH", "Connecting...", "MAIN MENU");
+            _hud.ShowConnectionDialog("OPENING THE MATCH", "Connecting...", LeaveLabel);
         }
 
         /// <summary>The link that invited the friend lets everyone else watch, now that both seats are taken.</summary>
@@ -352,7 +346,8 @@ namespace DoubleCube.Presentation
             FinishOnlineRequest();
             WebPage.ShowHomeUrl();
             _net.Disconnect();
-            ShowTitleScreen();
+            if (_friendReturnsHome) WebPage.OpenHomePage();
+            else ShowTitleScreen();
         }
 
         private void RunOnlineRequest(string status, IEnumerator request)

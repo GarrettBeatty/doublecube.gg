@@ -28,13 +28,34 @@ Most people who want to play backgammon online meet the same three problems: the
 ### 2.1 First five minutes
 
 1. The app opens straight to the board. No sign-up, no permission prompts.
-2. One question: **"Have you played backgammon before?"** (**Exists**. It's asked once, and not of anyone who has already played a game.)
+2. One question: **"Have you played backgammon before?"** (**Exists** in the phone apps. It's asked once, and not of anyone who has already played a game. In browsers the home page offers the lessons instead.)
    - *No* → the interactive tutorial (2.6).
    - *I know the rules* → a 1-point game against an easy opponent.
    - *I play* → the home screen.
 3. After the first game, the review shows one good move and one to improve. This is the moment the app sets itself apart.
 
-### 2.2 Home screen
+### 2.2 Home page and home screen
+
+**In browsers, the home page is the main menu (exists).** `doublecube.gg` (`site/landing/`) offers every way to play, and each button opens the game directly in it. The game at `/play` is only the board and its menu: RESUME, NEW GAME, PAST GAMES, SETTINGS, RESIGN, HOME PAGE. NEW GAME is the phone apps' title screen without the name and emblem, so that changing opponents doesn't reload the page.
+
+| Address | Opens |
+|---|---|
+| `/play` | The online match that was on screen last, else the unfinished local match, else the New game card |
+| `/play?mode=resume` | The unfinished local match |
+| `/play?mode=computer&opponent=odette&length=3` | A match against the computer. Opponents are `pip`, `marlow`, `odette`, `bastian` and `professor` |
+| `/play?mode=local&length=3` | Pass and play |
+| `/play?mode=friend` | The player's online matches, or a new invite when there are none |
+| `/play?mode=puzzle` | Today's puzzle |
+| `/play?mode=learn&lesson=hitting` | One lesson, by its ID in `Lessons.cs`, or the list without one |
+| `/play?mode=history`, `settings`, `support` | That screen. Closing it returns to the home page |
+| `/j/ABC234` | An invite, or a match to watch |
+
+- What is left out is what was played last, and anything unknown is ignored (`PlayRequest.cs`). Starting a match asks first when another one is unfinished.
+- The game takes the choices out of the address once it has read them, so reloading goes on with the match instead of starting another.
+- The home page can't read the game's saves. The game leaves it short lines in the browser's `localStorage` under `doublecube.`: the unfinished match, the number of online matches, and the opponent and length chosen last (`GameController.Website.cs`). They hold no codes, tokens or names of other people.
+- Room is left for *Find an opponent* above *Play a friend online*, and for online games under *Past games*. Nothing on the page mentions them until they work.
+- `WebPage.HasHomePage` is the one switch between the two. The phone apps have no website around them, so they keep the full title screen. The rest of this section is the plan for it.
+
 
 One large button that does the most likely thing, with everything else below it.
 
@@ -215,7 +236,7 @@ Playing and rejoining become the same step, which simplifies the client. Tokens 
 
 **Several matches at once.** A game is connected to one match at a time, and closing the connection leaves the match open. A player object, one per player, only stores which seats that player holds. The list asks each match how it's going, so nothing has to be kept in sync. The game asks again every 15 seconds while the player has matches.
 
-**Players online.** Every open game checks in every 30 seconds with a random ID, and one lobby object counts them. It saves the list at most every 5 seconds. The number appears on the title screen from five players up.
+**Players online.** Every open game checks in every 30 seconds with a random ID, and one lobby object counts them. It saves the list at most every 5 seconds. The number appears on the home page, and on the phone apps' title screen, from five players up.
 
 Every connection starts with `{ "type": "hello", "protocol": 4, "seatToken": "…" }`. Older apps get a clear "please update" message. Once there are app store releases, the server should support the previous protocol too. App stores roll updates out slowly, so this matters from the first release.
 
@@ -281,7 +302,7 @@ A session accepts player actions and emits events. The presenter turns events in
 
 `GameHUD` should split into one class per screen as the learning screens arrive. The runtime-built uGUI, `Palette`, and the New Input System all stay.
 
-**Themes.** A `Theme` is eight colors. `Palette` names every color in the game by its job and works each one out from the current theme, keeping menus dark enough to read. Anything colored from the palette goes through `ThemePainter.Paint`, which recolors it when the theme changes. To add a built-in theme, add it to `Core/Themes/Themes.cs`; tests check that it can be read and played.
+**Themes.** A `Theme` is eight colors. `Palette` names every color in the game by its job and works each one out from the current theme, keeping menus dark enough to read. Anything colored from the palette goes through `ThemePainter.Paint`, which recolors it when the theme changes. `Themes.Default`, Midnight, is used until the player picks one, on the website too; the loading page in `WebGLTemplates` repeats its colors. To add a built-in theme, add it to `Core/Themes/Themes.cs`; tests check that it can be read and played.
 
 ### 3.8 Keeping two rule books in agreement
 

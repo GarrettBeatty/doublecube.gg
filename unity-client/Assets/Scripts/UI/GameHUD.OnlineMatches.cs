@@ -139,6 +139,7 @@ namespace DoubleCube.UI
 
         public void SetPlayersOnline(int count)
         {
+            if (_titleTagline == null) return;
             bool isShown = count >= FewestPlayersToShow;
             _titleTagline.text = isShown ? $"{count} players online now  ·  doublecube.gg" : TitleTagline;
             _titleTagline.Paint(isShown ? Palette.HighlightValid : Palette.TextMuted);

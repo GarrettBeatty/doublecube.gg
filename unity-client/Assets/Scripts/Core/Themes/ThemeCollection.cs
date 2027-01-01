@@ -14,7 +14,7 @@ namespace DoubleCube.Core
         private readonly List<Theme> _own = new List<Theme>();
 
         public IReadOnlyList<Theme> Own => _own;
-        public Theme Current { get; private set; } = Themes.Walnut;
+        public Theme Current { get; private set; } = Themes.Default;
         public bool HasRoom => _own.Count < MaxOwn;
 
         public IEnumerable<Theme> All => Themes.BuiltIn.Concat(_own);
@@ -50,7 +50,7 @@ namespace DoubleCube.Core
         public void Delete(Theme theme)
         {
             _own.RemoveAll(own => own.Id == theme.Id);
-            if (Current.Id == theme.Id) Current = Themes.Walnut;
+            if (Current.Id == theme.Id) Current = Themes.Default;
         }
 
         // ------------------------------------------------------------------
@@ -85,7 +85,7 @@ namespace DoubleCube.Core
             return JsonUtility.ToJson(saved);
         }
 
-        /// <summary>Reads what it can. Damaged themes are left out, and a missing choice becomes the original theme.</summary>
+        /// <summary>Reads what it can. Damaged themes are left out, and a missing choice becomes the default theme.</summary>
         public static ThemeCollection FromJson(string json)
         {
             var collection = new ThemeCollection();
@@ -104,7 +104,7 @@ namespace DoubleCube.Core
             {
                 if (collection.HasRoom && TryRead(theme, out Theme own) && !collection.IsOwn(own)) collection._own.Add(own);
             }
-            collection.Current = collection.All.FirstOrDefault(theme => theme.Id == saved.current) ?? Themes.Walnut;
+            collection.Current = collection.All.FirstOrDefault(theme => theme.Id == saved.current) ?? Themes.Default;
             return collection;
         }
 

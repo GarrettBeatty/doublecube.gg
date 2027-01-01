@@ -24,7 +24,7 @@ What could come next, as of 2026-12-31. [DESIGN.md](DESIGN.md) and [MATCHMAKING.
 - A daily puzzle, with a streak and a result to share
 - Nine color themes, and a theme editor for making your own
 - Layouts for desktop, phone portrait and phone landscape
-- Browser version on Cloudflare, with a landing page
+- Browser version on Cloudflare, with a home page that is the main menu and opens the game directly in any mode
 - Player names in every script the device has a font for, in the browser version
 - Automatic tests, builds and publishing on every push to `main`, by way of a staging site, with a return to the previous version if the live site breaks
 
@@ -101,7 +101,7 @@ Updating dependencies and fixing problems that players can see may go ahead of t
 | ☐ Arabic and Hebrew names in the phone apps | The browser version draws every script. The apps use the system's fonts, but Unity neither joins Arabic letters nor turns right-to-left text around | S |
 | ☐ Accessibility | Larger text, reduced motion, patterns as well as color, full keyboard play | M |
 | ☐ Languages (**idea**) | Start by collecting all text in one place | L |
-| ☐ Simpler home screen | One large button for the most likely thing, with setup moved into each mode | M |
+| ☐ Simpler home screen in the phone apps | One large button for the most likely thing, with setup moved into each mode. In browsers the home page does this already | M |
 | ☐ Install from the browser (**idea**) | Adds the web version to a home screen and lets it work offline | S |
 
 ## Before an app store release

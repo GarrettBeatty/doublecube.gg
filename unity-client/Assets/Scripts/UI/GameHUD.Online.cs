@@ -2,6 +2,7 @@ using System;
 using UnityEngine;
 using UnityEngine.UI;
 using DoubleCube.Core;
+using DoubleCube.Network;
 using DoubleCube.Presentation;
 
 namespace DoubleCube.UI
@@ -79,7 +80,7 @@ namespace DoubleCube.UI
             _onlineStatus = CreateText(card, "OnlineStatus", "", 18, FontStyle.Normal, Palette.TextCream,
                 new Vector2(0f, -218f), new Vector2(540f, 54f), TextAnchor.MiddleCenter);
             CreateDivider(card, "OnlineDividerBottom", new Vector2(0f, -254f), 540f);
-            CreateButton(card, "BtnOnlineBack", "BACK TO MENU", new Vector2(0f, -302f), new Vector2(260f, 50f),
+            CreateButton(card, "BtnOnlineBack", WebPage.HasHomePage ? "BACK" : "BACK TO MENU", new Vector2(0f, -302f), new Vector2(260f, 50f),
                 Palette.ButtonDark, Palette.TextCream, 18, () => OnOnlineBackClicked?.Invoke(), outlineColor: Palette.ButtonLight);
         }
 

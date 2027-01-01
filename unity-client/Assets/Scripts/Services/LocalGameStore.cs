@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
@@ -10,6 +11,9 @@ namespace DoubleCube.Services
     {
         // A full game is about 10 KB, and browsers allow a web page's preferences 1 MB in total.
         public const int MaxGames = 20;
+
+        /// <summary>The unfinished match was saved or removed.</summary>
+        public static event Action MatchChanged;
 
         private const string MatchKey = "obg_saved_match";
         private const string GameIdsKey = "obg_game_ids";
@@ -24,11 +28,13 @@ namespace DoubleCube.Services
         public static void SaveMatch(string json)
         {
             PlayerPrefs.SetString(MatchKey, json);
+            MatchChanged?.Invoke();
         }
 
         public static void ClearMatch()
         {
             PlayerPrefs.DeleteKey(MatchKey);
+            MatchChanged?.Invoke();
         }
 
         /// <summary>Stores a finished game, dropping the oldest ones beyond the limit.</summary>

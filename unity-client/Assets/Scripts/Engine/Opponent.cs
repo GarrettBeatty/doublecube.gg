@@ -69,6 +69,12 @@ namespace DoubleCube.Engine
 
         private Opponent() { }
 
+        /// <summary>Their name in web addresses, such as "odette". The home page makes the same ones (site/landing.mjs).</summary>
+        public string Slug => Name.Replace("The ", "").ToLowerInvariant();
+
+        /// <summary>The place in <see cref="All"/> of the opponent with this name in an address, or -1.</summary>
+        public static int IndexOfSlug(string slug) => Array.FindIndex(All, opponent => opponent.Slug == slug);
+
         public static Opponent FromIndex(int index)
         {
             return All[Math.Max(0, Math.Min(All.Length - 1, index))];
