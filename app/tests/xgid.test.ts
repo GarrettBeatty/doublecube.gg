@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createInitialPoints } from "../../server/src/rules";
 import { resolveNotation } from "../src/engine/notation";
-import { decodeXgid, encodeXgid, extractXgid, gameFromPosition, initialDecoded } from "../src/engine/xgid";
+import { decodeCompact, decodeXgid, encodeCompact, encodeXgid, extractXgid, gameFromPosition, initialDecoded } from "../src/engine/xgid";
 
 describe("XGID position codec", () => {
   it("encodes and decodes the starting position cleanly", () => {
@@ -90,5 +90,25 @@ describe("XGID position codec", () => {
       { from: 18, to: 20 },
       { from: 18, to: 20 },
     ]);
+  });
+
+  it("packs and unpacks positions in 18-character /a/<id> tokens", () => {
+    const start = initialDecoded(5);
+    const id = encodeCompact(start, start.match);
+    expect(id).toHaveLength(18);
+    expect(decodeCompact(id)).toEqual(start);
+
+    const points = new Array<number>(24).fill(0);
+    points[23] = 5;
+    points[22] = 4;
+    points[0] = -6;
+    points[1] = -5;
+    const match = { length: 7 as const, whiteScore: 6, blackScore: 4, gameNumber: 1, isCrawfordGame: true, crawfordPlayed: false };
+    const pos = { points, whiteBar: 2, blackBar: 1, whiteOff: 4, blackOff: 3, turn: "black" as const, dice: [6, 3], doublingCube: 4, cubeOwner: "black" as const };
+    const packed = encodeCompact(pos, match);
+    expect(packed).toHaveLength(18);
+    expect(decodeCompact(packed)).toEqual({ ...pos, match });
+    expect(decodeXgid(`https://doublecube.gg/a/${packed}`)).toEqual({ ...pos, match });
+    expect(decodeCompact("too-short")).toBeNull();
   });
 });

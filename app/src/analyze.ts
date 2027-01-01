@@ -9,7 +9,7 @@ import { describePlay, resolveNotation } from "./engine/notation";
 import { matchOf, verdictOf, type Decision, type Verdict } from "./engine/review";
 import { skillOf, type SkillHistory } from "./engine/skill";
 import { review as reviewGame, think } from "./engine/think";
-import { decodeXgid, encodeXgid, gameFromPosition, initialDecoded, type DecodedXgid } from "./engine/xgid";
+import { decodeCompact, decodeXgid, encodeCompact, encodeXgid, gameFromPosition, initialDecoded, type DecodedXgid } from "./engine/xgid";
 import { exercisesOf } from "./exercises";
 import { feel } from "./feel";
 import { finishedGames, saveSkill, type LocalRecord } from "./history";
@@ -86,7 +86,8 @@ const VERDICT_LABEL: Record<Verdict, string> = { best: "Best move", fine: "Good 
 /** Opens the unified Analysis Board: either standalone (?mode=analyze) or loaded with a finished game (?mode=replay). */
 export async function start(request: URLSearchParams): Promise<void> {
   if (request.get("mode") !== "replay") {
-    const fromUrl = decodeXgid(location.hash || request.get("xgid") || "");
+    const shortId = /^\/a\/([A-Za-z0-9_-]{18})/.exec(location.pathname)?.[1];
+    const fromUrl = (shortId ? decodeCompact(shortId) : null) ?? decodeXgid(location.hash || request.get("xgid") || "");
     openBoard(fromUrl ?? initialDecoded(5), null);
     return;
   }
@@ -816,7 +817,16 @@ function openBoard(initial: DecodedXgid, gameCtx: GameContext | null): void {
 
   function openXgidDialog(): void {
     const xgid = currentXgid();
-    const link = `${location.origin}/board?mode=analyze#xgid=${encodeURIComponent(xgid.replace(/^XGID=/, ""))}`;
+    const target = mode === "edit" && editDraft ? { pos: editDraft, m: editDraft.match } : (() => {
+      const active = activeAnalysisTarget();
+      if (active) return { pos: active.game.save().state, m: active.match };
+      if (gameCtx) {
+        const stop = gameCtx.stops[at];
+        return { pos: { ...stop.position, dice: stop.position.remainingDice.length > 0 ? stop.dice : [] }, m: matchOf(gameCtx.record) };
+      }
+      return { pos: game.save().state, m: match };
+    })();
+    const link = `${location.origin}/a/${encodeCompact(target.pos, target.m)}`;
 
     const out = find<HTMLInputElement>("xgid-out");
     const linkOut = find<HTMLInputElement>("xgid-link");

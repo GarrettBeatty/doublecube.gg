@@ -31,6 +31,7 @@ export default {
     if (pathname.startsWith("/api/")) return api(request, env);
     if (pathname.startsWith("/ws/")) return socket(request, env, pathname);
     if (pathname.startsWith("/j/")) return invitePage(request, env, pathname);
+    if (pathname.startsWith("/a/")) return analysisPage(request, env);
     return env.ASSETS.fetch(request);
   },
 };
@@ -133,6 +134,23 @@ async function socket(request: Request, env: Env, pathname: string): Promise<Res
 // ------------------------------------------------------------------
 // Pages and files
 // ------------------------------------------------------------------
+
+/** Serves the board page for short `/a/<id>` analysis links. */
+async function analysisPage(request: Request, env: Env): Promise<Response> {
+  const page = await env.ASSETS.fetch(new URL("/board", request.url));
+  const title = "Analyze a backgammon position";
+  const details = "Explore moves, cube decisions, and branches on DoubleCube.";
+  const response = new HTMLRewriter()
+    .on("head", { element: (e) => void e.prepend('<base href="/">', { html: true }) })
+    .on('meta[property="og:title"]', { element: (e) => void e.setAttribute("content", title) })
+    .on('meta[property="og:description"]', { element: (e) => void e.setAttribute("content", details) })
+    .on('meta[property="og:url"]', { element: (e) => void e.setAttribute("content", request.url) })
+    .on("title", { element: (e) => void e.setInnerContent(`${title} - DoubleCube`) })
+    .transform(new Response(page.body, page));
+  response.headers.set("Cache-Control", "no-store");
+  response.headers.set("X-Robots-Tag", "noindex");
+  return response;
+}
 
 /** The game's own page, saying who sent the invite in link previews. */
 async function invitePage(request: Request, env: Env, pathname: string): Promise<Response> {

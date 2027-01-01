@@ -67,8 +67,10 @@ export function extractXgid(input: string): string | null {
   return null;
 }
 
-/** Parses an XGID string (or URL containing one) into a validated position and match state, or null if invalid. */
+/** Parses an XGID string (or URL containing an XGID or /a/<id>) into a validated position and match state, or null if invalid. */
 export function decodeXgid(input: string): DecodedXgid | null {
+  const shortMatch = /\/a\/([A-Za-z0-9_-]{18})(?:[/?#]|$)/.exec(input.trim());
+  if (shortMatch) return decodeCompact(shortMatch[1]);
   const raw = extractXgid(input);
   if (!raw) return null;
   const parts = raw.split(":");
@@ -192,5 +194,178 @@ export function initialDecoded(length: MatchLength = 5): DecodedXgid {
     doublingCube: 1,
     cubeOwner: "none",
     match: { length, whiteScore: 0, blackScore: 0, gameNumber: 1, isCrawfordGame: false, crawfordPlayed: false },
+  };
+}
+
+// ------------------------------------------------------------------
+// Compact 18-character URL-safe base64 encoding for /a/<id> links
+// Layout: 10 bytes (80 bits) board unary-encoded + 3 bytes (24 bits) metadata = 13 bytes -> 18 base64url chars.
+// ------------------------------------------------------------------
+
+const B64_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+
+function toBase64Url(bytes: Uint8Array): string {
+  let out = "";
+  for (let i = 0; i < bytes.length; i += 3) {
+    const b0 = bytes[i];
+    const b1 = i + 1 < bytes.length ? bytes[i + 1] : 0;
+    const b2 = i + 2 < bytes.length ? bytes[i + 2] : 0;
+    out += B64_ALPHABET[b0 >> 2];
+    out += B64_ALPHABET[((b0 & 3) << 4) | (b1 >> 4)];
+    if (i + 1 < bytes.length) out += B64_ALPHABET[((b1 & 15) << 2) | (b2 >> 6)];
+    if (i + 2 < bytes.length) out += B64_ALPHABET[b2 & 63];
+  }
+  return out;
+}
+
+function fromBase64Url(text: string): Uint8Array | null {
+  if (text.length !== 18) return null;
+  const vals = new Uint8Array(18);
+  for (let i = 0; i < 18; i++) {
+    const v = B64_ALPHABET.indexOf(text[i]);
+    if (v < 0) return null;
+    vals[i] = v;
+  }
+  const bytes = new Uint8Array(13);
+  let bi = 0;
+  for (let i = 0; i < 18; i += 4) {
+    const a = vals[i];
+    const b = vals[i + 1];
+    const c = i + 2 < 18 ? vals[i + 2] : 0;
+    const d = i + 3 < 18 ? vals[i + 3] : 0;
+    bytes[bi++] = (a << 2) | (b >> 4);
+    if (bi < 13) bytes[bi++] = ((b & 15) << 4) | (c >> 2);
+    if (bi < 13) bytes[bi++] = ((c & 3) << 6) | d;
+  }
+  return bytes;
+}
+
+/** Packs a position and match score into an 18-character URL-safe ID for `/a/<id>` links. */
+export function encodeCompact(position: Omit<Position, "remainingDice"> & { dice?: number[] }, match: SavedMatch): string {
+  const bytes = new Uint8Array(13);
+  let bit = 0;
+  const push = (val: number) => {
+    if (val) bytes[bit >> 3] |= 1 << (bit & 7);
+    bit++;
+  };
+  for (const isWhite of [true, false]) {
+    for (let i = 0; i < 24; i++) {
+      const count = isWhite ? Math.max(0, position.points[i]) : Math.max(0, -position.points[i]);
+      for (let c = 0; c < count; c++) push(1);
+      push(0);
+    }
+    const bar = isWhite ? position.whiteBar : position.blackBar;
+    for (let c = 0; c < bar; c++) push(1);
+    push(0);
+  }
+
+  const cubeIdx = Math.max(0, VALID_CUBES.indexOf(position.doublingCube as (typeof VALID_CUBES)[number]));
+  const ownerBits = position.cubeOwner === "white" ? 1 : position.cubeOwner === "black" ? 2 : 0;
+  const d1 = position.dice && position.dice.length === 2 ? position.dice[0] : 0;
+  const d2 = position.dice && position.dice.length === 2 ? position.dice[1] : 0;
+  const lenIdx = Math.max(0, (MATCH_LENGTHS as readonly number[]).indexOf(match.length));
+  const wScore = Math.max(0, Math.min(6, match.whiteScore));
+  const bScore = Math.max(0, Math.min(6, match.blackScore));
+  const meta =
+    (position.turn === "black" ? 1 : 0) |
+    (cubeIdx << 1) |
+    (ownerBits << 4) |
+    (d1 << 6) |
+    (d2 << 9) |
+    (lenIdx << 12) |
+    (wScore << 14) |
+    (bScore << 17) |
+    ((match.isCrawfordGame ? 1 : 0) << 20);
+
+  bytes[10] = meta & 0xff;
+  bytes[11] = (meta >> 8) & 0xff;
+  bytes[12] = (meta >> 16) & 0xff;
+  return toBase64Url(bytes);
+}
+
+/** Decodes an 18-character `/a/<id>` token back into a validated position and match state, or null if invalid. */
+export function decodeCompact(id: string): DecodedXgid | null {
+  const bytes = fromBase64Url(id.trim());
+  if (!bytes) return null;
+
+  let bit = 0;
+  const readBit = (): number | null => {
+    if (bit >= 80) return null;
+    const val = (bytes[bit >> 3] >> (bit & 7)) & 1;
+    bit++;
+    return val;
+  };
+
+  const points = new Array<number>(24).fill(0);
+  let whiteBar = 0;
+  let blackBar = 0;
+  let whiteTotal = 0;
+  let blackTotal = 0;
+
+  for (const isWhite of [true, false]) {
+    for (let slot = 0; slot < 25; slot++) {
+      let count = 0;
+      for (;;) {
+        const b = readBit();
+        if (b === null) return null;
+        if (b === 0) break;
+        count++;
+        if (count > 15) return null;
+      }
+      if (slot < 24) {
+        if (count > 0) {
+          if (isWhite) {
+            points[slot] = count;
+            whiteTotal += count;
+          } else {
+            if (points[slot] > 0) return null;
+            points[slot] = -count;
+            blackTotal += count;
+          }
+        }
+      } else if (isWhite) {
+        whiteBar = count;
+        whiteTotal += count;
+      } else {
+        blackBar = count;
+        blackTotal += count;
+      }
+    }
+  }
+
+  if (whiteTotal > 15 || blackTotal > 15) return null;
+  const whiteOff = 15 - whiteTotal;
+  const blackOff = 15 - blackTotal;
+  if (whiteOff === 15 || blackOff === 15) return null;
+
+  const meta = bytes[10] | (bytes[11] << 8) | (bytes[12] << 16);
+  const turn: PlayerColor = (meta & 1) === 1 ? "black" : "white";
+  const cubeIdx = (meta >> 1) & 7;
+  if (cubeIdx >= VALID_CUBES.length) return null;
+  const doublingCube = VALID_CUBES[cubeIdx];
+  const ownerBits = (meta >> 4) & 3;
+  if (ownerBits > 2) return null;
+  const cubeOwner: CubeOwner = ownerBits === 1 ? "white" : ownerBits === 2 ? "black" : "none";
+  const d1 = (meta >> 6) & 7;
+  const d2 = (meta >> 9) & 7;
+  if ((d1 === 0) !== (d2 === 0) || d1 > 6 || d2 > 6) return null;
+  const dice = d1 > 0 ? [d1, d2] : [];
+  const lenIdx = (meta >> 12) & 3;
+  const length = MATCH_LENGTHS[lenIdx];
+  const whiteScore = Math.min(length - 1, (meta >> 14) & 7);
+  const blackScore = Math.min(length - 1, (meta >> 17) & 7);
+  const isCrawfordGame = length > 1 && ((meta >> 20) & 1) === 1 && (length - whiteScore === 1 || length - blackScore === 1);
+
+  return {
+    points,
+    whiteBar,
+    blackBar,
+    whiteOff,
+    blackOff,
+    turn,
+    dice,
+    doublingCube,
+    cubeOwner: doublingCube === 1 ? "none" : cubeOwner,
+    match: { length, whiteScore, blackScore, gameNumber: 1, isCrawfordGame, crawfordPlayed: false },
   };
 }

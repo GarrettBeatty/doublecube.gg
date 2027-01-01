@@ -20,7 +20,7 @@ export default defineConfig(({ mode }) => {
       workersDev: isStaging,
       // Errors only. Every request's address would include invite codes, which let anyone take a seat.
       observability: { enabled: true, redactQueryString: true, logs: { enabled: true, invocationLogs: false } },
-      assets: { runWorkerFirst: ["/api/*", "/ws/*", "/j/*"] },
+      assets: { runWorkerFirst: ["/api/*", "/ws/*", "/j/*", "/a/*"] },
       exports: {
         MatchObject: exports.durableObject({ storage: "sqlite" }),
         LobbyObject: exports.durableObject({ storage: "sqlite" }),
