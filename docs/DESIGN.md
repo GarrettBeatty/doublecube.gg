@@ -345,6 +345,8 @@ The FIBS formula, backgammon's long-standing standard. It accounts for match len
 - **Product numbers:** finished first games, players returning after a day and a week, and how often reviews are opened. Analytics are off until the player agrees.
 - **Backups:** D1 can be restored to any minute in the last 30 days on the paid plan, 7 on free.
 
+**Games played by releases.** The release plays a game on staging and on the live site, and then removes it with `DELETE /api/games/{id}`, so that it isn't counted. That needs a key, which each release makes for itself. The site only gets the key's hash (`RELEASE_KEY_HASH`), and nobody keeps the key. It also only works for a player who was in the game. Any other request gets the same answer as an address that doesn't exist, and so does every request on a site published by hand (`site/src/release-tests.ts`).
+
 ### 3.13 Cost
 
 The free plan allows 100,000 Durable Object rows written per day. Assuming about 5 writes per turn and 50 turns per game, that's roughly **400 online games a day** before paying. This is an estimate to replace with measurements. The paid plan starts at $5 a month and includes 50 million rows a month. Computer games, reviews and hints cost nothing, since they run on the device.

@@ -20,6 +20,7 @@ What could come next, as of 2026-12-31. [DESIGN.md](DESIGN.md) and [MATCHMAKING.
 - Save and resume, a history of online games and the last 20 local ones, replays and game review
 - A score, a luck meter and a skill trend in game review
 - Crash reports from browsers, in our own server's log
+- Releases take their own test games out of the database again
 - Finished online games stored for good, with every move, in the form that replays use
 - Shared rule tests, which keep the game and the server in agreement
 - A daily puzzle, with a streak and a result to share
@@ -36,7 +37,6 @@ Work from the top. On 2026-12-31 the owner put online play ahead of the remainin
 | # | Item | Done when |
 |---|---|---|
 | 1 | **Firebase in the phone apps** | Analytics and crash reports from test builds for iPhone and Android arrive in the Firebase console, and nothing is sent before the player agrees. The browser version, its download size and a fresh copy of the repository without the SDK must keep building. See "Keep in mind" in STATUS.md |
-| 3b | **Keep release tests out of the live numbers** | The game that each release plays on doublecube.gg still proves that games are stored and can be read back, but afterwards it is gone from the database, or never counted in the dashboard. Nobody without the release's own secret can remove or hide a game. Test games from before this (Ann against Bob, stored in the last minute of a release's Publish job) are listed for the owner, who decides about deleting them |
 | 6 | **Proper resigning** | A player can offer a single game, gammon or backgammon, and the other accepts or refuses, online and against the computer |
 | 7a | **One permanent link per match** | `/j/CODE` stays in the address bar and always leads to the same match: the invite before it starts, the board for its players, the live match for anyone else, and afterwards the replay and review for everyone with the link. `/j/CODE/2` opens its second game. As on Lichess, what you see depends on the match and on who you are. New codes have eight characters and are never used again, and six-character links work as long as they do today. The link alone never lets anyone play as someone else, and finished matches aren't listed anywhere or shown to search engines. The owner agreed that whoever has the link sees both names |
 | 7b | **Quick chat** | In an online match, a player can send one of a few ready-made phrases and reactions, such as "Nice roll", and the other player sees it on the board without it getting in the way. Either can mute the other for the match. The server accepts only phrases it knows, limits how often they are sent, and doesn't store them. It changes the match code, so it comes after leaving and the turn clock |

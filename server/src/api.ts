@@ -205,7 +205,8 @@ async function createPlayer(directory: Directory): Promise<PlayerCredentials> {
   return credentials;
 }
 
-async function identify(request: Request, directory: Directory): Promise<Player> {
+/** Throws when the request doesn't come from a player. */
+export async function identify(request: Request, directory: Directory): Promise<Player> {
   const [id, secret, ...rest] = (request.headers.get("Authorization") ?? "").replace(/^Bearer /, "").split(".");
   if (rest.length > 0) throw unknownPlayer();
   return identifyPlayer(directory, id, secret ?? "");

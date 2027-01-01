@@ -2,7 +2,10 @@ import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import { archiveGame, listGames, readGame } from "../../site/src/archive.js";
+import { removeTestGame } from "../../site/src/release-tests.js";
+import type { Directory } from "../src/api.js";
 import { GameShelf } from "../src/history.js";
+import { hashSecret } from "../src/players.js";
 import { createRecord, gameEvent } from "../src/record.js";
 import type { KeptGame } from "../src/room.js";
 
@@ -49,6 +52,41 @@ describe("storing finished games", () => {
     expect(games.map(({ id, match_id, finished_at }) => [id, match_id, finished_at])).toEqual([["m:1", "m", 5], ["m:2", "m", 5]]);
     expect(JSON.parse(games[0].record as string)).toEqual(game.record);
     expect(sqlite.prepare("SELECT game_id FROM game_players WHERE player_id = 'bob-id'").all()).toMatchObject([{ game_id: "m:1" }]);
+  });
+});
+
+describe("removing the game of a release's test", () => {
+  const [ann, eve, secret] = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+  const directory = {
+    seatsOf: async (_: string, hash: string) => (hash === (await hashSecret(secret)) ? [] : null),
+  } as Partial<Directory> as Directory;
+
+  async function remove({ key = "the key", keyHash = "", player = ann, playerSecret = secret, method = "DELETE" }) {
+    const { sqlite, database } = openDatabase();
+    for (const id of ["m:1", "m:2"]) await archiveGame(database, finishedGame(id, 5, ann));
+    const headers = { Authorization: `Bearer ${player}.${playerSecret}`, ...(key && { "X-Release-Key": key }) };
+    const response = await removeTestGame(new Request("https://x/api/games/m:1", { method, headers }), keyHash, directory, database);
+    const ids = (sql: string) => sqlite.prepare(sql).all().map((row) => row.id);
+    const games = ids("SELECT id FROM games ORDER BY id");
+    expect(ids("SELECT DISTINCT game_id AS id FROM game_players ORDER BY id")).toEqual(games);
+    return { status: response?.status ?? null, games };
+  }
+
+  it("takes out that game and no other", async () => {
+    expect(await remove({ keyHash: await hashSecret("the key") })).toEqual({ status: 200, games: ["m:2"] });
+  });
+
+  it("does nothing without the key, for other players, or on a site without a key", async () => {
+    const keyHash = await hashSecret("the key");
+    const untouched = { status: null, games: ["m:1", "m:2"] };
+    expect(await remove({ keyHash, key: "" })).toEqual(untouched);
+    expect(await remove({ keyHash, key: "wrong" })).toEqual(untouched);
+    expect(await remove({ keyHash, key: keyHash })).toEqual(untouched);
+    expect(await remove({ keyHash: "" })).toEqual(untouched);
+    expect(await remove({ keyHash: "", key: "" })).toEqual(untouched);
+    expect(await remove({ keyHash, method: "GET" })).toEqual(untouched);
+    expect(await remove({ keyHash, playerSecret: crypto.randomUUID() })).toEqual(untouched);
+    expect(await remove({ keyHash, player: eve })).toEqual({ ...untouched, status: 200 });
   });
 });
 

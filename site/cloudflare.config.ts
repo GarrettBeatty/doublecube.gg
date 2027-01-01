@@ -38,6 +38,8 @@ export default defineConfig(({ mode }) => {
         PLAYERS: bindings.durableObject({ worker: name, exportName: "PlayerObject" }),
         MATCHMAKER: bindings.durableObject({ worker: name, exportName: "MatchmakerObject" }),
         FIND_OPPONENT: bindings.text(findOpponent),
+        // Set by the publish workflow, see src/release-tests.ts.
+        RELEASE_KEY_HASH: bindings.text(process.env.RELEASE_KEY_HASH ?? ""),
         // Per visitor address and minute
         CREATE_LIMIT: bindings.rateLimit({ namespace: `${limits}1`, simple: { limit: 10, period: 60 } }),
         LOOKUP_LIMIT: bindings.rateLimit({ namespace: `${limits}2`, simple: { limit: 40, period: 60 } }),

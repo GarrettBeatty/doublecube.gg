@@ -54,6 +54,8 @@ jobs:
           mkdir -p ../site/public
           # The local copy of the database starts empty. The ID is the one a local site uses, see cloudflare.config.ts.
           (cd ../site && npx cf d1 migrations apply e5d923ec-d6ef-4bfc-b79c-27020cb78f67 --local)
+          export RELEASE_KEY=for-this-test
+          export RELEASE_KEY_HASH=$(printf %s "$RELEASE_KEY" | sha256sum | cut -d' ' -f1)
           (cd ../site && exec npx vite --port 5199 --strictPort) &
           timeout 60 bash -c 'until curl -sf http://localhost:5199/api/presence; do sleep 1; done'
           SERVER_URL=http://localhost:5199 npx vitest run tests/online.test.ts
@@ -177,6 +179,14 @@ jobs:
         working-directory: server
       - run: npm ci
         working-directory: site
+      # Lets the tests below take their games out of the database again, see site/src/release-tests.ts. The sites only get
+      # its hash, and nobody keeps the key.
+      - name: Make a key for this release
+        run: |
+          key=$(openssl rand -hex 32)
+          echo "::add-mask::$key"
+          echo "RELEASE_KEY=$key" >> "$GITHUB_ENV"
+          echo "RELEASE_KEY_HASH=$(printf %s "$key" | sha256sum | cut -d' ' -f1)" >> "$GITHUB_ENV"
       - name: Publish to staging
         run: npm run deploy:staging
         working-directory: site

@@ -3,6 +3,7 @@ import type { MatchInfo } from "../../server/src/protocol.js";
 import { RoomError } from "../../server/src/room.js";
 import { directory, type DirectoryEnv } from "./directory.js";
 import type { MatchmakerObject } from "./matchmaker-object.js";
+import { removeTestGame } from "./release-tests.js";
 
 export { LobbyObject } from "./lobby-object.js";
 export { MatchObject } from "./match-object.js";
@@ -14,6 +15,8 @@ interface Env extends DirectoryEnv {
   MATCHMAKER: DurableObjectNamespace<MatchmakerObject>;
   /** "on" where strangers can be paired. */
   FIND_OPPONENT: string;
+  /** The hash of the key that the release's tests use, or empty. */
+  RELEASE_KEY_HASH: string;
   CREATE_LIMIT: RateLimit;
   LOOKUP_LIMIT: RateLimit;
   ROUTINE_LIMIT: RateLimit;
@@ -41,7 +44,7 @@ async function api(request: Request, env: Env): Promise<Response> {
   if (!(await isAllowed(request, env))) {
     return errorResponse(new RoomError("TOO_MANY_REQUESTS", "Too many tries. Please wait a minute."));
   }
-  return handleApi(request, directory(env));
+  return (await removeTestGame(request, env.RELEASE_KEY_HASH, directory(env), env.DATABASE)) ?? handleApi(request, directory(env));
 }
 
 /**

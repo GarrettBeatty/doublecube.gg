@@ -33,11 +33,14 @@ afterAll(() => {
   own?.server.close();
 });
 
-async function call<T>(method: string, path: string, body?: object, who?: PlayerCredentials): Promise<{ status: number; body: T }> {
+async function call<T>(method: string, path: string, body?: object, who?: PlayerCredentials, releaseKey?: string): Promise<{ status: number; body: T }> {
   const response = await fetch(`${baseUrl}/api${path}`, {
     method,
     body: body && JSON.stringify(body),
-    headers: who ? { Authorization: `Bearer ${who.playerId}.${who.secret}` } : {},
+    headers: {
+      ...(who && { Authorization: `Bearer ${who.playerId}.${who.secret}` }),
+      ...(releaseKey && { "X-Release-Key": releaseKey }),
+    },
   });
   return { status: response.status, body: (await response.json()) as T };
 }
@@ -50,6 +53,20 @@ beforeAll(async () => {
   annId = (await call<PlayerCredentials>("POST", "/players")).body;
   bobId = (await call<PlayerCredentials>("POST", "/players")).body;
 });
+
+// A release takes its games out of the database again, also after a failed test, so that they aren't counted.
+// A new version can take a moment to answer everywhere, and until then it doesn't know the key.
+afterAll(async () => {
+  const key = process.env.RELEASE_KEY;
+  if (!key) return;
+  for (let attempt = 1; ; attempt++) {
+    const { games } = (await call<GameList>("GET", "/games", undefined, annId)).body;
+    if (games.length === 0) return;
+    if (attempt > 20) throw new Error(`${games.length} games of this test are still in the database.`);
+    if (attempt > 1) await new Promise((resolve) => setTimeout(resolve, 2000));
+    for (const { id } of games) await call("DELETE", `/games/${id}`, undefined, annId, key);
+  }
+}, 90_000);
 
 async function matchesOf(who: PlayerCredentials): Promise<MatchSummary[]> {
   return (await call<MatchList>("GET", "/matches", undefined, who)).body.matches;
@@ -225,6 +242,12 @@ describe("playing online", () => {
     expect(forAnn.body.record.events.length).toBeGreaterThan(10);
     expect(forBob.body).toEqual({ ...forAnn.body, color: forAnn.body.color === "white" ? "black" : "white" });
     for (const { playerId } of [annId, bobId]) expect(JSON.stringify([list, forAnn.body, forBob.body])).not.toContain(playerId);
+
+    // Only a release can remove a game, and only with its key.
+    for (const key of [undefined, "wrong"]) {
+      expect(await call("DELETE", `/games/${game.id}`, undefined, annId, key)).toMatchObject({ status: 404, body: { code: "NOT_FOUND" } });
+    }
+    expect((await call<PlayedGame>("GET", `/games/${game.id}`, undefined, annId)).body).toEqual(forAnn.body);
 
     // Players who weren't in a game are tested in archive.test.ts, because servers limit how fast someone can sign up.
     expect(await call("GET", "/games/unknown", undefined, annId)).toMatchObject({ status: 404, body: { code: "GAME_NOT_FOUND" } });

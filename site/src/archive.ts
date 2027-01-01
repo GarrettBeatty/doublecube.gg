@@ -43,3 +43,15 @@ export async function readGame(database: D1Database, playerId: string, gameId: s
     .first<GameRow>();
   return row && { ...row, record: JSON.parse(row.record) };
 }
+
+/** Takes a game out again, for the tests of a release. Does nothing when this player wasn't in it. */
+export async function removeGame(database: D1Database, playerId: string, gameId: string): Promise<void> {
+  await database.batch([
+    database
+      .prepare("DELETE FROM games WHERE id = ?1 AND EXISTS (SELECT 1 FROM game_players WHERE game_id = ?1 AND player_id = ?2)")
+      .bind(gameId, playerId),
+    database
+      .prepare("DELETE FROM game_players WHERE game_id = ?1 AND EXISTS (SELECT 1 FROM game_players WHERE game_id = ?1 AND player_id = ?2)")
+      .bind(gameId, playerId),
+  ]);
+}
