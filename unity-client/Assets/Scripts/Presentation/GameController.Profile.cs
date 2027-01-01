@@ -93,6 +93,7 @@ namespace DoubleCube.Presentation
         /// <summary>Removes what this device knows about the player's online matches, and closes the one that is open.</summary>
         private void ForgetOnlinePlay()
         {
+            StopSearching();
             OnlineGameStore.Clear();
             _hud.ForgetPlayerName();
             _onlineHistory = null;

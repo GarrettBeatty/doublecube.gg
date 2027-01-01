@@ -1,39 +1,35 @@
 mergeInto(LibraryManager.library, {
   OB_WS_Connect: function (urlPtr, gameObjectNamePtr) {
     var url = UTF8ToString(urlPtr);
-    var goName = gameObjectNamePtr ? UTF8ToString(gameObjectNamePtr) : "BackgammonNetClient";
-    if (!goName) {
-      goName = "BackgammonNetClient";
-    }
+    var goName = gameObjectNamePtr ? UTF8ToString(gameObjectNamePtr) : "MatchSocket";
 
     if (typeof window === "undefined") {
       return;
     }
 
-    if (window.__obWebSocket) {
+    // One socket for each game object that asks for one
+    var sockets = window.__obWebSockets = window.__obWebSockets || {};
+    var old = sockets[goName];
+    if (old) {
+      delete sockets[goName];
       try {
-        window.__obWebSocket.onopen = null;
-        window.__obWebSocket.onmessage = null;
-        window.__obWebSocket.onclose = null;
-        window.__obWebSocket.onerror = null;
-        window.__obWebSocket.close();
+        old.close();
       } catch (e) {
         // Ignore close errors on stale socket
       }
-      window.__obWebSocket = null;
     }
 
     try {
       var ws = new WebSocket(url);
-      window.__obWebSocket = ws;
+      sockets[goName] = ws;
 
       ws.onopen = function () {
-        if (window.__obWebSocket !== ws) return;
+        if (sockets[goName] !== ws) return;
         SendMessage(goName, "OnWebGLOpen", "");
       };
 
       ws.onmessage = function (evt) {
-        if (window.__obWebSocket !== ws) return;
+        if (sockets[goName] !== ws) return;
         if (typeof evt.data === "string") {
           SendMessage(goName, "OnWebGLMessage", evt.data);
         }
@@ -41,14 +37,14 @@ mergeInto(LibraryManager.library, {
 
       ws.onclose = function (evt) {
         // Closing a replaced or deliberately closed socket is not news.
-        if (window.__obWebSocket !== ws) return;
-        window.__obWebSocket = null;
+        if (sockets[goName] !== ws) return;
+        delete sockets[goName];
         var reason = (evt && evt.reason) ? evt.reason : ("code:" + (evt ? evt.code : 0));
         SendMessage(goName, "OnWebGLClose", reason);
       };
 
       ws.onerror = function () {
-        if (window.__obWebSocket !== ws) return;
+        if (sockets[goName] !== ws) return;
         SendMessage(goName, "OnWebGLError", "WebSocket connection error");
       };
     } catch (err) {
@@ -57,28 +53,25 @@ mergeInto(LibraryManager.library, {
     }
   },
 
-  OB_WS_Send: function (msgPtr) {
-    if (typeof window === "undefined" || !window.__obWebSocket) {
-      return;
-    }
-    var ws = window.__obWebSocket;
-    if (ws.readyState !== WebSocket.OPEN) {
+  OB_WS_Send: function (gameObjectNamePtr, msgPtr) {
+    var ws = typeof window !== "undefined" && window.__obWebSockets && window.__obWebSockets[UTF8ToString(gameObjectNamePtr)];
+    if (!ws || ws.readyState !== WebSocket.OPEN) {
       return;
     }
     try {
-      var msg = UTF8ToString(msgPtr);
-      ws.send(msg);
+      ws.send(UTF8ToString(msgPtr));
     } catch (err) {
       // Ignore transient send errors; onerror/onclose will notify Unity
     }
   },
 
-  OB_WS_Close: function () {
-    if (typeof window === "undefined" || !window.__obWebSocket) {
+  OB_WS_Close: function (gameObjectNamePtr) {
+    var goName = UTF8ToString(gameObjectNamePtr);
+    var ws = typeof window !== "undefined" && window.__obWebSockets && window.__obWebSockets[goName];
+    if (!ws) {
       return;
     }
-    var ws = window.__obWebSocket;
-    window.__obWebSocket = null;
+    delete window.__obWebSockets[goName];
     try {
       ws.close(1000, "Client closed");
     } catch (err) {

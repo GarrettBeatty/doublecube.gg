@@ -64,7 +64,7 @@
     .go:hover { filter: brightness(1.08); }
 
     .ways { margin: 10px 0 0; padding: 0; list-style: none; }
-    .ways li + li { border-top: 1px solid var(--line); }
+    .ways li:not([hidden]) ~ li { border-top: 1px solid var(--line); }
     .ways a, .lessons a { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; align-content: center; min-height: 60px; padding: 10px 0; line-height: 1.35; text-decoration: none; }
     .ways b, .lessons b { font-size: 1.0625rem; }
     .ways small, .lessons small { grid-column: 1; font-size: .9375rem; color: var(--soft); }
@@ -142,8 +142,9 @@
             </fieldset>
             <button class="go" id="go">Play</button>
           </form>
-          <!-- Finding an opponent online gets the first place in this list once it is switched on. -->
+          <!-- The first one only shows where the server pairs strangers. -->
           <ul class="ways">
+            <li id="opponent" hidden><a href="/play?mode=opponent"><b>Find an opponent</b><small>Play the computer while we look.</small></a></li>
             <li><a href="/play?mode=friend"><b>Play a friend online</b><small>Send a link. No account needed.</small></a></li>
             <li><a id="local" href="/play?mode=local"><b>Pass and play</b><small>Two players, one screen.</small></a></li>
             <li><a href="/play?mode=puzzle"><b>Daily puzzle</b><small>One position a day. Find the best play.</small></a></li>
@@ -252,7 +253,8 @@
     });
 
     // An almost empty room isn't an invitation, so small numbers stay out of sight.
-    fetch("/api/presence").then((response) => response.json()).then(({ playersOnline }) => {
+    fetch("/api/presence").then((response) => response.json()).then(({ playersOnline, findsOpponents }) => {
+      find("opponent").hidden = !findsOpponents;
       if (playersOnline >= 5) find("players").textContent = ` ${playersOnline} players online now.`;
     }).catch(() => {});
   </script>

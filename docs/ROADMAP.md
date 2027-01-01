@@ -43,7 +43,7 @@ Work from the top. On 2026-12-31 the owner put online play ahead of the remainin
 |---|---|---|
 | 1 | **Firebase in the phone apps** | Analytics and crash reports from test builds for iPhone and Android arrive in the Firebase console, and nothing is sent before the player agrees. The browser version, its download size and a fresh copy of the repository without the SDK must keep building. See "Keep in mind" in STATUS.md |
 | 10 | **Sign in with Google or Apple** | Signing in on a second device shows the same matches and history. Stays off until the owner has added the credentials and approved the privacy policy |
-| 11 | **Find an opponent, the game's part** | Two strangers are paired while they play the computer, as in [MATCHMAKING.md](MATCHMAKING.md), section 3. Someone who was found but is away costs nobody a loss. Their devices should add their numbers to the first game's dice too. The server already pairs people; `FIND_OPPONENT` in `site/cloudflare.config.ts` switches it on for doublecube.gg |
+| 11 | **Find an opponent: switch it on** | Strangers are paired on doublecube.gg, as in [MATCHMAKING.md](MATCHMAKING.md), section 3. It is built, and on for staging. **Waits for the owner**, see [STATUS.md](STATUS.md) |
 | 12 | **Ratings** | Rated matches change both ratings once, and searching prefers similar ones |
 
 Work that touches different files can go on at the same time, in sessions of its own. Work in progress is listed in [STATUS.md](STATUS.md).
@@ -64,7 +64,7 @@ Updating dependencies and fixing problems that players can see may go ahead of t
 
 | Feature | What it does | Size |
 |---|---|---|
-| ☐ Find an opponent | Matches you with a stranger while you play the computer. The server's part is done and switched off | M |
+| ☐ Find an opponent | Matches you with a stranger while you play the computer. Done, and switched off on doublecube.gg | M |
 | ☐ Sign in with Apple or Google | Optional. Moves your matches between devices, and gets them back after clearing a browser | M |
 | ☐ Ratings | A visible number for rated matches | M |
 | ☐ Friends list | Challenge someone again without a new link | M |

@@ -76,6 +76,8 @@ namespace DoubleCube.UI
             _onlineControls = controls.gameObject.AddComponent<CanvasGroup>();
             BuildMatchList(controls);
             BuildOnlineName(controls);
+            BuildFindMenu(controls);
+            BuildSearchView(controls);
             BuildOnlineMenu(controls);
             BuildInvitation(controls);
             BuildOpenInvite(controls);
@@ -224,10 +226,12 @@ namespace DoubleCube.UI
             _matchHudRoot.SetActive(false);
             _onlinePanel.SetActive(true);
             _matchList.SetActive(view == _matchList);
+            _findMenu.SetActive(view == _findMenu);
+            _searchView.SetActive(view == _searchView);
             _onlineMenu.SetActive(view == _onlineMenu);
             _invitation.SetActive(view == _invitation);
             _openInvite.SetActive(view == _openInvite);
-            _onlineNameGroup.SetActive(view == _onlineMenu || (view == _invitation && !_isWatchOffer));
+            _onlineNameGroup.SetActive(view == _onlineMenu || view == _findMenu || (view == _invitation && !_isWatchOffer));
             // An invitation leads with who it's from.
             ((RectTransform)_onlineNameGroup.transform).anchoredPosition = new Vector2(0f, view == _invitation ? -122f : 0f);
             _onlineHeading.text = heading;
@@ -244,6 +248,8 @@ namespace DoubleCube.UI
         {
             _onlineControls.interactable = !isBusy;
         }
+
+        public string PlayerName => _onlineName.text.Trim();
 
         private string SavePlayerName(InputField field)
         {

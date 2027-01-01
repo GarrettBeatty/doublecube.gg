@@ -144,6 +144,7 @@ namespace DoubleCube.UI
             // Long names have to fit too.
             ShrinkToFit(_turnBannerText, 11);
 
+            BuildSearchBar();
             _toastPanel = CreateRoundedBox(_safeRoot, "Toast", Vector2.zero, Vector2.one, Palette.PanelCard, Palette.Accent, 1.5f, true);
             _toastText = CreateStretchedText(_toastPanel, "ToastText", 17, Palette.HighlightSelect);
             ShrinkToFit(_toastText, 11);
@@ -603,6 +604,7 @@ namespace DoubleCube.UI
         {
             RefreshLayoutIfScreenChanged();
             UpdateChat();
+            UpdateSearchBar();
 
             ReleaseClickedControl();
 

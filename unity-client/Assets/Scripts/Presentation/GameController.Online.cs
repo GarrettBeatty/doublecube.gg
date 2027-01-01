@@ -41,6 +41,7 @@ namespace DoubleCube.Presentation
         {
             WireChatEvents(subscribe);
             WireProfileEvents(subscribe);
+            WireOpponentEvents(subscribe);
             if (subscribe)
             {
                 _hud.OnPlayOnlineClicked += HandlePlayOnline;
@@ -89,6 +90,8 @@ namespace DoubleCube.Presentation
 
         private void UpdateOnline(float deltaTime)
         {
+            UpdateOpponent();
+
             _matchRefreshTimer -= deltaTime;
             if (_matchRefreshTimer <= 0f)
             {
@@ -100,8 +103,14 @@ namespace DoubleCube.Presentation
             if (_checkInTimer <= 0f)
             {
                 _checkInTimer = CheckInSeconds;
-                StartCoroutine(MatchApi.CheckIn(_net.ServerUrl, _checkInSession, info => _hud.SetPlayersOnline(info.playersOnline)));
+                StartCoroutine(MatchApi.CheckIn(_net.ServerUrl, _checkInSession, HandleCheckedIn));
             }
+        }
+
+        private void HandleCheckedIn(PresenceInfo info)
+        {
+            _hud.SetPlayersOnline(info.playersOnline);
+            _hud.OffersOpponents = info.findsOpponents;
         }
 
         // ------------------------------------------------------------------
@@ -177,6 +186,8 @@ namespace DoubleCube.Presentation
         private void OpenSeat(string code, string seatToken, bool hasStarted)
         {
             StayInGame();
+            // Nobody can play two people at once, but an invite can stay open during a search.
+            if (hasStarted) StopSearching();
             CloseSession();
             _lastOpened = code;
             _net.TakeSeat(code, seatToken, hasStarted);
@@ -192,6 +203,7 @@ namespace DoubleCube.Presentation
             string opponent = session.NameOf(_net.LocalColor.Opponent());
             string effect = isLoss ? $"You lose it, and {opponent} wins."
                           : session.Match.IsOver ? "It's already decided, so this only closes it."
+                          : session.Clock != null && session.Clock.IsStarting ? "It hasn't really begun, so nobody loses."
                           : $"{opponent} hasn't been here yet, so nobody loses.";
             string advice = session.IsTimed ? "" : "\nTo take a break, just leave without giving up.";
             _hud.ShowConfirm("GIVE UP THIS MATCH?", effect + advice, "GIVE UP", () =>
@@ -222,14 +234,15 @@ namespace DoubleCube.Presentation
         {
             _audio.PlayUiClick();
             _net.Disconnect();
-            if (_onlineMatches != null && _onlineMatches.Length > 0) _hud.ShowMatchList();
-            else _hud.ShowOnlineMenu();
+            if (IsSearching) ShowSearch(_wasToldItsQuiet ? QuietNews : SearchNews);
+            else if (_onlineMatches != null && _onlineMatches.Length > 0) _hud.ShowMatchList();
+            else _hud.ShowNewMatchMenu();
         }
 
         private void HandleNewOnlineMatch()
         {
             _audio.PlayUiClick();
-            _hud.ShowOnlineMenu();
+            _hud.ShowNewMatchMenu();
         }
 
         private void HandleInvite(string playerName)
@@ -316,6 +329,7 @@ namespace DoubleCube.Presentation
         private void HandleWatchMatch(string code)
         {
             _audio.PlayUiClick();
+            StopSearching();
             CloseSession();
             _net.Watch(code);
             _hud.ShowConnectionDialog("OPENING THE MATCH", "Connecting...", LeaveLabel);
@@ -382,7 +396,8 @@ namespace DoubleCube.Presentation
             FinishOnlineRequest();
             WebPage.ShowHomeUrl();
             _net.Disconnect();
-            if (_friendReturnsHome) WebPage.OpenHomePage();
+            // Leaving the page would end a search.
+            if (_friendReturnsHome && !IsSearching) WebPage.OpenHomePage();
             else ShowTitleScreen();
         }
 
@@ -424,6 +439,7 @@ namespace DoubleCube.Presentation
 
         private void HandleNetReconnectFailed(string reason)
         {
+            _awaited = null;
             // Once a match is on, its session deals with this.
             if (_session is ServerSession || _sessionBehindReplay is ServerSession) return;
             _hud.HideConnectionDialog();
@@ -464,6 +480,7 @@ namespace DoubleCube.Presentation
             if (_onlineRequest != null) StopCoroutine(_onlineRequest);
             FinishOnlineRequest();
             _lastOpened = _net.RoomCode;
+            _awaited = null;
             var session = new OnlineSession(_net);
             OpenSession(session);
             _hud.ClearChat();

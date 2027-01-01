@@ -45,6 +45,7 @@ Most people who want to play backgammon online meet the same three problems: the
 | `/play?mode=computer&level=3&length=3` | A match against the computer, at level 1 to 5. Older links name the level, such as `opponent=odette`, and still work |
 | `/play?mode=local&length=3` | Pass and play |
 | `/play?mode=friend` | The player's online matches, or a new invite when there are none |
+| `/play?mode=opponent` | Finding an opponent. The home page only links to it where the server pairs strangers |
 | `/play?mode=puzzle` | Today's puzzle |
 | `/play?mode=learn&lesson=hitting` | One lesson, by its ID in `Lessons.cs`, or the list without one |
 | `/play?mode=history`, `profile`, `settings`, `support` | That screen. Closing it returns to the home page |
@@ -56,7 +57,7 @@ Most people who want to play backgammon online meet the same three problems: the
 - While an online match, its invite or one of its games is on screen, the address bar shows its `/j/` link, and `/play` again afterwards. Unity keeps saves by the page's path, so the page moves a `/j/` link to `/play?invite=` before the game starts (`index.html` of the web template).
 - The link shows a finished match to whoever has it, both names included, but never lets anyone play as someone else. Finished matches aren't listed anywhere, and search engines are asked to leave them out. Codes with six letters, from before links were permanent, work until their match is closed.
 - The home page can't read the game's saves. The game leaves it short lines in the browser's `localStorage` under `doublecube.`: the unfinished match, the number of online matches, and the level and length chosen last (`GameController.Website.cs`). They hold no codes, tokens or names of other people.
-- Room is left for *Find an opponent* above *Play a friend online*, and for online games under *Past games*. Nothing on the page mentions them until they work.
+- *Find an opponent* shows up above *Play a friend online* once `/api/presence` says that the server pairs strangers. Room is left for online games under *Past games*, which nothing on the page mentions until they work.
 - `WebPage.HasHomePage` is the one switch between the two. The phone apps have no website around them, so they keep the full title screen. The rest of this section is the plan for it.
 
 
@@ -144,7 +145,7 @@ Complaints about dice are the loudest ones in online backgammon, so we make them
 3. Every roll is computed from the secret, both numbers and its place in the game.
 4. The secret is stored with the finished game. **CHECK THESE DICE**, in the menu of its replay, recomputes every roll on the player's own device, and also looks whether that device had noted the hash before the game.
 
-**Exists**, in online games that began after 2027-01-01. Neither the server nor a player can steer a roll without the check failing. The server does know the coming rolls, so it must never log, report or send the secret during a game. What the check can't show someone who only has the link is when the hash was published: that takes one of the two devices. Strangers who are paired (`matchmaker.ts`) start at once, so their first game has no numbers of theirs yet.
+**Exists**, in online games that began after 2027-01-01. Neither the server nor a player can steer a roll without the check failing. The server does know the coming rolls, so it must never log, report or send the secret during a game. What the check can't show someone who only has the link is when the hash was published: that takes one of the two devices. Strangers who are paired get the hash when they open the match, and their first game waits up to three seconds for their numbers.
 
 To check a game with other tools, press COPY THE NUMBERS and compute:
 
@@ -401,7 +402,7 @@ Each phase ends with something playable. Sizes are relative to each other, not c
 | 2 | **Engine** (done, except timing on a real phone) | Training tool, five levels of difficulty, hints | L | Beats today's Hard AI convincingly, and answers quickly on a phone |
 | 3 | **Learning** (done) | Game review, tutorial, daily puzzle, skill trend | L | A new player can go from the rules to a reviewed game |
 | | **→ Public beta, without online play** | | | |
-| 4 | **Cloudflare** (friends can play; so can strangers, on staging only) | Worker, Match and Matchmaker objects, new connection flow, shared rule vectors | L | An online match survives a deploy mid-game |
+| 4 | **Cloudflare** (done; strangers are paired on staging only, until the owner switches it on) | Worker, Match and Matchmaker objects, new connection flow, shared rule vectors | L | An online match survives a deploy mid-game |
 | 5 | **Fair play** | Turn clock, forfeits, resignation offers, checkable dice | M | Nobody can stall, dodge a loss, or steer a roll |
 | 6 | **Identity** | Anonymous players, D1, online history | M | Finish an online game, reopen the app, replay and review it |
 | | **→ Online beta** | | | |

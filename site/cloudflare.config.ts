@@ -5,7 +5,7 @@ import * as entrypoint from "./src/worker.ts" with { type: "cf-worker" };
 export default defineConfig(({ mode }) => {
   const isStaging = mode === "staging";
   const name = isStaging ? "doublecube-staging" : "doublecube";
-  // Strangers need a turn clock and forfeits first. Until then only staging and local copies pair them.
+  // Everything for pairing strangers is built. Whether doublecube.gg does it is for the owner to decide (docs/STATUS.md).
   const findOpponent = isStaging || mode === "development" ? "on" : "off";
   const limits = isStaging ? "200" : "100";
   return {

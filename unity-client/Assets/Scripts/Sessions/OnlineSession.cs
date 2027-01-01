@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using UnityEngine;
 using DoubleCube.Core;
 using DoubleCube.Network;
 
@@ -20,10 +21,24 @@ namespace DoubleCube.Sessions
         public override PlayerColor Resigner => Net.LocalColor;
         public override int OtherWatchers => Net.WatcherCount;
 
-        public override string Notice => base.Notice ?? (!IsOpponentAway ? null
+        public string OpponentName => _opponentName;
+
+        public override string Notice => base.Notice ?? StartNotice ?? (!IsOpponentAway ? null
             : Clock == null ? $"{_opponentName} isn't here right now. The match is saved, so you can come back later."
             : Net.BothArrived ? $"{_opponentName} isn't here right now. The clock keeps running."
             : $"{_opponentName} isn't here yet. The clock starts when they are.");
+
+        /// <summary>Strangers have to show that they are there before the match counts.</summary>
+        private string StartNotice
+        {
+            get
+            {
+                float? left = State.Phase == TurnPhase.GameOver ? null : Clock?.StartsWithin(Time.realtimeSinceStartup);
+                if (!left.HasValue) return null;
+                string time = MatchClock.Format(MatchClock.WholeSeconds(left.Value));
+                return base.CanAct ? $"Your first turn: play within {time}." : $"Waiting for {_opponentName}'s first turn...  {time}";
+            }
+        }
 
         public override string ReconnectingMessage => !Net.IsReconnecting ? null
             : Clock == null ? "Reconnecting...\nYour match is saved, so you can also come back later."

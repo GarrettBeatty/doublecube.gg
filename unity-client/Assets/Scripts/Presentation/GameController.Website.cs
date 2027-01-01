@@ -69,6 +69,12 @@ namespace DoubleCube.Presentation
                     _hud.ShowOnlineMenu();
                     if (PlayerAccount.Exists(_net.ServerUrl)) RunOnlineRequest("Looking for your matches...", FindOwnMatches());
                     break;
+                case WebMode.Opponent:
+                    _friendReturnsHome = true;
+                    _net.Disconnect();
+                    _hud.OffersOpponents = true; // The home page has asked the server.
+                    _hud.ShowNewMatchMenu();
+                    break;
                 case WebMode.Puzzle:
                     HandlePuzzleClicked();
                     break;
@@ -149,6 +155,8 @@ namespace DoubleCube.Presentation
         private void GoToHomePage()
         {
             _audio.PlayUiClick();
+            StopAwaiting();
+            StopSearching();
             CloseSession();
             _net.Disconnect();
             if (!AnalyticsService.Instance.ShouldAskForConsent)

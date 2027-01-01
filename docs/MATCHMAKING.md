@@ -1,6 +1,6 @@
 # Playing someone online
 
-**Status:** inviting a friend is built (steps 1 and 2 in section 6). Finding an opponent is built on the server and switched off on doublecube.gg; the game's part is still a proposal. This details sections 2.3, 3.3 and 3.4 of [DESIGN.md](DESIGN.md).
+**Status:** inviting a friend is built (steps 1 and 2 in section 6). Finding an opponent is built too, and switched off on doublecube.gg. This details sections 2.3, 3.3 and 3.4 of [DESIGN.md](DESIGN.md).
 
 ## The idea
 
@@ -13,19 +13,18 @@ Two ways to find an opponent, and neither should ever leave you staring at a spi
 
 ## 1. The online screen
 
-Built without *Find an opponent*, which joins later:
-
 ```
-              PLAY ONLINE
-   Playing as  Robin  ✎
+              PLAY ONLINE                            PLAY A FRIEND
+   Your name   Robin                      Your name   Robin
 
-   Match to   [1] [3] [5] [7]
-
+   Lengths you would play                 Match to   [1] [3] [5] [7]   Clock [OFF]
+   [1] [3] [5] [7]
+                                          [ INVITE A FRIEND  ]
    [ FIND AN OPPONENT ]
-   [ INVITE A FRIEND  ]
-
-   Have a code?  [ ______ ]  JOIN
+   [ PLAY A FRIEND    ]  ------------->   Have a code?  [ ______ ]  OPEN
 ```
+
+- Strangers and friends have a screen each, because lengths are chosen differently and only friends choose about the clock. Where the server doesn't pair strangers, the second screen is the only one.
 
 - The name and match length are remembered. A name is optional, so nobody has to type before playing.
 - The server address moves to Settings, in development builds only.
@@ -55,11 +54,19 @@ Built without *Find an opponent*, which joins later:
 
 ## 3. Finding an opponent
 
-1. Tap *Find an opponent*. A small bar appears: *Looking for an opponent · 0:07 · Cancel*.
-2. Offer *Play the computer while you wait*. The bar stays on top of that game.
+**Built** (`GameController.Opponent.cs`, `OpponentFinder.cs`).
+
+1. Tap *Find an opponent*. The time counts up: *Looking for an opponent · 0:07 · Stop*.
+2. Offer *Play the computer*, or going on with the unfinished match if there is one. A small bar stays above the board.
 3. After 20 seconds without a match, say so plainly: *"Nobody else is looking right now. We'll keep trying while you play."*
 4. When someone is found: a sound, and *"Found Sam!"* with a 5-second countdown. The computer game is saved to continue later.
-5. Someone who doesn't make a move or roll in the first 30 seconds is taken to be away. The match is cancelled without a loss for either, and the other player goes back to the front of the search.
+5. Someone who doesn't open the match within 30 seconds is taken to be away. So is someone who then doesn't move or roll for 30 seconds on their first turn. The match is called off without a loss for either, and the other player goes on searching, with the time they had waited before.
+
+**A match between strangers counts once both have played** (`start` in `room.ts`). Until then no clock runs, a countdown shows how long the player has, and leaving costs nothing. The first game begins once both are there, which is also when their devices add to its dice.
+
+**A browser tab in the background leaves the search,** because browsers stop the game there, and the server soon misses it. It joins again, with its place in line, when the player returns. The game says so while it searches.
+
+**How long someone has waited** comes from their own device, so the server believes at most ten minutes.
 
 **Match length splits a small crowd into four smaller ones.** So the lengths here are "any of these", with 3 and 5 switched on by default. Two players get the shortest length they both accept.
 
@@ -87,9 +94,9 @@ Built without *Find an opponent*, which joins later:
 - **The code only gets you an empty seat.** Returning to a seat needs the secret token kept on that device. The token never appears in a link.
 - **Creating a code** fails if that match object is already in use, and tries another.
 - **Searching** keeps one socket open to the matchmaker. Closing it leaves the search, so nobody is matched with a person who has gone.
-- **The messages** are at the end of `protocol.ts`. The first one is `search`, with the player's ID and secret, a name, and the lengths they accept. The answers are `searching`, then `opponent_found` with the code, a seat token, the opponent's name and the length, or `error`. The server closes the socket after the last two.
+- **The messages** are at the end of `protocol.ts`. The first one is `search`, with the player's ID and secret, a name, and the lengths they accept. Someone who has waited before adds `waitedMs`. The answers are `searching`, then `opponent_found` with the code, a seat token, the opponent's name and the length, or `error`. The server closes the socket after the last two.
 - **The code** is in `server/src/matchmaker.ts`, and `site/src/matchmaker-object.ts` hosts it. Searching again, from another window or after losing the connection, ends the earlier search and keeps its place in line.
-- **The switch** is `FIND_OPPONENT` in `site/cloudflare.config.ts`: on for staging and local copies, off on doublecube.gg, where `/ws/queue` answers 404. The Node server always has it on.
+- **The switch** is `FIND_OPPONENT` in `site/cloudflare.config.ts`: on for staging and local copies, off on doublecube.gg, where `/ws/queue` answers 404. The Node server always has it on. `findsOpponents` in the answer of `/api/presence` tells the game and the home page, which otherwise don't mention strangers.
 - **One matchmaker is enough** for a long time: it only holds a list and pairs people. It can be split by region if that ever changes.
 - **Game review** needs the server to send the finished game's event log to both players. The match object keeps that log anyway.
 
@@ -97,8 +104,8 @@ Built without *Find an opponent*, which joins later:
 
 1. Match object with the existing rules, and create, join and rejoin.
 2. Invite link, invite page, and the new online screen. **Friends can play here.**
-3. Matchmaker (done), the search bar, playing the computer while waiting, and cancelling when someone found is away (section 3, step 5).
-4. Rematch, new opponent, and reviewing online games.
+3. Matchmaker, the search bar, playing the computer while waiting, and calling off when someone found is away. **Done.**
+4. Rematch and reviewing online games (done). *New opponent* in the result of a match is still to come.
 
 The turn clock and forfeits, which had to come before *Find an opponent* opens to the public, are built.
 
@@ -127,12 +134,10 @@ The invite link also becomes the watch link: once both seats are taken, opening 
 
 - **Time:** every turn has 12 free seconds. After that the player's bank runs: 2 minutes for every point the match is played to, for the whole match. Running out loses the match, and the winner gets all the points that were left.
 - **Whose time runs:** whoever has to roll, move or answer a double. Each time that changes, the next player gets new free seconds. Taking moves back doesn't.
-- **When it starts:** once both players have been in the match. Until then nobody loses anything, by leaving or by time.
+- **When it starts:** once both players have been in the match, and between strangers once both have played. Until then nobody loses anything, by leaving or by time.
 - **Being away doesn't stop it.** Losing the connection, closing the page or going to the main menu leaves the clock running. The game warns before going to the menu, and shows the right time on return.
 - **Between two games** nobody's time runs. The next game begins by itself after 30 seconds, or at once when both are ready, so nobody can stall there.
 - **After running out of time** the match stays open for a rematch, with full clocks, like any match that was played to the end.
 - **The server decides,** by its own time (`server/src/clock.ts`). It wakes up at the deadline even when nobody is connected, and a move that arrives later doesn't count. A release or a restart in the middle of a turn changes nothing, because what is stored is when the turn began.
 - **Messages** carry what is left, in milliseconds, instead of a time of day, since two devices never agree on that. The game counts down from there for display only. Matches without a clock leave the field out.
 - **On screen:** each player's card shows the bank, with the free seconds beside it. It is gray at first, gold once the bank runs, and red from 20 seconds left, when the player also hears a chime and sees a warning. People watching see the same, and can't touch it.
-
-Still to come with the game's part of *Find an opponent*: cancelling a match when the person who was found never shows up (section 3, step 5). Until then such a match simply waits, with the clock standing still.

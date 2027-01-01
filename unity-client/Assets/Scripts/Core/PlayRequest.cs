@@ -12,6 +12,9 @@ namespace DoubleCube.Core
         Computer,
         Local,
         Friend,
+
+        /// <summary>Finding an opponent among strangers.</summary>
+        Opponent,
         Puzzle,
         Learn,
         History,

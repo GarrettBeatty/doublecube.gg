@@ -31,6 +31,19 @@ namespace DoubleCube.Tests
         }
 
         [Test]
+        public void KnowsWhenAMatchBetweenStrangersCounts()
+        {
+            MatchClock clock = SerializedClock.Read(new SerializedClock { running = "none", whiteBankMs = 1000, blackBankMs = 1000, startMs = 30000 }, 100f);
+            Assert.IsTrue(clock.IsStarting);
+            Assert.AreEqual(20f, clock.StartsWithin(110f));
+            Assert.AreEqual(0f, clock.StartsWithin(999f));
+
+            clock = SerializedClock.Read(new SerializedClock { running = "white", whiteBankMs = 1000, blackBankMs = 1000 }, 100f);
+            Assert.IsFalse(clock.IsStarting);
+            Assert.IsNull(clock.StartsWithin(110f));
+        }
+
+        [Test]
         public void ShowsTimeAsPeopleReadIt()
         {
             Assert.AreEqual("6:00", MatchClock.Format(MatchClock.WholeSeconds(359.2f)));

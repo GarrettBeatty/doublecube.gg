@@ -1,24 +1,12 @@
 using System;
-using System.Collections.Concurrent;
-using System.IO;
-using System.Text;
 using UnityEngine;
 using DoubleCube.Core;
-
-#if UNITY_WEBGL && !UNITY_EDITOR
-using System.Runtime.InteropServices;
-#else
-using System.Net.WebSockets;
-using System.Threading;
-using System.Threading.Tasks;
-#endif
 
 namespace DoubleCube.Network
 {
     /// <summary>
     /// Cross-platform WebSocket client for DoubleCube online multiplayer.
-    /// Uses WebSocketBridge.jslib on WebGL and System.Net.WebSockets.ClientWebSocket on Desktop/Mobile/Editor.
-    /// All callbacks and events are dispatched on the Unity main thread.
+    /// All events are raised on the Unity main thread.
     ///
     /// <see cref="MatchApi"/> gets the player a seat; <see cref="TakeSeat"/> then connects to it. From there a dropped
     /// connection is retried automatically until the player is back or the match turns out to be over.
@@ -45,6 +33,20 @@ namespace DoubleCube.Network
             public bool hasStarted;
             /// <summary>Only watching, so there is no token, and nothing to save.</summary>
             [NonSerialized] public bool isWatching;
+        }
+
+        private GameSocket _socket;
+        private GameSocket Socket
+        {
+            get
+            {
+                if (_socket != null) return _socket;
+                _socket = GameSocket.Create(transform, "MatchSocket");
+                _socket.Opened += HandleTransportOpened;
+                _socket.Received += HandleRawMessage;
+                _socket.Lost += HandleTransportLost;
+                return _socket;
+            }
         }
 
         private float _pingTimer;
@@ -112,6 +114,10 @@ namespace DoubleCube.Network
         /// <summary>How many people are watching this match, including this one if it is.</summary>
         public int WatcherCount { get; private set; }
 
+        /// <summary>The match against a stranger begins once they are here. Passes their name, and how many seconds they have left to come.</summary>
+        public event Action<string, float> OnOpponentAwaited;
+        /// <summary>A match between strangers ended before it counted, without a loss. Passes whether the opponent was the one who wasn't there.</summary>
+        public event Action<bool> OnCalledOff;
         /// <summary>The connection to an open invite came or went.</summary>
         public event Action OnInviteChanged;
         public event Action<string, SerializedBoardState, SerializedMatchState> OnMatchStarted;
@@ -134,38 +140,8 @@ namespace DoubleCube.Network
         public event Action<string> OnReconnectFailed;
         public event Action<string, string> OnServerError;
 
-#if UNITY_WEBGL && !UNITY_EDITOR
-        [DllImport("__Internal")]
-        private static extern void OB_WS_Connect(string url, string gameObjectName);
-
-        [DllImport("__Internal")]
-        private static extern void OB_WS_Send(string message);
-
-        [DllImport("__Internal")]
-        private static extern void OB_WS_Close();
-#else
-        private readonly ConcurrentQueue<Action> _mainThreadQueue = new ConcurrentQueue<Action>();
-        private Task _lastSend = Task.CompletedTask;
-        private ClientWebSocket _socket;
-        private CancellationTokenSource _cts;
-#endif
-
         private void Update()
         {
-#if !(UNITY_WEBGL && !UNITY_EDITOR)
-            while (_mainThreadQueue.TryDequeue(out Action action))
-            {
-                try
-                {
-                    action?.Invoke();
-                }
-                catch (Exception ex)
-                {
-                    Debug.LogException(ex);
-                }
-            }
-#endif
-
             // A frame can be very long after the app was suspended; that isn't silence from the server.
             float dt = Mathf.Min(Time.unscaledDeltaTime, 1f);
             if (_isOpen) UpdateHeartbeat(dt);
@@ -271,13 +247,17 @@ namespace DoubleCube.Network
             _isQuiet = false;
             if (_seat.isWatching) return;
             AddToDice(envelope.nextDiceHash);
-            _seat.hasStarted = envelope.type != "waiting";
-            if (!_seat.hasStarted) return;
+            bool isWaiting = envelope.type == "waiting";
+            _seat.hasStarted = !isWaiting || IsAwaitingStranger(envelope);
+            if (isWaiting) return;
             LocalColor = NetProtocol.ParsePlayerColor(envelope.playerColor);
             OpponentIsHere = envelope.opponentIsHere;
             BothArrived = envelope.bothArrived;
             SaveSeat();
         }
+
+        /// <summary>The message about an open invite has no opponent in it.</summary>
+        private static bool IsAwaitingStranger(ServerEnvelope waiting) => !string.IsNullOrEmpty(waiting.opponentName);
 
         /// <summary>Adds this device's random number to the next game's dice, as soon as the server has fixed its own.</summary>
         private void AddToDice(string hash)
@@ -373,29 +353,14 @@ namespace DoubleCube.Network
         private void OpenTransport(string targetUrl)
         {
             CloseTransport();
-
-#if UNITY_WEBGL && !UNITY_EDITOR
-            OB_WS_Connect(targetUrl, gameObject.name);
-#else
-            ConnectNativeAsync(targetUrl);
-#endif
+            Socket.Open(targetUrl);
         }
 
         private void CloseTransport()
         {
             _isOpen = false;
             _pingTimer = 0f;
-
-#if UNITY_WEBGL && !UNITY_EDITOR
-            OB_WS_Close();
-#else
-            ClientWebSocket socket = _socket;
-            CancellationTokenSource cts = _cts;
-            _socket = null;
-            _cts = null;
-            if (socket != null) CloseAfterSendsAsync(_lastSend, socket, cts);
-            _lastSend = Task.CompletedTask;
-#endif
+            if (_socket != null) _socket.Close();
         }
 
         // =====================================================================
@@ -475,13 +440,7 @@ namespace DoubleCube.Network
 
         private void SendRaw<T>(T payload)
         {
-            string json = JsonUtility.ToJson(payload);
-
-#if UNITY_WEBGL && !UNITY_EDITOR
-            OB_WS_Send(json);
-#else
-            SendNativeAsync(json);
-#endif
+            Socket.Send(JsonUtility.ToJson(payload));
         }
 
         // =====================================================================
@@ -515,6 +474,8 @@ namespace DoubleCube.Network
             }
 
             Clock = SerializedClock.Read(envelope.clock, Time.realtimeSinceStartup) ?? Clock;
+            // Strangers can both be here without the match counting yet.
+            if (Clock?.Running != null) BothArrived = true;
 
             switch (envelope.type)
             {
@@ -523,7 +484,8 @@ namespace DoubleCube.Network
 
                 case "waiting":
                     ConfirmSeat(envelope);
-                    OnInviteChanged?.Invoke();
+                    if (IsAwaitingStranger(envelope)) OnOpponentAwaited?.Invoke(envelope.opponentName, envelope.startMs / 1000f);
+                    else OnInviteChanged?.Invoke();
                     break;
 
                 case "match_started":
@@ -567,7 +529,12 @@ namespace DoubleCube.Network
 
                 case "opponent_presence":
                     OpponentIsHere = envelope.isHere;
-                    BothArrived |= envelope.isHere;
+                    if (Clock == null || !Clock.IsStarting) BothArrived |= envelope.isHere;
+                    break;
+
+                case "match_closed" when !string.IsNullOrEmpty(envelope.calledOff):
+                    ForgetSeat();
+                    OnCalledOff?.Invoke(envelope.calledOff == "opponent");
                     break;
 
                 case "match_closed" when HasInvite:
@@ -606,160 +573,5 @@ namespace DoubleCube.Network
                     break;
             }
         }
-
-        // =====================================================================
-        // WebGL Bridge Callbacks (invoked via SendMessage from WebSocketBridge.jslib)
-        // =====================================================================
-
-        public void OnWebGLOpen(string _)
-        {
-            HandleTransportOpened();
-        }
-
-        public void OnWebGLMessage(string json)
-        {
-            HandleRawMessage(json);
-        }
-
-        public void OnWebGLClose(string _)
-        {
-            HandleTransportLost();
-        }
-
-        public void OnWebGLError(string _)
-        {
-            HandleTransportLost();
-        }
-
-        // =====================================================================
-        // Native ClientWebSocket Transport (Desktop, Mobile, Unity Editor)
-        // =====================================================================
-
-#if !(UNITY_WEBGL && !UNITY_EDITOR)
-        private void ConnectNativeAsync(string targetUrl)
-        {
-            if (!Uri.TryCreate(targetUrl, UriKind.Absolute, out Uri uri) ||
-                (uri.Scheme != "ws" && uri.Scheme != "wss"))
-            {
-                HandleTransportLost();
-                return;
-            }
-
-            var socket = new ClientWebSocket();
-            var cts = new CancellationTokenSource();
-            _socket = socket;
-            _cts = cts;
-
-            Task.Run(async () =>
-            {
-                try
-                {
-                    await socket.ConnectAsync(uri, cts.Token).ConfigureAwait(false);
-                    EnqueueForSocket(socket, HandleTransportOpened);
-                    await ReceiveLoopAsync(socket, cts.Token).ConfigureAwait(false);
-                }
-                catch (Exception)
-                {
-                    // Closing the transport ourselves also ends up here, but by then the socket is no longer current.
-                }
-                EnqueueForSocket(socket, HandleTransportLost);
-            });
-        }
-
-        /// <summary>Runs an action on the main thread, unless the socket it is about has been replaced by then.</summary>
-        private void EnqueueForSocket(ClientWebSocket socket, Action action)
-        {
-            _mainThreadQueue.Enqueue(() =>
-            {
-                if (_socket == socket) action();
-            });
-        }
-
-        /// <summary>Receives until the connection ends.</summary>
-        private async Task ReceiveLoopAsync(ClientWebSocket socket, CancellationToken token)
-        {
-            byte[] buffer = new byte[8192];
-            using (var ms = new MemoryStream())
-            {
-                while (!token.IsCancellationRequested && socket.State == WebSocketState.Open)
-                {
-                    ms.SetLength(0);
-                    WebSocketReceiveResult result;
-                    do
-                    {
-                        result = await socket.ReceiveAsync(new ArraySegment<byte>(buffer), token).ConfigureAwait(false);
-                        if (result.MessageType == WebSocketMessageType.Close)
-                        {
-                            return;
-                        }
-
-                        if (result.Count > 0)
-                        {
-                            ms.Write(buffer, 0, result.Count);
-                        }
-                    } while (!result.EndOfMessage);
-
-                    if (result.MessageType == WebSocketMessageType.Text && ms.Length > 0)
-                    {
-                        string text = Encoding.UTF8.GetString(ms.GetBuffer(), 0, (int)ms.Length);
-                        EnqueueForSocket(socket, () => HandleRawMessage(text));
-                    }
-                }
-            }
-        }
-
-        private void SendNativeAsync(string json)
-        {
-            var socket = _socket;
-            var cts = _cts;
-            if (socket == null || cts == null || socket.State != WebSocketState.Open)
-            {
-                return;
-            }
-
-            byte[] bytes = Encoding.UTF8.GetBytes(json);
-            var segment = new ArraySegment<byte>(bytes);
-            CancellationToken token = cts.Token;
-
-            // Chain sends so messages arrive in the order they were made (a multi-dice drag sends several moves).
-            _lastSend = SendAfterAsync(_lastSend, socket, segment, token);
-        }
-
-        private async Task SendAfterAsync(Task previous, ClientWebSocket socket, ArraySegment<byte> segment, CancellationToken token)
-        {
-            await previous.ConfigureAwait(false);
-            try
-            {
-                if (socket.State == WebSocketState.Open && !token.IsCancellationRequested)
-                {
-                    await socket.SendAsync(segment, WebSocketMessageType.Text, true, token).ConfigureAwait(false);
-                }
-            }
-            catch (Exception)
-            {
-                // A broken connection also ends the receive loop, which starts the reconnect.
-            }
-        }
-
-        /// <summary>Lets messages already on their way out (such as leaving the match) go first, but not for long.</summary>
-        private static async void CloseAfterSendsAsync(Task pendingSends, ClientWebSocket socket, CancellationTokenSource cts)
-        {
-            await Task.WhenAny(pendingSends, Task.Delay(500)).ConfigureAwait(false);
-            try
-            {
-                cts.Cancel();
-                socket.Abort();
-            }
-            catch (Exception)
-            {
-                // It is being thrown away; nothing useful is left to do with an error.
-            }
-            finally
-            {
-                socket.Dispose();
-                cts.Dispose();
-            }
-        }
-#endif
     }
 }

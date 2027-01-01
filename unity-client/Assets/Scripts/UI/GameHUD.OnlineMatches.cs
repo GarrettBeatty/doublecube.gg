@@ -92,7 +92,7 @@ namespace DoubleCube.UI
             _onlineMatches = matches;
             RefreshOnlineButton();
             if (!_onlinePanel.activeSelf || !_matchList.activeSelf) return;
-            if (matches.Count == 0) ShowOnlineMenu();
+            if (matches.Count == 0) ShowNewMatchMenu();
             else ShowMatchPage(Mathf.Min(_matchPage, MatchPageCount - 1));
         }
 
@@ -131,7 +131,8 @@ namespace DoubleCube.UI
                 if (match.isYourTurn) yourTurn++;
             }
 
-            _onlineButtonLabel.text = count == 0 ? "PLAY A FRIEND ONLINE"
+            _onlineButtonLabel.text = _search != null ? _search.ToUpperInvariant()
+                : count == 0 ? (OffersOpponents ? "PLAY ONLINE" : "PLAY A FRIEND ONLINE")
                 : yourTurn == 0 ? $"ONLINE MATCHES  ·  {count}"
                 : yourTurn == 1 ? "ONLINE MATCHES  ·  YOUR TURN"
                 : $"ONLINE MATCHES  ·  YOUR TURN IN {yourTurn}";

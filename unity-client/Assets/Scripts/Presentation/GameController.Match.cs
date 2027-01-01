@@ -74,6 +74,7 @@ namespace DoubleCube.Presentation
         private void HandleReturnToMenu()
         {
             _audio.PlayUiClick();
+            if (TurnDownOpponent()) return;
             if (_sessionBehindReplay != null)
             {
                 ReturnToFinishedGame();
@@ -83,6 +84,7 @@ namespace DoubleCube.Presentation
             bool wasReplay = _session is ReplaySession;
             bool wasLesson = _session is TutorialSession;
             if (_session is OnlineSession online && online.Match.IsOver) _givenUp.Add(online.RoomCode);
+            StopAwaiting();
             CloseSession();
             _net.Disconnect(); // Also stops opening a match that hasn't answered yet.
             _hud.SetNotice(null);

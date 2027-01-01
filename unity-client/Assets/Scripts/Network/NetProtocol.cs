@@ -237,6 +237,8 @@ namespace DoubleCube.Network
     public class PresenceInfo
     {
         public int playersOnline;
+        /// <summary>Whether this server pairs strangers.</summary>
+        public bool findsOpponents;
     }
 
     [Serializable]
@@ -343,6 +345,10 @@ namespace DoubleCube.Network
         public int number;
         public string text;
         public string nextDiceHash;
+        /// <summary>How long a stranger has left to come to the match, in a "waiting" message that also has their name.</summary>
+        public int startMs;
+        /// <summary>Who wasn't there when a match between strangers was called off: you or opponent. Empty otherwise.</summary>
+        public string calledOff;
         public SerializedClock clock;
         public string code;
         public string message;
@@ -358,6 +364,32 @@ namespace DoubleCube.Network
         public string type = "hello";
         public int protocol = NetProtocol.Version;
         public string seatToken;
+    }
+
+    /// <summary>Looks for an opponent, over a connection of its own.</summary>
+    [Serializable]
+    public class SearchRequest
+    {
+        public string type = "search";
+        public int protocol = NetProtocol.Version;
+        public string playerId;
+        public string secret;
+        public string playerName;
+        public int[] matchLengths;
+        public int waitedMs;
+    }
+
+    /// <summary>What the server answers to a search.</summary>
+    [Serializable]
+    public class QueueEnvelope
+    {
+        public string type;
+        public string roomCode;
+        public string seatToken;
+        public string opponentName;
+        public int matchLength;
+        public string code;
+        public string message;
     }
 
     [Serializable]

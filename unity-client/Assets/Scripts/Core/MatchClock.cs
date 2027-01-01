@@ -19,12 +19,13 @@ namespace DoubleCube.Core
         private readonly float _whiteBank;
         private readonly float _blackBank;
         private readonly float? _nextGameIn;
+        private readonly float? _startsWithin;
         private readonly float _toldAt;
 
         /// <summary>Whose time is running. Nobody's before both players have been there, and between games.</summary>
         public PlayerColor? Running { get; }
 
-        public MatchClock(PlayerColor? running, float free, float whiteBank, float blackBank, float? nextGameIn, float toldAt)
+        public MatchClock(PlayerColor? running, float free, float whiteBank, float blackBank, float? nextGameIn, float toldAt, float? startsWithin = null)
         {
             Running = running;
             _free = free;
@@ -32,6 +33,7 @@ namespace DoubleCube.Core
             _blackBank = blackBank;
             _nextGameIn = nextGameIn;
             _toldAt = toldAt;
+            _startsWithin = startsWithin;
         }
 
         /// <summary>What is left of this turn's free time. None for a player whose time isn't running.</summary>
@@ -58,6 +60,15 @@ namespace DoubleCube.Core
             return _nextGameIn.HasValue ? Math.Max(0f, _nextGameIn.Value - (now - _toldAt)) : (float?)null;
         }
 
+        /// <summary>Whether a match between strangers doesn't count yet, because one of them hasn't played.</summary>
+        public bool IsStarting => _startsWithin.HasValue;
+
+        /// <summary>How long whoever has to play has left before such a match is called off, or null in every other one.</summary>
+        public float? StartsWithin(float now)
+        {
+            return _startsWithin.HasValue ? Math.Max(0f, _startsWithin.Value - (now - _toldAt)) : (float?)null;
+        }
+
         /// <summary>Rounds up, so that 0:00 really means that no time is left.</summary>
         public static int WholeSeconds(float seconds)
         {
@@ -81,6 +92,8 @@ namespace DoubleCube.Core
         public int blackBankMs;
         /// <summary>Only there between two games.</summary>
         public int nextGameMs;
+        /// <summary>Only there in a match between strangers that doesn't count yet.</summary>
+        public int startMs;
 
         /// <summary>Returns null when the message had no clock in it.</summary>
         public static MatchClock Read(SerializedClock clock, float now)
@@ -88,7 +101,8 @@ namespace DoubleCube.Core
             if (string.IsNullOrEmpty(clock?.running)) return null;
             PlayerColor? running = clock.running == "none" ? (PlayerColor?)null : clock.running == "black" ? PlayerColor.Black : PlayerColor.White;
             return new MatchClock(running, clock.freeMs / 1000f, clock.whiteBankMs / 1000f, clock.blackBankMs / 1000f,
-                clock.nextGameMs > 0 ? clock.nextGameMs / 1000f : (float?)null, now);
+                clock.nextGameMs > 0 ? clock.nextGameMs / 1000f : (float?)null, now,
+                clock.startMs > 0 ? clock.startMs / 1000f : (float?)null);
         }
     }
 }

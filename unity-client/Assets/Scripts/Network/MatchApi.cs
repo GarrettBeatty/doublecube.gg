@@ -105,24 +105,33 @@ namespace DoubleCube.Network
             return Send(server, "presence", new PresenceRequest { session = session }, null, done, (_, __) => { });
         }
 
+        /// <summary>Makes sure that the server knows who this is, for whatever isn't a request to this API.</summary>
+        public static IEnumerator EnsurePlayer(string server, Action<PlayerCredentials> done, Action<string> failed)
+        {
+            PlayerCredentials player = PlayerAccount.Load(server);
+            if (player == null)
+            {
+                string problem = null;
+                yield return Send<PlayerCredentials>(server, "players", new EmptyRequest(), null,
+                    created => PlayerAccount.Save(server, player = created), (_, message) => problem = message);
+                if (player == null)
+                {
+                    failed(problem);
+                    yield break;
+                }
+            }
+            done(player);
+        }
+
         /// <summary>Sends a request that needs a player, who is made up the first time.</summary>
         private static IEnumerator SendAsPlayer<T>(string server, string path, object body, Action<T> done, Action<string> failed) where T : class
         {
             bool isRetry = false;
             for (;;)
             {
-                PlayerCredentials player = PlayerAccount.Load(server);
-                if (player == null)
-                {
-                    string problem = null;
-                    yield return Send<PlayerCredentials>(server, "players", new EmptyRequest(), null,
-                        created => PlayerAccount.Save(server, player = created), (_, message) => problem = message);
-                    if (player == null)
-                    {
-                        failed(problem);
-                        yield break;
-                    }
-                }
+                PlayerCredentials player = null;
+                yield return EnsurePlayer(server, known => player = known, failed);
+                if (player == null) yield break;
 
                 bool isUnknown = false;
                 yield return Send(server, path, body, player, done, (code, message) =>
