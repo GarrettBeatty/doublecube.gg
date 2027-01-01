@@ -32,6 +32,7 @@ Work from the top. On 2026-12-31 the owner put online play ahead of the remainin
 
 | # | Item | Done when |
 |---|---|---|
+| 3 | **Crash reports from browsers** | A crash or error in the browser version, also one while it loads, shows up in `npm run errors` with the game's version and the kind of browser. Reports go to our own server, limited in number and size, without names, invite codes, tokens or addresses. No outside service and no added cost |
 | 4 | **Online history, replay and review** | A player finishes an online game, reopens the game, and can replay and review it |
 | 5 | **Leaving counts as a loss** | Whoever leaves a match that has started loses it, both players see why, and the stored result says so |
 | 6 | **Proper resigning** | A player can offer a single game, gammon or backgammon, and the other accepts or refuses, online and against the computer |
