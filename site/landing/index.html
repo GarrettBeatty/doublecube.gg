@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://doublecube.gg/emblem.jpg">
   <style>
     /* THE SHARED STYLES */
-    main { display: flex; flex-direction: column; gap: 20px; padding-block: 4px 8px; }
+    .first { display: flex; flex-direction: column; gap: 20px; padding-block: 4px 8px; }
     .ways { display: flex; flex-direction: column; gap: 14px; }
     .title p { margin-top: 6px; color: var(--soft); }
     #players { display: inline-block; }
@@ -54,9 +54,24 @@
     .more { display: flex; flex-wrap: wrap; gap: 0 24px; }
     .more a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
 
+    section { padding-block: 40px; }
+    section:nth-of-type(odd) { background: rgb(0 0 0 / .24); }
+    h2 { margin: 0 0 6px; font-size: 1.6875rem; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; }
+    section p { color: var(--soft); max-width: 60ch; }
+    .cards { display: grid; gap: 0 32px; margin: 18px 0 0; padding: 0; list-style: none; }
+    .cards li { border-top: 1px solid var(--line); }
+    .cards h3 { margin: 14px 0 2px; font-size: 1.0625rem; font-weight: 700; }
+    .cards h3 + p { margin-bottom: 16px; }
+    .lessons a { display: grid; align-content: center; min-height: 64px; padding-block: 10px; line-height: 1.35; text-decoration: none; }
+    .lessons b { font-size: 1.0625rem; }
+    .lessons small { font-size: .9375rem; color: var(--soft); }
+    .lessons a:hover b { text-decoration: underline; }
+
+    @media (min-width: 600px) { .cards { grid-template-columns: 1fr 1fr; } }
     @media (min-width: 800px) {
+      .cards { grid-template-columns: repeat(3, 1fr); }
       footer { justify-content: flex-end; }
-      main { flex-direction: row; align-items: center; gap: clamp(32px, 5vw, 64px); min-height: calc(100svh - 68px - 76px); padding-block: 8px; }
+      .first { flex-direction: row; align-items: center; gap: clamp(32px, 5vw, 64px); min-height: calc(100svh - 68px - 84px); padding-block: 8px; }
       .ways { flex: 0 1 380px; }
       .scene { flex: 1; display: flex; justify-content: flex-end; }
       .board { max-width: max(320px, calc((100svh - 170px) * 1.46)); }
@@ -76,49 +91,73 @@
     <a href="/games">My games<span class="badge" id="waiting" role="img" hidden></span></a>
   </header>
 
-  <main class="wrap">
-    <div class="ways">
-      <div class="title">
-        <h1>Play backgammon.</h1>
-        <p>Free, in your browser, with no account.<span id="players"></span></p>
-      </div>
-      <form action="/play" id="computer">
-        <input type="hidden" name="mode" value="computer">
-        <button class="go">Play</button>
-        <details>
-          <summary><span id="chosen"></span><u>Change</u></summary>
-          <div class="choices">
-            <fieldset>
-              <legend>Difficulty</legend>
-              <div class="chips levels"><!-- LEVELS --></div>
-            </fieldset>
-            <fieldset>
-              <legend>Match length in points</legend>
-              <div class="chips"><!-- LENGTHS --></div>
-            </fieldset>
-          </div>
-        </details>
-      </form>
-      <div class="people">
-        <a href="/play?mode=friend">Play a friend</a>
-        <!-- Only shows where the server pairs strangers. -->
-        <a id="opponent" href="/play?mode=opponent" hidden>Find an opponent</a>
-      </div>
-      <form id="join">
-        <label for="code">Got a code from a friend?</label>
-        <div class="code">
-          <input id="code" name="code" placeholder="ABCD2345" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="code-problem">
-          <button>Join</button>
+  <main>
+    <div class="first wrap">
+      <div class="ways">
+        <div class="title">
+          <h1>Play backgammon.</h1>
+          <p>Free, in your browser, with no account.<span id="players"></span></p>
         </div>
-        <p id="code-problem" role="alert"></p>
-      </form>
-      <nav class="more" aria-label="More ways to play">
-        <a href="/play?mode=puzzle">Daily puzzle</a>
-        <a href="/play?mode=learn">Learn to play</a>
-        <a class="local" href="/play?mode=local">Pass and play</a>
-      </nav>
+        <form action="/play" id="computer">
+          <input type="hidden" name="mode" value="computer">
+          <button class="go">Play</button>
+          <details>
+            <summary><span id="chosen"></span><u>Change</u></summary>
+            <div class="choices">
+              <fieldset>
+                <legend>Difficulty</legend>
+                <div class="chips levels"><!-- LEVELS --></div>
+              </fieldset>
+              <fieldset>
+                <legend>Match length in points</legend>
+                <div class="chips"><!-- LENGTHS --></div>
+              </fieldset>
+            </div>
+          </details>
+        </form>
+        <div class="people">
+          <a href="/play?mode=friend">Play a friend</a>
+          <!-- Only shows where the server pairs strangers. -->
+          <a id="opponent" href="/play?mode=opponent" hidden>Find an opponent</a>
+        </div>
+        <form id="join">
+          <label for="code">Got a code from a friend?</label>
+          <div class="code">
+            <input id="code" name="code" placeholder="ABCD2345" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="code-problem">
+            <button>Join</button>
+          </div>
+          <p id="code-problem" role="alert"></p>
+        </form>
+        <nav class="more" aria-label="More ways to play">
+          <a href="/play?mode=puzzle">Daily puzzle</a>
+          <a href="/play?mode=learn">Learn to play</a>
+          <a class="local" href="/play?mode=local">Pass and play</a>
+        </nav>
+      </div>
+      <div class="scene"><!-- BOARD --></div>
     </div>
-    <div class="scene"><!-- BOARD --></div>
+
+    <section>
+      <div class="wrap">
+        <h2>New to backgammon?</h2>
+        <p>Six short lessons on the real board. You make the moves, and a wrong one gets an explanation.</p>
+        <ul class="cards lessons"><!-- LESSONS --></ul>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <h2>Why DoubleCube?</h2>
+        <ul class="cards">
+          <li><h3>Just play</h3><p>Free, with no ads, no download and no account.</p></li>
+          <li><h3>Dice you can check</h3><p>Online, every roll is fixed before the game starts. Afterwards, you can check that nobody changed one.</p></li>
+          <li><h3>Learn from your games</h3><p>Replay a finished game and see which moves cost you, and what was better.</p></li>
+          <li><h3>Friends, at your own pace</h3><p>Send a link to play. The match stays open while you're away, for up to three days between moves.</p></li>
+          <li><h3>A computer for every level</h3><p>Five levels, from a gentle start to a hard match.</p></li>
+          <li><h3>Open source</h3><p>Anyone can read <a href="https://github.com/GarrettBeatty/doublecube.gg">the code</a>, including how the dice are rolled.</p></li>
+        </ul>
+      </div>
+    </section>
   </main>
 
   <footer class="wrap">

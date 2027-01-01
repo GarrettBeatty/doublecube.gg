@@ -1,5 +1,5 @@
 // Fills in the website's pages with what they share and what the game itself has: the colors of its first theme, its
-// difficulty levels, and a drawing of the board.
+// difficulty levels and lessons, and a drawing of the board.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -12,6 +12,7 @@ export function landingPage(templateFile, scriptsFolder) {
   const [theme] = findThemes(read("Core/Themes/Themes.cs"));
   const [[words]] = findAll(read("Core/ComputerLevel.cs"), / Words = \{([^}]+)\}/g, 1);
   const levels = JSON.parse(`[${words}]`);
+  const lessons = findAll(read("Core/Tutorial/Lessons.cs"), /new Lesson\("([^"]+)", "([^"]+)", "([^"]+)"/g, 6);
 
   const lengths = JSON.parse(`[${findAll(read("Core/MatchState.cs"), /SupportedLengths = \{([^}]+)\}/g, 1)[0][0]}]`);
   const [[usualLength]] = findAll(read("Core/MatchState.cs"), /DefaultLength = (\d+)/g, 1);
@@ -25,6 +26,7 @@ export function landingPage(templateFile, scriptsFolder) {
   };
   const home = {
     "<!-- BOARD -->": board(),
+    "<!-- LESSONS -->": lessons.map(lessonLink).join("\n          "),
     "<!-- LEVELS -->": levels.map((word, i) => levelChoice(word, i + 1, i === Number(usualLevel))).join("\n                "),
     "<!-- LENGTHS -->": lengths.map((length) => lengthChoice(length, length === Number(usualLength))).join("\n                "),
   };
@@ -54,6 +56,10 @@ function levelChoice(word, level, isUsual) {
 
 function lengthChoice(length, isUsual) {
   return `<label><input type="radio" name="length" value="${length}"${isUsual ? " checked" : ""}><span>${length}</span></label>`;
+}
+
+function lessonLink([id, title, summary]) {
+  return `<li><a href="/play?mode=learn&amp;lesson=${id}"><b>${escape(title)}</b><small>${escape(summary)}</small></a></li>`;
 }
 
 function escape(text) {
