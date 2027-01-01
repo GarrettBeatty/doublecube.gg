@@ -17,6 +17,7 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 
 | Item | Mostly changes |
 |---|---|
+| Proper resigning, one permanent link per match, quick chat and checkable dice, one after another | `room.ts`, `rules.ts`, `protocol.ts`, `record.ts` and `api.ts` in `server/src`, `site/src`, the online session, match screens and replay in `unity-client` |
 
 ## Finished
 
