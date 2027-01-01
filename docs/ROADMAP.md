@@ -72,7 +72,7 @@ Updating dependencies and fixing problems that players can see may go ahead of t
 | Feature | What it does | Size |
 |---|---|---|
 | ☐ Find an opponent | Matches you with a stranger while you play the computer. Done, and switched off on doublecube.gg | M |
-| ☐ Sign in with Apple or Google | Optional. Moves your matches between devices, and gets them back after clearing a browser. Google in the browser version is done, and so far only on for staging | M |
+| ☐ Sign in with Apple or Google | Optional. Moves your matches between devices, and gets them back after clearing a browser. Google in the browser version is done, but so far Google only lets test users in | M |
 | ☐ Ratings | A visible number for rated matches | M |
 | ☐ Friends list | Challenge someone again without a new link | M |
 | ☐ Your-turn notifications | Matches already wait for days; this tells you when it's your move while the game is closed | M |

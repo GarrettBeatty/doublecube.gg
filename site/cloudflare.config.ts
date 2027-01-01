@@ -40,11 +40,11 @@ export default defineConfig(({ mode }) => {
         PLAYERS: bindings.durableObject({ worker: name, exportName: "PlayerObject" }),
         MATCHMAKER: bindings.durableObject({ worker: name, exportName: "MatchmakerObject" }),
         FIND_OPPONENT: bindings.text(findOpponent),
-        // Only on staging until the owner opens it to players (docs/STATUS.md). It also needs
+        // Google only lets its test users in until the project is published there (docs/STATUS.md). It also needs
         // GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, both as secrets. Without them it stays off. First apply
         // migrations/0003_sign_in.sql. Once players have signed in, don't just switch it off: deleting a profile would
         // then leave behind how they signed in.
-        SIGN_IN: bindings.text(isStaging ? "on" : "off"),
+        SIGN_IN: bindings.text("on"),
         // Set by the publish workflow, see src/release-tests.ts.
         RELEASE_KEY_HASH: bindings.text(process.env.RELEASE_KEY_HASH ?? ""),
         // Per visitor address and minute
