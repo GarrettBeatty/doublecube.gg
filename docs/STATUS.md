@@ -16,7 +16,7 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 
 ## In progress
 
-Nothing.
+- The new game: own themes and the statistics setting (queue item P4). On the branch `autonomy`. Changes `app/` and `site/`.
 
 ## Finished
 
