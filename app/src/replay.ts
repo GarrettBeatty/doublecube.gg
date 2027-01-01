@@ -1,5 +1,5 @@
 import type { MatchLength, PlayerColor } from "../../server/src/protocol";
-import { EventType } from "../../server/src/record";
+import { EventType, type GameRecord } from "../../server/src/record";
 import { Board, placeOf } from "./board";
 import { feel } from "./feel";
 import { costliest, highlight, verdictOf, type Decision, type Review } from "./engine/review";
@@ -10,6 +10,7 @@ import { isOff } from "./paths";
 import { ask, asStep, find, points, showPlayers } from "./screen";
 import { describeDecision, describeTrend, describeVerdict, summarize, titleOf } from "./review-words";
 import { SITE } from "./settings";
+import { checkDice } from "./online/check-dice";
 import { timelineOf, type Stop } from "./timeline";
 
 const PAUSES: Partial<Record<number, number>> = { [EventType.roll]: 1250, [EventType.double]: 1800, [EventType.take]: 1800 };
@@ -22,10 +23,22 @@ export function start(request: URLSearchParams): void {
   const leave = () => (request.get("from") === "game" ? location.replace(location.pathname) : location.assign(`${SITE}/games`));
   const record = finishedGames().find(({ finishedAt }) => String(finishedAt) === request.get("game"));
   if (!record) return ask("This game isn't here any more", "Only the last 20 games stay on this device.", [{ label: "My games", act: () => location.assign(`${SITE}/games`) }]);
-  replay(record, leave, request.has("review"));
+  // Only the person's own decisions are judged, or both sides' when two shared this device.
+  replay(record, leave, request.has("review"), record.whiteName === "You" ? "white" : null);
 }
 
-function replay(record: LocalRecord, leave: () => void, startsReview: boolean): void {
+/** An online game, by its link. Anyone can open it. @param color The side that this player had, if they were in it. */
+export function startShared(record: GameRecord, color: PlayerColor | null, code: string, request: URLSearchParams): void {
+  const own = color && { [color === "white" ? "whiteName" : "blackName"]: "You" };
+  const leave = () => location.assign(color ? `${SITE}/games` : `${SITE}/j/${code}`);
+  replay({ ...record, ...own }, leave, request.has("review"), color);
+  if (!record.dice) return;
+  const button = find("check-dice");
+  button.hidden = false;
+  button.addEventListener("click", () => { find<HTMLDialogElement>("options").close(); checkDice(record); });
+}
+
+function replay(record: LocalRecord, leave: () => void, startsReview: boolean, viewer: PlayerColor | null): void {
   const stops = timelineOf(record);
   const nameOf = (color: PlayerColor) => (color === "white" ? record.whiteName : record.blackName);
   const nothing = () => {};
@@ -33,8 +46,7 @@ function replay(record: LocalRecord, leave: () => void, startsReview: boolean): 
   const [position, run] = [find<HTMLInputElement>("position"), find<HTMLButtonElement>("run")];
   let at = 0;
   let timer = 0;
-  // Only the person's own decisions are judged, or both sides' when two shared this device.
-  const viewer: PlayerColor | null = record.whiteName === "You" ? "white" : null;
+  board.flip(viewer === "black");
   const [judge, summary] = [find<HTMLButtonElement>("judge"), find<HTMLDialogElement>("review")];
   let review: Review | null = null;
   /** What to say while the review isn't ready. */

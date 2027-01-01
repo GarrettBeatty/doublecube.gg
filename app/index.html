@@ -6,18 +6,23 @@
   <title>Play backgammon - DoubleCube</title>
   <meta name="theme-color" content="#283362">
   <meta name="robots" content="noindex">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://doublecube.gg/board">
+  <meta property="og:title" content="Play backgammon on DoubleCube">
+  <meta property="og:description" content="Free, open-source backgammon in your browser.">
   <script type="module" src="/src/main.ts"></script>
 </head>
 <body>
   <header class="wrap">
     <a class="name" href="/">DoubleCube</a>
+    <button id="talk" class="quiet" aria-label="Chat" aria-expanded="false" hidden><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M5 3h14a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-7l-5 4.5V17H5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z"/></svg><i hidden></i></button>
     <button id="menu" class="quiet">Menu</button>
   </header>
 
   <main>
     <div id="score">
-      <div class="player" id="black"><i></i><b>Black</b><span class="pips"></span><span class="points"></span></div>
-      <div class="player" id="white"><i></i><b>White</b><span class="pips"></span><span class="points"></span></div>
+      <div class="player" id="black"><i></i><b>Black</b><span class="pips"></span><span class="clock" hidden></span><span class="points"></span></div>
+      <div class="player" id="white"><i></i><b>White</b><span class="pips"></span><span class="clock" hidden></span><span class="points"></span></div>
     </div>
     <div id="table"><div id="board"></div></div>
     <div id="controls">
@@ -42,6 +47,46 @@
       </div>
     </div>
   </main>
+
+  <section id="chat" aria-label="Chat" hidden>
+    <header><b>Chat</b><button class="quiet" id="mute"></button><button class="quiet" id="close-chat" aria-label="Close the chat">&times;</button></header>
+    <ol role="log"></ol>
+    <form><input id="message" maxlength="200" placeholder="Type a message" aria-label="Your message" autocomplete="off" enterkeyhint="send"><button class="go">Send</button></form>
+  </section>
+
+  <p id="toast" role="status" hidden></p>
+
+  <dialog id="friend" closedby="none">
+    <form id="new-invite">
+      <h2>Play a friend</h2>
+      <p>You get a link to send them. They need no account.</p>
+      <label>Your name <input name="name" maxlength="24" autocomplete="nickname" required></label>
+      <fieldset><legend>Match length in points</legend><div class="chips"></div></fieldset>
+      <label class="switch"><input type="checkbox" name="clock"> <span>With a clock<small></small></span></label>
+      <p class="problem" role="alert"></p>
+      <div class="buttons"><button class="go">Make the link</button><button type="button" class="quiet back">Back</button></div>
+    </form>
+    <div id="open-invite" hidden>
+      <h2>Invite your friend</h2>
+      <p>Send them this link. You can also read them the code <b class="code"></b>.</p>
+      <input class="link" readonly aria-label="The link for your friend">
+      <p class="status" role="status"></p>
+      <div class="buttons"><button class="go" id="send-link"></button><button class="quiet" id="cancel-invite">Cancel it</button></div>
+      <p>The link works for a day. You don't have to wait here: <a href="/games">My games</a> leads back.</p>
+    </div>
+    <form id="invitation" hidden>
+      <h2></h2>
+      <p></p>
+      <label>Your name <input name="name" maxlength="24" autocomplete="nickname" required></label>
+      <p class="problem" role="alert"></p>
+      <div class="buttons"><button class="go">Join</button><button type="button" class="quiet back">Not now</button></div>
+    </form>
+    <div id="shared-games" hidden>
+      <h2></h2>
+      <ol></ol>
+      <div class="buttons"><button class="quiet back">Home page</button></div>
+    </div>
+  </dialog>
 
   <dialog id="question" closedby="none"><h2></h2><p></p><div class="buttons"></div></dialog>
 
@@ -88,7 +133,10 @@
     <label class="switch" id="flipping"><input type="checkbox" id="flip"> Turn the board to Black's side on Black's turn</label>
     <label class="switch" id="sharing" hidden><input type="checkbox" id="share"> Share usage statistics to help improve the game</label>
     <button class="quiet" id="all-lessons" hidden>All lessons</button>
+    <button class="quiet" id="share-watching" hidden>Share a link to watch</button>
+    <button class="quiet" id="check-dice" hidden>Check these dice</button>
     <button class="danger" id="resign">Resign this game</button>
+    <button class="danger" id="give-up" hidden>Give up the match</button>
     <a class="button" id="others" href="/new">Other ways to play</a>
     <button class="quiet" value="close">Close</button>
   </dialog>

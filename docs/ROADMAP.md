@@ -43,9 +43,9 @@ Work from the top. On 2027-01-01 the owner decided to move the game out of Unity
 
 | # | Item | Done when |
 |---|---|---|
-| P7 | **The new game: online** | Section 7 is ticked, and the rest of section 3. Too big for one session: start with playing a friend (A2) |
+| P7 | **The new game: online** | Section 7 is ticked. Playing a friend, links, watching and chat are built, so what is left is finding an opponent |
 | P8 | **The new game goes live, and Unity goes** | Sections 8 and 9 are ticked |
-| A2 | **Invite a friend on the website** | *Play a friend* makes the link, shares it and waits for the friend on the website. The board opens once the friend has joined. The screens in the game stay for the phone apps |
+| A2 | **Invite a friend on the website** | *Play a friend* makes the link, shares it and waits for the friend on the website. The board opens once the friend has joined. Built with P7 as part of the new game, and leaves this list once it is confirmed live |
 | B | **House rules page** | A short page of conduct and terms, linked from the home page and the game. The text goes live when the owner has approved it |
 | C | **Pressure test** | A script plays many matches with watchers at once against staging. What the server can take, and what gave way first, is written down |
 | D | **"How our dice work" page** | A short page in plain language, linked from the home page and from CHECK THESE DICE. It says how online dice are made and checked, and also what the check can't show, and that games against the computer and pass and play have ordinary random dice. See [DESIGN.md](DESIGN.md), section 2.7 |

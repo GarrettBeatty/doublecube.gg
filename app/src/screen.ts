@@ -15,7 +15,9 @@ question.addEventListener("cancel", (event) => event.preventDefault());
 // Browsers let a second Escape through, but these questions need an answer.
 question.addEventListener("keydown", (event) => { if (event.key === "Escape") event.preventDefault(); });
 
-export function ask(title: string, text: string, answers: Answer[]): void {
+/** @param isModal False leaves the chat and the menu within reach. */
+export function ask(title: string, text: string, answers: Answer[], isModal = true): void {
+  closeQuestion();
   question.querySelector("h2")!.textContent = title;
   const details = question.querySelector("p")!;
   details.textContent = text;
@@ -38,7 +40,24 @@ export function ask(title: string, text: string, answers: Answer[]): void {
     });
     return button;
   }));
-  if (!question.open) question.showModal();
+  if (isModal) question.showModal();
+  else question.show();
+}
+
+/** For a question that nobody has to answer any more. */
+export function closeQuestion(): void {
+  question.close();
+}
+
+/** Hands a link or a result on: to the phone's share sheet, or to the clipboard. Returns what to tell the player, if anything. */
+export async function share(text: string, url: string, isLinkOnly = false): Promise<string> {
+  // Computers have share sheets too, but copying is what people expect there.
+  if ("share" in navigator && matchMedia("(pointer: coarse)").matches) {
+    // Closing the sheet without choosing anything counts as an error.
+    await navigator.share({ text, url }).catch(() => {});
+    return "";
+  }
+  return navigator.clipboard.writeText(isLinkOnly ? url : text + url).then(() => "Copied", () => "Can't copy");
 }
 
 /** A button under the instructions of a lesson or puzzle. */
@@ -80,7 +99,7 @@ export function asStep({ from, to, hits }: PlayedMove): Step {
 
 interface Checkers { points: number[]; whiteBar: number; blackBar: number; turn: PlayerColor }
 
-export function showPlayers(position: Checkers, match: Pick<Match, "length" | "whiteScore" | "blackScore">, names: Record<PlayerColor, string>, isPlaying: boolean): void {
+export function showPlayers(position: Checkers, match: Pick<Match, "length" | "whiteScore" | "blackScore"> | null, names: Record<PlayerColor, string>, isPlaying: boolean): void {
   for (const color of ["white", "black"] as const) {
     const row = find(color);
     row.classList.toggle("turn", position.turn === color && isPlaying);
@@ -88,7 +107,7 @@ export function showPlayers(position: Checkers, match: Pick<Match, "length" | "w
     const word = document.createElement("span");
     word.textContent = " pips";
     row.querySelector(".pips")!.replaceChildren(String(pipsOf(position, color)), word);
-    row.querySelector(".points")!.textContent = `${color === "white" ? match.whiteScore : match.blackScore}/${match.length}`;
+    row.querySelector(".points")!.textContent = match ? `${color === "white" ? match.whiteScore : match.blackScore}/${match.length}` : "";
   }
 }
 

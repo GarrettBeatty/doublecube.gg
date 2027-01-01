@@ -9,7 +9,7 @@ import { feel } from "./feel";
 import { isOff, pathsFrom, quickMove, swapDice, targetsFrom, undoLast, withHits, type PlayedMove } from "./paths";
 import { describeForOthers, PuzzleAnswers, PUZZLES_KEY, scoreOfLoss } from "./puzzle/answers";
 import { numberOn, puzzleNumber, readPlay, readPuzzles, setUpPuzzle, writePlay } from "./puzzle/puzzle";
-import { asStep, find, makeButton, say, showPlayers } from "./screen";
+import { asStep, find, makeButton, say, share as shareText, showPlayers } from "./screen";
 import { SITE } from "./settings";
 
 const MIDNIGHT = "The next puzzle comes at midnight.";
@@ -98,14 +98,7 @@ export function start(): void {
   async function share(): Promise<void> {
     feel.click();
     const text = describeForOthers(number, result!.loss, answers.streakOn(number));
-    const url = "https://doublecube.gg/";
-    // Computers have share sheets too, but copying is what people expect there.
-    if ("share" in navigator && matchMedia("(pointer: coarse)").matches) {
-      // Closing the sheet without choosing anything counts as an error.
-      return navigator.share({ text, url }).catch(() => {});
-    }
-    const hasCopied = await navigator.clipboard.writeText(text + url).then(() => true, () => false);
-    shareButton.textContent = hasCopied ? "Copied" : "Can't copy";
+    shareButton.textContent = (await shareText(text, "https://doublecube.gg/")) || "Share";
     setTimeout(() => { shareButton.textContent = "Share"; }, 2500);
   }
 
@@ -114,9 +107,7 @@ export function start(): void {
     board.show(state);
     board.showDice(state.dice, state.remainingDice, "white", isNew);
     board.markMovable(isOpen() ? state.legalMoves.map((move) => placeOf(move.from, "from")) : []);
-    showPlayers(state, { length: 1, whiteScore: 0, blackScore: 0 }, { white: "You", black: "Opponent" }, isOpen());
-    // There is no match in a puzzle.
-    for (const score of document.querySelectorAll(".points")) score.textContent = "";
+    showPlayers(state, null, { white: "You", black: "Opponent" }, isOpen());
 
     undo.hidden = reset.hidden = result !== null || (isChecking && earlier !== undefined);
     undo.disabled = reset.disabled = !isOpen() || moves.length === 0;

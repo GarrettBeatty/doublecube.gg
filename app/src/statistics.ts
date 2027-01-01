@@ -8,6 +8,9 @@ export const ANSWER_KEY = "doublecube.statistics";
 // The levels' former names, so that numbers from before and after can be compared.
 const LEVEL_NAMES = ["Pip", "Marlow", "Odette", "Bastian", "The Professor"];
 
+/** The computer's, or null for two players on one device. */
+type Level = number | "online" | null;
+
 export const statistics = {
   /** Whether they go anywhere, so that asking makes sense. */
   get isAvailable(): boolean {
@@ -27,15 +30,15 @@ export const statistics = {
   start(): void {
     if (this.isShared) window.doubleCubeAnalytics?.setEnabled(true);
   },
-  matchStarted(level: number | null): void {
-    log("match_start", { mode: modeOf(level), difficulty: level === null ? "none" : LEVEL_NAMES[level - 1] });
+  matchStarted(level: Level): void {
+    log("match_start", { mode: modeOf(level), difficulty: typeof level === "number" ? LEVEL_NAMES[level - 1] : "none" });
   },
-  matchEnded(level: number | null, winner: string, winType: string, moves: number): void {
+  matchEnded(level: Level, winner: string, winType: string, moves: number): void {
     log("match_end", { mode: modeOf(level), winner: capitalized(winner), win_type: capitalized(winType), moves });
   },
 };
 
-const modeOf = (level: number | null) => (level === null ? "local" : "vs_ai");
+const modeOf = (level: Level) => (level === null ? "local" : level === "online" ? "online" : "vs_ai");
 const capitalized = (word: string) => word[0].toUpperCase() + word.slice(1);
 
 function log(name: string, parameters: Record<string, string | number>): void {

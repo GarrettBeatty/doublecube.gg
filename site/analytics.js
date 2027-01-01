@@ -31,7 +31,7 @@
       allow_google_signals: false,
       allow_ad_personalization_signals: false,
       // An invite's address holds its code, which lets anyone take the seat, so the real address mustn't be sent.
-      page_location: location.origin + (location.pathname === "/board" ? "/board" : "/play"),
+      page_location: location.origin + (location.pathname === "/play" ? "/play" : "/board"),
       page_referrer: document.referrer && new URL(document.referrer).origin,
     });
     const instance = analytics.initializeAnalytics(initializeApp(window.doubleCubeFirebaseConfig));

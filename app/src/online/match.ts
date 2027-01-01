@@ -1,0 +1,557 @@
+import type { MatchLoss, PlayerColor, SerializedMatchState, ServerMessage, WinType } from "../../../server/src/protocol";
+import { BackgammonGame, opponentOf } from "../../../server/src/rules";
+import { Board, indexOf, placeOf, type BoardEvents } from "../board";
+import { celebrate } from "../confetti";
+import { feel } from "../feel";
+import { isOff, pathsFrom, quickMove, resignChoices, swapDice, targetsFrom } from "../paths";
+import { ask, asStep, closeQuestion, find, points, share, showPlayers, wait, type Answer } from "../screen";
+import { askAboutStatistics, settings, SITE } from "../settings";
+import { statistics } from "../statistics";
+import { Chat } from "./chat";
+import { formatTime, FREE_SECONDS, MatchClock } from "./clock";
+import { MatchConnection } from "./connection";
+import { seedFor } from "./dice-notes";
+import { closeLobby, showOpenInvite } from "./lobby";
+import { linkTo, SERVER } from "./server";
+import { ServerGame } from "./server-game";
+
+const PASS_MS = 1700;
+const RESULT_MS = 1100;
+/** Short interruptions aren't worth mentioning. */
+const AWAY_MS = 6000;
+const WIN_NAMES: Record<WinType, string> = { normal: "Single game", gammon: "Gammon", backgammon: "Backgammon" };
+const FACTORS: Record<WinType, number> = { normal: 1, gammon: 2, backgammon: 3 };
+
+const nothing = () => {};
+/** What touching the board does, which is nothing before a match is open. */
+let touch: BoardEvents = { pickUp: () => [], drop: nothing, quickMove: nothing, tapDice: nothing, tapCube: nothing };
+const board = new Board(find("board"), find("table"), {
+  pickUp: (place) => touch.pickUp(place),
+  drop: (from, to) => touch.drop(from, to),
+  quickMove: (from) => touch.quickMove(from),
+  tapDice: () => touch.tapDice(),
+  tapCube: () => touch.tapCube(),
+});
+
+/** The start of a game behind the questions that come before a match. */
+export function showEmptyBoard(): void {
+  hideForOnline();
+  const position = new BackgammonGame().serialize();
+  board.show(position);
+  showPlayers(position, null, { white: "You", black: "Your friend" }, false);
+}
+
+function hideForOnline(): void {
+  for (const id of ["match", "flipping", "resign", "hint", "playing"]) find(id).hidden = true;
+}
+
+/** Opens one match, to play in it, or to watch it without a token. */
+export function openMatch(code: string, seatToken: string | null): void {
+  hideForOnline();
+  const [main, undo, double] = ["main", "undo", "double"].map((id) => find<HTMLButtonElement>(id));
+  const menu = find<HTMLDialogElement>("options");
+
+  let me: PlayerColor | null = null;
+  let names: Record<PlayerColor, string> = { white: "White", black: "Black" };
+  let match: SerializedMatchState | null = null;
+  let table = new ServerGame(null, () => false);
+  let clock: MatchClock | null = null;
+  let result: Extract<ServerMessage, { type: "game_over" }> | null = null;
+  let lastNumber = 0;
+  let moveCount = 0;
+  let watchers = 0;
+
+  let isOpponentHere = true;
+  let awaySince = 0;
+  let hasBothArrived = false;
+  let hasLost = false;
+  /** A stranger who was found for this match and isn't here yet. */
+  let awaited: { name: string; until: number } | null = null;
+
+  /** While something is shown that shouldn't be interrupted, and while the server is asked for something only it knows. */
+  let isBusy = false;
+  let isAsking = false;
+  let isReady = false;
+  let isOpponentReady = false;
+  let hasEnded = false;
+  let news = "";
+  let question = "";
+  let wasShort = false;
+
+  touch = {
+    pickUp(place) {
+      const targets = canAct() ? targetsFrom(table.game, place) : [];
+      if (targets.length > 0) feel.pickUp();
+      return targets;
+    },
+    drop(from, to) {
+      const steps = canAct() && pathsFrom(table.game, indexOf(from, me!)).get(indexOf(to, me!));
+      if (steps) play(steps);
+    },
+    quickMove(from) {
+      const move = canAct() && quickMove(table.game, indexOf(from, me!));
+      if (move) play([move]);
+    },
+    tapDice() {
+      if (!canAct()) return;
+      if (table.game.turnPhase === "roll") roll();
+      else if (swapDice(table.game)) { feel.click(); show(); }
+    },
+    tapCube() { if (!double.disabled && !double.hidden) offerDouble(); },
+  };
+
+  const connection = new MatchConnection(`${SERVER.replace(/^http/, "ws")}/ws/match/${code}`, seatToken, {
+    receive: (message) => { queue = queue.then(() => receive(message)).catch((error) => console.error(error)); },
+    change(isConnected) {
+      hasLost = !isConnected;
+      isAsking = false;
+      if (match) show();
+      else if (!isConnected && !awaited) showOpenInvite(code, "Connecting...", cancelInvite);
+    },
+    fail: (reason) => end("This match isn't open here", reason),
+  });
+  /** One message after the other, because some take a moment to show. */
+  let queue = Promise.resolve();
+  const chat = new Chat(code, seatToken ? (text) => connection.send({ type: "chat", text }) : null);
+
+  const nameOf = (color: PlayerColor) => (color === me ? "You" : names[color]);
+  const does = (color: PlayerColor, verb: string) => `${nameOf(color)} ${color === me ? verb : `${verb}s`}`;
+  const opponent = () => names[opponentOf(me ?? "white")];
+  const isMatchOver = () => match !== null && Math.max(match.whiteScore, match.blackScore) >= match.length;
+  const canAct = () => me !== null && connection.isConnected && !isBusy && !isAsking && !hasEnded && !result && table.isMyTurn && !table.resignOffer;
+  /** Whether a player who goes away now could run out of time. */
+  const isTimed = () => me !== null && clock !== null && hasBothArrived && !isMatchOver() && !hasEnded;
+
+  // ------------------------------------------------------------------
+  // What the player does
+  // ------------------------------------------------------------------
+
+  function play(steps: { from: number; to: number }[]): void {
+    table.play(steps);
+    moveCount += steps.length;
+    const last = table.moves.at(-1);
+    if (last) soundOf(last)();
+    news = "";
+    show();
+  }
+
+  const soundOf = ({ to, hits }: { to: number; hits: boolean }) => (hits ? feel.hit : isOff(to) ? feel.off : feel.move);
+
+  /** For what only the server can answer. */
+  function request(send: () => boolean): void {
+    isAsking = send();
+    refresh();
+  }
+
+  function roll(): void {
+    request(() => connection.send({ type: "roll_dice" }));
+  }
+
+  function offerDouble(): void {
+    feel.click();
+    request(() => connection.send({ type: "offer_double" }));
+  }
+
+  function goOn(): void {
+    if (table.resignOffer?.by === me) return request(() => connection.send({ type: "respond_resign", accept: false }));
+    if (!canAct()) return;
+    if (table.game.turnPhase === "roll") return roll();
+    if (table.game.turnPhase !== "move" || table.game.getLegalMoves().length > 0) return;
+    table.endTurn();
+    news = "";
+    feel.turn();
+    show();
+  }
+
+  function askToResign(): void {
+    const { game } = table;
+    const score = me === "white" ? match!.blackScore : match!.whiteScore;
+    const choices = resignChoices(game, me!, match!.length - score);
+    const text = choices.length === 1
+      ? `${opponent()} will score ${points(game.doublingCube)}.`
+      : `${opponent()} can refuse if there's more to win by playing on. The biggest offer always ends the game.`;
+    ask("Resign this game?", text, [
+      ...choices.map((type) => ({
+        label: choices.length === 1 ? "Resign" : `${WIN_NAMES[type]}: ${points(game.doublingCube * FACTORS[type])}`,
+        isDanger: true,
+        act: () => request(() => connection.send({ type: "resign", winType: type })),
+      })),
+      { label: "Cancel", act: () => {} },
+    ]);
+  }
+
+  function askToGiveUp(): void {
+    const isLoss = hasBothArrived && !isMatchOver();
+    const effect = isLoss ? `You lose it, and ${opponent()} wins.`
+      : isMatchOver() ? "It's already decided, so this only closes it."
+      : clock?.startsWithin(performance.now()) != null ? "It hasn't really begun, so nobody loses."
+      : `${opponent()} hasn't been here yet, so nobody loses.`;
+    ask("Give up this match?", effect + (isTimed() ? "" : " To take a break, just leave the page. Nothing is lost."), [
+      { label: "Give up", isDanger: true, act: () => {
+        // The opponent may have arrived while the question was open.
+        if (isLoss !== (hasBothArrived && !isMatchOver())) return askToGiveUp();
+        if (!leave()) ask("There's no connection right now", "Please try again in a moment.", [{ label: "OK", act: () => {} }]);
+      } },
+      { label: "Cancel", act: () => {} },
+    ]);
+  }
+
+  /** Ends the match for both players, or closes one that is over. */
+  function leave(): boolean {
+    if (!connection.send({ type: "leave_match" })) return false;
+    hasEnded = true;
+    // A moment for the message to get away
+    setTimeout(() => location.assign(`${SITE}/`), 150);
+    return true;
+  }
+
+  function cancelInvite(): void {
+    ask("Cancel this invite?", "The link will stop working.", [
+      // The friend may have joined while the question was open.
+      { label: "Cancel it", isDanger: true, act: () => { if (!match && !leave()) cancelInvite(); } },
+      { label: "Keep it", act: () => {} },
+    ]);
+  }
+
+  // ------------------------------------------------------------------
+  // What the server says
+  // ------------------------------------------------------------------
+
+  async function receive(message: ServerMessage): Promise<void> {
+    if ("clock" in message && message.clock) {
+      clock = new MatchClock(message.clock, performance.now());
+      // Strangers can both be here without the match counting yet.
+      if (clock.running) hasBothArrived = true;
+    }
+    if ("nextDiceHash" in message && message.nextDiceHash) connection.send({ type: "dice_seed", hash: message.nextDiceHash, seed: seedFor(message.nextDiceHash) });
+
+    switch (message.type) {
+      case "waiting":
+        awaited = message.opponentName ? { name: message.opponentName, until: performance.now() + (message.startMs ?? 0) } : null;
+        if (awaited) closeLobby();
+        else showOpenInvite(code, "Waiting for your friend to open the link...", cancelInvite);
+        return refresh();
+
+      case "match_started":
+      case "match_resumed": {
+        const isNew = message.type === "match_started";
+        const isFirst = me === null;
+        if (isFirst || me !== message.playerColor) table = new ServerGame(message.playerColor, (action) => connection.send(action));
+        me = message.playerColor;
+        names = { white: message.opponentName, black: message.opponentName };
+        isOpponentHere = message.opponentIsHere;
+        awaySince = performance.now();
+        hasBothArrived ||= message.bothArrived ?? false;
+        if (isNew && message.match.gameNumber === 1) {
+          hasBothArrived = message.bothArrived ?? false;
+          moveCount = 0;
+          statistics.matchStarted("online");
+        }
+        chat.setOpponent(message.opponentName);
+        begin(message.match, message.state, isNew, isNew ? describeStart(message.match) : isFirst ? "You're back in the match." : "");
+        return;
+      }
+
+      case "watching":
+        names = { white: message.whiteName, black: message.blackName };
+        begin(message.match, message.state, message.isNewGame, message.isNewGame
+          ? message.match.gameNumber === 1 ? "They're playing again!" : `Game ${message.match.gameNumber}.${message.match.isCrawfordGame ? " Crawford game, no doubling." : ""}`
+          : `You're watching ${message.whiteName} play ${message.blackName}.`);
+        return;
+
+      case "state_update": {
+        const [, color, action] = /^(white|black)_(\w+)$/.exec(message.lastEvent ?? "") ?? [];
+        const actor = (color ?? table.game.turn) as PlayerColor;
+        isAsking = false;
+        if (!table.update(message.state, message.lastEvent, message.move)) return refresh();
+        news = "";
+        if (action === "moved") { moveCount++; if (table.moves.length > 0) soundOf(table.moves.at(-1)!)(); }
+        else if (action === "ended_turn") feel.turn();
+        else if (action === "rolled") feel.roll();
+        else if (action === "rolled_no_moves") return showPass(actor, message.state.dice);
+        else if (action === "offered_double") news = actor === me ? `You doubled. Waiting for ${opponent()}...` : me ? "" : `${does(actor, "double")} to ${message.state.doublingCube * 2}.`;
+        else if (action === "accepted_double") news = `${does(actor, "take")}. The cube is now at ${message.state.doublingCube}.`;
+        else if (action === "refused_resignation") news = actor === me ? "" : `${nameOf(actor)} refuses, and plays on to win more.`;
+        else if (action === "withdrew_resignation") news = actor === me ? "" : `${nameOf(actor)} took the offer to resign back.`;
+        else if ((action === "ready_for_next_game" || action === "requested_rematch") && actor !== me) {
+          isOpponentReady = true;
+          news = action === "requested_rematch" ? `${nameOf(actor)} wants a rematch.` : `${nameOf(actor)} is ready for the next game.`;
+        }
+        return show(action === "rolled");
+      }
+
+      case "game_over":
+        return finish(message);
+
+      case "opponent_presence": {
+        const wasAway = !isOpponentHere && performance.now() - awaySince > AWAY_MS;
+        isOpponentHere = message.isHere;
+        awaySince = performance.now();
+        if (clock?.startsWithin(performance.now()) == null) hasBothArrived ||= message.isHere;
+        if (wasAway && message.isHere) news = `${opponent()} is here.`;
+        return refresh();
+      }
+
+      case "watchers":
+        watchers = message.count - (me ? 0 : 1);
+        return refresh();
+
+      case "chat":
+        return chat.receive(message.by, nameOf(message.by), message.text, me !== null && message.by !== me);
+
+      case "match_closed":
+        return describeClosing(message);
+
+      case "error":
+        isAsking = false;
+        if (match && message.code !== "CHAT_TOO_FAST") table.correct();
+        news = message.message;
+        if (match) show();
+        return;
+    }
+  }
+
+  function begin(newMatch: SerializedMatchState, state: Parameters<ServerGame["load"]>[0], isNewGame: boolean, words: string): void {
+    match = newMatch;
+    awaited = null;
+    isAsking = false;
+    if (isNewGame || state.turnPhase !== "game_over") { result = null; isReady = isOpponentReady = false; }
+    closeLobby();
+    find("playing").hidden = me === null;
+    find("resign").hidden = find("give-up").hidden = me === null;
+    find("share-watching").hidden = false;
+    board.flip(me === "black");
+    table.load(state, isNewGame);
+    news = words;
+    if (isNewGame) feel.roll();
+    show(isNewGame);
+  }
+
+  function describeStart({ gameNumber, isCrawfordGame, length }: SerializedMatchState): string {
+    if (gameNumber > 1) return `Game ${gameNumber}.${isCrawfordGame ? " Crawford game, no doubling." : ""}`;
+    return clock ? `You have ${FREE_SECONDS} free seconds a turn, then your own time runs.` : `A match to ${points(length)} against ${opponent()}.`;
+  }
+
+  async function showPass(player: PlayerColor, dice: number[]): Promise<void> {
+    isBusy = true;
+    feel.roll();
+    show();
+    board.showDice(dice, dice[0] === dice[1] ? [...dice, ...dice] : dice, player, true);
+    news = `${nameOf(player)} rolled ${dice.join("-")} and can't move.`;
+    refresh();
+    await wait(PASS_MS);
+    isBusy = false;
+    news = "";
+    feel.turn();
+    show();
+  }
+
+  async function finish(message: NonNullable<typeof result>): Promise<void> {
+    // Sent again after a reconnect, which is no reason to celebrate twice.
+    const isRepeated = result !== null;
+    result = message;
+    match = message.match;
+    lastNumber = message.number ?? 0;
+    isAsking = false;
+    table.finish(message.state);
+    news = me ? "" : describeResult(message);
+    if (isRepeated) return show();
+    if (me && isMatchOver()) statistics.matchEnded("online", message.winner, message.winType, moveCount);
+    isBusy = true;
+    show();
+    if (message.winner === me) { feel.win(); celebrate(); } else feel.turn();
+    // A moment to see how the game ended
+    await wait(RESULT_MS);
+    isBusy = false;
+    show();
+  }
+
+  function describeResult({ winner, winType, pointsAwarded }: NonNullable<typeof result>): string {
+    const kind = winType === "normal" ? "" : ` with a ${winType}`;
+    return isMatchOver() ? `${does(winner, "win")} the match${kind}.` : `${does(winner, "win")} ${points(pointsAwarded)}${kind}.`;
+  }
+
+  function describeClosing({ winner, calledOff, opponentLeft }: Extract<ServerMessage, { type: "match_closed" }>): void {
+    if (calledOff) return end("The match was called off", calledOff === "you" ? "You weren't there in time. Nobody loses." : `${awaited?.name ?? opponent()} wasn't there. Nobody loses.`);
+    if (!match) return end("This invite is no longer open", "You can make a new one.");
+    if (!me) {
+      return end("The match is over", winner ? `${names[opponentOf(winner)]} left, so ${names[winner]} wins the match.`
+        : isMatchOver() ? "The players have left."
+        : opponentLeft ? "One of the players left." : "Nobody played for three days.");
+    }
+    if (winner === me) { feel.win(); celebrate(); }
+    end(winner === me ? "You win the match" : "The match is over", opponentLeft ? `${opponent()} left.` : "Nobody played for three days.");
+  }
+
+  function end(title: string, text: string): void {
+    hasEnded = true;
+    connection.close();
+    closeLobby();
+    menu.close();
+    if (match) show();
+    const home: Answer = { label: "Home page", act: () => location.assign(`${SITE}/`) };
+    const last: Answer[] = lastNumber && isMatchOver() ? [{ label: "Review", act: review }] : [{ label: "My games", act: () => location.assign(`${SITE}/games`) }];
+    question = "end";
+    ask(title, text, [home, ...last]);
+  }
+
+  // ------------------------------------------------------------------
+  // The screen
+  // ------------------------------------------------------------------
+
+  function show(isNewRoll = false): void {
+    const state = table.game.serialize();
+    const isOver = result !== null || state.turnPhase === "game_over";
+    board.show(state);
+    board.showDice(isOver ? [] : state.dice, state.remainingDice, state.turn, isNewRoll);
+    board.markMovable(canAct() ? state.legalMoves.map((move) => placeOf(move.from, "from")) : []);
+    // The opponent's moves show while they make them, and until this player begins.
+    const isTheirs = state.turn !== me && table.moves.length > 0;
+    const trail = isOver ? null : isTheirs ? { player: state.turn, moves: table.moves } : table.moves.length === 0 ? table.lastTurn : null;
+    board.showTrail(trail?.player ?? "white", trail?.moves.map(asStep) ?? []);
+    showPlayers(state, match, { white: nameOf("white"), black: nameOf("black") }, !isOver && !hasEnded);
+    refresh();
+  }
+
+  function refresh(): void {
+    const { game } = table;
+    const isMoving = game.turnPhase === "move";
+    const isDone = isMoving && game.getLegalMoves().length === 0;
+    const isTakingBack = table.resignOffer !== null && table.resignOffer.by === me;
+    main.textContent = isTakingBack ? "Take it back" : isMoving ? "Done" : "Roll";
+    main.disabled = isTakingBack ? isAsking || !connection.isConnected : !canAct() || (isMoving ? !isDone : game.turnPhase !== "roll");
+    undo.disabled = !canAct() || !table.canUndo;
+    double.hidden = !game.cubeEnabled;
+    double.disabled = !canAct() || game.turnPhase !== "roll" || (game.cubeOwner !== "none" && game.cubeOwner !== me) || game.doublingCube >= 64;
+    showQuestion();
+    tick();
+  }
+
+  /** The questions that the position asks. Each goes away by itself once it is answered or too late. */
+  function showQuestion(): void {
+    if (!me || isBusy || hasEnded || !match) return;
+    const { resignOffer, game } = table;
+    const wanted = result ? (isReady ? "" : `result ${isOpponentReady}`)
+      : game.pendingDouble && game.turn !== me ? "double"
+      : resignOffer && resignOffer.by !== me ? "resign" : "";
+    if (wanted === question) return;
+    question = wanted;
+    closeQuestion();
+    if (wanted.startsWith("result")) askAfterGame(result!);
+    else if (wanted === "double") {
+      const value = game.doublingCube * 2;
+      feel.turn();
+      ask(`${opponent()} doubles to ${value}`, `Play on for ${value}, or give up the game and lose ${points(value / 2)}?`, [
+        { label: "Take", act: () => request(() => connection.send({ type: "respond_double", accept: true })) },
+        { label: "Drop", act: () => request(() => connection.send({ type: "respond_double", accept: false })) },
+      ], false);
+    } else if (wanted === "resign") {
+      const { winType } = resignOffer!;
+      feel.turn();
+      ask(`${opponent()} resigns`, `${WIN_NAMES[winType]}, which gives you ${points(game.doublingCube * FACTORS[winType])}. Accept, or play on to win more?`, [
+        { label: "Accept", act: () => request(() => connection.send({ type: "respond_resign", accept: true })) },
+        { label: "Play on", act: () => request(() => connection.send({ type: "respond_resign", accept: false })) },
+      ], false);
+    }
+  }
+
+  const review = () => location.assign(`${SITE}/j/${code}/${lastNumber}?review=1`);
+
+  function askAfterGame(over: NonNullable<typeof result>): void {
+    const isOver = isMatchOver();
+    const reason: Partial<Record<MatchLoss, string>> = { time: `${over.winner === me ? `${opponent()} ran` : "You ran"} out of time. ` };
+    const ready = !isOpponentReady ? "" : isOver ? ` ${opponent()} wants a rematch.` : ` ${opponent()} is ready.`;
+    const score = `You ${me === "white" ? match!.whiteScore : match!.blackScore}, ${opponent()} ${me === "white" ? match!.blackScore : match!.whiteScore}`;
+    const again = () => {
+      isReady = true;
+      connection.send({ type: isOver ? "rematch" : "next_game" });
+      refresh();
+    };
+    ask(describeResult(over).slice(0, -1), `${(over.endedBy && reason[over.endedBy]) ?? ""}${score}${isOver ? "." : `, playing to ${match!.length}.`}${ready}`, isOver ? [
+      { label: "Rematch", act: again },
+      ...(lastNumber ? [{ label: "Review", act: () => askAboutStatistics(review) }] : []),
+      { label: "Leave", act: () => askAboutStatistics(() => { if (!leave()) location.assign(`${SITE}/`); }) },
+    ] : [{ label: "Next game", act: again }], false);
+  }
+
+  /** What changes by itself: the clocks, and the line of text about who is there. */
+  function tick(): void {
+    const now = performance.now();
+    for (const color of ["white", "black"] as const) {
+      const part = find(color).querySelector<HTMLElement>(".clock")!;
+      part.hidden = !clock;
+      if (!clock) continue;
+      const free = clock.freeOf(color, now);
+      part.textContent = `${free > 0 ? `+${Math.ceil(free / 1000)}  ` : ""}${formatTime(clock.bankOf(color, now))}`;
+      part.classList.toggle("short", clock.isShort(color, now));
+    }
+    const isShort = me !== null && !result && (clock?.isShort(me, now) ?? false);
+    if (isShort && !wasShort) feel.turn();
+    wasShort = isShort;
+    const line = find("news");
+    const text = notice(now) || news || problem(isShort) || (match && !me && watchers > 0 ? `${watchers} ${watchers === 1 ? "other is" : "others are"} watching.` : "");
+    const turnText = !match || result ? "" : `${table.isMyTurn ? "Your" : `${nameOf(table.game.turn)}'s`} turn.`;
+    if (line.textContent !== (text || turnText)) line.textContent = text || turnText;
+    // The boxes at the top show whose turn it is, so that is only said to those who can't see them.
+    line.classList.toggle("unseen", !text);
+  }
+
+  function problem(isShort: boolean): string {
+    if (isShort) return "Hurry, your time is almost up!";
+    return canAct() && table.game.turnPhase === "move" && table.game.remainingDice.length > 0 && table.game.getLegalMoves().length === 0 ? "No more moves. End your turn." : "";
+  }
+
+  /** What matters more than the last move. */
+  function notice(now: number): string {
+    if (hasEnded) return "";
+    if (awaited) return `Waiting for ${awaited.name}...  ${formatTime(Math.max(0, awaited.until - now))}`;
+    if (hasLost) return me === null ? "Reconnecting..." : isTimed() ? "Reconnecting... The clock keeps running." : "Reconnecting... Your match is saved.";
+    if (!match) return "";
+    const nextGame = result ? clock?.nextGameIn(now) : null;
+    if (nextGame != null) return `The next game starts in ${formatTime(nextGame)}.`;
+    if (!me) return "";
+    if (result) return isReady ? `Waiting for ${opponent()}...` : "";
+    if (table.resignOffer?.by === me) return `You offered to resign. Waiting for ${opponent()}...`;
+    const start = clock?.startsWithin(now);
+    if (start != null) return table.isMyTurn ? `Your first turn: play within ${formatTime(start)}.` : `Waiting for ${opponent()}'s first turn...  ${formatTime(start)}`;
+    if (isOpponentHere || isMatchOver() || now - awaySince < AWAY_MS) return "";
+    return !clock ? `${opponent()} isn't here right now. The match is saved, so you can come back later.`
+      : hasBothArrived ? `${opponent()} isn't here right now. The clock keeps running.`
+      : `${opponent()} isn't here yet. The clock starts when they are.`;
+  }
+
+  // ------------------------------------------------------------------
+  // Buttons
+  // ------------------------------------------------------------------
+
+  main.addEventListener("click", goOn);
+  undo.addEventListener("click", () => { if (!undo.disabled) { table.undo(); feel.click(); news = ""; show(); } });
+  double.addEventListener("click", offerDouble);
+  const openMenu = () => {
+    find<HTMLButtonElement>("resign").disabled = !canAct();
+    menu.showModal();
+  };
+  find("menu").addEventListener("click", openMenu);
+  find("resign").addEventListener("click", () => { menu.close(); askToResign(); });
+  find("give-up").addEventListener("click", () => { menu.close(); askToGiveUp(); });
+  const watching = find("share-watching");
+  watching.addEventListener("click", async () => {
+    // The link that invited the friend lets everyone else watch, now that both seats are taken.
+    watching.textContent = (await share("Watch this backgammon match on DoubleCube!", linkTo(code), true)) || "Share a link to watch";
+    setTimeout(() => { watching.textContent = "Share a link to watch"; }, 2500);
+  });
+  settings.onFlip = () => {};
+  setInterval(tick, 250);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) connection.check(); });
+  addEventListener("online", () => connection.check());
+  addEventListener("beforeunload", (event) => { if (isTimed()) event.preventDefault(); });
+  // Browsers can bring a page back from their memory, without its connection.
+  addEventListener("pageshow", (event) => { if (event.persisted) location.reload(); });
+  addEventListener("keydown", (event) => {
+    if (event.repeat || document.querySelector("dialog[open]")) return;
+    const isOnButton = event.target instanceof HTMLButtonElement;
+    if ((event.key === " " || event.key === "Enter") && !isOnButton) { event.preventDefault(); if (!main.disabled) goOn(); }
+    else if (event.key === "z") undo.click();
+    else if (event.key === "Escape") openMenu();
+  });
+}

@@ -96,9 +96,9 @@ async function socket(request: Request, env: Env, pathname: string): Promise<Res
 // Pages and files
 // ------------------------------------------------------------------
 
-/** The game's own page, saying who sent the invite while it loads and in link previews. */
+/** The game's own page, saying who sent the invite in link previews. */
 async function invitePage(request: Request, env: Env, pathname: string): Promise<Response> {
-  const page = await env.ASSETS.fetch(new URL("/play", request.url));
+  const page = await env.ASSETS.fetch(new URL("/board", request.url));
   const code = parseCode(pathname.split("/")[2]);
   const about = code && (await isAllowed(request, env)) ? await describeMatch(env, code) : null;
 
@@ -110,8 +110,7 @@ async function invitePage(request: Request, env: Env, pathname: string): Promise
     .on('meta[property="og:title"]', { element: (e) => void e.setAttribute("content", title) })
     .on('meta[property="og:description"]', { element: (e) => void e.setAttribute("content", details) })
     .on('meta[property="og:url"]', { element: (e) => void e.setAttribute("content", request.url) })
-    .on('link[rel="canonical"]', { element: (e) => void e.remove() })
-    .on("#message", { element: (e) => void (about && e.setInnerContent(`${title}. ${details}`)) })
+    .on("title", { element: (e) => void (about && e.setInnerContent(`${title} - DoubleCube`)) })
     .transform(new Response(page.body, page));
   response.headers.set("Cache-Control", "no-store");
   response.headers.set("X-Robots-Tag", "noindex");

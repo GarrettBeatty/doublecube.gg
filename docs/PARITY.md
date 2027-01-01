@@ -40,8 +40,8 @@ On 2027-01-01 the owner tried the board in `app/`, liked it, and decided that th
 - [x] Replay of games from this device: play, pause, step, drag the bar, arrow keys
 - [x] Review: each mistake with the better play drawn on the board, a score, the luck meter, the skill trend
 - [x] Review right after a game
-- [ ] Replay and review for online games by their link (with section 7)
-- [ ] CHECK THESE DICE, which only online games have (with section 7)
+- [x] Replay and review for online games by their link
+- [x] *Check these dice* in the menu of an online replay
 
 ## 4. Themes and settings
 
@@ -62,27 +62,27 @@ On 2027-01-01 the owner tried the board in `app/`, liked it, and decided that th
 
 ## 7. Online
 
-- [ ] Playing a friend: name, length, clock, making the link, sharing it, waiting, cancelling. This is queue item A2
-- [ ] Joining by link or code, and links that explain when a match is full, over or gone
-- [ ] Moves at once on this side, corrected by the server, and protocol version 5
-- [ ] Reconnecting, going on after closing the page, and several matches at once with a note when a friend joins
-- [ ] The turn clock, its warning, and the question before leaving while it runs
-- [ ] Chat, with muting
-- [ ] Rematch, next game, giving up the match, doubles and resignations
-- [ ] Watching by link, sharing the watch link, and how many watch
-- [ ] Our part of the dice, and keeping the notes that prove them
+- [x] Playing a friend: name, length, clock, making the link, sharing it, waiting, cancelling. This is queue item A2
+- [x] Joining by link or code, and links that explain when a match is full, over or gone
+- [x] Moves at once on this side, corrected by the server, and protocol version 5
+- [x] Reconnecting, going on after closing the page, and several matches at once with a note when a friend joins
+- [x] The turn clock, its warning, and the question before leaving while it runs
+- [x] Chat, with muting
+- [x] Rematch, next game, giving up the match, doubles and resignations
+- [x] Watching by link, sharing the watch link, and how many watch
+- [x] Our part of the dice, and keeping the notes that prove them
 - [ ] Finding an opponent: lengths, searching while doing something else, STOP, and calling off a match that nobody starts
 
 ## 8. Before Unity can go
 
 - [x] Themes, settings, the answer about statistics, the skill trend, lessons and puzzle answers move over from Unity's IndexedDB (`app/src/import.ts`), tried with what the Unity game saved in a browser
-- [ ] The rest of what players have on their devices moves over the same way: unfinished match, local games, seats in online matches, dice notes. Raise `LATEST` in `import.ts` for it, and let each part run once. Test it with data from the live version
+- [ ] The rest of what players have on their devices moves over the same way: unfinished match and local games. The dice notes are done, and the server knows who sits in which online match. Raise `LATEST` in `import.ts` for it, and let each part run once. Test it with data from the live version
 - [x] Crash reports to our own log
 - [x] Statistics only after a yes, with the same events (`app/src/statistics.ts`). The answer counts for both games while there are two
 - [ ] *Settings* at the bottom of the home page opens the new game's menu. It still opens Unity's, which the modes there need
 - [x] The release tests and publishes `app/` with the website
 - [ ] The website's tools stop reading C# files: `site/landing.mjs` takes colors, levels and lengths from there
-- [ ] Old `/play` addresses lead to the same thing on the new board. Done in `site/prepare.mjs` for the puzzle, lessons, pass and play and the computer, apart from the oldest links that name an opponent, such as `opponent=odette`
+- [ ] Old `/play` addresses lead to the same thing on the new board. Done in `site/prepare.mjs` for the puzzle, lessons, pass and play, the computer and a friend, apart from the oldest links that name an opponent, such as `opponent=odette`
 - [ ] The engine trainer uses C# code from the Unity project (`engine-trainer/`). It needs its own copy, or a port. The new game also takes `brain.bytes` from `unity-client/Assets/Resources/Engine`, and the cases for its tests come from the trainer
 - [ ] Checked in Safari and Firefox on a computer
 - [x] A real iPhone and a real Android phone. The owner tried it on both on 2027-01-01, before the computer was added

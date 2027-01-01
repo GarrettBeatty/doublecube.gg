@@ -44,10 +44,10 @@ Most people who want to play backgammon online meet the same three problems: the
 | `/play?mode=resume` | The unfinished local match |
 | `/board?mode=computer&level=3&length=3` | A match against the computer, at level 1 to 5. Older links name the level, such as `/play?mode=computer&opponent=odette`, and still open the Unity game |
 | `/board?mode=local&length=3` | Pass and play |
-| `/play?mode=friend` | The player's online matches, or a new invite when there are none |
+| `/board?mode=friend` | A new invite for a friend. The matches that are still open are in *My games* |
 | `/play?mode=opponent` | Finding an opponent. The New game page only links to it where the server pairs strangers |
 | `/board?mode=puzzle` | Today's puzzle |
-| `/board?mode=learn&lesson=hitting` | One lesson, by its ID in `app/src/lessons/lessons.ts`, or the list without one. `/play` leads here too, as it does for the puzzle, pass and play and the computer |
+| `/board?mode=learn&lesson=hitting` | One lesson, by its ID in `app/src/lessons/lessons.ts`, or the list without one. `/play` leads here too, as it does for the puzzle, pass and play, the computer and a friend |
 | `/play?mode=history&game=1798813498` | A game played on this device, by the time it ended. Closing it returns to *My games* |
 | `/play?mode=history`, `profile`, `settings`, `support` | That screen. Closing it returns to the page it was opened from |
 | `/j/ABCD2345` | One match, for good: the invite, then the board for its players and the live match for anyone else, and afterwards its games, to replay and review |
@@ -55,7 +55,7 @@ Most people who want to play backgammon online meet the same three problems: the
 
 - What is left out is what was played last, and anything unknown is ignored (`PlayRequest.cs`). Starting a match asks first when another one is unfinished.
 - The game takes the choices out of the address once it has read them, so reloading goes on with the match instead of starting another.
-- While an online match, its invite or one of its games is on screen, the address bar shows its `/j/` link, and `/play` again afterwards. Unity keeps saves by the page's path, so the page moves a `/j/` link to `/play?invite=` before the game starts (`index.html` of the web template).
+- While an online match, its invite or one of its games is on screen, the address bar shows its `/j/` link. The Worker answers these links with the page of `/board` and puts the names into its link preview. In the new game, `app/src/online/start.ts` decides what a link opens.
 - The link shows a finished match to whoever has it, both names included, but never lets anyone play as someone else. Finished matches aren't listed anywhere, and search engines are asked to leave them out. Codes with six letters, from before links were permanent, work until their match is closed.
 - The website can't read the game's saves, which Unity keeps in a form of its own. So the game leaves it copies in the browser's `localStorage` under `doublecube.`: the unfinished match, the finished games on this device without their moves, the level and length chosen last, and who the player is online, with the secret. Only pages of this site can read these, as with the saves themselves. The website sends the secret to our own server only, in a header, and nothing from there goes to analytics.
 - The home page has one button, *Play*, next to the board (above it on phones), and nothing else to choose. It leads to *New game* (`/new`, `site/landing/new.html`), which has every way to play: the computer with its level and match length, a friend, an opponent, pass and play, and a field for a friend's code. It can't be at `/play`, because that is the game. On 2027-01-01 the owner chose this over a board-first page and over having the choices on the home page, which was too much.
@@ -70,7 +70,7 @@ Most people who want to play backgammon online meet the same three problems: the
 
 **Decided on 2027-01-01: the game moves out of Unity (`app/`).** It is now mostly a website, and Unity runs in a browser as a sealed box, which made every step toward one website hard. The board becomes a plain web page with the server's own rules, and Capacitor packages the same files as phone apps. Capacitor and not React Native, because we have to draw the board ourselves either way, and the website's pages can be used as they are. [PARITY.md](PARITY.md) lists what has to come along before Unity goes. Until then the live game is still the Unity one, which the rest of this document describes.
 
-The release publishes it at `/board`, where *Pass and play* and *Play the computer* lead. It keeps its data in `localStorage` under `doublecube.board.`, apart from what Unity stores. To try it, in `app/`: `npm ci`, then `npm run dev` and open http://localhost:5210. `npm run ios` puts the current version into the iPhone project in `app/ios`, which Xcode builds. `npm run check` runs its checks. It keeps its match apart from the game's, and nothing publishes it.
+The release publishes it at `/board`, where everything but *Find an opponent* leads. It keeps its data in `localStorage` under `doublecube.board.`, apart from what Unity stores. To try it, in `app/`: `npm ci`, then `npm run dev` and open http://localhost:5210. `npm run ios` puts the current version into the iPhone project in `app/ios`, which Xcode builds. `npm run check` runs its checks. It keeps its match apart from the Unity game's. Online matches are in `app/src/online/`: `server-game.ts` shows own moves before the server has answered, and `match.ts` is the screen.
 
 **What the phone apps need (from the owner, 2027-01-01).** They must feel like native apps:
 

@@ -1,6 +1,7 @@
 import { SkillHistory } from "./engine/skill";
 import { SKILL_KEY } from "./history";
 import { LESSONS_KEY, Progress } from "./lessons/progress";
+import { DICE_KEY } from "./online/dice-notes";
 import { PuzzleAnswers, PUZZLES_KEY } from "./puzzle/answers";
 import { FLIP_KEY } from "./settings-keys";
 import { ANSWER_KEY } from "./statistics";
@@ -10,7 +11,7 @@ import { VOLUME_KEY } from "./feel";
 
 /** Which parts have been brought along, counted up as more of the game moves. */
 const DONE_KEY = "doublecube.board.imported";
-const LATEST = 3;
+const LATEST = 4;
 
 /** Brings along what the player had in the Unity game, once. Choices already made here stay as they are. */
 export async function importFromUnity(): Promise<void> {
@@ -40,6 +41,8 @@ export function copyFrom(save: UnitySave, storage: Pick<Storage, "getItem" | "se
     answers.include(PuzzleAnswers.fromText(storage.getItem(PUZZLES_KEY)));
     storage.setItem(PUZZLES_KEY, answers.toText());
   }
+  // The same form here and there. Only matters for checking the dice of games that the Unity game began.
+  if (done < 4) copy(DICE_KEY, text("obg_dice_notes"));
   const lessons = text("obg_tutorial");
   if (done < 2 && lessons) {
     const progress = Progress.fromText(storage.getItem(LESSONS_KEY));

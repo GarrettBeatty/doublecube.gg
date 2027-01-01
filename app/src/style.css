@@ -179,3 +179,56 @@ input[type=range] { flex: 1; accent-color: var(--accent); }
   #colors span { font-size: .8125rem; }
   #colors input:not([type=color]) { min-height: 30px; }
 }
+
+/* Online matches */
+#table { isolation: isolate; }
+.player { position: relative; }
+.player b { overflow: hidden; text-overflow: ellipsis; }
+.clock { margin-left: auto; font-weight: 750; font-variant-numeric: tabular-nums; white-space: pre; }
+.clock:not([hidden]) + .points { margin-left: 4px; color: var(--soft); }
+.clock.short { color: #FF8A73; }
+.bubble { position: absolute; top: 50%; left: 34px; z-index: 5; translate: 0 -50%; width: max-content; max-width: calc(100% - 40px); padding: 5px 12px; border-radius: 9px; overflow-wrap: anywhere; background: var(--light); color: #1B120B; font-size: .9375rem; line-height: 1.15; }
+#talk { position: relative; display: grid; place-items: center; margin-left: auto; padding: 0 12px; }
+#talk:not([hidden]) ~ #menu { margin-left: 0; }
+#talk i { position: absolute; top: 7px; right: 7px; width: 11px; height: 11px; border-radius: 50%; background: #FF6B52; }
+#chat { position: fixed; top: calc(60px + env(safe-area-inset-top)); right: 10px; z-index: 30; display: flex; flex-direction: column; gap: 10px; width: min(340px, calc(100vw - 20px)); height: min(340px, calc(100dvh - 80px)); padding: 12px; border-radius: 16px; background: color-mix(in srgb, var(--page) 72%, #000); box-shadow: 0 12px 40px rgb(0 0 0 / .5); }
+#chat header { display: flex; align-items: center; gap: 8px; }
+#chat header b { flex: 1; }
+#chat header .quiet { min-height: 40px; }
+#chat ol { flex: 1; min-height: 0; margin: 0; padding: 0; overflow: auto; list-style: none; line-height: 1.35; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+#chat ol:empty::before { content: attr(data-empty); color: var(--soft); }
+#chat form { display: flex; gap: 8px; }
+#chat .go { flex: none; width: auto; min-height: 46px; padding: 0 16px; }
+#chat form input { flex: 1; width: auto; }
+#toast { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 50%; z-index: 60; max-width: calc(100vw - 20px); width: max-content; padding: 12px 18px; border-radius: 12px; background: var(--light); color: #1B120B; font-weight: 600; translate: -50% 0; box-shadow: 0 6px 24px rgb(0 0 0 / .45); }
+#toast a { margin-left: 10px; color: inherit; }
+/* A question beside the chat and the menu, instead of over everything. */
+dialog:not(:modal) { position: fixed; inset: 0; z-index: 20; margin: auto; height: fit-content; }
+#friend { max-height: 94dvh; overflow: auto; }
+#friend > :not([hidden]) { display: grid; gap: 14px; }
+#friend label:not(.switch) { display: grid; gap: 6px; }
+#friend input:not([type=radio], [type=checkbox]), #chat input { width: 100%; min-width: 0; min-height: 46px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--key); color: inherit; font: 600 1rem/1.2 system-ui, sans-serif; -webkit-user-select: text; user-select: text; }
+#friend fieldset { margin: 0; padding: 0; border: 0; }
+#friend legend { padding: 0; margin-bottom: 6px; }
+#friend .chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+#friend .chips label { position: relative; }
+#friend .chips input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+#friend .chips span { display: grid; place-items: center; min-height: 44px; border-radius: 9px; background: var(--key); font-weight: 600; }
+#friend .chips input:checked + span { background: var(--light); color: #1B120B; }
+#friend .chips input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 3px; }
+#friend .switch input { flex: none; }
+#friend small { display: block; color: var(--soft); font-size: .875rem; font-weight: 500; line-height: 1.3; }
+#friend .problem { color: #FFB59E; }
+#friend .problem:empty { display: none; }
+#friend .code { color: var(--ink); letter-spacing: .08em; -webkit-user-select: text; user-select: text; }
+#friend .status { color: var(--ink); font-weight: 600; }
+#friend ol { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+#friend li a { display: block; padding: 10px 14px; border-radius: 10px; background: var(--key); text-decoration: none; }
+@media (max-width: 599px), (orientation: landscape) and (max-height: 500px) {
+  .player:has(.clock:not([hidden])) { display: grid; grid-template-columns: auto 1fr auto; gap: 0 7px; padding-block: 4px; }
+  .player:has(.clock:not([hidden])) .pips { display: none; }
+  .player .clock { grid-area: 2 / 2; margin: 0; line-height: 1.25; }
+  .player i { grid-row: 1 / 3; }
+  .player .clock:not([hidden]) + .points { grid-area: 1 / 3 / 3; }
+}
+@media (orientation: landscape) and (max-height: 500px) { header.wrap:has(#talk:not([hidden])) .name { display: none; } }
