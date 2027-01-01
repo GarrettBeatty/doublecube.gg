@@ -9,6 +9,7 @@ namespace DoubleCube.Network
     public static class PlayerAccount
     {
         private const string PrefKey = "DoubleCube.Player:";
+        private const string WebsiteKey = "player";
         private const string TicketPrefKey = "DoubleCube.SignIn:";
 
         public static bool Exists(string server) => PlayerPrefs.HasKey(PrefKey + server);
@@ -24,12 +25,23 @@ namespace DoubleCube.Network
         {
             PlayerPrefs.SetString(PrefKey + server, JsonUtility.ToJson(player));
             PlayerPrefs.Save();
+            TellWebsite(server);
+        }
+
+        /// <summary>
+        /// Lets the website around the game ask for this player's matches. It stays in the same browser, where only
+        /// pages of this site can read it, as with the game's own saves.
+        /// </summary>
+        public static void TellWebsite(string server)
+        {
+            if (WebPage.HasHomePage && server == WebPage.Origin) WebPage.TellHomePage(WebsiteKey, PlayerPrefs.GetString(PrefKey + server, ""));
         }
 
         public static void Forget(string server)
         {
             PlayerPrefs.DeleteKey(PrefKey + server);
             PlayerPrefs.Save();
+            TellWebsite(server);
         }
 
         /// <summary>Keeps the ticket of a sign-in while the browser is at the provider, because the game starts anew afterwards.</summary>

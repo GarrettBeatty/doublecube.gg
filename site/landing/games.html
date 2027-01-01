@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>My games - DoubleCube</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="/* PAGE COLOR */">
+  <link rel="icon" href="/icon.png">
+  <link rel="apple-touch-icon" href="/icon.png">
+  <style>
+    /* THE SHARED STYLES */
+    .wrap { max-width: 900px; }
+    main { display: flex; flex-direction: column; gap: 26px; padding-block: 12px 28px; }
+    main p { color: var(--soft); }
+    h1 + p { margin-top: 6px; }
+    h2 { margin: 0 0 12px; font-size: 1.25rem; font-weight: 750; letter-spacing: -.01em; }
+    ul { margin: 0; padding: 0; list-style: none; }
+
+    .button, #older { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 92px; padding: 0 16px; border: 1px solid var(--accent); border-radius: 10px; background: transparent; font-weight: 600; text-decoration: none; }
+    .button:hover, #older:hover { filter: brightness(1.1); }
+    .start { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+
+    #playing ul { display: grid; gap: 8px; }
+    #playing li { display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 16px; border: 1px solid transparent; border-radius: 12px; background: var(--shade); }
+    #playing div { flex: 1; }
+    #playing b { display: block; font-size: 1.0625rem; overflow-wrap: anywhere; }
+    #playing span { font-size: .9375rem; color: var(--soft); }
+    #playing .yours { border-color: var(--accent); }
+    #playing .yours span { color: var(--ink); }
+    #playing .yours .button { background: var(--accent); color: #1B120B; }
+
+    #finished li { border-top: 1px solid var(--line); }
+    #finished li a { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 16px; min-height: 64px; padding-block: 8px; text-decoration: none; }
+    #finished li a:hover b { text-decoration: underline; }
+    #finished b { overflow-wrap: anywhere; }
+    #finished .when, #finished .score { font-size: .9375rem; color: var(--soft); }
+    #finished .result, #finished .score { text-align: right; }
+    #finished .result { font-weight: 600; }
+    #older { margin-top: 12px; }
+  </style>
+</head>
+<body>
+  <header class="wrap">
+    <a class="name" href="/">DoubleCube</a>
+    <a href="/games" aria-current="page">My games</a>
+  </header>
+
+  <main class="wrap">
+    <div>
+      <h1>My games</h1>
+      <p id="results" hidden></p>
+    </div>
+    <p id="status" role="status">Loading your games...</p>
+    <section id="playing" hidden><h2>Still playing</h2><ul></ul></section>
+    <section id="finished" hidden>
+      <h2>Finished</h2>
+      <ul></ul>
+      <button id="older" hidden>Show older games</button>
+    </section>
+    <div id="none" hidden>
+      <p>The games you play in this browser show up here.</p>
+      <div class="start"><a class="button" href="/play?mode=computer">Play the computer</a><a class="button" href="/play?mode=friend">Play a friend</a></div>
+    </div>
+  </main>
+
+  <script>
+    /* THE SHARED SCRIPT */
+
+    const find = (id) => document.getElementById(id);
+
+    /** Names come from other people, so everything is added as text. */
+    function add(parent, tag, text, properties) {
+      const element = Object.assign(document.createElement(tag), properties);
+      if (text) element.textContent = text;
+      parent.append(element);
+      return element;
+    }
+
+    // ------------------------------------------------------------------
+    // Still playing
+    // ------------------------------------------------------------------
+
+    function showPlaying(matches) {
+      const list = find("playing").querySelector("ul");
+      list.replaceChildren();
+      const open = matches.filter((match) => match.status === "waiting" || match.status === "playing");
+      open.sort((a, b) => waitsForYou(b) - waitsForYou(a) || b.updatedAt - a.updatedAt);
+      for (const match of open) {
+        const length = match.matchLength === 1 ? "one game" : `match to ${match.matchLength}`;
+        const isYours = waitsForYou(match);
+        if (match.status === "waiting") addPlaying(list, "Waiting for a friend", `Nobody has joined yet, ${length}`, "Open", "/j/" + match.roomCode);
+        else {
+          const turn = isYours ? "Your turn" : `${match.opponentName}'s turn`;
+          addPlaying(list, match.opponentName, `${match.yourScore}\u2013${match.opponentScore}, ${length}. ${turn}`, isYours ? "Play" : "Open", "/j/" + match.roomCode, isYours);
+        }
+      }
+      // A line from the game, such as "vs Computer, level 3  \u00b7  1-0". The computer had names before it had levels.
+      const saved = storage.get("match")?.replace(/^vs (?!Computer)[\w ]*\w/, "vs Computer");
+      if (saved) {
+        const [who, score] = saved.split(/\s+\u00b7\s+/);
+        addPlaying(list, who.replace(/^vs /, ""), `${score ? score.replace("-", "\u2013") + ". " : ""}Saved on this device`, "Continue", "/play?mode=resume");
+      }
+      find("playing").hidden = list.children.length === 0;
+    }
+
+    function addPlaying(list, who, details, action, address, isYours = false) {
+      const item = add(list, "li", "", { className: isYours ? "yours" : "" });
+      const about = add(item, "div");
+      add(about, "b", who);
+      add(about, "span", details);
+      add(item, "a", action, { className: "button", href: address, ariaLabel: `${action}: ${who}` });
+    }
+
+    // ------------------------------------------------------------------
+    // Finished
+    // ------------------------------------------------------------------
+
+    /** Games from this device. The computer's opponent is always White. */
+    const localGames = (stored("games")?.games ?? []).map((record) => ({ record, color: record.whiteName === "You" ? "white" : null, address: `/play?mode=history&game=${record.finishedAt}` }));
+    let onlineGames = [];
+    let hasOlder = false;
+
+    /** The last part of an online game's link is its number in the match. */
+    function fromServer({ id, color, record }) {
+      const [code, number] = id.split(":");
+      return { id, record, color, address: number ? `/j/${code}/${number}` : "/play?mode=history" };
+    }
+
+    function showFinished() {
+      const list = find("finished").querySelector("ul");
+      list.replaceChildren();
+      // Older ones from this device wait until the online games around them are there.
+      const end = hasOlder ? onlineGames.at(-1).record.finishedAt : 0;
+      const games = [...onlineGames, ...localGames.filter(({ record }) => record.finishedAt >= end)];
+      games.sort((a, b) => b.record.finishedAt - a.record.finishedAt);
+      for (const game of games) addFinished(list, game);
+      find("finished").hidden = games.length === 0;
+      find("older").hidden = !hasOlder;
+    }
+
+    function addFinished(list, { record, color, address }) {
+      const whiteWon = record.winner === 0;
+      const level = record.blackName === "Computer" && record.opponentDetail ? `, ${record.opponentDetail}` : "";
+      const who = color === "white" ? record.blackName + level : color === "black" ? record.whiteName : `${record.whiteName} vs ${record.blackName}`;
+      const won = color ? whiteWon === (color === "white") : null;
+      const points = `${record.points} ${record.points === 1 ? "point" : "points"}`;
+      const result = won === null ? `${whiteWon ? record.whiteName : record.blackName} won ${points}` : `${won ? "Won" : "Lost"} ${points}`;
+
+      const white = record.whiteScore + (whiteWon ? record.points : 0);
+      const black = record.blackScore + (whiteWon ? 0 : record.points);
+      const [first, second] = color === "black" ? [black, white] : [white, black];
+      const loser = won === false ? "You" : whiteWon ? record.blackName : record.whiteName;
+      const ending = record.endedBy === "left" ? `${loser} left the match` : record.endedBy === "time" ? `${loser} ran out of time` : null;
+
+      const link = add(add(list, "li"), "a", "", { href: address });
+      add(link, "b", who);
+      add(link, "span", result, { className: "result" });
+      add(link, "span", day(record.finishedAt), { className: "when" });
+      add(link, "span", ending ?? (record.matchLength > 1 ? `${first}\u2013${second}, match to ${record.matchLength}` : ""), { className: "score" });
+    }
+
+    function day(seconds) {
+      const date = new Date(seconds * 1000);
+      const midnight = new Date().setHours(0, 0, 0, 0);
+      const time = date.toLocaleTimeString("en", { hour: "numeric", minute: "2-digit" });
+      if (date >= midnight) return `Today, ${time}`;
+      if (date >= new Date(midnight).setDate(new Date(midnight).getDate() - 1)) return `Yesterday, ${time}`;
+      return date.toLocaleDateString("en-GB", { day: "numeric", month: "long", ...(date.getFullYear() !== new Date().getFullYear() && { year: "numeric" }) });
+    }
+
+    // ------------------------------------------------------------------
+    // Loading
+    // ------------------------------------------------------------------
+
+    function showStatus(text) {
+      find("status").textContent = text;
+      find("status").hidden = !text;
+    }
+
+    async function load() {
+      showPlaying([]);
+      showFinished();
+      const [matches, games, results] = await Promise.allSettled(["matches", "games", "profile"].map(askAsPlayer));
+      if (matches.value) showPlaying(matches.value.matches);
+      if (games.value) {
+        onlineGames = games.value.games.map(fromServer);
+        hasOlder = games.value.hasMore;
+        showFinished();
+      }
+      if (results.value?.matches > 0) {
+        const { matches: played, matchesWon } = results.value;
+        find("results").textContent = `You won ${matchesWon} of ${played} online ${played === 1 ? "match" : "matches"}.`;
+        find("results").hidden = false;
+      }
+      const hasFailed = matches.reason || games.reason;
+      showStatus(hasFailed ? "Your online games couldn't be loaded. Reload the page to try again." : "");
+      find("none").hidden = Boolean(hasFailed) || !find("playing").hidden || !find("finished").hidden;
+    }
+
+    find("older").addEventListener("click", async () => {
+      const button = find("older");
+      button.disabled = true;
+      try {
+        const count = find("finished").querySelectorAll("li").length;
+        const page = await askAsPlayer("games?after=" + encodeURIComponent(onlineGames.at(-1).id));
+        onlineGames.push(...(page?.games ?? []).map(fromServer));
+        hasOlder = page?.hasMore ?? false;
+        showFinished();
+        showStatus("");
+        find("finished").querySelectorAll("li a")[count]?.focus();
+      } catch {
+        showStatus("Older games couldn't be loaded. Try again in a minute.");
+      }
+      button.disabled = false;
+    });
+
+    load();
+    // Coming back with the browser's own button can show the page as it was before the game.
+    addEventListener("pageshow", (event) => event.persisted && location.reload());
+  </script>
+</body>
+</html>

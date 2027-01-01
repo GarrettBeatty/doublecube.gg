@@ -15,56 +15,20 @@
   <meta property="og:description" content="A computer opponent with five levels of difficulty, lessons on a real board, and matches with friends by link. No account needed.">
   <meta property="og:image" content="https://doublecube.gg/emblem.jpg">
   <style>
-    /* The colors of the themes come from the game; see landing.mjs. */
-    :root { --ink: #FAF4E8; --soft: rgb(255 255 255 / .76); --line: rgb(255 255 255 / .18); --shade: rgb(0 0 0 / .27); --key: rgb(255 255 255 / .1); color-scheme: dark; /* THEME */ }
-    * { box-sizing: border-box; min-width: 0; }
-    html { background: var(--page); -webkit-text-size-adjust: 100%; }
-    body {
-      margin: 0; color: var(--ink); font: 400 1rem/1.5 system-ui, sans-serif; overflow-x: clip;
-      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-    }
-    h1 { margin: 0; font-weight: 800; font-size: clamp(2.125rem, 4vw, 2.75rem); letter-spacing: -.03em; line-height: 1.08; }
-    p { margin: 0; }
-    a { color: inherit; text-underline-offset: .2em; }
-    button, input { font: 600 1rem/1.2 system-ui, sans-serif; color: inherit; }
-    button { cursor: pointer; }
-    :focus-visible, .chips input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 3px; }
-    .wrap { max-width: 1240px; margin-inline: auto; padding-inline: clamp(20px, 4vw, 40px); }
-
-    header, footer, .more { display: flex; flex-wrap: wrap; align-items: center; gap: 0 24px; }
-    header { min-height: 60px; }
-    header a, footer a, .more a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; text-decoration: none; }
-    header a:hover, footer a:hover { text-decoration: underline; }
-    header .name { margin-right: auto; font-size: 1.25rem; font-weight: 800; letter-spacing: -.02em; }
-    .more { justify-content: center; }
-    .more a { text-decoration: underline; }
-    footer { justify-content: center; padding-block: 12px 20px; }
-    footer a { font-size: .9375rem; font-weight: 400; color: var(--soft); }
-
-    /* The board gives way on low screens, so that everything to press is in view. */
-    main { --rest: calc(446px + var(--unfinished)); --unfinished: 0px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
-    main:has(.unfinished:not([hidden])) { --unfinished: 66px; }
-    main:has(#match:not([hidden])):has(#online:not([hidden])) { --unfinished: 132px; }
+    /* THE SHARED STYLES */
+    main { display: flex; flex-direction: column; gap: 20px; padding-block: 4px 8px; }
+    .ways { display: flex; flex-direction: column; gap: 14px; }
+    .title p { margin-top: 6px; color: var(--soft); }
     #players { display: inline-block; }
-    .title { text-align: center; }
-    .title p { margin-top: 4px; color: var(--soft); }
-    .board { display: block; width: 100%; max-width: clamp(200px, calc((100svh - var(--rest)) * 1.46), 880px); height: auto; border-radius: 12px; }
+    .board { display: block; width: 100%; height: auto; border-radius: 12px; }
 
-    .unfinished { display: flex; align-items: center; gap: 12px; width: 100%; max-width: 480px; padding: 12px 16px; border: 1px solid var(--accent); border-radius: 12px; background: var(--shade); font-weight: 600; text-decoration: none; }
-    .unfinished span { margin-right: auto; }
-    .unfinished b { color: var(--accent); }
-
-    .ways { display: grid; gap: 10px 14px; width: 100%; max-width: 420px; }
-    .ways > * { display: flex; flex-direction: column; }
-    .ways small { display: none; }
-    [hidden] { display: none !important; }
-    .go { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 54px; padding: 0 16px; border: 2px solid var(--accent); border-radius: 12px; background: transparent; color: var(--ink); font-size: 1.125rem; font-weight: 750; text-decoration: none; }
-    .go.main { background: var(--accent); color: #1B120B; }
+    .go { width: 100%; min-height: 64px; padding: 0 20px; border: 0; border-radius: 12px; background: var(--accent); color: #1B120B; font-size: 1.375rem; font-weight: 750; }
     .go:hover { filter: brightness(1.08); }
-    .ways small, .ways label[for=code], summary { min-height: 32px; align-items: center; justify-content: center; font-size: .9375rem; font-weight: 400; color: var(--soft); }
-    .ways label[for=code] { display: flex; justify-content: start; }
 
-    summary { display: flex; gap: .4em; min-height: 44px; cursor: pointer; list-style: none; }
+    .people { display: flex; justify-content: center; gap: 0 28px; }
+    .people a { display: inline-flex; align-items: center; min-height: 44px; font-size: 1.0625rem; font-weight: 700; }
+
+    summary { display: flex; align-items: center; justify-content: center; gap: .4em; min-height: 44px; margin-top: 4px; color: var(--soft); cursor: pointer; list-style: none; }
     summary::-webkit-details-marker { display: none; }
     summary u { color: var(--ink); text-underline-offset: .2em; }
     .choices { display: grid; gap: 12px; padding: 14px; border-radius: 12px; background: var(--shade); }
@@ -74,29 +38,28 @@
     .chips.levels { grid-template-columns: repeat(5, 1fr); }
     .chips label { position: relative; }
     .chips input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+    .chips input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 3px; }
     .chips span { display: flex; align-items: center; justify-content: center; min-height: 44px; border-radius: 9px; background: var(--key); font-weight: 600; font-size: .9375rem; }
     .chips input:checked + span { background: var(--light); color: #1B120B; }
 
+    #join { margin-top: 8px; }
+    #join label { display: block; margin-bottom: 6px; font-weight: 600; }
     .code { display: flex; gap: 8px; }
-    .code input { flex: 1; width: 0; min-height: 54px; padding: 0 12px; border: 1px solid var(--soft); border-radius: 12px; background: transparent; font-family: ui-monospace, monospace; letter-spacing: .1em; text-transform: uppercase; }
+    .code input { flex: 1; width: 0; min-height: 48px; padding: 0 14px; border: 1px solid var(--soft); border-radius: 10px; background: transparent; font-family: ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; }
     .code input::placeholder { color: var(--soft); opacity: .8; }
-    .code button { min-height: 54px; padding: 0 16px; border: 1px solid var(--accent); border-radius: 12px; background: transparent; color: var(--accent); font-weight: 700; }
+    .code button { min-height: 48px; padding: 0 20px; border: 1px solid var(--accent); border-radius: 10px; background: transparent; color: var(--accent); font-weight: 700; }
     #code-problem { padding-top: 6px; font-size: .9375rem; }
     #code-problem:empty { display: none; }
 
-    @media (max-width: 799px) { header .wide { display: none; } }
+    .more { display: flex; flex-wrap: wrap; gap: 0 24px; }
+    .more a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
+
     @media (min-width: 800px) {
-      main { --rest: calc(340px + var(--unfinished)); gap: 18px; }
-      .ways { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: start; max-width: 1040px; }
-      .ways small { display: flex; }
-      .ways small, .ways label[for=code], summary { min-height: 40px; justify-content: center; }
-      .ways label[for=code] { order: 1; }
-      #join:has(#code-problem:not(:empty)) label { display: none; }
-      #code-problem { text-align: center; }
-      /* Opens over the board, because there is little room below. */
-      #computer { position: relative; }
-      .choices { position: absolute; bottom: calc(100% + 8px); left: 0; width: 100%; min-width: 300px; background: var(--frame); box-shadow: 0 0 0 1px var(--line), 0 8px 24px rgb(0 0 0 / .4); }
-      .more { display: none; }
+      footer { justify-content: flex-end; }
+      main { flex-direction: row; align-items: center; gap: clamp(32px, 5vw, 64px); min-height: calc(100svh - 68px - 76px); padding-block: 8px; }
+      .ways { flex: 0 1 380px; }
+      .scene { flex: 1; display: flex; justify-content: flex-end; }
+      .board { max-width: max(320px, calc((100svh - 170px) * 1.46)); }
     }
 
     @media (prefers-reduced-motion: no-preference) {
@@ -110,27 +73,18 @@
 <body>
   <header class="wrap">
     <a class="name" href="/">DoubleCube</a>
-    <a class="wide" href="/play?mode=puzzle">Daily puzzle</a>
-    <a class="wide" href="/play?mode=learn">Learn to play</a>
-    <a class="wide local" href="/play?mode=local">Pass and play</a>
-    <a href="/play?mode=history">Past games</a>
+    <a href="/games">My games<span class="badge" id="waiting" role="img" hidden></span></a>
   </header>
 
   <main class="wrap">
-    <div class="title">
-      <h1>Play backgammon.</h1>
-      <p>Free, in your browser, with no account.<span id="players"></span></p>
-    </div>
-    <!-- BOARD -->
-
-    <!-- Filled in by the script with what the game has left unfinished in this browser. -->
-    <a class="unfinished" id="match" href="/play?mode=resume" hidden><span></span><b>Resume</b></a>
-    <a class="unfinished" id="online" href="/play?mode=friend" hidden><span></span><b>Open</b></a>
-
     <div class="ways">
+      <div class="title">
+        <h1>Play backgammon.</h1>
+        <p>Free, in your browser, with no account.<span id="players"></span></p>
+      </div>
       <form action="/play" id="computer">
         <input type="hidden" name="mode" value="computer">
-        <button class="go main">Play the computer</button>
+        <button class="go">Play</button>
         <details>
           <summary><span id="chosen"></span><u>Change</u></summary>
           <div class="choices">
@@ -145,9 +99,11 @@
           </div>
         </details>
       </form>
-      <!-- Only shows where the server pairs strangers. -->
-      <div id="opponent" hidden><a class="go" href="/play?mode=opponent">Find an opponent</a><small>Play the computer while we look.</small></div>
-      <div><a class="go" href="/play?mode=friend">Play a friend</a><small>Send a link. No account needed.</small></div>
+      <div class="people">
+        <a href="/play?mode=friend">Play a friend</a>
+        <!-- Only shows where the server pairs strangers. -->
+        <a id="opponent" href="/play?mode=opponent" hidden>Find an opponent</a>
+      </div>
       <form id="join">
         <label for="code">Got a code from a friend?</label>
         <div class="code">
@@ -156,13 +112,13 @@
         </div>
         <p id="code-problem" role="alert"></p>
       </form>
+      <nav class="more" aria-label="More ways to play">
+        <a href="/play?mode=puzzle">Daily puzzle</a>
+        <a href="/play?mode=learn">Learn to play</a>
+        <a class="local" href="/play?mode=local">Pass and play</a>
+      </nav>
     </div>
-
-    <nav class="more" aria-label="More ways to play">
-      <a href="/play?mode=puzzle">Daily puzzle</a>
-      <a href="/play?mode=learn">Learn to play</a>
-      <a class="local" href="/play?mode=local">Pass and play</a>
-    </nav>
+    <div class="scene"><!-- BOARD --></div>
   </main>
 
   <footer class="wrap">
@@ -173,13 +129,9 @@
   </footer>
 
   <script>
-    const find = (id) => document.getElementById(id);
+    /* THE SHARED SCRIPT */
 
-    // Storage can be switched off, and then the page just doesn't remember.
-    const storage = {
-      get(key) { try { return localStorage.getItem("doublecube." + key); } catch { return null; } },
-      set(key, value) { try { localStorage.setItem("doublecube." + key, value); } catch {} },
-    };
+    const find = (id) => document.getElementById(id);
 
     // The level and match length
     const computer = find("computer");
@@ -190,7 +142,7 @@
     function showChoices() {
       const level = computer.querySelector("[name=level]:checked");
       const length = computer.querySelector("[name=length]:checked").value;
-      find("chosen").textContent = `Level ${level.value}, ${length === "1" ? "1 point" : length + " points"}.`;
+      find("chosen").textContent = `Computer, level ${level.value}, ${length === "1" ? "1 point" : length + " points"}.`;
       for (const link of document.querySelectorAll(".local")) link.href = "/play?mode=local&length=" + length;
     }
     computer.addEventListener("change", (event) => {
@@ -198,19 +150,14 @@
       showChoices();
     });
     showChoices();
-    document.addEventListener("click", (event) => {
-      const details = computer.querySelector("details");
-      if (!details.contains(event.target)) details.open = false;
-    });
-
-    // What the game left unfinished. Also runs when the browser brings this page back from its memory.
+    // How many matches wait for this player. Also runs when the browser brings this page back from its memory.
     addEventListener("pageshow", () => {
-      for (const [id, prefix] of [["match", "Continue "], ["online", "You have "]]) {
-        // The computer had names before it had levels, and the game replaces them the next time it starts.
-        const text = storage.get(id)?.replace(/^vs (?!Computer)[\w ]*\w/, "vs Computer");
-        find(id).hidden = !text;
-        find(id).firstElementChild.textContent = prefix + text;
-      }
+      askAsPlayer("matches").then((list) => {
+        const waiting = list?.matches.filter(waitsForYou).length ?? 0;
+        find("waiting").hidden = waiting === 0;
+        find("waiting").textContent = waiting;
+        find("waiting").setAttribute("aria-label", `${waiting} waiting for your move`);
+      }).catch(() => {});
       showChoices();
     });
 

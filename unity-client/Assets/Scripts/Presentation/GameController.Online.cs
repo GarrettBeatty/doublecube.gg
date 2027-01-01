@@ -142,7 +142,6 @@ namespace DoubleCube.Presentation
             _onlineMatches = matches;
             _lastOpened = _net.RoomCode;
             _hud.SetOnlineMatches(matches);
-            TellHomePageAboutOnlineMatches();
             TellNews(news);
         }
 
@@ -279,6 +278,7 @@ namespace DoubleCube.Presentation
                 _sharedCode = code;
                 _sharedGames = new List<HistoryGame> { HistoryGame.Shared(game.record, number) };
                 OpenSharedGame(code, number, game.record);
+                _isOnlyReplay = WebPage.CameFromGames && _session is ReplaySession;
             }, HandleRequestFailed);
             if (_sharedCode == code) yield return MatchApi.ListSharedGames(_net.ServerUrl, code, list => KeepSharedGames(code, list.games), _ => { });
         }

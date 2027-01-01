@@ -43,7 +43,7 @@ Work from the top. Later on 2027-01-01 the owner put accounts next, as item A. O
 
 | # | Item | Done when |
 |---|---|---|
-| A | **Home page with two buttons, My games and accounts** | The home page has no lines about unfinished matches. *My games* leads to matches still being played and finished ones, *Sign in* to the account, and playing without an account stays as easy as now. Signing in itself is item 10a. The owner picks from the designs first |
+| A | **Sign-in and account pages** | On the website, *Sign in* at the top right leads to a page with *Continue with Google* and *Keep playing without an account*. Signed in, it shows the player's name and leads to the account: name, sign out, delete. *My games* says when games are only in this browser. All of it only shows where the server offers sign-in, so it can be built before item 10a. The designs are on the canvas "DoubleCube home page ideas", page "Accounts and games" |
 | B | **House rules page** | A short page of conduct and terms, linked from the home page and the game. The text goes live when the owner has approved it |
 | C | **Pressure test** | A script plays many matches with watchers at once against staging. What the server can take, and what gave way first, is written down |
 | D | **"How our dice work" page** | A short page in plain language, linked from the home page and from CHECK THESE DICE. It says how online dice are made and checked, and also what the check can't show, and that games against the computer and pass and play have ordinary random dice. See [DESIGN.md](DESIGN.md), section 2.7 |

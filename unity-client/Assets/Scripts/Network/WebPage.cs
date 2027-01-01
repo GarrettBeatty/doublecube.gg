@@ -29,6 +29,9 @@ namespace DoubleCube.Network
         private static extern void OB_TellHomePage(string key, string text);
 
         [DllImport("__Internal")]
+        private static extern int OB_CameFromGames();
+
+        [DllImport("__Internal")]
         private static extern void OB_Open(string url);
 
         /// <summary>Whether there is a website around the game. Its home page is then the main menu.</summary>
@@ -59,6 +62,12 @@ namespace DoubleCube.Network
 
         public static void OpenHomePage() => OB_Open("/");
 
+        /// <summary>Whether the website's list of games opened this page.</summary>
+        public static bool CameFromGames => OB_CameFromGames() == 1;
+
+        /// <summary>Goes back to the page of the website that opened the game.</summary>
+        public static void GoBack() => OB_Open(CameFromGames ? "/games" : "/");
+
         /// <summary>Leaves the game for another page, in the same tab. Everything is saved before.</summary>
         public static void Open(string url) => OB_Open(url);
 
@@ -67,7 +76,9 @@ namespace DoubleCube.Network
 #else
         public static bool HasHomePage => false;
         public static bool CanComeBack => false;
+        public static bool CameFromGames => false;
         public static string Url => "";
+        public static string Origin => "";
         public static bool CanShare => false;
 
         public static void Share(string text, string url) => Copy($"{text} {url}");
@@ -87,6 +98,10 @@ namespace DoubleCube.Network
         }
 
         public static void OpenHomePage()
+        {
+        }
+
+        public static void GoBack()
         {
         }
 

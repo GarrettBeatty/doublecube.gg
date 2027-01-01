@@ -1,0 +1,25 @@
+/* For every page of the website. landing.mjs puts it into them, with the colors of the game's first theme. */
+:root { --ink: #FAF4E8; --soft: rgb(255 255 255 / .76); --line: rgb(255 255 255 / .18); --shade: rgb(0 0 0 / .27); --key: rgb(255 255 255 / .1); color-scheme: dark; /* THEME */ }
+* { box-sizing: border-box; min-width: 0; }
+html { background: var(--page); -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; color: var(--ink); font: 400 1rem/1.5 system-ui, sans-serif; overflow-x: clip;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+h1 { margin: 0; font-weight: 800; font-size: clamp(2.125rem, 4vw, 2.625rem); letter-spacing: -.03em; line-height: 1.08; }
+p { margin: 0; }
+a { color: inherit; text-underline-offset: .2em; }
+button, input { font: 600 1rem/1.2 system-ui, sans-serif; color: inherit; }
+button { cursor: pointer; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.wrap { max-width: 1240px; margin-inline: auto; padding-inline: clamp(20px, 4vw, 40px); }
+
+header, footer { display: flex; flex-wrap: wrap; align-items: center; gap: 0 24px; }
+header { min-height: 68px; }
+header a, footer a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 600; text-decoration: none; }
+header a:hover, footer a:hover, header [aria-current] { text-decoration: underline; }
+header .name { margin-right: auto; font-size: 1.25rem; font-weight: 800; letter-spacing: -.02em; }
+footer { padding-block: 12px 20px; }
+footer a { font-size: .9375rem; font-weight: 400; color: var(--soft); }
+.badge { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--accent); color: #1B120B; font-size: .875rem; font-weight: 750; }

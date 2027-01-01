@@ -120,7 +120,6 @@ namespace DoubleCube.Presentation
             _openingGame = null;
             _onlineMatches = null;
             _hud.SetOnlineMatches(new OnlineMatch[0]);
-            TellHomePageAboutOnlineMatches();
 
             if (_session is OnlineSession || _sessionBehindReplay is OnlineSession)
             {

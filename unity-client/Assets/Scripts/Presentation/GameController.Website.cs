@@ -14,13 +14,16 @@ namespace DoubleCube.Presentation
     /// </summary>
     public partial class GameController
     {
-        // The home page shows these lines (site/landing/index.html).
+        // The website's list of games shows these (site/landing/games.html).
         private const string UnfinishedMatchKey = "match";
-        private const string OnlineMatchesKey = "online";
+        private const string FinishedGamesKey = "games";
 
         // The website opened a list or the settings, so closing them goes back there.
         private bool _returnsHome;
         private bool _wasIdle;
+
+        // The website's list of games opened the recording on screen, so the game's own list stays away afterwards.
+        private bool _isOnlyReplay;
 
         // The same for the screen for playing a friend, which has a button for it.
         private bool _friendReturnsHome;
@@ -97,7 +100,8 @@ namespace DoubleCube.Presentation
                     break;
                 case WebMode.History:
                     _returnsHome = true;
-                    HandleOpenHistory();
+                    if (request.Game.HasValue) OpenFinishedGame(request.Game.Value);
+                    else HandleOpenHistory();
                     break;
                 case WebMode.Settings:
                     _returnsHome = true;
@@ -142,7 +146,7 @@ namespace DoubleCube.Presentation
             if (isIdle && _wasIdle)
             {
                 _returnsHome = false;
-                WebPage.OpenHomePage();
+                WebPage.GoBack();
             }
             _wasIdle = isIdle;
         }
@@ -182,10 +186,22 @@ namespace DoubleCube.Presentation
             WebPage.TellHomePage(UnfinishedMatchKey, saved == null ? "" : Describe(saved));
         }
 
-        private void TellHomePageAboutOnlineMatches()
+        private void TellWebsiteAboutGames()
         {
-            int count = _onlineMatches?.Length ?? 0;
-            WebPage.TellHomePage(OnlineMatchesKey, count == 0 ? "" : count == 1 ? "1 online match" : $"{count} online matches");
+            WebPage.TellHomePage(FinishedGamesKey, GameRecord.ListToJson(LocalGameStore.LoadGames()));
+        }
+
+        /// <summary>Opens a game played on this device, or the list when it isn't there anymore.</summary>
+        private void OpenFinishedGame(long finishedAt)
+        {
+            GameRecord record = LocalGameStore.LoadGames().Find(game => game.finishedAt == finishedAt);
+            if (record == null || !record.IsPlayable)
+            {
+                HandleOpenHistory();
+                return;
+            }
+            OpenReplay(record, null, null);
+            _isOnlyReplay = true;
         }
 
         private static string Describe(SavedMatch saved)

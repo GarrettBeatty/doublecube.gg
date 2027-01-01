@@ -101,6 +101,20 @@ namespace DoubleCube.Tests
         }
 
         [Test]
+        public void TellsTheWebsiteAboutGamesWithoutTheirMoves()
+        {
+            var record = new GameRecord { finishedAt = 5, whiteName = "You", blackName = "Computer", opponentDetail = "level 3", winner = PlayerColor.Black, points = 2 };
+            record.events.Add(new GameEvent());
+            string json = GameRecord.ListToJson(new[] { record });
+            StringAssert.Contains("\"finishedAt\":5", json);
+            StringAssert.Contains("\"opponentDetail\":\"level 3\"", json);
+            StringAssert.Contains("\"winner\":1", json);
+            StringAssert.Contains("\"events\":[]", json);
+            Assert.AreEqual(1, record.events.Count, "The game itself keeps them");
+            Assert.AreEqual("{\"games\":[]}", GameRecord.ListToJson(Array.Empty<GameRecord>()));
+        }
+
+        [Test]
         public void RemembersOnlyTheNewest()
         {
             var history = new OnlineHistory("me");

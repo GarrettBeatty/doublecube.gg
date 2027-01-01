@@ -48,7 +48,8 @@ Most people who want to play backgammon online meet the same three problems: the
 | `/play?mode=opponent` | Finding an opponent. The home page only links to it where the server pairs strangers |
 | `/play?mode=puzzle` | Today's puzzle |
 | `/play?mode=learn&lesson=hitting` | One lesson, by its ID in `Lessons.cs`, or the list without one |
-| `/play?mode=history`, `profile`, `settings`, `support` | That screen. Closing it returns to the home page |
+| `/play?mode=history&game=1798813498` | A game played on this device, by the time it ended. Closing it returns to *My games* |
+| `/play?mode=history`, `profile`, `settings`, `support` | That screen. Closing it returns to the page it was opened from |
 | `/j/ABCD2345` | One match, for good: the invite, then the board for its players and the live match for anyone else, and afterwards its games, to replay and review |
 | `/j/ABCD2345/2` | Its second game |
 
@@ -56,8 +57,10 @@ Most people who want to play backgammon online meet the same three problems: the
 - The game takes the choices out of the address once it has read them, so reloading goes on with the match instead of starting another.
 - While an online match, its invite or one of its games is on screen, the address bar shows its `/j/` link, and `/play` again afterwards. Unity keeps saves by the page's path, so the page moves a `/j/` link to `/play?invite=` before the game starts (`index.html` of the web template).
 - The link shows a finished match to whoever has it, both names included, but never lets anyone play as someone else. Finished matches aren't listed anywhere, and search engines are asked to leave them out. Codes with six letters, from before links were permanent, work until their match is closed.
-- The home page can't read the game's saves. The game leaves it short lines in the browser's `localStorage` under `doublecube.`: the unfinished match, the number of online matches, and the level and length chosen last (`GameController.Website.cs`). They hold no codes, tokens or names of other people.
-- The home page is one screen: the board, and below it *Play the computer*, *Play a friend* and a field for a friend's code. The board gets smaller on low screens, so that these stay in view. The level and length are behind *Change*. On 2027-01-01 the owner chose this over a longer page with the lessons and themes on it.
+- The website can't read the game's saves, which Unity keeps in a form of its own. So the game leaves it copies in the browser's `localStorage` under `doublecube.`: the unfinished match, the finished games on this device without their moves, the level and length chosen last, and who the player is online, with the secret. Only pages of this site can read these, as with the saves themselves. The website sends the secret to our own server only, in a header, and nothing from there goes to analytics.
+- The home page has one big button, *Play*, which starts a match against the computer, next to the board (above it on phones). Below it are the level and length, behind *Change*, a smaller link to *Play a friend*, and a field for a friend's code. It says nothing about unfinished matches, apart from the number of matches that wait for the player's move, at *My games*. On 2027-01-01 the owner chose this over a page with the board first and one with two equal buttons.
+- *My games* (`/games`, `site/landing/games.html`) is a page of its own. It lists the matches still being played, those waiting for the player first, and the finished games from the server and from this device by date. Each opens in the game, and closing a recording returns to the page. Someone who played before this page existed sees their games there once the game has been open again.
+- What the pages share is in `base.css` and `player.js`. `landing.mjs` puts both into each page, so that it arrives as one file.
 - *Find an opponent* shows up before *Play a friend* once `/api/presence` says that the server pairs strangers.
 - `WebPage.HasHomePage` is the one switch between the two. The phone apps have no website around them, so they keep the full title screen. The rest of this section is the plan for it.
 

@@ -16,10 +16,11 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 
 ## In progress
 
-- Home page with two buttons, and a place for a player's games and account (queue item A). Designs are with the owner, on the page "Accounts and games" of the canvas "DoubleCube home page ideas". Decided: the draft "Two buttons" instead of the board first, and no lines about unfinished matches on the home page. Open: whether *My games* is a page of its own or a panel over the home page. Nothing has changed in the code yet.
+Nothing.
 
 ## Finished
 
+- **2027-01-01: One Play button, and My games.** The home page has one big *Play* button for the computer, a smaller *Play a friend*, and the board beside them. The lines about unfinished matches are gone. The new page *My games* (`/games`) lists matches still being played and finished games, online and from this device, and each opens with a click. A number at *My games* says how many matches wait for your move. Section 2.2 of `docs/DESIGN.md` explains it. Tried with a real build in a desktop browser, with an online match, a computer match and a replay of each. Loading older games was tried with made-up games only.
 - **2027-01-01: Simpler home page.** One screen with the board first, chosen by the owner from three drafts. The code from a friend is in view at once. The lists of lessons and themes are gone from it: both are in the game. Tried in a desktop browser at sizes from a small phone to a large screen, with and without unfinished matches. On a phone 320 wide and 568 high, the code field is just below the edge.
 - **2027-01-01: Limits that keep spammers out.** New are a limit of 40 started matches an hour for each player, and one on how much a connection can send. An IPv6 network now counts as one visitor, which could get around every limit before by changing its address. Section 3.11 of `docs/DESIGN.md` lists all limits. Tried on both servers with a script that floods them, not against staging.
 - **2027-01-01: The game's part of signing in with Google, switched off.** YOUR PROFILE gets SIGN IN WITH GOOGLE where the server offers it, which says first that this device's matches join the account for good. Signing out takes them off the device. Players see nothing of it yet. Tried with a real build in a desktop browser, against the server's own code with players in memory and a stand-in for Google: two devices that became one player with the matches of both, signing out, a return that nobody asked for, and the profile while sign-in is off. In portrait only how it looks.
@@ -35,6 +36,7 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 
 - Signing in with the real Google, which needs the owner's credentials. Also on a real phone, and in Safari and Firefox.
 - Typing a name with a real Chinese, Japanese or Korean input method, and typing any name on a real phone. Names were typed in a desktop browser with a test tool.
+- *My games* on a real phone, and in Safari and Firefox. Also its list after deleting a profile.
 - The new home page and the addresses that open the game were tried in a desktop browser at desktop and phone sizes, not on a real phone.
 - The SHARE WATCH LINK button in the match menu has never been pressed in a test.
 - The profile screen on a real phone, and in the phone landscape layout.

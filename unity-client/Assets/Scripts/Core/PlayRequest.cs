@@ -40,6 +40,9 @@ namespace DoubleCube.Core
         /// <summary>The lesson's ID, or null for the list of lessons.</summary>
         public string Lesson { get; private set; }
 
+        /// <summary>When the finished game to replay ended, as in its record, or null for the list of games.</summary>
+        public long? Game { get; private set; }
+
         public static PlayRequest FromUrl(string url)
         {
             var request = new PlayRequest();
@@ -66,6 +69,9 @@ namespace DoubleCube.Core
                         break;
                     case "length":
                         if (int.TryParse(value, out int length) && MatchState.IsSupportedLength(length)) request.Length = length;
+                        break;
+                    case "game":
+                        if (long.TryParse(value, out long game) && game > 0) request.Game = game;
                         break;
                     case "lesson":
                         request.Lesson = value;

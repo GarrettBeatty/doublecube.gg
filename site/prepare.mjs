@@ -1,4 +1,4 @@
-// Gathers the files to publish: the landing page, and Unity's WebGL build with the headers it needs.
+// Gathers the files to publish: the website's pages, and Unity's WebGL build with the headers it needs.
 import { execFileSync } from "node:child_process";
 import { appendFileSync, cpSync, existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -21,9 +21,9 @@ cpSync(build, output, { recursive: true });
 // The game's page is at /play, and the landing page takes its place.
 writeFileSync(path.join(output, "play.html"), withAnalytics(withCrashReports(readFileSync(path.join(output, "index.html"), "utf8"))));
 cpSync(path.join(here, "crashes.js"), path.join(output, "crashes.js"));
-cpSync(path.join(here, "landing"), output, { recursive: true });
+for (const picture of ["emblem.jpg", "icon.png"]) cpSync(path.join(here, "landing", picture), path.join(output, picture));
 const scripts = new URL("../unity-client/Assets/Scripts/", import.meta.url);
-writeFileSync(path.join(output, "index.html"), landingPage(path.join(here, "landing/index.html"), scripts));
+for (const page of ["index.html", "games.html"]) writeFileSync(path.join(output, page), landingPage(path.join(here, "landing", page), scripts));
 cpSync(path.join(here, "_headers"), path.join(output, "_headers"));
 if (isStaging) appendFileSync(path.join(output, "_headers"), "\n/*\n  X-Robots-Tag: noindex\n");
 

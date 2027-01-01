@@ -1,9 +1,12 @@
-// Fills in the landing page with what the game itself has: the colors of its first theme and its difficulty levels, and a drawing of the board.
+// Fills in the website's pages with what they share and what the game itself has: the colors of its first theme, its
+// difficulty levels, and a drawing of the board.
 import { readFileSync } from "node:fs";
+import path from "node:path";
 
 const INK = "#FAF4E8";
 const SLOTS = { table: "table", frame: "frame", board: "board", lightPoints: "light-points", darkPoints: "dark-points", lightCheckers: "light", darkCheckers: "dark", accent: "accent" };
 
+/** Every page is one file, so that it shows at once. */
 export function landingPage(templateFile, scriptsFolder) {
   const read = (file) => readFileSync(new URL(file, scriptsFolder), "utf8");
   const [theme] = findThemes(read("Core/Themes/Themes.cs"));
@@ -14,19 +17,27 @@ export function landingPage(templateFile, scriptsFolder) {
   const [[usualLength]] = findAll(read("Core/MatchState.cs"), /DefaultLength = (\d+)/g, 1);
   const [[usualLevel]] = findAll(read("UI/GameHUD.cs"), /DefaultLevel = (\d+)/g, 1);
 
-  const parts = {
+  const shared = {
+    "/* THE SHARED STYLES */": readShared(templateFile, "base.css"),
     "/* THEME */": variables(theme),
     "/* PAGE COLOR */": variables(theme).match(/--page: ([^;]+)/)[1],
+    "/* THE SHARED SCRIPT */": readShared(templateFile, "player.js"),
+  };
+  const home = {
     "<!-- BOARD -->": board(),
     "<!-- LEVELS -->": levels.map((word, i) => levelChoice(word, i + 1, i === Number(usualLevel))).join("\n                "),
     "<!-- LENGTHS -->": lengths.map((length) => lengthChoice(length, length === Number(usualLength))).join("\n                "),
   };
   let page = readFileSync(templateFile, "utf8");
-  for (const [marker, content] of Object.entries(parts)) {
-    if (!page.includes(marker)) throw new Error(`The landing page has no place for ${marker}`);
+  for (const [marker, content] of Object.entries({ ...shared, ...(path.basename(templateFile) === "index.html" && home) })) {
+    if (!page.includes(marker)) throw new Error(`${templateFile} has no place for ${marker}`);
     page = page.replace(marker, () => content);
   }
   return page;
+}
+
+function readShared(templateFile, name) {
+  return readFileSync(path.join(path.dirname(templateFile), name), "utf8").trim().replaceAll("\n", "\n    ").replaceAll(/^ +$/gm, "");
 }
 
 /** Fails loudly if the game's code changes shape, rather than publishing a page with holes. */

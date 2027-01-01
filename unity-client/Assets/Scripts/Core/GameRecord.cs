@@ -44,6 +44,25 @@ namespace DoubleCube.Core
         /// <summary>False when the moves are missing, or this comes from a newer version of the app.</summary>
         public bool IsPlayable => version == CurrentVersion && events != null && events.Count > 0 && MatchState.IsSupportedLength(matchLength);
 
+        [Serializable]
+        private class Listing
+        {
+            public List<GameRecord> games = new List<GameRecord>();
+        }
+
+        /// <summary>The games without their moves, for the website's list (site/landing/games.html).</summary>
+        public static string ListToJson(IEnumerable<GameRecord> records)
+        {
+            var listing = new Listing();
+            foreach (GameRecord record in records)
+            {
+                var listed = (GameRecord)record.MemberwiseClone();
+                listed.events = new List<GameEvent>();
+                listing.games.Add(listed);
+            }
+            return JsonUtility.ToJson(listing);
+        }
+
         public string NameOf(PlayerColor color)
         {
             return color == PlayerColor.White ? whiteName : blackName;

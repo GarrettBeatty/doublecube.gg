@@ -33,6 +33,16 @@ namespace DoubleCube.Tests
             Assert.AreEqual("cube", PlayRequest.FromUrl("/play?mode=learn&lesson=cube").Lesson);
         }
 
+        [TestCase("1798813498", 1798813498L)]
+        [TestCase("0", null)]
+        [TestCase("last", null)]
+        public void FromUrl_ReadsWhichGame(string game, long? expected)
+        {
+            PlayRequest request = PlayRequest.FromUrl("/play?mode=history&game=" + game);
+            Assert.AreEqual(WebMode.History, request.Mode);
+            Assert.AreEqual(expected, request.Game);
+        }
+
         [TestCase("4")]
         [TestCase("-1")]
         [TestCase("many")]

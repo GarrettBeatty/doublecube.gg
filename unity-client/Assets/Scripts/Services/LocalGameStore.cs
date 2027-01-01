@@ -15,6 +15,9 @@ namespace DoubleCube.Services
         /// <summary>The unfinished match was saved or removed.</summary>
         public static event Action MatchChanged;
 
+        /// <summary>A finished game was added.</summary>
+        public static event Action GamesChanged;
+
         private const string MatchKey = "obg_saved_match";
         private const string GameIdsKey = "obg_game_ids";
         private const string GameKeyPrefix = "obg_game_";
@@ -51,6 +54,7 @@ namespace DoubleCube.Services
             }
             PlayerPrefs.SetString(GameIdsKey, string.Join(",", ids));
             PlayerPrefs.Save();
+            GamesChanged?.Invoke();
         }
 
         public static int GameCount => LoadIds().Count;

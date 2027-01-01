@@ -27,12 +27,21 @@ mergeInto(LibraryManager.library, {
     history.replaceState(null, "", "/j/" + UTF8ToString(pathPtr));
   },
 
-  // The home page can't read the game's saves, so the game leaves it a line of text.
+  // The website can't read the game's saves, so the game leaves it a text.
   OB_TellHomePage: function (keyPtr, textPtr) {
     try {
       localStorage.setItem("doublecube." + UTF8ToString(keyPtr), UTF8ToString(textPtr));
     } catch (e) {
-      // Without storage, the home page just doesn't mention it.
+      // Without storage, the website just doesn't mention it.
+    }
+  },
+
+  OB_CameFromGames: function () {
+    try {
+      var from = new URL(document.referrer);
+      return from.origin === location.origin && /^\/games(\.html)?$/.test(from.pathname) ? 1 : 0;
+    } catch (e) {
+      return 0; // Opened directly
     }
   },
 

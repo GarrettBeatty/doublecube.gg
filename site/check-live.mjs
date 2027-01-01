@@ -16,6 +16,8 @@ function expect(isTrue, problem) {
 async function check() {
   expect((await (await get("/")).text()).includes("/play"), "The landing page doesn't link to the game");
 
+  expect((await (await get("/games")).text()).includes("My games"), "The list of games is missing");
+
   const game = await (await get("/play")).text();
   const files = [...new Set(game.match(/Build\/[\w.-]+/g))];
   expect(files.length >= 4, `The game's page names ${files.length} files, not 4`);
