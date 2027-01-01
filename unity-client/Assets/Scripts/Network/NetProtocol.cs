@@ -325,6 +325,7 @@ namespace DoubleCube.Network
         public int pointsAwarded;
         public string endedBy;
         public int number;
+        public string phrase;
         public SerializedClock clock;
         public string code;
         public string message;
@@ -399,6 +400,13 @@ namespace DoubleCube.Network
     {
         public string type = "resign";
         public string winType;
+    }
+
+    [Serializable]
+    public class ChatRequest
+    {
+        public string type = "chat";
+        public string phrase;
     }
 
     [Serializable]

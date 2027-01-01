@@ -84,6 +84,13 @@ export interface ClockState {
 }
 
 /**
+ * What players can say to each other, by ID. There is no free text, so there is nothing to moderate. The game has the
+ * same list with the words (QuickChat.cs).
+ */
+export const CHAT_PHRASES = ["good_luck", "nice_roll", "well_played", "oops", "thanks", "good_game"] as const;
+export type ChatPhrase = (typeof CHAT_PHRASES)[number];
+
+/**
  * Joining a match happens over HTTP (see api.ts), which hands out a seat token. Playing happens over a
  * WebSocket at /ws/match/{code}, where the first message has to be a hello with that token.
  */
@@ -172,6 +179,8 @@ export type ClientMessage =
    * Just closing the connection keeps the seat.
    */
   | { type: "leave_match" }
+  /** Says one of the ready-made phrases. */
+  | { type: "chat"; phrase: ChatPhrase }
   | GameAction
   | { type: "ping" };
 
@@ -243,6 +252,8 @@ export type ServerMessage =
     }
   /** The clock has started, because both players have been there now. Other messages bring the time along. */
   | { type: "clock"; clock: ClockState }
+  /** A player said something. Sent to everyone in the match, the player included, and not stored. */
+  | { type: "chat"; by: PlayerColor; phrase: ChatPhrase }
   /** How many people are watching, sent to everyone in the match. */
   | { type: "watchers"; count: number }
   /** The opponent opened the match, or closed it or lost the connection. Their seat stays theirs either way. */
@@ -306,6 +317,10 @@ export function parseClientMessage(raw: string): ClientMessage | null {
 
     case "leave_match":
       return { type: "leave_match" };
+
+    case "chat":
+      if (!CHAT_PHRASES.includes(msg.phrase as ChatPhrase)) return null;
+      return { type: "chat", phrase: msg.phrase as ChatPhrase };
 
     case "roll_dice":
       return { type: "roll_dice" };

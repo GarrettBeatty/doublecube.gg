@@ -49,6 +49,7 @@ namespace DoubleCube.Sessions
             Net.OnMatchClosed += HandleMatchClosed;
             Net.OnServerError += HandleServerError;
             Net.OnWatchersChanged += HandleWatchersChanged;
+            Net.OnChat += HandleChat;
         }
 
         public override void Close()
@@ -61,6 +62,7 @@ namespace DoubleCube.Sessions
             Net.OnMatchClosed -= HandleMatchClosed;
             Net.OnServerError -= HandleServerError;
             Net.OnWatchersChanged -= HandleWatchersChanged;
+            Net.OnChat -= HandleChat;
         }
 
         protected abstract string DescribeDoubleOffer(PlayerColor by, int newValue);
@@ -208,6 +210,12 @@ namespace DoubleCube.Sessions
             bool repeated = _resultAnnounced;
             _resultAnnounced = true;
             Raise(new SessionEvent { Type = SessionEventType.GameOver, Player = winner, Repeated = repeated });
+        }
+
+        private void HandleChat(PlayerColor by, string phrase)
+        {
+            string text = QuickChat.TextOf(phrase);
+            if (text != null) Raise(SessionEventType.ChatReceived, by, text);
         }
 
         private void HandleWatchersChanged()

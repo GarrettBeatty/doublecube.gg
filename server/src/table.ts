@@ -34,6 +34,8 @@ export function receive(room: MatchRoom | null, all: Iterable<Connection>, from:
       from.place = null;
       room.leave(seat, now);
       from.close();
+    } else if (message.type === "chat") {
+      room.chat(from.place, message.phrase, now);
     } else if (!wasTooLate) {
       room.act(from.place, message, now);
     }

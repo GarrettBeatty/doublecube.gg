@@ -266,6 +266,7 @@ namespace DoubleCube.UI
             }
 
             if (_isLesson) LayoutLesson(size);
+            LayoutChat();
             if (_lastModel != null) UpdateTurnBanner(_lastModel);
         }
 
@@ -282,6 +283,7 @@ namespace DoubleCube.UI
             float dockWidth = _offersHints ? 800f : 660f;
             Place(_actionDock, 0.5f, 0f, 0f, 12f, dockWidth, 72f);
             LayoutDockAsRow(dockWidth, 52f, 290f);
+            Place(_chatButton, 0.5f, 0f, (dockWidth + 112f) * 0.5f + 14f, 22f, 112f, 52f);
             Place(_replaySlider, 1f, 0f, -34f, 28f, 490f, 40f);
             SetInsets(_boardArea, left: 12f, right: 12f, top: 132f, bottom: 94f);
         }
@@ -291,7 +293,9 @@ namespace DoubleCube.UI
         {
             const float w = WideColumnWidth;
             Place(TopCard, 1f, 1f, -8f, -10f, w, 66f);
-            Place(_menuButton, 1f, 1f, -8f, -88f, w, 50f);
+            float menuWidth = _offersChat ? (w - 10f) * 0.5f : w;
+            Place(_menuButton, 1f, 1f, -8f, -88f, menuWidth, 50f);
+            Place(_chatButton, 1f, 1f, -18f - menuWidth, -88f, menuWidth, 50f);
             Place(_turnPill, 1f, 1f, -8f, -150f, w, 72f);
             Place(_toastPanel, 1f, 1f, -8f, -234f, w, 72f);
             Place(_actionDock, 1f, 0f, -8f, 88f, w, 168f);
@@ -314,7 +318,8 @@ namespace DoubleCube.UI
             const float gap = 12f;
             float w = safeSize.x - 2f * margin;
 
-            Place(_turnPill, 0f, 1f, margin, -12f, w - 132f, 56f);
+            Place(_turnPill, 0f, 1f, margin, -12f, w - (_offersChat ? 244f : 132f), 56f);
+            Place(_chatButton, 1f, 1f, -margin - 132f, -12f, 100f, 56f);
             Place(_menuButton, 1f, 1f, -margin, -12f, 120f, 56f);
             Place(_toastPanel, 0.5f, 1f, 0f, -80f, w, 52f);
             Place(_actionDock, 0.5f, 0f, 0f, 16f, w, dockHeight);
@@ -379,9 +384,10 @@ namespace DoubleCube.UI
 
             bool isReplay = model.Replay != null;
             bool isLesson = model.Lesson != null;
-            if (_blackAtBottom != model.BlackAtBottom || _isReplay != isReplay || _offersHints != model.OffersHints || _isLesson != isLesson)
+            if (_blackAtBottom != model.BlackAtBottom || _isReplay != isReplay || _offersHints != model.OffersHints || _isLesson != isLesson || _offersChat != model.IsOnline)
             {
                 _isLesson = isLesson;
+                _offersChat = model.IsOnline;
                 _offersHints = model.OffersHints;
                 _blackAtBottom = model.BlackAtBottom;
                 _isReplay = isReplay;
@@ -586,6 +592,7 @@ namespace DoubleCube.UI
         private void UpdateMatchView()
         {
             RefreshLayoutIfScreenChanged();
+            UpdateChat();
 
             ReleaseClickedControl();
 

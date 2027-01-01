@@ -49,6 +49,9 @@ namespace DoubleCube.Sessions
 
         ConnectionLost,
 
+        /// <summary>The player said something, which is the message.</summary>
+        ChatReceived,
+
         /// <summary>Somebody started or stopped watching.</summary>
         WatchersChanged,
 

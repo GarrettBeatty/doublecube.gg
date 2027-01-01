@@ -17,6 +17,7 @@ What could come next, as of 2026-12-31. [DESIGN.md](DESIGN.md) and [MATCHMAKING.
 - Resigning a single game, gammon or backgammon, which the opponent or the computer can refuse
 - A turn clock, as an option against friends: 12 free seconds a turn, then a time bank
 - One link per match for good, which afterwards opens its replays and reviews
+- Quick chat in online matches: six ready-made phrases, and a way to mute the opponent
 - Watching a match live, by the same link that invited the players
 - A live count of players online
 - Save and resume, a history of online games and the last 20 local ones, replays and game review
@@ -39,14 +40,13 @@ Work from the top. On 2026-12-31 the owner put online play ahead of the remainin
 | # | Item | Done when |
 |---|---|---|
 | 1 | **Firebase in the phone apps** | Analytics and crash reports from test builds for iPhone and Android arrive in the Firebase console, and nothing is sent before the player agrees. The browser version, its download size and a fresh copy of the repository without the SDK must keep building. See "Keep in mind" in STATUS.md |
-| 7b | **Quick chat** | In an online match, a player can send one of a few ready-made phrases and reactions, such as "Nice roll", and the other player sees it on the board without it getting in the way. Either can mute the other for the match. The server accepts only phrases it knows, limits how often they are sent, and doesn't store them. It changes the match code, so it comes after leaving and the turn clock |
 | 8 | **Checkable dice** | "Check these dice" proves that a finished game's rolls were fixed before it began. They already come from secure random numbers |
 | 9 | **Player profiles and deletion** | A player can change their name, see their results, and delete their profile from inside the game |
 | 10 | **Sign in with Google or Apple** | Signing in on a second device shows the same matches and history. Stays off until the owner has added the credentials and approved the privacy policy |
 | 11 | **Find an opponent, the game's part** | Two strangers are paired while they play the computer, as in [MATCHMAKING.md](MATCHMAKING.md), section 3. Someone who was found but is away costs nobody a loss. The server already pairs people; `FIND_OPPONENT` in `site/cloudflare.config.ts` switches it on for doublecube.gg |
 | 12 | **Ratings** | Rated matches change both ratings once, and searching prefers similar ones |
 
-Work that touches different files can go on at the same time, in sessions of its own. Quick chat and checkable dice both change the same match code, so they go one after another. Work in progress is listed in [STATUS.md](STATUS.md).
+Work that touches different files can go on at the same time, in sessions of its own. Work in progress is listed in [STATUS.md](STATUS.md).
 
 Updating dependencies and fixing problems that players can see may go ahead of the queue.
 

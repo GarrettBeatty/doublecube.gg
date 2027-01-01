@@ -17,10 +17,11 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 
 | Item | Mostly changes |
 |---|---|
-| Eight-character codes (below), then quick chat and checkable dice, one after another | `room.ts`, `rules.ts`, `protocol.ts`, `record.ts` and `api.ts` in `server/src`, `site/src`, the online session, match screens and replay in `unity-client` |
+| Eight-character codes (below), then checkable dice | `room.ts`, `rules.ts`, `protocol.ts`, `record.ts` and `api.ts` in `server/src`, `site/src`, the online session, match screens and replay in `unity-client` |
 
 ## Finished
 
+- **2026-12-31: Quick chat.** In an online match, CHAT beside the board opens six phrases and a button that mutes the opponent for this match. It still works after the last game, for a "Good game!". Tried in a desktop browser with two players, in all three layouts.
 - **2026-12-31: One permanent link per match.** `/j/CODE` stays in the address bar and leads to the same match for good, and `/j/CODE/2` to its second game. After an online match, the result offers the replay and the review at once. This goes live in two steps: first a version that understands the new eight-character codes, then one that hands them out (`NEW_CODE_LENGTH` in `server/src/api.ts`), so that going back one version never loses a match. Tried in a desktop browser, also at phone size, with two players.
 - **2026-12-31: Proper resigning.** A player offers a single game, a gammon or a backgammon, and the opponent accepts or plays on, online and against the computer. Before, resigning always cost a single game, which was a way out of a gammon. Games that were opened before this release have to be reloaded to play online, because they wouldn't understand an offer. Matches in progress go on.
 - **2027-01-01: Release tests stay out of the live numbers.** A release still plays a game on doublecube.gg and reads it back, then takes it out of the database. Until then, a few seconds, the dashboard counts it. Only the release can do that, with a key it makes for itself, as section 3.12 of `docs/DESIGN.md` describes. Tried against Cloudflare's local runtime, not yet in a real release. If a release fails before its game was stored, the game can still turn up later and stay.
@@ -30,7 +31,6 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 - **2027-01-01: Online games can be replayed and reviewed.** The history screen lists them beside the games against the computer. The list loads when the history is opened, older games follow page by page, and a game that was opened once opens again without a connection. Matches that began before 2027-01-01 may be missing, because nobody noted who played them.
 - **2026-12-31: Turn clock.** Whoever invites a friend can switch it on, and matches between strangers always have it. Running out of time loses the match, also for someone who is away. Matches that were already going have no clock. What was decided along the way is in section 8 of `docs/MATCHMAKING.md`. Not tried yet: a real phone, and whether the warning sound is right.
 - **2027-01-01: A private dashboard for the owner** at `admin.doublecube.gg`, behind Cloudflare's sign-in. It shows how the game is doing, closes matches and replaces offensive names, on the live site or on staging. It is published by hand from `admin/`, not by the release. Its actions were tried on a real match on staging, and the owner has signed in.
-- **2026-12-31: Leaving counts as a loss.** Whoever gives up a match that both players have been in loses it. Both are told why, and so are people watching, and the stored game says so. Matches that were going before this change follow it too.
 
 ## Not tested yet
 

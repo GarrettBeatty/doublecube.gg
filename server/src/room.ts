@@ -1,6 +1,6 @@
 import { type SavedClock, TurnClock } from "./clock.js";
 import { Match, SavedMatch } from "./match.js";
-import { GameAction, ClockState, MatchInfo, MatchLength, MatchLoss, MatchSummary, Move, PlayerColor, SeatGrant, ServerMessage } from "./protocol.js";
+import { ChatPhrase, GameAction, ClockState, MatchInfo, MatchLength, MatchLoss, MatchSummary, Move, PlayerColor, SeatGrant, ServerMessage } from "./protocol.js";
 import { createRecord, type GameRecord } from "./record.js";
 import { BackgammonGame, DieRoller, GameOverResult, opponentOf, RuleError, SavedGame } from "./rules.js";
 
@@ -57,6 +57,8 @@ export interface SavedRoom {
   recorded?: number;
   /** Never used again, unlike the code. Older matches get one when they need it. */
   id?: string;
+  /** When each seat last said something, for limiting how often. What was said isn't kept. */
+  chatTimes?: [number[], number[]];
 }
 
 /** A finished game, and whose it is. */
@@ -66,6 +68,10 @@ export interface KeptGame {
   record: GameRecord;
   players: { color: PlayerColor; playerId: string }[];
 }
+
+/** How often a player can say something: this many times in this many milliseconds. */
+const CHAT_LIMIT = 3;
+const CHAT_LIMIT_MS = 10_000;
 
 /** Codes of this length are never used again, so their links lead to the same match for good. Older ones have six characters. */
 export const PERMANENT_CODE_LENGTH = 8;
@@ -357,6 +363,16 @@ export class MatchRoom {
       throw error;
     }
     this.touch(now);
+  }
+
+  /** Passes a phrase on to everyone in the match. It doesn't count as playing, so it doesn't keep the match open. */
+  public chat(index: SeatIndex, phrase: ChatPhrase, now: number): void {
+    if (!this.game) throw new RoomError("MATCH_NOT_STARTED", "Waiting for an opponent to join.");
+    const times = (this.data.chatTimes ??= [[], []]);
+    const recent = times[index].filter((time) => now - time < CHAT_LIMIT_MS);
+    if (recent.length >= CHAT_LIMIT) throw new RoomError("CHAT_TOO_FAST", "One moment before you say more.");
+    times[index] = [...recent, now];
+    this.broadcast({ type: "chat", by: this.seat(index).color, phrase });
   }
 
   private touch(now: number): void {

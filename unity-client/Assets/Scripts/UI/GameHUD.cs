@@ -177,6 +177,7 @@ namespace DoubleCube.UI
             BuildPauseMenu();
             BuildConfirmModal();
             BuildChoiceModal();
+            BuildChat();
             BuildConnectionModal();
             BuildSettingsModal();
             BuildSupportModal();
@@ -326,6 +327,7 @@ namespace DoubleCube.UI
                 || (_reviewModal != null && _reviewModal.activeSelf)
                 || IsTutorialModalOpen
                 || (_doubleModal != null && _doubleModal.activeSelf)
+                || (_chatModal != null && _chatModal.activeSelf)
                 || (_choiceModal != null && _choiceModal.activeSelf)
                 || (_gameOverModal != null && _gameOverModal.activeSelf);
         }
@@ -347,6 +349,7 @@ namespace DoubleCube.UI
             HidePauseMenu();
             HideConfirm();
             HideChoices();
+            HideChatPhrases();
         }
 
         // ------------------------------------------------------------------

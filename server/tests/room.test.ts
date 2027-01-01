@@ -1,6 +1,7 @@
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 import { BANK_PER_POINT_MS, FREE_MS } from "../src/clock.js";
-import { ClientMessage, ClockState, MatchLength, parseClientMessage, parseMatchLength, parsePlayerName, PROTOCOL_VERSION, ServerMessage } from "../src/protocol.js";
+import { CHAT_PHRASES, ClientMessage, ClockState, MatchLength, parseClientMessage, parseMatchLength, parsePlayerName, PROTOCOL_VERSION, ServerMessage } from "../src/protocol.js";
 import { EventType } from "../src/record.js";
 import { reportOn } from "../src/report.js";
 import { CLOSED_MEMORY_MS, IDLE_LIMIT_MS, INVITE_LIMIT_MS, type KeptGame, MatchRoom, NEXT_GAME_MS, Place, SavedRoom } from "../src/room.js";
@@ -778,6 +779,52 @@ describe("watching", () => {
     expect(old.last("error").code).toBe("UPDATE_REQUIRED");
     for (let i = 0; i < MAX_WATCHERS; i++) host.watch();
     expect(host.watch()).toMatchObject({ isClosed: true, place: null });
+  });
+});
+
+describe("quick chat", () => {
+  const start = () => {
+    const host = new TestHost();
+    const ann = host.connect(host.room.hostGrant().seatToken);
+    return { host, ann, bob: host.connect(host.join("Bob")) };
+  };
+
+  it("reaches everyone in the match, and isn't stored", () => {
+    const { host, ann, bob } = start();
+    const eve = host.watch();
+    bob.say({ type: "chat", phrase: "nice_roll" });
+    for (const client of [ann, bob, eve]) expect(client.last("chat")).toEqual({ type: "chat", by: "black", phrase: "nice_roll" });
+    expect(JSON.stringify(host.room.save())).not.toContain("nice_roll");
+  });
+
+  it("can't be used by someone watching, or with other words", () => {
+    const { host, ann, bob } = start();
+    const eve = host.watch();
+    eve.say({ type: "chat", phrase: "nice_roll" });
+    expect(eve.last("error").code).toBe("NOT_SEATED");
+    bob.say({ type: "chat", phrase: "you are bad" } as unknown as ClientMessage);
+    expect(bob.last("error").code).toBe("INVALID_MESSAGE");
+    expect(ann.types()).not.toContain("chat");
+  });
+
+  it("is limited, for each player alone, and doesn't keep a match open", () => {
+    const { host, ann, bob } = start();
+    const { expiresAt } = host.room.save();
+    host.wait(1000);
+    for (let i = 0; i < 4; i++) bob.say({ type: "chat", phrase: "oops" });
+    expect(ann.types().filter((type) => type === "chat")).toHaveLength(3);
+    expect(bob.last("error").code).toBe("CHAT_TOO_FAST");
+    ann.say({ type: "chat", phrase: "thanks" });
+    expect(bob.last("chat").phrase).toBe("thanks");
+    host.wait(10_000);
+    bob.say({ type: "chat", phrase: "good_luck" });
+    expect(ann.last("chat").phrase).toBe("good_luck");
+    expect(host.room.save().expiresAt).toBe(expiresAt);
+  });
+
+  it("has the same phrases in the game", () => {
+    const source = readFileSync(new URL("../../unity-client/Assets/Scripts/Core/QuickChat.cs", import.meta.url), "utf8");
+    expect([...source.matchAll(/new QuickChat\("(\w+)"/g)].map(([, id]) => id)).toEqual([...CHAT_PHRASES]);
   });
 });
 

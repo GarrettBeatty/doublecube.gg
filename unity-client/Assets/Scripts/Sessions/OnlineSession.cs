@@ -75,6 +75,8 @@ namespace DoubleCube.Sessions
         public override void Resign(WinType type) => Net.SendResign(type);
         public override void RespondResign(bool accept) => Net.SendRespondResign(accept);
 
+        public void Say(QuickChat phrase) => Net.SendChat(phrase.Id);
+
         public override void Play(IReadOnlyList<Move> route)
         {
             for (int i = 0; i < route.Count; i++)

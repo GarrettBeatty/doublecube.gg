@@ -36,6 +36,7 @@ namespace DoubleCube.Presentation
 
         private void WireOnlineEvents(bool subscribe)
         {
+            WireChatEvents(subscribe);
             if (subscribe)
             {
                 _hud.OnPlayOnlineClicked += HandlePlayOnline;

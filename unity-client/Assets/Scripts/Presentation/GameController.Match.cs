@@ -177,6 +177,12 @@ namespace DoubleCube.Presentation
                 return;
             }
 
+            if (e.Type == SessionEventType.ChatReceived)
+            {
+                HandleChatReceived(e.Player, e.Message);
+                return;
+            }
+
             _selectedFrom = null;
             ClearHint();
             float messageTime = 2.4f;
