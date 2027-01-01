@@ -16,7 +16,7 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 
 ## In progress
 
-Nothing.
+- The new game: lessons (queue item P5). On the branch `autonomy`. Changes `app/` and `site/`.
 
 ## Finished
 
