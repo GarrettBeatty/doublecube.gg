@@ -73,7 +73,7 @@
       <li><a href="/play?mode=friend"><b>Play a friend</b><small>Send them a link.</small></a></li>
       <!-- Only shows where the server pairs strangers. -->
       <li id="opponent" hidden><a href="/play?mode=opponent"><b>Find an opponent</b><small>Play someone online.</small></a></li>
-      <li><a id="local" href="/play?mode=local"><b>Pass and play</b><small>Two players, one screen.</small></a></li>
+      <li><a id="local" href="/board?mode=local"><b>Pass and play</b><small>Two players, one screen.</small></a></li>
     </ul>
 
     <form id="join">
@@ -98,7 +98,7 @@
         const saved = [...computer.querySelectorAll(`[name=${name}]`)].find((choice) => choice.value === storage.get(name));
         if (saved) saved.checked = true;
       }
-      find("local").href = "/play?mode=local&length=" + computer.querySelector("[name=length]:checked").value;
+      find("local").href = "/board?mode=local&length=" + computer.querySelector("[name=length]:checked").value;
     }
     computer.addEventListener("change", (event) => {
       storage.set(event.target.name, event.target.value);

@@ -1,3 +1,4 @@
+import { afterMoves } from "./engine/analyst";
 import type { Move, PlayerColor, WinType } from "../../server/src/protocol";
 import { BackgammonGame } from "../../server/src/rules";
 
@@ -75,4 +76,14 @@ export function resignChoices(game: BackgammonGame, player: PlayerColor, pointsT
   const isSafe = (player === "white" ? game.whiteOff : game.blackOff) > 0;
   const last = FACTORS.findIndex(([type, factor]) => isSafe || type === "backgammon" || factor * game.doublingCube >= pointsToWin);
   return FACTORS.slice(0, last + 1).map(([type]) => type);
+}
+
+export type PlayedMove = Move & { hits: boolean };
+
+/** Which of these moves, played one after another, would hit something. */
+export function withHits(game: BackgammonGame, moves: Move[]): PlayedMove[] {
+  return moves.map(({ from, to }, i) => {
+    const { points } = afterMoves(game, moves.slice(0, i));
+    return { from, to, hits: !isOff(to) && points[to] === (game.turn === "white" ? -1 : 1) };
+  });
 }

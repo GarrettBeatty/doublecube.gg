@@ -61,6 +61,34 @@ jobs:
           SERVER_URL=http://localhost:5199 npx vitest run tests/online.test.ts
         working-directory: server
 
+  app:
+    name: Test and build the new game
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+        working-directory: app
+      - name: Check types and test
+        run: npm run check
+        working-directory: app
+      - name: Build
+        run: npm run build
+        working-directory: app
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app
+          path: app/dist
+          if-no-files-found: error
+          retention-days: 7
+
   ready:
     name: Look for the secrets
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
@@ -79,7 +107,7 @@ jobs:
   game:
     name: Test and build the game
     # After the server tests, which take a minute, so that a failure there does not cost a whole build.
-    needs: [ready, server]
+    needs: [ready, server, app]
     if: needs.ready.outputs.ready == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -154,7 +182,7 @@ jobs:
 
   publish:
     name: Publish
-    needs: [server, game]
+    needs: [server, app, game]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -175,6 +203,10 @@ jobs:
         with:
           name: webgl
           path: unity-client/Builds/WebGL
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app
+          path: app/dist
       - run: npm ci
         working-directory: server
       - run: npm ci

@@ -110,6 +110,12 @@
         const [who, score] = saved.split(/\s+\u00b7\s+/);
         addPlaying(list, who.replace(/^vs /, ""), `${score ? score.replace("-", "\u2013") + ". " : ""}Saved on this device`, "Continue", "/play?mode=resume");
       }
+      // The new board (app/) keeps a match of its own.
+      const onBoard = storage.get("board.match");
+      if (onBoard) {
+        const [who, score] = onBoard.split(/\s+\u00b7\s+/);
+        addPlaying(list, who.replace(/^vs /, ""), `${score.replace("-", "\u2013")}. Saved on this device`, "Continue", "/board");
+      }
       find("playing").hidden = list.children.length === 0;
     }
 
@@ -126,7 +132,8 @@
     // ------------------------------------------------------------------
 
     /** Games from this device. The computer's opponent is always White. */
-    const localGames = (stored("games")?.games ?? []).map((record) => ({ record, color: record.whiteName === "You" ? "white" : null, address: `/play?mode=history&game=${record.finishedAt}` }));
+    const gamesFrom = (key, address) => (stored(key)?.games ?? []).map((record) => ({ record, color: record.whiteName === "You" ? "white" : null, address: address + record.finishedAt }));
+    const localGames = [...gamesFrom("games", "/play?mode=history&game="), ...gamesFrom("board.games", "/board?mode=replay&game=")];
     let onlineGames = [];
     let hasOlder = false;
 

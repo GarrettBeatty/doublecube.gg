@@ -19,7 +19,9 @@
     const key = message.replace(/^Uncaught /, "");
     if (sent.has(key) || sent.size >= MAX_REPORTS) return;
     sent.add(key);
-    const isLoading = document.getElementById("loading")?.hidden !== true;
+    // Unity's page has a loading screen, and the new game's page shows its board at once.
+    const screen = document.getElementById("loading");
+    const isLoading = screen ? screen.hidden !== true : !document.getElementById("board");
     const body = JSON.stringify({ message: shorten(message, 400), stack: shorten(stack, 2000), version, isLoading });
     fetch("/api/crashes", { method: "POST", body, keepalive: true }).catch(() => {});
   }

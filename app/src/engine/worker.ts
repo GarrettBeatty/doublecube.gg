@@ -1,0 +1,36 @@
+import type { SavedMatch } from "../../../server/src/match";
+import type { PlayerColor, WinType } from "../../../server/src/protocol";
+import brainFile from "../../../unity-client/Assets/Resources/Engine/brain.bytes?url";
+import { Analyst } from "./analyst";
+import type { Position } from "./cells";
+import { adviseCube } from "./cube";
+import { Brain } from "./network";
+import { Opponent } from "./opponent";
+
+export interface Details { level?: number; winType?: WinType; me?: PlayerColor }
+
+const loading = fetch(new URL(brainFile, self.location.href)).then(async (response) => {
+  if (!response.ok) throw new Error(`The engine's file answered ${response.status}`);
+  return new Analyst(new Brain(await response.arrayBuffer()));
+});
+
+const answers = {
+  moves: (analyst: Analyst, position: Position, match: SavedMatch, { level }: Details) => new Opponent(level!, analyst).chooseMoves(position, match),
+  offersDouble: (analyst: Analyst, position: Position, match: SavedMatch, { level }: Details) => new Opponent(level!, analyst).offersDouble(position, match),
+  takesDouble: (analyst: Analyst, position: Position, match: SavedMatch, { level }: Details) => new Opponent(level!, analyst).takesDouble(position, match),
+  acceptsResign: (analyst: Analyst, position: Position, match: SavedMatch, { level, winType, me }: Details) => new Opponent(level!, analyst).acceptsResign(position, match, winType!, me!),
+  bestPlay: (analyst: Analyst, position: Position, match: SavedMatch) => analyst.rankPlays(position, match, 2)[0],
+  position: (analyst: Analyst, position: Position, match: SavedMatch) => {
+    const chances = analyst.judge(position, match, 2);
+    return { chances, advice: adviseCube(position, match, chances) };
+  },
+};
+export type Answers = typeof answers;
+
+addEventListener("message", async ({ data: { id, question, position, match, details } }) => {
+  try {
+    postMessage({ id, answer: answers[question as keyof Answers](await loading, position, match, details) });
+  } catch (error) {
+    postMessage({ id, problem: String(error) });
+  }
+});

@@ -29,6 +29,7 @@ namespace DoubleCube.Trainer
          a player is easy, medium, hard, or an opponent's name, optionally followed by @file
   puzzles <file> [count]             find positions for the daily puzzle, and add them to the file
   check-puzzles <file>               make sure a changed engine still finds one clear answer to each
+  cases  <file> [count]              write down what the engine decides, for the tests of the one in TypeScript
   scores                             print the chance of winning from each match score
   speed  <file>                      measure how fast positions are judged";
 
@@ -64,6 +65,9 @@ namespace DoubleCube.Trainer
                     return 0;
                 case "check-puzzles" when args.Length > 1:
                     return PuzzleFinder.Check(args[1], LoadBrain(ShippedBrain), Threads);
+                case "cases" when args.Length > 1:
+                    CaseWriter.Run(args[1], LoadBrain(ShippedBrain), args.Length > 2 ? int.Parse(args[2]) : 150);
+                    return 0;
                 case "scores":
                     PrintScores();
                     return 0;

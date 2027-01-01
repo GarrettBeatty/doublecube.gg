@@ -70,7 +70,7 @@ Most people who want to play backgammon online meet the same three problems: the
 
 **Decided on 2027-01-01: the game moves out of Unity (`app/`).** It is now mostly a website, and Unity runs in a browser as a sealed box, which made every step toward one website hard. The board becomes a plain web page with the server's own rules, and Capacitor packages the same files as phone apps. Capacitor and not React Native, because we have to draw the board ourselves either way, and the website's pages can be used as they are. [PARITY.md](PARITY.md) lists what has to come along before Unity goes. Until then the live game is still the Unity one, which the rest of this document describes.
 
-To try it, in `app/`: `npm ci`, then `npm run dev` and open http://localhost:5210. `npm run ios` puts the current version into the iPhone project in `app/ios`, which Xcode builds. `npm run check` runs its checks. It keeps its match apart from the game's, and nothing publishes it.
+The release publishes it at `/board`, where *Pass and play* leads. It keeps its data in `localStorage` under `doublecube.board.`, apart from what Unity stores. To try it, in `app/`: `npm ci`, then `npm run dev` and open http://localhost:5210. `npm run ios` puts the current version into the iPhone project in `app/ios`, which Xcode builds. `npm run check` runs its checks. It keeps its match apart from the game's, and nothing publishes it.
 
 **What the phone apps need (from the owner, 2027-01-01).** They must feel like native apps:
 
@@ -303,6 +303,7 @@ This is the most valuable piece to build, because **five features depend on it**
 - **Size:** 270 KB, in plain C# without a second thread, because web pages can't use one. It thinks in slices of a few milliseconds per frame.
 - **Speed:** the deepest look ahead takes about 60 ms in a desktop browser. It hasn't been timed on a real phone yet.
 - **Swappable:** the opponents, hints and review only know engines through `IEngine` and `IAnalyst` (`Engine/IEngine.cs`), which rank plays and judge positions. To add an engine, implement those and list it in `EngineHost`. Opponents and advice can use different ones. An engine that runs elsewhere, such as on a server, fits too, because every question is asked first and answered later.
+- **In the new game** the engine is TypeScript (`app/src/engine`) and works in a worker. It reads the same `brain.bytes`. `engine-trainer/run.sh cases app/tests/engine-cases.json` (with a full path) writes down what the C# engine decides, and the tests in `app/` compare. After a change to either engine or to the brain, write them again.
 - **Training:** `engine-trainer/` compiles the game's own engine code, so what's measured is what ships. Its README has the commands and results.
 - **Strength:** Level 5 and hints look two rolls ahead, level 4 one, and the others none.
 - **Cube decisions:** from the win chances plus a match-score table, both worked out from the rules.

@@ -31,6 +31,11 @@ async function check() {
     if (file.endsWith(".br")) expect(response.headers.get("content-encoding") === "br", `${file} isn't marked as compressed`);
   }
 
+  const board = await (await get("/board")).text();
+  const boardFiles = board.match(/assets\/[\w.-]+\.(js|css)/g) ?? [];
+  expect(boardFiles.length >= 2, "The new game's page is wrong");
+  for (const file of boardFiles) await (await get(`/${file}`)).body?.cancel();
+
   expect((await (await get("/j/ZZZZZZ")).text()).includes('<base href="/">'), "The invite page is wrong");
   expect(Number.isInteger((await (await get("/api/presence")).json()).playersOnline), "The match server didn't answer");
 }

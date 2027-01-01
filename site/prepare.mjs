@@ -7,6 +7,7 @@ import { landingPage } from "./landing.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const build = path.join(here, "../unity-client/Builds/WebGL");
+const newGame = path.join(here, "../app/dist");
 const output = path.join(here, "public");
 const isStaging = process.env.SITE === "staging";
 const MAX_FILE_BYTES = 25 * 1024 * 1024; // Cloudflare's limit for one static file
@@ -16,10 +17,18 @@ if (!existsSync(path.join(build, "index.html"))) {
   process.exit(1);
 }
 
+if (!existsSync(path.join(newGame, "index.html"))) {
+  console.error("The new game isn't built. Run npm ci and npm run build in app/ first.");
+  process.exit(1);
+}
+
 rmSync(output, { recursive: true, force: true });
 cpSync(build, output, { recursive: true });
 // The game's page is at /play, and the landing page takes its place.
 writeFileSync(path.join(output, "play.html"), withAnalytics(withCrashReports(readFileSync(path.join(output, "index.html"), "utf8"))));
+// The game without Unity (docs/PARITY.md) is at /board. Its files have names of their own in assets/.
+cpSync(path.join(newGame, "assets"), path.join(output, "assets"), { recursive: true });
+writeFileSync(path.join(output, "board.html"), withCrashReports(readFileSync(path.join(newGame, "index.html"), "utf8")));
 cpSync(path.join(here, "crashes.js"), path.join(output, "crashes.js"));
 for (const picture of ["emblem.jpg", "icon.png"]) cpSync(path.join(here, "landing", picture), path.join(output, picture));
 const scripts = new URL("../unity-client/Assets/Scripts/", import.meta.url);
@@ -29,13 +38,14 @@ if (isStaging) appendFileSync(path.join(output, "_headers"), "\n/*\n  X-Robots-T
 
 /** Adds crash reports to the game's page. They say which commit was published, because the version number rarely changes. */
 function withCrashReports(page) {
-  let version = /productVersion: "([\w.-]+)"/.exec(page)?.[1] ?? "unknown";
+  let version = /productVersion: "([\w.-]+)"/.exec(page)?.[1] ?? "board";
   try {
     version += `+${execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: here, encoding: "utf8" }).trim()}`;
   } catch {
     // Not every copy of the project is a Git repository.
   }
-  return page.replace("</head>", () => `  <script src="crashes.js" data-version="${version}"></script>\n</head>`);
+  // First, because it has to be there before anything that could fail.
+  return page.replace("<head>", () => `<head>\n  <script src="crashes.js" data-version="${version}"></script>`);
 }
 
 /** Adds analytics to the game's page if they are set up here. A copy of this project shouldn't report to our account. */

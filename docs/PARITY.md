@@ -8,7 +8,7 @@ On 2027-01-01 the owner tried the board in `app/`, liked it, and decided that th
 - Rules come from `server/src`, never from a second copy. What is ported from C# keeps its tests: port those too.
 - Something may be left out on purpose, but only with a reason in the last section, and if players would miss it, only after asking the owner.
 
-## 1. The board, and pass and play: built, not live
+## 1. The board, and pass and play: on the website at `/board`
 
 - [x] Dragging, and tapping a checker and then where it goes, with several dice in one go
 - [x] A second tap plays the checker with the first die, and tapping the dice swaps them
@@ -23,28 +23,28 @@ On 2027-01-01 the owner tried the board in `app/`, liked it, and decided that th
 - [x] Matches to 1, 3, 5 and 7, and going on after closing the page
 - [x] Keys: Space and Enter, Z, Escape
 - [x] Upright phone, phone on its side, desktop
-- [ ] Starting from *New game* with the chosen length, and the warning about an unfinished match there
+- [x] Starting from *New game* with the chosen length, and the warning about an unfinished match there
 - [ ] The board read aloud and played by keyboard. Unity never had it, but a web page can
 
-## 2. The computer
+## 2. The computer: built. *New game* still opens it in Unity until games can be reviewed (section 3)
 
-- [ ] The engine in TypeScript (`Scripts/Engine`, with `brain.bytes` as it is), in a worker so that the board never stutters. Its plays and chances have to equal the C# engine's on a file of test positions
-- [ ] Five levels with the same settings, and the same pauses between its moves
-- [ ] It doubles, answers doubles, and accepts or refuses resignations
-- [ ] HINT for a play, for a double, and for answering one
-- [ ] Level and length from the address, resuming, and the line on *My games* about the unfinished match
+- [x] The engine in TypeScript (`app/src/engine`, with `brain.bytes` as it is), in a worker so that the board never stutters. `app/tests/engine-cases.json` has what the C# engine decides in 150 positions, written by `engine-trainer/run.sh cases`, and the tests hold this one to it
+- [x] Five levels with the same settings, and the same pauses between its moves
+- [x] It doubles, answers doubles, and accepts or refuses resignations
+- [x] HINT for a play, for a double, and for answering one
+- [x] Level and length from the address (`/board?mode=computer&level=3&length=5`), resuming, and the line on *My games* about the unfinished match
 
 ## 3. Finished games
 
-- [ ] The last 20 local games are kept, and *My games* lists them
-- [ ] Replay: play, pause, step, drag the bar, arrow keys
+- [x] The last 20 local games are kept, and *My games* lists them
+- [x] Replay of games from this device: play, pause, step, drag the bar, arrow keys
 - [ ] Review: each mistake with the better play drawn on the board, a score, the luck meter, the skill trend
-- [ ] Replay and review right after a game, and for online games by their link
+- [ ] Review right after a game (the replay is there), and replay and review for online games by their link
 - [ ] CHECK THESE DICE
 
 ## 4. Themes and settings
 
-- [ ] Nine themes, which also color the website as they do now
+- [x] Nine themes, in the board's menu. The choice made in Unity doesn't come along yet, see section 8
 - [ ] The theme editor: own themes, color codes, deleting one
 - [ ] One place for settings, including sharing statistics
 
@@ -75,11 +75,13 @@ On 2027-01-01 the owner tried the board in `app/`, liked it, and decided that th
 ## 8. Before Unity can go
 
 - [ ] What players have on their devices moves over: unfinished match, local games, puzzle streak, lesson progress, themes, settings, skill trend, seats in online matches, dice notes. Unity keeps it in the browser's IndexedDB. Test it with data from the live version
-- [ ] Statistics only after a yes, with the same events, and crash reports to our own log
-- [ ] The release tests and publishes `app/` with the website
+- [x] Crash reports to our own log
+- [ ] Statistics only after a yes, with the same events. Until then, pass and play on the new board isn't counted
+- [x] The release tests and publishes `app/` with the website
 - [ ] The website's tools stop reading C# files: `site/landing.mjs` takes colors, levels, lengths and lessons from there
-- [ ] The engine trainer uses C# code from the Unity project (`engine-trainer/`). It needs its own copy, or a port
-- [ ] Checked on a real iPhone and a real Android phone, and in Safari and Firefox
+- [ ] The engine trainer uses C# code from the Unity project (`engine-trainer/`). It needs its own copy, or a port. The new game also takes `brain.bytes` from `unity-client/Assets/Resources/Engine`, and the cases for its tests come from the trainer
+- [ ] Checked in Safari and Firefox on a computer
+- [x] A real iPhone and a real Android phone. The owner tried it on both on 2027-01-01, before the computer was added
 - [ ] Every mode has been live on the new version for a while without new crash reports
 
 ## 9. Removing Unity (last)
@@ -88,7 +90,7 @@ The owner has agreed to this, once everything above is ticked and the new versio
 
 - [ ] Delete `unity-client/`, and what only it uses in `shared/`, `site/` and the tests
 - [ ] Take the Unity build, its cache and its checks out of `publish.yml`
-- [ ] Ask the owner to delete the `UNITY_…` secrets on GitHub
+- [ ] Delete the secrets `UNITY_EMAIL` and `UNITY_PASSWORD` on GitHub with `gh secret delete`, after a release without Unity has gone live. The owner asked for this on 2027-01-01. Until then every release needs them. The Cloudflare ones stay
 - [ ] Rewrite README, CLAUDE.md and DESIGN.md without it
 
 A rollback to a version with Unity has to stay possible until then, so new code must not change what Unity stored.

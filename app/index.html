@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <title>Pass and play - DoubleCube</title>
+  <title>Play backgammon - DoubleCube</title>
   <meta name="theme-color" content="#283362">
   <meta name="robots" content="noindex">
   <script type="module" src="/src/main.ts"></script>
 </head>
 <body>
   <header class="wrap">
-    <a class="name" href="https://doublecube.gg/">DoubleCube</a>
+    <a class="name" href="/">DoubleCube</a>
     <button id="menu" class="quiet">Menu</button>
   </header>
 
@@ -22,10 +22,20 @@
     <div id="table"><div id="board"></div></div>
     <div id="controls">
       <p id="news" role="status"></p>
-      <div class="buttons">
+      <div class="buttons" id="playing">
         <button id="undo" class="quiet">Undo</button>
+        <button id="hint" class="quiet">Hint</button>
         <button id="double" class="quiet">Double</button>
         <button id="main" class="go"></button>
+      </div>
+      <div id="replay" hidden>
+        <input type="range" id="position" min="0" aria-label="Where in the game">
+        <div class="buttons">
+          <button id="back" class="quiet" aria-label="One step back">&#9664;&#xFE0E;</button>
+          <button id="run" class="go"></button>
+          <button id="on" class="quiet" aria-label="One step on">&#9654;&#xFE0E;</button>
+          <button id="leave" class="quiet">Close</button>
+        </div>
       </div>
     </div>
   </main>
@@ -34,12 +44,16 @@
 
   <dialog id="options">
     <h2>Menu</h2>
-    <p>New match, in points</p>
-    <div class="buttons lengths"></div>
+    <div id="match">
+      <p>New match, in points</p>
+      <div class="buttons lengths"></div>
+    </div>
     <label class="switch">Sound <input type="range" id="volume" min="0" max="100"></label>
-    <label class="switch"><input type="checkbox" id="flip"> Turn the board to Black's side on Black's turn</label>
+    <label class="switch">Theme <select id="theme"></select></label>
+    <label class="switch" id="flipping"><input type="checkbox" id="flip"> Turn the board to Black's side on Black's turn</label>
     <button class="danger" id="resign">Resign this game</button>
-    <button class="quiet" value="close">Back to the game</button>
+    <a class="button" id="others" href="/new">Other ways to play</a>
+    <button class="quiet" value="close">Close</button>
   </dialog>
 </body>
 </html>

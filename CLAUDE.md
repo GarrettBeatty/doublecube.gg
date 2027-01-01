@@ -27,7 +27,7 @@ Write commit messages, documents and the game's text in plain language, the way 
 | Anything online | Also against Cloudflare's local runtime: `npx vite --port 5199` in `site/`, then `SERVER_URL=http://localhost:5199 npm test` in `server/` |
 | `app/` | In `app/`: `npm ci`, `npm run check`, `npm run build`. For anything visible, `npm run dev` and look at it at desktop and phone sizes. It replaces `unity-client/`, see `docs/PARITY.md` |
 | `unity-client/` | The EditMode tests, below. For anything visible, also make a browser build and look at it, in portrait and landscape |
-| `site/` scripts or config | `npm run check` in `site/` (needs a browser build) |
+| `site/` scripts or config | `npm run check` in `site/` (needs a browser build, and `npm run build` in `app/`) |
 
 Unity's tests run without opening the editor. A new worktree has no `Library`, so copy the main folder's first, which takes seconds and saves a long import:
 
@@ -39,7 +39,7 @@ cp -Rc <main folder>/unity-client/Library unity-client/Library
 
 ## Rules that must hold
 
-- The server decides dice and legal moves. The rules exist twice, in C# (`unity-client/Assets/Scripts/Core`) and TypeScript (`server/src/rules.ts`): change both together, then run `npm run make-rules-cases` in `server/` and both test suites.
+- The server decides dice and legal moves. The rules and the engine exist twice, in C# (`unity-client/Assets/Scripts/Core`) and TypeScript (`server/src/rules.ts`): change both together, then run `npm run make-rules-cases` in `server/` and both test suites. For the engine, see section 3.6 of the design document.
 - `server/src` stays free of Cloudflare imports, so that self-hosting keeps working. Cloudflare code goes in `site/src`.
 - Matches in progress survive a release. Stored data and messages only gain optional fields. Anything else needs a converter and a test with data in the old form, and a raised `PROTOCOL_VERSION` if older games would misunderstand it.
 - Database changes are new numbered files in `site/migrations/`. Never edit one that has been applied. The release doesn't apply them: do that yourself before pushing code that needs them, to staging first, with `npx cf d1 migrations apply <database ID>` in `site/` (the IDs are in `cloudflare.config.ts`; add `--local` for the local copy). Only add tables, columns and indexes, so that the version that is live keeps working.

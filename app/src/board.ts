@@ -65,7 +65,7 @@ export class Board {
   private held: { checker: Checker; targets: Target[]; start: [number, number]; isDragging: boolean; wasHeld: boolean } | null = null;
   private pointer: number | null = null;
   private isFlipped = false;
-  private trail: { color: PlayerColor; steps: Step[] } | null = null;
+  private trail: { color: PlayerColor; steps: Step[]; isHint: boolean } | null = null;
 
   constructor(private readonly root: HTMLElement, private readonly space: HTMLElement, private readonly events: BoardEvents) {
     for (const color of ["white", "black"] as const) {
@@ -98,9 +98,9 @@ export class Board {
     this.root.classList.remove("still");
   }
 
-  /** Dotted lines for the moves that someone made, until told otherwise. */
-  showTrail(color: PlayerColor, steps: Step[]): void {
-    this.trail = { color, steps };
+  /** Dotted lines for the moves that someone made, or should make, until told otherwise. */
+  showTrail(color: PlayerColor, steps: Step[], isHint = false): void {
+    this.trail = { color, steps, isHint };
     this.drawTrail();
   }
 
@@ -422,7 +422,7 @@ export class Board {
     };
     drawing.innerHTML = trail.steps.map(({ from, to, hits }, i) => {
       const goesOn = trail.steps[i + 1]?.from === to;
-      return `<g class="${hits ? "hits" : ""}">${this.line(topAt(from), topAt(to), goesOn)}</g>`;
+      return `<g class="${hits ? "hits" : trail.isHint ? "hint" : ""}">${this.line(topAt(from), topAt(to), goesOn)}</g>`;
     }).join("");
   }
 
