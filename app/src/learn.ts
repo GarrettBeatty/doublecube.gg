@@ -220,7 +220,7 @@ function showList(): void {
 /** Opens the lesson in the address, such as "?mode=learn&lesson=hitting", or else the list. */
 export function start(request: URLSearchParams): void {
   document.title = "Learn backgammon - DoubleCube";
-  for (const id of ["playing", "news", "score", "match", "flipping", "resign"]) find(id).hidden = true;
+  for (const id of ["playing", "news", "score", "match", "flipping", "automatic", "resign"]) find(id).hidden = true;
   for (const id of ["lesson", "learning", "all-lessons"]) find(id).hidden = false;
 
   const menu = find<HTMLDialogElement>("options");

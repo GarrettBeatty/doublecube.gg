@@ -18,6 +18,7 @@ An open-source backgammon game for the browser, written in **TypeScript**. Its m
 - **Hints**: In local games, ask for the best play, whether to double, or whether to accept a double, along with your chance of winning.
 - **Match Play**: 1, 3, 5, or 7-point matches in every mode, with the Crawford rule.
 - **Drag & Drop or Click**: Drag a checker straight to any legal destination, including moves that use several dice, with a dotted preview of its path. The board can turn to Black's side for Pass & Play and online games. Tap the dice to swap which one is played first, and see your opponent's last move traced on the board.
+- **Less Waiting**: The dice roll by themselves when you can't double, and moves you have no choice about are played for you. Each can be switched off in the menu.
 - **Made for Every Screen**: Separate layouts for desktop, phone landscape, and phone portrait.
 - **Pick Up Where You Left Off**: Unfinished local matches are saved automatically and can be resumed from My games. Online matches stay open while either player is away, and end after three days without a move. A dropped connection comes back by itself.
 - **Game History & Replays**: Your online games are listed beside the last 50 local ones, which are kept on the device. Online games you have opened can be watched again without a connection. Play them back, step through them either way, or drag to any point.

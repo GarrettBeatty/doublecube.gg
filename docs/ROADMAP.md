@@ -26,6 +26,7 @@ What could come next, as of 2026-12-31. [DESIGN.md](DESIGN.md) and [MATCHMAKING.
 - A pressure test that plays many matches with watchers at once
 - Watching a match live, by the same link that invited the players
 - A live count of players online
+- Dice that roll by themselves when doubling isn't possible, and forced moves played for you, each with a switch in the menu
 - Save and resume, a history of online games and the last 50 local ones, replays and game review
 - A score, a luck meter and a skill trend in game review
 - Crash reports from browsers, in our own server's log
@@ -92,8 +93,6 @@ Updating dependencies and fixing problems that players can see may go ahead of t
 
 | Feature | What it does | Size |
 |---|---|---|
-| ☐ Automatic rolling | Rolls for you when doubling isn't possible | S |
-| ☐ Forced moves played for you | Optional | S |
 | ☐ Finish decided races | Offers to skip to the end when the result can't change | S |
 | ☐ Haptics | A small tap when checkers land, on phones | S |
 | ☐ Richer sounds and dice cup | Checker weight, landings and a shake before rolling | M |

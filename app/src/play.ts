@@ -2,6 +2,7 @@ import { Match, type SavedMatch } from "../../server/src/match";
 import { MATCH_LENGTHS, type MatchLength, type Move, type PlayerColor, type WinType } from "../../server/src/protocol";
 import { createRecord, EventType } from "../../server/src/record";
 import { BackgammonGame, opponentOf, RuleError, type GameOverResult, type SavedGame } from "../../server/src/rules";
+import { Automatic, canDouble } from "./automatic";
 import { Board, indexOf, placeOf, type Place } from "./board";
 import { celebrate } from "./confetti";
 import { think } from "./engine/think";
@@ -14,6 +15,7 @@ import { ask, asStep, find, LEVEL_COUNT, percent, points, showPlayers, wait, typ
 import { askAboutStatistics, HAS_WEBSITE, settings } from "./settings";
 import { statistics } from "./statistics";
 
+const FORCED = "Forced move.";
 const STEP_MS = 190;
 const PASS_MS = 1700;
 const RESULT_MS = 1100;
@@ -77,6 +79,13 @@ const board = new Board(find("board"), find("table"), {
   },
 });
 
+const automatic = new Automatic({
+  game: () => (isBusy || isComputer(game.turn) || game.getResignOffer() ? null : game),
+  moveCount: () => moves.length,
+  isInterrupted: () => document.hidden || board.isHeld || document.querySelector("dialog[open]") !== null,
+  act: (step) => (step === "roll" ? void roll() : step === "done" ? endTurn() : void play([step])),
+});
+
 const nameOf = (color: PlayerColor) => (level === null ? (color === "white" ? "White" : "Black") : color === COMPUTER ? "Computer" : "You");
 const isComputer = (color: PlayerColor) => level !== null && color === COMPUTER;
 /** "You win", but "Computer wins" and "White wins". */
@@ -114,6 +123,7 @@ async function roll(): Promise<boolean> {
   const thisRound = round;
   const player = game.turn;
   const { dice, autoEnded } = game.rollDice(player);
+  automatic.begin();
   feel.roll();
   if (!autoEnded) {
     show({ isNewRoll: true });
@@ -262,7 +272,7 @@ function takeComputerTurn(): Promise<void> {
     await wait(550);
     if (!isCurrent()) return;
     if (game.turnPhase === "roll") {
-      if (canDouble() && (await think("offersDouble", game, match.save(), { level: level! }))) {
+      if (canDouble(game) && (await think("offersDouble", game, match.save(), { level: level! }))) {
         if (!isCurrent()) return;
         isBusy = false;
         return offerDouble();
@@ -335,7 +345,7 @@ async function giveHint(): Promise<void> {
     } else {
       const { chances, advice } = await think("position", game, match.save());
       if (thisRound !== round || before !== JSON.stringify(game.save())) return;
-      const text = !canDouble() ? "Roll the dice"
+      const text = !canDouble(game) ? "Roll the dice"
         : advice.isTooGood ? "Don't double, play on for a gammon"
         : !advice.shouldDouble ? "Don't double yet"
         : advice.shouldTake ? "Double, and expect them to take"
@@ -365,6 +375,7 @@ function startGame(): void {
   lastTurn = null;
   finishedAt = 0;
   game = new BackgammonGame(undefined, false, match.isCubeInPlay);
+  automatic.begin();
   feel.roll();
   const crawford = match.isCrawfordGame ? "Crawford game, no doubling. " : "";
   show({ isNewRoll: true, news: `${crawford}Opening roll ${game.dice.join("-")}: ${does(game.turn, "move")} first.` });
@@ -384,13 +395,10 @@ function show({ isNewRoll = false, news }: { isNewRoll?: boolean; news?: string 
   const trail = moves.length === 0 && state.turnPhase !== "game_over" ? lastTurn : null;
   board.showTrail(trail?.player ?? "white", trail?.moves.map(asStep) ?? []);
   showPlayers(state, match, { white: nameOf("white"), black: nameOf("black") }, state.turnPhase !== "game_over");
-  refreshControls(news);
+  const isForced = automatic.plan();
+  refreshControls(news ?? (isForced ? FORCED : undefined));
   save();
   if (!isBusy && isComputer(state.turn) && (state.turnPhase === "roll" || state.turnPhase === "move") && !game.getResignOffer()) void takeComputerTurn();
-}
-
-function canDouble(): boolean {
-  return game.cubeEnabled && game.turnPhase === "roll" && (game.cubeOwner === "none" || game.cubeOwner === game.turn) && game.doublingCube < 64;
 }
 
 function refreshControls(news?: string): void {
@@ -401,7 +409,7 @@ function refreshControls(news?: string): void {
   main.disabled = isBusy || (isMoving ? !isDone : turnPhase !== "roll");
   undo.disabled = isBusy || !isMoving || moves.length === 0;
   double.hidden = !game.cubeEnabled;
-  double.disabled = isBusy || !canDouble();
+  double.disabled = isBusy || !canDouble(game);
   hint.disabled = isBusy || isDone || (turnPhase !== "roll" && !isMoving);
   const turnText = level === null ? `${nameOf(turn)}'s turn.` : isComputer(turn) ? "Computer's turn." : "Your turn.";
   const problem = isDone && game.remainingDice.length > 0 ? "No more moves. End your turn." : "";
@@ -459,7 +467,7 @@ function resume(): boolean {
 // ------------------------------------------------------------------
 
 main.addEventListener("click", () => (game.turnPhase === "move" ? endTurn() : void roll()));
-undo.addEventListener("click", () => { undoLast(game, moves); moves.pop(); feel.click(); show(); });
+undo.addEventListener("click", () => { automatic.stop(); undoLast(game, moves); moves.pop(); feel.click(); show(); });
 double.addEventListener("click", offerDouble);
 hint.addEventListener("click", () => void giveHint());
 find("menu").addEventListener("click", openMenu);
@@ -480,7 +488,7 @@ menu.querySelector(".lengths")!.append(...MATCH_LENGTHS.map((length) => {
   return button;
 }));
 
-settings.onFlip = () => { if (!isBusy) show(); };
+settings.onFlip = settings.onAutomatic = () => { if (!isBusy) show(); };
 
 addEventListener("keydown", (event) => {
   if (event.repeat || document.querySelector("dialog[open]")) return;

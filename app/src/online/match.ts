@@ -1,5 +1,6 @@
 import type { MatchLoss, PlayerColor, SerializedMatchState, ServerMessage, WinType } from "../../../server/src/protocol";
 import { BackgammonGame, opponentOf } from "../../../server/src/rules";
+import { Automatic, canDouble } from "../automatic";
 import { Board, indexOf, placeOf, type BoardEvents } from "../board";
 import { celebrate } from "../confetti";
 import { feel } from "../feel";
@@ -116,6 +117,14 @@ export function openMatch(code: string, seatToken: string | null): void {
   /** One message after the other, because some take a moment to show. */
   let queue = Promise.resolve();
   const chat = new Chat(code, seatToken ? (text) => connection.send({ type: "chat", text }) : null);
+
+  const automatic = new Automatic({
+    // A first turn that plays itself would start a match with someone who isn't there.
+    game: () => (canAct() && clock?.startsWithin(performance.now()) == null ? table.game : null),
+    moveCount: () => table.moves.length,
+    isInterrupted: () => document.hidden || board.isHeld || document.querySelector("dialog[open]") !== null,
+    act: (step) => (step === "roll" ? roll() : step === "done" ? goOn() : play([step])),
+  });
 
   const nameOf = (color: PlayerColor) => (color === me ? "You" : names[color]);
   const does = (color: PlayerColor, verb: string) => `${nameOf(color)} ${color === me ? verb : `${verb}s`}`;
@@ -274,7 +283,7 @@ export function openMatch(code: string, seatToken: string | null): void {
         news = "";
         if (action === "moved") { moveCount++; if (table.moves.length > 0) soundOf(table.moves.at(-1)!)(); }
         else if (action === "ended_turn") feel.turn();
-        else if (action === "rolled") feel.roll();
+        else if (action === "rolled") { automatic.begin(); feel.roll(); }
         else if (action === "rolled_no_moves") return showPass(actor, message.state.dice);
         else if (action === "offered_double") news = actor === me ? `You doubled. Waiting for ${opponent()}...` : me ? "" : `${does(actor, "double")} to ${message.state.doublingCube * 2}.`;
         else if (action === "accepted_double") news = `${does(actor, "take")}. The cube is now at ${message.state.doublingCube}.`;
@@ -311,7 +320,7 @@ export function openMatch(code: string, seatToken: string | null): void {
 
       case "error":
         isAsking = false;
-        if (match && message.code !== "CHAT_TOO_FAST") table.correct();
+        if (match && message.code !== "CHAT_TOO_FAST") { automatic.stop(); table.correct(); }
         news = message.message;
         if (match) show();
         return;
@@ -329,6 +338,7 @@ export function openMatch(code: string, seatToken: string | null): void {
     find("share-watching").hidden = false;
     board.flip(me === "black");
     table.load(state, isNewGame);
+    if (isNewGame) automatic.begin();
     news = words;
     if (isNewGame) feel.roll();
     show(isNewGame);
@@ -424,6 +434,7 @@ export function openMatch(code: string, seatToken: string | null): void {
     const trail = isOver ? null : isTheirs ? { player: state.turn, moves: table.moves } : table.moves.length === 0 ? table.lastTurn : null;
     board.showTrail(trail?.player ?? "white", trail?.moves.map(asStep) ?? []);
     showPlayers(state, match, { white: nameOf("white"), black: nameOf("black") }, !isOver && !hasEnded);
+    if (automatic.plan()) news ||= "Forced move.";
     refresh();
   }
 
@@ -436,7 +447,7 @@ export function openMatch(code: string, seatToken: string | null): void {
     main.disabled = isTakingBack ? isAsking || !connection.isConnected : !canAct() || (isMoving ? !isDone : game.turnPhase !== "roll");
     undo.disabled = !canAct() || !table.canUndo;
     double.hidden = !game.cubeEnabled;
-    double.disabled = !canAct() || game.turnPhase !== "roll" || (game.cubeOwner !== "none" && game.cubeOwner !== me) || game.doublingCube >= 64;
+    double.disabled = !canAct() || !canDouble(game);
     showQuestion();
     tick();
   }
@@ -539,7 +550,7 @@ export function openMatch(code: string, seatToken: string | null): void {
   // ------------------------------------------------------------------
 
   main.addEventListener("click", goOn);
-  undo.addEventListener("click", () => { if (!undo.disabled) { table.undo(); feel.click(); news = ""; show(); } });
+  undo.addEventListener("click", () => { if (!undo.disabled) { automatic.stop(); table.undo(); feel.click(); news = ""; show(); } });
   double.addEventListener("click", offerDouble);
   const openMenu = () => {
     find<HTMLButtonElement>("resign").disabled = !canAct();
@@ -558,6 +569,7 @@ export function openMatch(code: string, seatToken: string | null): void {
     setTimeout(() => { watching.textContent = "Share a link to watch"; }, 2500);
   });
   settings.onFlip = () => {};
+  settings.onAutomatic = () => { if (match) show(); };
   setInterval(tick, 250);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) connection.check(); });
   addEventListener("online", () => connection.check());

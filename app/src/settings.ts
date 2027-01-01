@@ -1,7 +1,7 @@
 import { Capacitor } from "@capacitor/core";
 import { feel, volume } from "./feel";
 import { ask, find } from "./screen";
-import { FLIP_KEY } from "./settings-keys";
+import { AUTO_MOVE_KEY, AUTO_ROLL_KEY, FLIP_KEY } from "./settings-keys";
 import { statistics } from "./statistics";
 import { listThemes, setUpThemeEditor } from "./theme-editor";
 import { applyTheme, useTheme } from "./themes";
@@ -16,6 +16,7 @@ export const settings = {
     return localStorage.getItem(FLIP_KEY) !== "off";
   },
   onFlip: () => {},
+  onAutomatic: () => {},
 };
 
 /** The part of the menu that is the same for playing and for replays. */
@@ -44,6 +45,12 @@ export function setUpSettings(): void {
   const flip = find<HTMLInputElement>("flip");
   flip.checked = settings.flips;
   flip.addEventListener("change", () => { localStorage.setItem(FLIP_KEY, flip.checked ? "on" : "off"); settings.onFlip(); });
+
+  for (const [id, key] of [["auto-roll", AUTO_ROLL_KEY], ["auto-move", AUTO_MOVE_KEY]]) {
+    const box = find<HTMLInputElement>(id);
+    box.checked = localStorage.getItem(key) !== "off";
+    box.addEventListener("change", () => { localStorage.setItem(key, box.checked ? "on" : "off"); settings.onAutomatic(); });
+  }
 }
 
 /** Asks about statistics if it's time to, and then goes on. */

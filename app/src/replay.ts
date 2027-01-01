@@ -74,7 +74,7 @@ function replay(record: LocalRecord, leave: () => void, startsReview: boolean, v
   const panel = new ReviewPanel(record, stops, viewer, nameOf, (stop) => { stopPlaying(); goTo(stop); }, startPractice);
   let exercises: Decision[] = [];
 
-  for (const id of ["playing", "match", "flipping", "resign", "news"]) find(id).hidden = true;
+  for (const id of ["playing", "match", "flipping", "automatic", "resign", "news"]) find(id).hidden = true;
   document.body.classList.add("replaying");
   find("replay").hidden = false;
 

@@ -84,6 +84,11 @@ export class Board {
     root.addEventListener("pointercancel", () => this.letGo());
   }
 
+  /** Whether a checker is in the player's hand. */
+  get isHeld(): boolean {
+    return this.held !== null;
+  }
+
   /** Shows a position. Checkers that aren't where they should be slide there. */
   show(state: SerializedBoardState): void {
     this.letGo();
