@@ -12,7 +12,7 @@ import { adviseOnDouble, hintFor } from "./hints";
 import { isOff, pathsFrom, quickMove, resignChoices, swapDice, targetsFrom, undoLast, type PlayedMove } from "./paths";
 import { lengthIn, levelIn } from "./requests";
 import { ask, asStep, find, points, showPlayers, wait, type Answer } from "./screen";
-import { askAboutStatistics, HAS_WEBSITE, settings } from "./settings";
+import { HAS_WEBSITE, settings } from "./settings";
 import { statistics } from "./statistics";
 
 const FORCED = "Forced move.";
@@ -239,10 +239,9 @@ async function finish(result: GameOverResult): Promise<void> {
 
 function announce(result: GameOverResult): void {
   const kind = result.winType === "normal" ? "" : ` with a ${result.winType}`;
-  const goOn = match.isOver ? askAboutStatistics : (next: () => void) => next();
   const score = `${nameOf("white")} ${match.whiteScore}, ${nameOf("black")} ${match.blackScore}`;
-  const replay: Answer[] = finishedAt ? [{ label: "Review", act: () => goOn(() => location.assign(`?mode=replay&game=${finishedAt}&from=game&review=1`)) }] : [];
-  if (match.isOver) ask(`${does(result.winner, "win")} the match${kind}`, score, [{ label: "New match", act: () => goOn(() => startMatch(match.length, level)) }, ...replay]);
+  const replay: Answer[] = finishedAt ? [{ label: "Review", act: () => location.assign(`?mode=replay&game=${finishedAt}&from=game&review=1`) }] : [];
+  if (match.isOver) ask(`${does(result.winner, "win")} the match${kind}`, score, [{ label: "New match", act: () => startMatch(match.length, level) }, ...replay]);
   else ask(`${does(result.winner, "win")} ${points(result.pointsAwarded)}${kind}`, `${score}, playing to ${match.length}`, [{ label: "Next game", act: () => { match.startNextGame(); startGame(); } }, ...replay]);
 }
 

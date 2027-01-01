@@ -33,12 +33,12 @@ If the game crashes in your browser, it tells our own server what happened, in w
 
 ## Statistics
 
-If you agree, the game tells Google Analytics what you play, how matches end, and your type of device and country. Nothing is sent before you agree. You can change your mind in Settings at any time.
+The game sends us anonymous statistics: that it was opened, what you play, how matches end, whether a game was reviewed, whether it was your first match, and roughly how many days ago you began. We also note the type of device and browser, its screen's width, and the rough location (country, region and city) that belongs to your IP address. We don't store the IP address, and the statistics hold no name or player ID. To count visitors, a code is made from your IP address and browser. It changes every day, so it can't be followed from one day to the next. The statistics stay in our own account at Cloudflare. To work out the two facts about your first match and first day, your device keeps the day you began. You can switch statistics off in the menu or in Settings at any time. [How long statistics are kept]
 
 ## Who works for us
 
-- **Cloudflare** runs our website, server and database. It handles your IP address to deliver the game and to stop floods of requests. Our own database doesn't store it.
-- **Google** handles signing in and statistics, only if you use them.
+- **Cloudflare** runs our website, server and database. It handles your IP address to deliver the game and to stop floods of requests. Neither our database nor our statistics store it.
+- **Google** handles signing in, only if you use it.
 
 We don't sell your data, and don't show advertising based on it. [Check again before ads are ever switched on]
 

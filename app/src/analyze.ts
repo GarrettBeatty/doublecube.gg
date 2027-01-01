@@ -21,6 +21,7 @@ import { server, ServerProblem } from "./online/server";
 import { isOff, pathsFrom, quickMove, swapDice, targetsFrom, undoLast, withHits, type PlayedMove } from "./paths";
 import { practise, type Practice } from "./practice";
 import { ReviewPanel } from "./review-panel";
+import { statistics } from "./statistics";
 import { describeTrend } from "./review-words";
 import { ask, asStep, find, percent, points, share, showPlayers } from "./screen";
 import { SITE } from "./settings";
@@ -86,6 +87,7 @@ export function startShared(record: GameRecord, color: PlayerColor | null, code:
 
 function openGame(record: LocalRecord, leave: () => void, startsReview: boolean, viewer: PlayerColor | null): void {
   const stops = timelineOf(record);
+  statistics.reviewOpened();
   openBoard(AnalysisTree.fromStops(stops, record), { record, stops, viewer, leave, startsReview });
 }
 

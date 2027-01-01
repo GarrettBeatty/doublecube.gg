@@ -183,6 +183,7 @@ input[type=range] { flex: 1; accent-color: var(--accent); }
 .blunder { --verdict: #FF6B52; }
 .best, .fine { --verdict: #6FCF97; }
 .switch { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.switch input[type="checkbox"] { flex: none; }
 .switch input { width: 22px; height: 22px; accent-color: var(--accent); }
 
 @media (max-width: 599px) { .player { gap: 5px; padding: 0 8px; } .pips { font-size: .8125rem; } .pips span { display: none; } .player b { font-size: .9375rem; } .buttons .quiet { padding: 0 4px; } }

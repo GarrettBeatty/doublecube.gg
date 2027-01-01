@@ -1,6 +1,7 @@
 import { Capacitor } from "@capacitor/core";
 import { feel, volume } from "./feel";
-import { ask, find } from "./screen";
+import { isImported } from "./import";
+import { find } from "./screen";
 import { AUTO_MOVE_KEY, AUTO_ROLL_KEY, FLIP_KEY } from "./settings-keys";
 import { statistics } from "./statistics";
 import { listThemes, setUpThemeEditor } from "./theme-editor";
@@ -38,9 +39,10 @@ export function setUpSettings(): void {
 
   const sharing = find<HTMLInputElement>("share");
   find("sharing").hidden = !statistics.isAvailable;
-  statistics.start();
+  sharing.checked = statistics.isShared;
   sharing.addEventListener("change", () => { statistics.isShared = sharing.checked; });
-  find("menu").addEventListener("click", () => { sharing.checked = statistics.isShared; });
+  // Who said no in the Unity game must not be counted in the meantime.
+  if (isImported()) statistics.start();
 
   const flip = find<HTMLInputElement>("flip");
   flip.checked = settings.flips;
@@ -51,14 +53,4 @@ export function setUpSettings(): void {
     box.checked = localStorage.getItem(key) !== "off";
     box.addEventListener("change", () => { localStorage.setItem(key, box.checked ? "on" : "off"); settings.onAutomatic(); });
   }
-}
-
-/** Asks about statistics if it's time to, and then goes on. */
-export function askAboutStatistics(andThen: () => void): void {
-  if (!statistics.shouldAsk) return andThen();
-  const answer = (isYes: boolean) => () => { statistics.isShared = isYes; andThen(); };
-  ask("Help improve DoubleCube?", "Share what you play, how matches end, and your type of device and country, using Google Analytics. You can change this in the menu.", [
-    { label: "Share", act: answer(true) },
-    { label: "No thanks", act: answer(false) },
-  ]);
 }

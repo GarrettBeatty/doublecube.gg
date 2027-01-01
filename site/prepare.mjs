@@ -21,7 +21,7 @@ rmSync(output, { recursive: true, force: true });
 mkdirSync(output);
 // The game is at /board. Its files have names of their own in assets/.
 cpSync(path.join(game, "assets"), path.join(output, "assets"), { recursive: true });
-writeFileSync(path.join(output, "board.html"), withAnalytics(withCrashReports(readFileSync(path.join(game, "index.html"), "utf8"))));
+writeFileSync(path.join(output, "board.html"), withCrashReports(readFileSync(path.join(game, "index.html"), "utf8")));
 cpSync(path.join(here, "crashes.js"), path.join(output, "crashes.js"));
 // play.html leads older links to the game.
 for (const file of ["play.html", "emblem.jpg", "icon.png"]) cpSync(path.join(here, "landing", file), path.join(output, file));
@@ -44,19 +44,6 @@ function withCrashReports(page) {
   }
   // First, because it has to be there before anything that could fail.
   return page.replace("<head>", () => `<head>\n  <script src="crashes.js" data-version="${version}"></script>`);
-}
-
-/** Adds analytics to the game's page if they are set up here. A copy of this project shouldn't report to our account. */
-function withAnalytics(page) {
-  if (isStaging) return page;
-  const configFile = path.join(here, "firebase.config.json");
-  if (!existsSync(configFile)) {
-    console.log("No firebase.config.json, so this site won't have analytics.");
-    return page;
-  }
-  const config = JSON.stringify(JSON.parse(readFileSync(configFile, "utf8"))).replaceAll("<", "\\u003c");
-  cpSync(path.join(here, "analytics.js"), path.join(output, "analytics.js"));
-  return page.replace("</head>", () => `  <script>window.doubleCubeFirebaseConfig = ${config};</script>\n  <script src="analytics.js"></script>\n</head>`);
 }
 
 const files = readdirSync(output, { recursive: true, withFileTypes: true })

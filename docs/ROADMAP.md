@@ -47,7 +47,7 @@ Work from the top. The phone apps are the ones made with Capacitor from `app/`. 
 
 | # | Item | Done when |
 |---|---|---|
-| 1 | **Firebase in the phone apps** | Analytics and crash reports from test builds for iPhone and Android arrive in the Firebase console, and nothing is sent before the player agrees. The browser version, its download size and a fresh copy of the repository without the Firebase files must keep building. See "Keep in mind" in STATUS.md |
+| 1 | **Statistics and crash reports in the phone apps** | The owner chose Traks over Firebase on 2027-01-01. Statistics are built in and need no setup. Left: events from a test build for iPhone and one for Android show up in Traks, and the script for crash reports (`site/crashes.js`) is in the apps too, which so far only the website has. The Android app has to be made first |
 | 10a | **Sign in with Google: switch it on** | Players sign in from YOUR PROFILE in the browser version, and a second device shows the same matches and history. It is built, see [DESIGN.md](DESIGN.md), section 3.9, and a draft of the privacy policy is in [PRIVACY.md](PRIVACY.md). **Waits for the owner**, see [STATUS.md](STATUS.md) |
 | 10b | **Sign in with Google in the phone apps** | The same in test builds for iPhone and Android, where the browser has to lead back to the app |
 | 10c | **Sign in with Apple** | The same with Apple. Deleting a profile also tells Apple to end the sign-in, which Apple asks for. **Waits for the owner**, see [STATUS.md](STATUS.md) |
@@ -117,7 +117,7 @@ Updating dependencies and fixing problems that players can see may go ahead of t
 | ☐ A closed test with real people | TestFlight and Google Play internal testing for a few weeks before the store pages go up. Fix what the testers report | M |
 | ☐ Chat that the stores accept | Players can type anything to each other. Both stores then ask for a filter, a way to report and block people, and someone who acts on reports. The owner put this off until the apps are due | M |
 | ☐ Invite links that open the app | Today they always open the browser | M |
-| ☐ Analytics in the phone apps | The browser version has it, and asks first. The phone apps still need Firebase | S |
+| ☐ Statistics in the phone apps | Built, but not tried in an app. See queue item 1 | S |
 | ☐ Privacy policy | Stores require one. Deleting a profile is built | S |
 | ☐ Tips through in-app purchase on iOS | Apple may reject the current outside donation links | M |
 | ☐ Name and trademark check | Confirm "DoubleCube" is free to use | S |

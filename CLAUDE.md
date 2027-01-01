@@ -37,7 +37,7 @@ Write commit messages, documents and the game's text in plain language, the way 
 - Database changes are new numbered files in `site/migrations/`. Never edit one that has been applied. The release doesn't apply them: do that yourself before pushing code that needs them, to staging first, with `npx cf d1 migrations apply <database ID>` in `site/` (the IDs are in `cloudflare.config.ts`; add `--local` for the local copy). Only add tables, columns and indexes, so that the version that is live keeps working.
 - Players who return after a long time still have what the Unity game saved, which was the live one until January 2027. `app/src/import.ts` brings it along: keep it, and never change or delete what Unity stored in the browser.
 - A rollback brings back code, not data. So the previous version must be able to read what the new one stores.
-- Nothing is sent to analytics before the player agrees. Invite codes, seat tokens and player secrets never go into logs, analytics or addresses, apart from the code in an invite link.
+- Statistics are anonymous and sent without asking (the owner decided this on 2027-01-01), with a switch in the menu. They never hold an ID of a player or device, and nothing is sent once a player has said no, also in the Unity game. Invite codes, seat tokens and player secrets never go into logs, analytics or addresses, apart from the code in an invite link.
 - Don't copy code, weights or tables from GNU Backgammon. It is GPL and this project is MIT.
 
 ## Ask the owner first

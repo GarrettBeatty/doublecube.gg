@@ -10,7 +10,7 @@ import { adviseOnDouble, hintFor } from "../hints";
 import { HOUSE_RULES } from "../house-rules";
 import { isOff, pathsFrom, quickMove, resignChoices, swapDice, targetsFrom } from "../paths";
 import { ask, asStep, closeQuestion, find, points, share, showPlayers, wait, type Answer } from "../screen";
-import { askAboutStatistics, settings, SITE } from "../settings";
+import { settings, SITE } from "../settings";
 import { statistics } from "../statistics";
 import { Chat } from "./chat";
 import { formatTime, FREE_SECONDS, MatchClock } from "./clock";
@@ -568,8 +568,8 @@ export function openMatch(code: string, seatToken: string | null, level?: number
     };
     ask(describeResult(over).slice(0, -1), `${(over.endedBy && reason[over.endedBy]) ?? ""}${score}${isOver ? "." : `, playing to ${match!.length}.`}${ready}`, isOver ? [
       { label: computerLevel ? "New match" : "Rematch", act: again },
-      ...(lastNumber ? [{ label: "Review", act: () => askAboutStatistics(review) }] : []),
-      { label: "Leave", act: () => askAboutStatistics(() => { if (!leave()) location.assign(`${SITE}/`); }) },
+      ...(lastNumber ? [{ label: "Review", act: review }] : []),
+      { label: "Leave", act: () => { if (!leave()) location.assign(`${SITE}/`); } },
     ] : [{ label: "Next game", act: again }], false);
   }
 

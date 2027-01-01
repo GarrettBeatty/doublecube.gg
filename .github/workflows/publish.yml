@@ -222,13 +222,6 @@ jobs:
           echo "::add-mask::$key"
           echo "RELEASE_KEY=$key" >> "$GITHUB_ENV"
           echo "RELEASE_KEY_HASH=$(printf %s "$key" | sha256sum | cut -d' ' -f1)" >> "$GITHUB_ENV"
-      # Not a secret: every visitor's browser gets these settings. Without them the site has no analytics.
-      - name: Add the analytics settings
-        if: vars.FIREBASE_CONFIG != ''
-        working-directory: site
-        env:
-          FIREBASE_CONFIG: ${{ vars.FIREBASE_CONFIG }}
-        run: printf '%s' "$FIREBASE_CONFIG" > firebase.config.json
       - name: Remember the live version
         id: before
         run: |

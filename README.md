@@ -27,7 +27,7 @@ An open-source backgammon game for the browser, written in **TypeScript**. Its m
 - **Daily Puzzle**: One position a day, the same for everyone. Find the best play, see it next to yours on the board, keep your streak going, and share how close you were without giving the answer away. It works offline.
 - **Themes**: Nine looks for the board and menus, from Midnight, the default, to High Contrast. Or make up to six of your own: pick the eight main colors and see them on the board as you go. Find them in the game's menu.
 - **Wooden Sounds**: Calculated in the browser, so there is nothing to download.
-- **Private**: Statistics are off until the player agrees, and there are no ads.
+- **Private**: Statistics are anonymous and can be switched off, and there are no ads.
 
 ## Repository Layout
 
@@ -157,7 +157,7 @@ Without all three secrets, the dashboard refuses everyone. The switch at the top
 
 ## Analytics
 
-There are none unless you set them up. Save the web app's configuration from the Firebase console as `site/firebase.config.json`, which Git ignores, and `npm run deploy` adds Google Analytics to the game's page. Nothing is loaded from Google or sent before the player agrees. For automatic publishing, put the same JSON in a GitHub repository variable named `FIREBASE_CONFIG`.
+The game on doublecube.gg and in the phone apps sends anonymous numbers to [Traks](https://traks.dev), which runs in the owner's Cloudflare account: the dashboard is at `analytics.doublecube.gg`. What is sent is in `app/src/statistics.ts`. Traks' own script isn't used, because it would send page addresses, and those can hold invite codes. Staging, local copies and other websites send nothing. To use your own, change the two addresses and the key in that file.
 
 ## License
 
