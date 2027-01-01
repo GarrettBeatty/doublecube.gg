@@ -3,8 +3,8 @@ import type { GameRecord } from "../src/record.js";
 import { BackgammonGame } from "../src/rules.js";
 
 /**
- * shared/rules-cases.json: situations that the server's rules and the game's (RulesAgreementTests.cs) must both judge
- * the same way. Everything is written as text, so that both can read it with a few lines:
+ * cases/rules-cases.json: situations and how the rules must judge them. Everything is written as text, so that any
+ * program can read it with a few lines:
  *
  * - position: the 24 points, White's and Black's checkers on the bar, then those borne off
  * - moves: "from-to" in order of from and to, separated by spaces

@@ -4,7 +4,7 @@ import type { MatchLoss, PlayerColor } from "./protocol.js";
 import type { GameOverResult } from "./rules.js";
 
 /**
- * The same format as the game's own records (GameEvent.cs and GameRecord.cs), numbers included, so that it can replay
+ * The same format as the records of games on a device, numbers included, so that the game can replay
  * and review online games like local ones. Records get stored, so these numbers must never change their meaning.
  */
 export const EventType = { roll: 0, move: 1, endTurn: 3, double: 4, take: 5, drop: 6, resign: 7 } as const;

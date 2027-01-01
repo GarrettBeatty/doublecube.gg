@@ -144,7 +144,7 @@ describe("checkable dice", () => {
   });
 
   it("are the same in the game", () => {
-    const cases = JSON.parse(readFileSync(new URL("../../shared/dice-cases.json", import.meta.url), "utf8")) as { proof: DiceProof; dice: string }[];
+    const cases = JSON.parse(readFileSync(new URL("./cases/dice-cases.json", import.meta.url), "utf8")) as { proof: DiceProof; dice: string }[];
     for (const { proof, dice } of cases) {
       expect(hashOf(proof.secret)).toBe(proof.hash);
       const all = diceOf(proof);

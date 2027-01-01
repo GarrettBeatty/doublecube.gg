@@ -205,7 +205,7 @@ async function checkSite(address: string): Promise<{ address: string; isUp: bool
   let problem = "";
   try {
     const [landing, presence] = await Promise.all([get("/"), get("/api/presence")]);
-    if (!(await landing.text()).includes("/play")) problem = "The landing page doesn't link to the game";
+    if (!(await landing.text()).includes("/new")) problem = "The landing page doesn't link to the game";
     const { playersOnline } = await presence.json<{ playersOnline?: unknown }>();
     if (!Number.isInteger(playersOnline)) problem = "The match server gave a strange answer";
   } catch (error) {

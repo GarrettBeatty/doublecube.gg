@@ -29,7 +29,7 @@ async function answerOf(response) {
 
 /**
  * Makes this browser forget who plays online here, or plays as someone else from now on. The game looks at the same
- * place, also when it is open in another tab (PlayerAccount.cs).
+ * place, also when it is open in another tab.
  */
 function changePlayer(player) {
   storage.set("player", player ? JSON.stringify(player) : "");

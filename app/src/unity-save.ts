@@ -1,6 +1,6 @@
 /**
  * Reads what the Unity game saved in this browser, so that players keep it. Unity stores its settings as one file in
- * IndexedDB, in a form of its own. Nothing is ever written there: the Unity game still uses it (docs/PARITY.md).
+ * IndexedDB, in a form of its own. Nothing is ever written there.
  */
 const DATABASE = "/idbfs";
 const STORE = "FILE_DATA";

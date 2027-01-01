@@ -10,7 +10,7 @@ const WIN_TYPES: readonly WinType[] = ["normal", "gammon", "backgammon"];
 export type MatchLoss = "left" | "time";
 
 /**
- * Board coordinate convention shared between server and Unity client:
+ * Board coordinate convention shared between the server and the game:
  * - Points are indexed 0..23.
  * - White moves 0 -> 23:
  *     - White bar = -1 (re-enters onto points 0..5)
@@ -89,7 +89,7 @@ export interface ClockState {
   startMs?: number;
 }
 
-/** The longest thing a player can say at once. The game has the same limit (GameHUD.Chat.cs). */
+/** The longest thing a player can say at once. */
 export const CHAT_MAX_LENGTH = 200;
 
 /**

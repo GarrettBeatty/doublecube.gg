@@ -5,10 +5,11 @@ import type { MatchLength, PlayerColor } from "../src/protocol.js";
 import { BackgammonGame } from "../src/rules.js";
 import { boardText, countWays, fromText, legalMoves, parseMove, type RulesCases } from "./rules-cases.js";
 
-// The game's tests read the same file, so that both sides always agree (RulesAgreementTests.cs).
-const cases: RulesCases = JSON.parse(readFileSync(new URL("../../shared/rules-cases.json", import.meta.url), "utf8"));
+// Written down once and only changed on purpose, so that a change to the rules can't go unnoticed. The engine trainer's
+// own copy of the rules (engine-trainer/Core) came from the same cases.
+const cases: RulesCases = JSON.parse(readFileSync(new URL("./cases/rules-cases.json", import.meta.url), "utf8"));
 
-describe("rules shared with the game", () => {
+describe("the rules, as written down", () => {
   it("finds the same legal moves", () => {
     for (const { position, turn, dice, moves, waysToPlay } of cases.positions) {
       const game = fromText(position, turn, dice);

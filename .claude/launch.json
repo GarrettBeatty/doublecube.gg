@@ -2,10 +2,10 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "webgl",
-      "runtimeExecutable": "node",
-      "runtimeArgs": ["unity-client/Tools/serve-webgl.mjs"],
-      "port": 8090
+      "name": "game",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "app", "run", "dev"],
+      "port": 5210
     }
   ]
 }

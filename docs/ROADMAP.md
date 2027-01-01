@@ -10,7 +10,7 @@ What could come next, as of 2026-12-31. [DESIGN.md](DESIGN.md) and [MATCHMAKING.
 - Six-lesson tutorial
 - Matches to 1, 3, 5 or 7 points, with the doubling cube and Crawford rule
 - Pass and play on one device
-- Playing a friend by link or code, with rematches and reconnecting, all on the website without loading Unity
+- Playing a friend by link or code, with rematches and reconnecting
 - Several online matches at once, kept open while you are away
 - A player ID made automatically, with no sign-up
 - A profile with your name and online results, which you can delete from inside the game or on the website
@@ -29,26 +29,25 @@ What could come next, as of 2026-12-31. [DESIGN.md](DESIGN.md) and [MATCHMAKING.
 - Crash reports from browsers, in our own server's log
 - Releases take their own test games out of the database again
 - Finished online games stored for good, with every move, in the form that replays use
-- Shared rule tests, which keep the game and the server in agreement
+- One set of rules for the game and the server
 - A daily puzzle, with a streak and a result to share
 - Nine color themes, and a theme editor for making your own
 - Layouts for desktop, phone portrait and phone landscape
-- Browser version on Cloudflare, with a home page that is the main menu and opens the game directly in any mode
-- Player names in every script the device has a font for, in the browser version
+- The whole game as web pages on Cloudflare, with a home page that leads to it in any mode, and the same files as an iPhone project
+- Player names in every script the device has a font for
 - `www.doublecube.gg` leads to the same page on `doublecube.gg`
 - Automatic tests, builds and publishing on every push to `main`, by way of a staging site, with a return to the previous version if the live site breaks
 
 ## Queue
 
-Work from the top. On 2027-01-01 the owner decided to move the game out of Unity with nothing lost, which is P8 now that everything online has moved. Until that is done, build nothing new in Unity, and leave items 1 and 10b, which are about the Unity phone apps, for the new ones. Later on 2027-01-01 the owner put accounts next, as item A, which is built. On 2027-01-01 the owner put A to C first, so that strangers can be paired after them (C, the pressure test, is done: [PRESSURE.md](PRESSURE.md)), and then D and E, about the dice. On 2026-12-31 the owner put online play ahead of the remaining learning features. An item leaves this list when it is live, and moves to "Built".
+Work from the top. The phone apps are the ones made with Capacitor from `app/`. On 2027-01-01 the owner put A to C first, so that strangers can be paired after them (C, the pressure test, is done: [PRESSURE.md](PRESSURE.md)), and then D and E, about the dice. On 2026-12-31 the owner put online play ahead of the remaining learning features. An item leaves this list when it is live, and moves to "Built".
 
 | # | Item | Done when |
 |---|---|---|
-| P8 | **The new game goes live, and Unity goes** | Sections 8 and 9 are ticked |
 | B | **House rules page** | A short page of conduct and terms, linked from the home page and the game. The text goes live when the owner has approved it |
 | D | **"How our dice work" page** | A short page in plain language, linked from the home page and from CHECK THESE DICE. It says how online dice are made and checked, and also what the check can't show, and that games against the computer and pass and play have ordinary random dice. See [DESIGN.md](DESIGN.md), section 2.7 |
 | E | **Dice statistics** | Players see how often they rolled each number and doubles, next to what is expected, and whether the difference is normal for that many rolls. Online and local games are counted apart |
-| 1 | **Firebase in the phone apps** | Analytics and crash reports from test builds for iPhone and Android arrive in the Firebase console, and nothing is sent before the player agrees. The browser version, its download size and a fresh copy of the repository without the SDK must keep building. See "Keep in mind" in STATUS.md |
+| 1 | **Firebase in the phone apps** | Analytics and crash reports from test builds for iPhone and Android arrive in the Firebase console, and nothing is sent before the player agrees. The browser version, its download size and a fresh copy of the repository without the Firebase files must keep building. See "Keep in mind" in STATUS.md |
 | 10a | **Sign in with Google: switch it on** | Players sign in from YOUR PROFILE in the browser version, and a second device shows the same matches and history. It is built, see [DESIGN.md](DESIGN.md), section 3.9, and a draft of the privacy policy is in [PRIVACY.md](PRIVACY.md). **Waits for the owner**, see [STATUS.md](STATUS.md) |
 | 10b | **Sign in with Google in the phone apps** | The same in test builds for iPhone and Android, where the browser has to lead back to the app |
 | 10c | **Sign in with Apple** | The same with Apple. Deleting a profile also tells Apple to end the sign-in, which Apple asks for. **Waits for the owner**, see [STATUS.md](STATUS.md) |
@@ -106,7 +105,6 @@ Updating dependencies and fixing problems that players can see may go ahead of t
 
 | Feature | What it does | Size |
 |---|---|---|
-| ☐ Arabic and Hebrew names in the phone apps | The browser version draws every script. The apps use the system's fonts, but Unity neither joins Arabic letters nor turns right-to-left text around | S |
 | ☐ Accessibility | Larger text, reduced motion, patterns as well as color, full keyboard play | M |
 | ☐ Languages (**idea**) | Start by collecting all text in one place | L |
 | ☐ Simpler home screen in the phone apps | One large button for the most likely thing, with setup moved into each mode. In browsers the home page does this already | M |
@@ -121,7 +119,7 @@ Updating dependencies and fixing problems that players can see may go ahead of t
 | ☐ A closed test with real people | TestFlight and Google Play internal testing for a few weeks before the store pages go up. Fix what the testers report | M |
 | ☐ Chat that the stores accept | Players can type anything to each other. Both stores then ask for a filter, a way to report and block people, and someone who acts on reports. The owner put this off until the apps are due | M |
 | ☐ Invite links that open the app | Today they always open the browser | M |
-| ☐ Analytics in the phone apps | The browser version has it, and asks first. The phone apps still need the Firebase SDK | S |
+| ☐ Analytics in the phone apps | The browser version has it, and asks first. The phone apps still need Firebase | S |
 | ☐ Privacy policy | Stores require one. Deleting a profile is built | S |
 | ☐ Tips through in-app purchase on iOS | Apple may reject the current outside donation links | M |
 | ☐ Name and trademark check | Confirm "DoubleCube" is free to use | S |

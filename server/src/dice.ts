@@ -6,7 +6,7 @@ import { EventType, type GameEvent } from "./record.js";
  * players its hash. Then each player's device adds a random number. Every roll follows from these three, so nobody can
  * choose one: the server is bound by the hash, and the players don't know the secret. It is revealed after the game.
  *
- * The game does the same calculation (DiceProof.cs), and stored games depend on it, so it must never change.
+ * The game does the same calculation (app/src/online/check-dice.ts), and stored games depend on it, so it must never change.
  */
 export interface DiceProof {
   /** SHA-256 of the secret's text. The players got it before the game. */

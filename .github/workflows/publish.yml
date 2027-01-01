@@ -1,6 +1,6 @@
-# Tests the server on every pull request. On main it also tests and builds the game, tries both together on the staging
-# site, and only then publishes. If the live site then fails its check, the version before comes back.
-# README.md lists the secrets it needs; until they are there, the game's part is skipped with a warning.
+# Tests the server and the game on every pull request. On main it also tries both together on the staging site, and only
+# then publishes. If the live site then fails its check, the version before comes back.
+# README.md lists the secrets it needs; until they are there, publishing is skipped with a warning.
 name: Test and publish
 
 on:
@@ -13,7 +13,7 @@ on:
 permissions:
   contents: read
 
-# One at a time, and never interrupted: a stopped build could keep the Unity license, and a stopped release is worse.
+# One at a time, and never interrupted: a stopped release could leave the live site half checked.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
@@ -62,7 +62,7 @@ jobs:
         working-directory: server
 
   app:
-    name: Test and build the new game
+    name: Test and build the game
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -104,90 +104,15 @@ jobs:
     steps:
       - id: look
         env:
-          HAS_ALL: ${{ secrets.UNITY_EMAIL != '' && secrets.UNITY_PASSWORD != '' && secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+          HAS_ALL: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
         run: |
           echo "ready=$HAS_ALL" >> "$GITHUB_OUTPUT"
           if [ "$HAS_ALL" != true ]; then echo "::warning::Not published, because some of the secrets listed in README.md are missing."; fi
 
-  game:
-    name: Test and build the game
-    # After the server tests, which take a minute, so that a failure there does not cost a whole build.
-    needs: [ready, server, app]
-    if: needs.ready.outputs.ready == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    env:
-      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-      # Not to be called GAME_CI_something: the tool reads those as options.
-      BUILD_TOOL: v0.1.86
-      IMAGE: unityci/editor:ubuntu-6000.7.1f1-webgl-4.0.0
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Check that the Unity version is the project's
-        run: |
-          grep -qF "m_EditorVersion: $(echo "$IMAGE" | cut -d- -f2)" unity-client/ProjectSettings/ProjectVersion.txt
-      # When nothing in the game changed since a release that passed its tests, its build is used again. So everything
-      # its tests and build read has to be in this key.
-      - name: Look for a finished build of the same game
-        id: built
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: unity-client/Builds/WebGL
-          key: webgl-${{ env.BUILD_TOOL }}-${{ env.IMAGE }}-${{ hashFiles('shared/**', 'unity-client/Assets/**', 'unity-client/Packages/**', 'unity-client/ProjectSettings/**') }}
-      # Deleting takes one to five minutes, so only when there is too little space.
-      - name: Make room for Unity
-        if: steps.built.outputs.cache-hit != 'true'
-        run: |
-          df -h /
-          if [ "$(df --output=avail -BG / | tail -1 | tr -dc 0-9)" -lt 30 ]; then
-            sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
-            df -h /
-          fi
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: steps.built.outputs.cache-hit != 'true'
-        with:
-          path: unity-client/Library
-          key: unity-${{ hashFiles('unity-client/Assets/**', 'unity-client/Packages/**', 'unity-client/ProjectSettings/**') }}
-          restore-keys: unity-
-      - name: Test
-        if: steps.built.outputs.cache-hit != 'true'
-        uses: game-ci/unity-test-runner@bc6f9fd0366fedf9f18b938c5e7a8e9d9714269a # v4.4.1
-        with:
-          projectPath: unity-client
-          testMode: editmode
-          customImage: ${{ env.IMAGE }}
-          cliVersion: ${{ env.BUILD_TOOL }}
-          githubToken: ""
-        env:
-          # The action's own setting for this is broken (game-ci/unity-test-runner#347).
-          GAME_CI_COVERAGE_ENABLED: "false"
-      - name: Build
-        if: steps.built.outputs.cache-hit != 'true'
-        uses: game-ci/unity-builder@0f5bb589bc44895b88a5ce023182e4271420cf54 # v6.0.1
-        with:
-          projectPath: unity-client
-          targetPlatform: WebGL
-          buildMethod: DoubleCube.Editor.BuildScript.BuildWebGL
-          versioning: None
-          allowDirtyBuild: true
-          customImage: ${{ env.IMAGE }}
-          cliVersion: ${{ env.BUILD_TOOL }}
-      - name: Take the files back from the container's user
-        if: always() && steps.built.outputs.cache-hit != 'true'
-        run: sudo chown -R "$(id -u):$(id -g)" unity-client
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: webgl
-          path: unity-client/Builds/WebGL
-          if-no-files-found: error
-          retention-days: 7
-
   publish:
     name: Publish
-    needs: [server, app, game]
+    needs: [ready, server, app]
+    if: needs.ready.outputs.ready == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -204,10 +129,6 @@ jobs:
           cache-dependency-path: |
             server/package-lock.json
             site/package-lock.json
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: webgl
-          path: unity-client/Builds/WebGL
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: app

@@ -28,7 +28,7 @@ Most people who want to play backgammon online meet the same three problems: the
 ### 2.1 First five minutes
 
 1. The app opens straight to the board. No sign-up, no permission prompts.
-2. One question: **"Have you played backgammon before?"** (**Exists** in the phone apps. It's asked once, and not of anyone who has already played a game. In browsers the home page offers the lessons instead.)
+2. One question: **"Have you played backgammon before?"** (Planned for the phone apps. On the website the home page offers the lessons instead.)
    - *No* → the interactive tutorial (2.6).
    - *I know the rules* → a 1-point game against an easy opponent.
    - *I play* → the home screen.
@@ -41,7 +41,7 @@ Most people who want to play backgammon online meet the same three problems: the
 | Address | Opens |
 |---|---|
 | `/board` | The unfinished match on this device, else *New game* |
-| `/board?mode=earlier` | The unfinished match from the Unity game, where another one was begun in the new game. The two change places |
+| `/board?mode=earlier` | The unfinished match from before the game moved here, where another one was begun since. The two change places |
 | `/board?mode=computer&level=3&length=3` | A match against the computer, at level 1 to 5. Older links name the level, such as `opponent=odette` |
 | `/board?mode=local&length=3` | Pass and play |
 | `/board?mode=friend` | A new invite for a friend. The matches that are still open are in *My games* |
@@ -51,36 +51,32 @@ Most people who want to play backgammon online meet the same three problems: the
 | `/board?mode=replay&game=1798813498` | A game played on this device, by the time it ended. Closing it returns to *My games* |
 | `/board?mode=replay&online=…` | An online game from before games had links, by its ID in the player's list |
 | `/board?mode=settings` | The menu. Closing it returns to the home page |
-| `/play` | Older links. They lead to the same thing above, by the same names. `/play?unity` opens the Unity game until it is removed |
+| `/play` | Older links. They lead to the same thing above, by the same names (`site/landing/play.html`) |
 | `/j/ABCD2345` | One match, for good: the invite, then the board for its players and the live match for anyone else, and afterwards its games, to replay and review |
 | `/j/ABCD2345/2` | Its second game |
 
 - What is left out is what was played last, and anything unknown is ignored (`app/src/play.ts`). Starting a match asks first when another one is unfinished.
 - The game takes the choices out of the address once it has read them, so reloading goes on with the match instead of starting another.
-- While an online match, its invite or one of its games is on screen, the address bar shows its `/j/` link. The Worker answers these links with the page of `/board` and puts the names into its link preview. In the new game, `app/src/online/start.ts` decides what a link opens.
+- While an online match, its invite or one of its games is on screen, the address bar shows its `/j/` link. The Worker answers these links with the page of `/board` and puts the names into its link preview. `app/src/online/start.ts` decides what a link opens.
 - The link shows a finished match to whoever has it, both names included, but never lets anyone play as someone else. Finished matches aren't listed anywhere, and search engines are asked to leave them out. Codes with six letters, from before links were permanent, work until their match is closed.
-- The website reads what the game keeps in the browser's `localStorage` under `doublecube.`: a line about the unfinished match, the finished games on this device, the level and length chosen last, and who the player is online, with the secret. What the Unity game saved comes along once, when the new game first opens (`app/src/import.ts`). Until then the website lists the copies that Unity left. Only pages of this site can read any of it. The website sends the secret to our own server only, in a header, and nothing from there goes to analytics.
-- The home page has one button, *Play*, next to the board (above it on phones), and nothing else to choose. It leads to *New game* (`/new`, `site/landing/new.html`), which has every way to play: the computer with its level and match length, a friend, an opponent, pass and play, and a field for a friend's code. It can't be at `/play`, because that is the game. On 2027-01-01 the owner chose this over a board-first page and over having the choices on the home page, which was too much.
+- The website reads what the game keeps in the browser's `localStorage` under `doublecube.`: a line about the unfinished match, the finished games on this device, the level and length chosen last, and who the player is online, with the secret. What the Unity game saved, which was the live one until January 2027, comes along once, when the game first opens after that (`app/src/import.ts`). Until then the website lists the copies that Unity left. Only pages of this site can read any of it. The website sends the secret to our own server only, in a header, and nothing from there goes to analytics.
+- The home page has one button, *Play*, next to the board (above it on phones), and nothing else to choose. It leads to *New game* (`/new`, `site/landing/new.html`), which has every way to play: the computer with its level and match length, a friend, an opponent, pass and play, and a field for a friend's code. It isn't at `/play`, because older links to the game have that address. On 2027-01-01 the owner chose this over a board-first page and over having the choices on the home page, which was too much.
 - The bar at the top has the daily puzzle, the lessons and *My games*, with the number of matches that wait for the player's move. On phones it leaves out the lessons, which are further down the home page.
-- Below the first screen, for those who scroll, are the six lessons and *Why DoubleCube?*. *Support us on GitHub* at the bottom goes straight there, because the game's support screen (`mode=support`, still there for older links) has no other way to help. Once there are tip pages, give them a page on the website.
+- Below the first screen, for those who scroll, are the six lessons and *Why DoubleCube?*. *Support us on GitHub* at the bottom goes straight there. Once there are tip pages, give them a page on the website.
 - *My games* (`/games`, `site/landing/games.html`) is a page of its own. It lists the matches still being played, those waiting for the player first, and the finished games from the server and from this device by date. Each opens in the game, and closing a recording returns to the page. Someone who played before this page existed sees their games there once the game has been open again.
 - *Your profile* (`/profile`) has the name, the online results and deleting the profile, without loading the game. Where the server offers sign-in, it also has signing out, *Sign in* or the player's name is at the top right of every page, and `/sign-in` leads to Google. On phones, that takes the puzzle's place in the bar, so the puzzle is at the bottom of the home page too.
-- Who the player is and their name can change on both sides, so the copies `doublecube.player` and `doublecube.name` count for the game too: it reads them when it starts, and who the player is before every request. An empty text means nobody, and a missing one that nobody has written yet, so the game keeps its own (`PlayerAccount.cs`).
+- Who the player is and their name can change on both sides, so the copies `doublecube.player` and `doublecube.name` count for the game too: it reads them when it starts, and who the player is before every request. An empty text means nobody, and a missing one that nobody has written yet, so the game keeps its own.
 - What the pages share is in `base.css` and `player.js`. `landing.mjs` puts both into each page, so that it arrives as one file.
 - *Find an opponent* shows up after *Play a friend* once `/api/presence` says that the server pairs strangers.
-- `WebPage.HasHomePage` is the one switch between the two. The phone apps have no website around them, so they keep the full title screen. The rest of this section is the plan for it.
 
-**Decided on 2027-01-01: the game moves out of Unity (`app/`).** It is now mostly a website, and Unity runs in a browser as a sealed box, which made every step toward one website hard. The board becomes a plain web page with the server's own rules, and Capacitor packages the same files as phone apps. Capacitor and not React Native, because we have to draw the board ourselves either way, and the website's pages can be used as they are. [PARITY.md](PARITY.md) lists what has to come along before Unity goes. Until then the live game is still the Unity one, which the rest of this document describes.
-
-The release publishes it at `/board`, where every way to play leads. It keeps its data in `localStorage` under `doublecube.board.`, apart from what Unity stores. To try it, in `app/`: `npm ci`, then `npm run dev` and open http://localhost:5210. `npm run ios` puts the current version into the iPhone project in `app/ios`, which Xcode builds. `npm run check` runs its checks. It keeps its match apart from the Unity game's. Online matches are in `app/src/online/`: `server-game.ts` shows own moves before the server has answered, and `match.ts` is the screen. `search.ts` looks for an opponent, and goes on from page to page in the same tab.
+**Decided on 2027-01-01: no game engine.** The game began in Unity. It is mostly a website, though, and Unity runs in a browser as a sealed box, which made every step toward one website hard. Now the board is a plain web page that uses the server's own rules, and Capacitor packages the same files as phone apps. Capacitor and not React Native, because we have to draw the board ourselves either way, and the website's pages can be used as they are. [PARITY.md](PARITY.md) lists what came along, and what was left out on purpose.
 
 **What the phone apps need (from the owner, 2027-01-01).** They must feel like native apps:
 
 - It must feel like a native app: screens open at once and without a connection, swiping back works, there is haptic feedback and the phone's own share sheet, and nothing looks like a browser.
 - Apple turns down apps that are only a website, so its rules need a look first.
 
-
-One large button that does the most likely thing, with everything else below it.
+Their home screen, as planned: one large button that does the most likely thing, with everything else below it.
 
 ```
             DOUBLECUBE
@@ -136,24 +132,24 @@ Players choose a number from 1 to 5, with a word beside it. All five levels use 
 | 4 | Advanced | Aggressive, primes and attacks | Improvers | 72% |
 | 5 | Expert | Full strength | Anyone who dares | 58% |
 
-Each one misjudges positions by a set amount and has its own habits, such as liking to run or to hit. So they get close decisions wrong often and obvious ones rarely, as people do. Until January 2027 the levels were characters: Pip, Marlow, Odette, Bastian and The Professor. `ComputerLevel.cs` still knows those names, for three reasons: older games in the history get their level from them, older links have them, and the statistics go on using them in `match_start`, so that old and new numbers can be compared.
+Each one misjudges positions by a set amount and has its own habits, such as liking to run or to hit. So they get close decisions wrong often and obvious ones rarely, as people do. Until January 2027 the levels were characters: Pip, Marlow, Odette, Bastian and The Professor. The game still knows those names, for three reasons: older games in the history get their level from them, older links have them, and the statistics go on using them in `match_start`, so that old and new numbers can be compared.
 
 ### 2.6 Learning
 
 - **Tutorial:** six short interactive lessons. Moving, blocking, hitting and entering, bearing off, gammons, and the doubling cube. **Built.** Blocking comes second because entering from the bar depends on it.
   - Each step sets up a position and dice, gives one instruction, and waits for the player to do it on the real board. A legal move that isn't the one asked for is put back with a friendly nudge, an illegal one with the reason, and after two tries the answer is drawn. Steps can be retried, skipped or shown.
   - Progress is saved per lesson on the device. Lessons can be done in any order, resumed and replayed. The last one leads to a 1-point game against level 1.
-  - Lessons are data in `app/src/lessons/lessons.ts`. `LessonRunner` judges them with the ordinary rules code, and tests check that every position is complete and every play is legal. To add a lesson, add it to that file. The Unity game keeps its older copy until it goes.
+  - Lessons are data in `app/src/lessons/lessons.ts`. `LessonRunner` judges them with the ordinary rules code, and tests check that every position is complete and every play is legal. To add a lesson, add it to that file.
 - **Hints** (computer games and casual pass and play only): the best move, with a one-line reason such as "makes your 5-point". Never available in online games.
-- **Game review:** every decision marked *best*, *fine*, *mistake* or *blunder*, with your move and the best one shown on the board. It opens on your three most costly decisions, not a wall of numbers. **Built** (`GameReview`): start it after a game or from any replay. It takes a quick look at every decision and a full one at any it finds fault with. Losing less than 0.01 counts as *best*, 0.04 as *fine* and 0.1 as a *mistake*, where 1 is a plain win compared with an even game.
-- **Daily puzzle:** find the best play for one roll, then see yours next to it on the board. **Built** (`app/src/puzzle/`, `app/src/daily-puzzle.ts`, and in C# `Core/Puzzles/`, `PuzzleJudge`, `PuzzleSession`). Puzzles about the cube could follow.
+- **Game review:** every decision marked *best*, *fine*, *mistake* or *blunder*, with your move and the best one shown on the board. It opens on your three most costly decisions, not a wall of numbers. **Built** (`app/src/engine/review.ts`): start it after a game or from any replay. It takes a quick look at every decision and a full one at any it finds fault with. Losing less than 0.01 counts as *best*, 0.04 as *fine* and 0.1 as a *mistake*, where 1 is a plain win compared with an even game.
+- **Daily puzzle:** find the best play for one roll, then see yours next to it on the board. **Built** (`app/src/puzzle/`, `app/src/daily-puzzle.ts`). Puzzles about the cube could follow.
   - **The day** is the date on the player's own calendar, so a new puzzle comes at midnight where they are, and everyone with the same date has the same one. Number 1 was 2026-12-31.
   - **The puzzles** are 730 lines in `app/data/daily.txt`, enough until the end of 2028, after which they start over. Only add to the end of that file, or people with different versions get different puzzles on the same day. `engine-trainer` finds them: one play has to lead the rest by more than a mistake, still do so when played out thousands of times, and be missed often by casual opponents.
   - **The answer** is judged on the device by the engine, with the same verdicts as game review. A gammon counts double. The first answer is the one that counts.
   - **The streak** is the number of days in a row with an answer, right or wrong. It's worked out from the answers, which are all kept on the device. So a clock set wrong and put right again loses nothing, and flying west doesn't break it.
   - **Sharing** gives the number, a row of squares for how close it was, and the streak, but never the play.
-- **Skill trend:** average error per decision over time. It improves as you do, even when the dice are against you. **Built** (`SkillHistory`): each reviewed game gets a score from 0 to 100, where 100 is the engine's own play. The review compares your last games with the ones before. Only reviewed games against the computer or online, with at least five decisions count, and the last 100 are kept on the device.
-- **Luck:** a roll's luck is how much better its best play is than the average over all 21 rolls. **Built** (`GameReview.LuckOf`): the review sets it against what your mistakes cost, both as a chance of winning the match. The opening roll is left out.
+- **Skill trend:** average error per decision over time. It improves as you do, even when the dice are against you. **Built** (`app/src/engine/skill.ts`): each reviewed game gets a score from 0 to 100, where 100 is the engine's own play. The review compares your last games with the ones before. Only reviewed games against the computer or online, with at least five decisions count, and the last 100 are kept on the device.
+- **Luck:** a roll's luck is how much better its best play is than the average over all 21 rolls. **Built**: the review sets it against what your mistakes cost, both as a chance of winning the match. The opening roll is left out.
 
 ### 2.7 Fair dice
 
@@ -162,17 +158,17 @@ Complaints about dice are the loudest ones in online backgammon, so we make them
 1. Before the game, the server makes up a secret and shows the players its hash (SHA-256). For the first game that is in the invitation, and for every other one it comes with the game before.
 2. Then each player's device adds a random number of its own. A device that is too slow or too old adds nothing, and the game doesn't wait for it.
 3. Every roll is computed from the secret, both numbers and its place in the game.
-4. The secret is stored with the finished game. **CHECK THESE DICE**, in the menu of its replay, recomputes every roll on the player's own device, and also looks whether that device had noted the hash before the game.
+4. The secret is stored with the finished game. *Check these dice*, in its replay, recomputes every roll on the player's own device, and also looks whether that device had noted the hash before the game.
 
 **Exists**, in online games that began after 2027-01-01. Neither the server nor a player can steer a roll without the check failing. The server does know the coming rolls, so it must never log, report or send the secret during a game. What the check can't show someone who only has the link is when the hash was published: that takes one of the two devices. Strangers who are paired get the hash when they open the match, and their first game waits up to three seconds for their numbers.
 
-To check a game with other tools, press COPY THE NUMBERS and compute:
+To check a game with other tools, press *Copy the numbers* and compute:
 
 - The hash is the SHA-256 of the secret's text, as 64 hexadecimal digits.
 - The dice come from the SHA-256 of `secret:white's number:black's number:block`, with block 0, 1, 2 and so on. Each byte below 252 gives one die, its remainder when divided by 6, plus 1. Bytes from 252 on are skipped.
 - Each roll takes the next two dice. In the opening roll the first is White's and the second Black's, and equal dice are thrown again.
 
-The calculation exists twice, in `server/src/dice.ts` and `DiceProof.cs`, with shared cases in `shared/dice-cases.json`. Stored games depend on it, so it must never change. When an older version of the server began a game or went on with it, its rolls don't follow from the secret, and the game is stored without these numbers.
+The calculation is in `server/src/dice.ts`, which the game uses too (`app/src/online/check-dice.ts`), with cases in `server/tests/cases/dice-cases.json`. Stored games depend on it, so it must never change. When an older version of the server began a game or went on with it, its rolls don't follow from the secret, and the game is stored without these numbers.
 
 Later, a stats page could show your real roll distribution, which answers most suspicion by itself.
 
@@ -186,7 +182,7 @@ Free and open source, without ads during play.
 
 - **Tip jar** and a **supporter pack** of cosmetic boards, checkers and dice.
 - **iOS:** tips should go through in-app purchase. The current donation links open external sites, which Apple may reject, so check the rules before submitting.
-- The AdMob adapter **exists**. I recommend leaving it off: it earns little at small scale and works against "calm".
+- No ads: they earn little at small scale and work against "calm".
 
 ## 3. Architecture
 
@@ -206,23 +202,22 @@ The same list drives live play, animation, saving, reconnecting, undo, history, 
 
 Undo is an event too. The history screen hides undone moves; the log keeps them.
 
-**Exists for local games** (`GameEvent`, `LocalGame`, `GameRecord` in `Core/`). Field names there differ from the example above, and match details sit beside the list instead of in a `start` event. **Also exists on the server** (`record.ts`), which writes the same `GameRecord` format. Moves that were taken back are left out there. When somebody loses the whole match by leaving it or running out of time, the last game's record says so in `endedBy` (`left` or `time`), ends with a resignation, and gives the winner the points that were missing. A match left between two games gets a record of the next game, with only its opening roll. Finished games go to the database (3.5). Nothing sends them to players yet.
+**Exists for local games** (`app/src/history.ts`, `app/src/timeline.ts`). Field names there differ from the example above, and match details sit beside the list instead of in a `start` event. **Also exists on the server** (`record.ts`), which writes the same `GameRecord` format. Moves that were taken back are left out there. When somebody loses the whole match by leaving it or running out of time, the last game's record says so in `endedBy` (`left` or `time`), ends with a resignation, and gives the winner the points that were missing. A match left between two games gets a record of the next game, with only its opening roll. Finished games go to the database (3.5). Nothing sends them to players yet.
 
 ### 3.2 Overview
 
 ```
- Unity client (iOS · Android · WebGL · desktop)
+ The game in app/ (browsers, and phone apps by Capacitor)
    │ HTTPS  /api/*                 │ WebSocket
    ▼                               ▼
  ┌──────────────────── Cloudflare Worker ────────────────────┐
- │ routing · login · API · static files (site and WebGL)     │
+ │ routing · login · API · static files (website and game)   │
  └───┬───────────────────┬──────────────────────┬────────────┘
      ▼                   ▼                      ▼
  Matchmaker DO      Match DO (one per match)    D1
  pairs players      rules · clocks · seats      players · ratings
                     SQLite event log ─────────► finished games
-                                                R2: large WebGL files,
-                                                old game logs
+                                                R2 (planned): old game logs
 ```
 
 DO = Durable Object: a small single-threaded server with its own database. Each match gets one, so matches can't affect each other.
@@ -251,7 +246,7 @@ DO = Durable Object: a small single-threaded server with its own database. Each 
 
 ### 3.4 Connecting
 
-**Exists.** Quick Match is switched off on doublecube.gg, because the game can't ask for it yet. The address of each request identifies the match:
+**Exists.** Quick Match is switched off on doublecube.gg, until the owner switches it on. The address of each request identifies the match:
 
 | Step | Request |
 |---|---|
@@ -272,7 +267,7 @@ Playing and rejoining become the same step, which simplifies the client. Tokens 
 
 **Several matches at once.** A game is connected to one match at a time, and closing the connection leaves the match open. A player object, one per player, only stores which seats that player holds. The list asks each match how it's going, so nothing has to be kept in sync. The game asks again every 15 seconds while the player has matches.
 
-**Players online.** Every open game checks in every 30 seconds with a random ID, and one lobby object counts them. It saves the list at most every 5 seconds. The number appears on the home page, and on the phone apps' title screen, from five players up.
+**Players online.** Every open game checks in every 30 seconds with a random ID, and one lobby object counts them. It saves the list at most every 5 seconds. The number appears on the home page from five players up.
 
 Every connection starts with `{ "type": "hello", "protocol": 4, "seatToken": "…" }`. Older apps get a clear "please update" message. Once there are app store releases, the server should support the previous protocol too. App stores roll updates out slowly, so this matters from the first release.
 
@@ -302,11 +297,9 @@ This is the most valuable piece to build, because **five features depend on it**
 **Exists:** a small neural network trained by playing itself, the method that TD-Gammon proved on backgammon in the 1990s.
 
 - **In:** the position. **Out:** the chance of winning, and of winning or losing a gammon or backgammon.
-- **Size:** 270 KB, in plain C# without a second thread, because web pages can't use one. It thinks in slices of a few milliseconds per frame.
+- **Size:** 270 KB. It is TypeScript (`app/src/engine`) and works in a web worker, so the board never waits for it. It reads `app/data/brain.bytes`.
 - **Speed:** the deepest look ahead takes about 60 ms in a desktop browser. It hasn't been timed on a real phone yet.
-- **Swappable:** the opponents, hints and review only know engines through `IEngine` and `IAnalyst` (`Engine/IEngine.cs`), which rank plays and judge positions. To add an engine, implement those and list it in `EngineHost`. Opponents and advice can use different ones. An engine that runs elsewhere, such as on a server, fits too, because every question is asked first and answered later.
-- **In the new game** the engine is TypeScript (`app/src/engine`) and works in a worker. It reads `app/data/brain.bytes`, which is the same file as in Unity. `engine-trainer/run.sh cases app/tests/engine-cases.json` (with a full path) writes down what the C# engine decides, `reviews app/tests/review-cases.json` what its game review says, and the tests in `app/` compare. After a change to either engine or to the brain, write them again.
-- **Training:** `engine-trainer/` has the engine and the rules in C#, in a copy of its own since January 2027, because training needs the speed. The tests in `app/` hold the two to the same answers, so what's measured is what ships. Its README has the commands and results.
+- **Training:** `engine-trainer/` has the engine and the rules once more in C#, because training needs the speed. It writes down what its engine decides (`app/tests/engine-cases.json`) and what its game review says (`review-cases.json`), and the tests in `app/` hold the two to the same answers, so what's measured is what ships. After a change to either engine or to the brain, write both files again. Its README has the commands and results.
 - **Strength:** Level 5 and hints look two rolls ahead, level 4 one, and the others none.
 - **Cube decisions:** from the win chances plus a match-score table, both worked out from the rules.
 - **Hints:** the best play drawn on the board, whether to double, and whether to accept. Local games only.
@@ -316,35 +309,33 @@ It runs **on the device**, so analysis is free, private and works offline. If ra
 
 **Strength so far:** in 20,000 single games it won 79% against the old Hard AI and gained 0.99 points a game, even without looking ahead. Level 5 won 90% of 5-point matches against it. The old AI now lives in the trainer as the yardstick. How it compares with established programs such as GNU Backgammon hasn't been measured.
 
-### 3.7 Unity client
+### 3.7 The game
 
-Code is split by role. `Screens/` is still to come:
+`app/` is a web page without a framework, built with Vite. `main.ts` reads the address and starts one of the screens, each of which loads only when it is needed:
 
 ```
-Core/          rules, match, events, dice check       (no Unity UI; fully tested)
-Engine/        network, search, cube decisions        (no Unity UI; fully tested)
-Sessions/      MatchSession
-                 ├ LocalSession    pass and play
-                 ├ ComputerSession
-                 ├ OnlineSession
-                 ├ ReplaySession   history and review
-                 └ TutorialSession one lesson
-Presentation/  GameController (menus) and GameController.Match (shows a session) → BoardView2D
-Screens/       Home, Setup, Match, Review, Learn, Profile, Settings
-Services/      API, identity, analytics, purchases, notifications
+board.ts         draws the board and takes drags, taps and keys; knows no rules
+play.ts          a match against the computer, or pass and play
+online/          start.ts: what a /j/ link opens      match.ts: the match
+                 server-game.ts: own moves before the server has answered
+                 search.ts: looks for an opponent, from page to page in the same tab
+replay.ts        history and review
+learn.ts         lessons/     one lesson at a time
+daily-puzzle.ts  puzzle/
+settings-page.ts, theme-editor.ts
+engine/          network, search, cube decisions, review: in a worker
+feel.ts          sounds and haptics
 ```
 
-A session accepts player actions and emits events. The presenter turns events into animation and works the same for every kind, apart from the replay controls.
+Rules, match score and dice come straight from `server/src`. What the game keeps on the device is in `localStorage` under `doublecube.board.`, apart from what it shares with the website (2.2).
 
-`GameHUD` should split into one class per screen as the learning screens arrive. The runtime-built uGUI, `Palette`, and the New Input System all stay.
+**Themes.** A theme is eight colors, in `app/src/themes.ts`. They are CSS variables, and the page behind the board gets its color from them. The first one in the list, Midnight, is used until the player picks one, and the website takes its colors from the same list. To make another one the default, move it to the front. The emblem (`emblem.jpg` and `icon.png` in `site/landing/`) is a picture in Midnight's colors and has to be recolored separately. Tests check that every built-in theme can be read and played.
 
-**Themes.** A `Theme` is eight colors. `Palette` names every color in the game by its job and works each one out from the current theme, keeping menus dark enough to read. Anything colored from the palette goes through `ThemePainter.Paint`, which recolors it when the theme changes. `Themes.Default`, Midnight, is used until the player picks one, on the website too; the loading page in `WebGLTemplates` repeats its colors. To make another one the default, change that entry and keep the old theme in the list, then copy the new colors to the loading page. The emblem (`title_emblem.jpg`, and `emblem.jpg` and `icon.png` in `site/landing/`) is a picture in Midnight's colors and has to be recolored separately. To add a built-in theme, add it to `Core/Themes/Themes.cs`; tests check that it can be read and played.
+**The iPhone app.** `npm run ios` puts the current version into the project in `app/ios`, which Xcode builds.
 
-**In the new game** the same eight colors are CSS variables (`app/src/themes.ts`), and the page behind the board gets its color from them. Own themes are stored in the same form as in Unity.
+### 3.8 Keeping the rules as they are
 
-### 3.8 Keeping two rule books in agreement
-
-**Exists.** The rules are written in C# and TypeScript. `shared/rules-cases.json` holds 3,000 positions with their legal moves, 20 whole games, and cases for the value of a win and the score of a match. Both test suites run it, and a mismatch stops the release. After a deliberate change to the rules, `npm run make-rules-cases` in `server/` writes it again.
+**Exists.** The server and the game use the same rules, `server/src/rules.ts`. `server/tests/cases/rules-cases.json` holds 3,000 positions with their legal moves, 20 whole games, and cases for the value of a win and the score of a match. The server's tests run it, and a mismatch stops the release, so the rules can't change by accident. After a deliberate change, `npm run make-rules-cases` in `server/` writes it again, and the engine trainer's own copy has to follow.
 
 ### 3.9 Accounts
 
@@ -352,7 +343,7 @@ A session accepts player actions and emits events. The presenter turns events in
 2. **Optional sign-in** with Apple or Google links to that ID, so progress moves between devices. For Google in the browser version it **exists**, switched off.
 3. **Deletion** from inside the app removes the profile and how the player signed in. Finished games stay for the opponent, showing "Deleted player". **Exists.**
 
-**The profile (exists)** is a page of the website, and a screen under Settings in the game, with the player's name and online results. The name is kept on the device and sent with each new match, so a new one counts from the next match on. Results are counted from the stored games each time. A match counts once it is decided, also when someone left it.
+**The profile (exists)** is a page of the website, with the player's name and online results. The name is kept on the device and sent with each new match, so a new one counts from the next match on. Results are counted from the stored games each time. A match counts once it is decided, also when someone left it.
 
 **How deletion works.** Each of the player's matches gives up their seat first: the match is lost if it was really on, and the name and the player's ID go. Then the name goes from their stored games, along with the rows in `game_players` that say they played. The player object goes last, so if anything fails on the way, the player still exists and can try again. Three places can still hold something:
 
@@ -392,10 +383,10 @@ The FIBS formula, backgammon's long-standing standard. It accounts for match len
 
 - **Environments:** local, staging (a separate copy with its own matches and players) and production. Every release goes through staging.
 - **`www.doublecube.gg`** sends everyone to the same page on `doublecube.gg`, because browsers keep saved games separately for every address. It is a redirect rule and a DNS record in the Cloudflare zone, not part of this repository.
-- **On every change:** server tests, shared rule vectors, Unity EditMode tests, and a scripted online match.
+- **On every change:** the tests of the server and of the game, and a scripted online match.
 - **Watch:** matches started and finished, reconnect success, rule rejections (should be near zero; a rise means the client and server disagree), failed D1 writes, and crashes.
-- **Crashes in browsers.** **Exists.** `site/crashes.js`, on the game's page, sends errors to `POST /api/crashes`, and the server writes each as one line in its log, where `npm run errors` finds it. It catches what the page itself throws, scripts that can't be loaded, and what Unity logs as an error.
-  - The report holds the message, the places in the code, the game's version with its commit, and whether the game was still loading. The server adds the kind of browser and system. No player ID goes with it.
+- **Crashes in browsers.** **Exists.** `site/crashes.js`, on the game's page, sends errors to `POST /api/crashes`, and the server writes each as one line in its log, where `npm run errors` finds it. It catches what the page itself throws, scripts that can't be loaded, and what the game logs as an error.
+  - The report holds the message, the places in the code, the commit it was built from, and whether the game was still loading. The server adds the kind of browser and system. No player ID goes with it.
   - The server takes out addresses, invite codes, IDs, tokens, email addresses and everything in quotes, which could be a name (`server/src/crashes.ts`). It does this itself, because anyone can send it anything.
   - At most 5 reports for each time the page is opened, 10 a minute from one visitor, 60 a minute altogether at each Cloudflare location, and 4 KB each.
   - Reports don't wait for the player's answer about statistics, because they aren't statistics, and a crash while loading comes before the question.
@@ -430,7 +421,7 @@ Each phase ends with something playable. Sizes are relative to each other, not c
 
 | # | Phase | Contains | Size | Done when |
 |---|---|---|---|---|
-| 0 | **Lock in** | Commit current work, real bundle IDs, WebGL and phone builds, CI | S | The current game runs on a real phone and in a browser |
+| 0 | **Lock in** | Commit current work, real bundle IDs, browser and phone builds, CI | S | The current game runs on a real phone and in a browser |
 | 1 | **Foundations** (done) | Event log, session split, replay of local games | M | All modes play as before, and any local game can be replayed |
 | 2 | **Engine** (done, except timing on a real phone) | Training tool, five levels of difficulty, hints | L | Beats today's Hard AI convincingly, and answers quickly on a phone |
 | 3 | **Learning** (done) | Game review, tutorial, daily puzzle, skill trend | L | A new player can go from the rules to a reviewed game |
@@ -457,7 +448,7 @@ Why this order:
 | Decision | Recommendation |
 |---|---|
 | Lead with online play or with learning? | **Decided:** learning first, and since 2026-12-31 online play. |
-| Which platform launches first? | WebGL beta, since a link is the easiest way to invite someone. It's only static files, so it can go on Cloudflare before the server does. Then iOS and Android. |
+| Which platform launches first? | **Decided:** the browser, since a link is the easiest way to invite someone. Then iOS and Android. |
 | Ads? | Leave them off. |
 | Self-hosting? | The README promises a Node and Docker server. **Done:** the rules and match code are free of Cloudflare imports, and both hosts pass the same tests. |
 | Is "DoubleCube" available? | Check app stores and trademarks before phase 0 sets the bundle IDs. |
@@ -467,5 +458,3 @@ Why this order:
 - On the self-hosted server, matches and players are lost when it restarts.
 - A player who clears their browser data loses their online matches, because nothing else says who they are until there is a sign-in.
 - The browser build works, and the iPhone build works in the Simulator. Neither a real phone nor Android has been tried.
-- In browsers, Unity's built-in font has Latin letters, with their accents, and little else. Text with anything more, such as a name in Arabic or Chinese, is drawn by the browser with the fonts on the player's device (`GameText`, `PageText.jslib`). That adds no font to the download, and gets joined letters and right-to-left text right. Typing a name on a computer uses the page's own text field for the same reason (`NameInputField`).
-- Each static file on Cloudflare Workers can be at most 25 MiB, so larger WebGL files must come from R2. The whole browser build is about 11 MB today, so none are needed yet. Files Unity has already compressed go through the small script in `site/src/worker.ts`, because Cloudflare would otherwise compress them again and the game wouldn't start.

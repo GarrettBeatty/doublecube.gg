@@ -1,4 +1,4 @@
-// Writes shared/rules-cases.json from the server's rules: npm run make-rules-cases
+// Writes tests/cases/rules-cases.json from the server's rules: npm run make-rules-cases
 // Do this only after a deliberate change to the rules. Then the game's tests show whether it agrees.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { Match } from "../src/match.js";
@@ -161,10 +161,10 @@ const cases: RulesCases = {
 
 // One case on each line, which keeps changes readable.
 const sections = Object.entries(cases).map(([name, list]) => `"${name}": [\n${list.map((item: unknown) => JSON.stringify(item)).join(",\n")}\n]`);
-const folder = new URL("../../shared/", import.meta.url);
+const folder = new URL("./cases/", import.meta.url);
 mkdirSync(folder, { recursive: true });
 writeFileSync(new URL("rules-cases.json", folder), `{\n${sections.join(",\n")}\n}\n`);
-// The dice of a few made-up games, for DiceProof.cs.
+// The dice of a few made-up games.
 const diceCases = ["", "0123456789abcdef".repeat(2)].flatMap((blackSeed) =>
   ["first", "second", "third"].map((name) => {
     const proof = { secret: hashOf(name), whiteSeed: "f0".repeat(16), blackSeed };

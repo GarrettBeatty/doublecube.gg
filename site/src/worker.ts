@@ -31,7 +31,7 @@ export default {
     if (pathname.startsWith("/api/")) return api(request, env);
     if (pathname.startsWith("/ws/")) return socket(request, env, pathname);
     if (pathname.startsWith("/j/")) return invitePage(request, env, pathname);
-    return compressedFile(request, env);
+    return env.ASSETS.fetch(request);
   },
 };
 
@@ -131,23 +131,4 @@ async function describeMatch(env: Env, code: string): Promise<{ title: string; d
   if (!last) return null;
   const { whiteName, blackName, matchLength } = last.record;
   return { title: `${whiteName} against ${blackName} at backgammon`, details: `Replay and review their match to ${matchLength}, move by move.` };
-}
-
-const TYPES: Record<string, string> = {
-  data: "application/octet-stream",
-  js: "text/javascript",
-  wasm: "application/wasm",
-};
-
-/** Unity's compressed files. Served as plain files, they would be compressed a second time and the game couldn't start. */
-async function compressedFile(request: Request, env: Env): Promise<Response> {
-  const response = await env.ASSETS.fetch(request);
-  const type = TYPES[/\.(\w+)\.br$/.exec(new URL(request.url).pathname)?.[1] ?? ""];
-  if (!type || !response.ok) return response;
-
-  const headers = new Headers(response.headers);
-  headers.set("Content-Type", type);
-  headers.set("Content-Encoding", "br");
-  headers.set("Cache-Control", "public, max-age=0, must-revalidate, no-transform");
-  return new Response(response.body, { status: response.status, headers, encodeBody: "manual" });
 }

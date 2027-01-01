@@ -15,7 +15,7 @@ These two files are the only record of open work, because conversations end. Bef
 4. Update the roadmap, `docs/STATUS.md`, and any part of the README or design document that is no longer true.
 5. Rebase on `origin/main`, commit, and push to `main`. No pull requests. Before committing, check that no secret is included: this repository is public. Then bring the main folder up to date, if it is on `main`: `git -C <main folder> pull --ff-only`. If git refuses, because of changes or commits there, leave it as it is and tell the owner. Never force, reset or stash there.
 6. Don't wait for the release: the task is done once it is pushed. The release checks itself on staging, then on doublecube.gg, and brings back the previous version if that check fails. Say in your report that the work is pushed but not yet confirmed live. Wait only when your next step needs this version to be live, such as code that uses a new Durable Object class, and then with one background command that ends when the release does. A newer push takes the place of a waiting release and includes its work.
-   At the start of a task, look once at the last finished release: `gh run list --workflow publish.yml --limit 5`. If it failed, fixing it comes before anything new, unless another session is on it. If its Publish job was skipped, a secret is missing: tell the owner. Releases that leave `unity-client/` and `shared/` alone skip Unity and are much quicker, so push server work on its own when it can stand alone. If the game starts reading files from anywhere else, add them to the build's cache key in `publish.yml`.
+   At the start of a task, look once at the last finished release: `gh run list --workflow publish.yml --limit 5`. If it failed, fixing it comes before anything new, unless another session is on it. If its Publish job was skipped, a secret is missing: tell the owner.
 
 Write commit messages, documents and the game's text in plain language, the way the existing ones are.
 
@@ -25,24 +25,17 @@ Write commit messages, documents and the game's text in plain language, the way 
 |---|---|
 | `server/` or `site/` | In `server/`: `npm ci`, `npx tsc --noEmit`, `npx tsc -p ../site` (after `npm ci` in `site/`), `npm test` |
 | Anything online | Also against Cloudflare's local runtime: `npx vite --port 5199` in `site/`, then `SERVER_URL=http://localhost:5199 npm test` in `server/` |
-| `app/` | `npm ci` in `server/` too, which the tests play against. In `app/`: `npm ci`, `npm run check`, `npm run build`. For anything visible, `npm run dev` and look at it at desktop and phone sizes. It replaces `unity-client/`, see `docs/PARITY.md` |
-| `unity-client/` | The EditMode tests, below. For anything visible, also make a browser build and look at it, in portrait and landscape |
-| `site/` scripts or config | `npm run check` in `site/` (needs a browser build, and `npm run build` in `app/`) |
-
-Unity's tests run without opening the editor. A new worktree has no `Library`, so copy the main folder's first, which takes seconds and saves a long import:
-
-```bash
-cp -Rc <main folder>/unity-client/Library unity-client/Library
-/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/MacOS/Unity -batchmode -projectPath "$PWD/unity-client" \
-  -runTests -testPlatform EditMode -testResults "$PWD/unity-client/Logs/tests.xml" -logFile "$PWD/unity-client/Logs/tests.log"
-```
+| `app/` | `npm ci` in `server/` too, which the tests play against. In `app/`: `npm ci`, `npm run check`, `npm run build`. For anything visible, `npm run dev` and look at it at desktop and phone sizes. |
+| `site/` scripts or config | `npm run check` in `site/` (needs `npm run build` in `app/`) |
+| `engine-trainer/`, or the engine in `app/src/engine` | `cases` and `reviews` as in `engine-trainer/README.md`, then the tests in `app/` |
 
 ## Rules that must hold
 
-- The server decides dice and legal moves. The rules and the engine exist twice, in C# (`unity-client/Assets/Scripts/Core`) and TypeScript (`server/src/rules.ts`): change both together, then run `npm run make-rules-cases` in `server/` and both test suites. For the engine, see section 3.6 of the design document.
+- The server decides dice and legal moves. The rules are in `server/src/rules.ts`, and the game in `app/` uses that same file: never write a second copy there. After a deliberate change, run `npm run make-rules-cases` in `server/`. Only the engine trainer has the rules and the engine again, in C#, for speed: change both together, see section 3.6 of the design document.
 - `server/src` stays free of Cloudflare imports, so that self-hosting keeps working. Cloudflare code goes in `site/src`.
 - Matches in progress survive a release. Stored data and messages only gain optional fields. Anything else needs a converter and a test with data in the old form, and a raised `PROTOCOL_VERSION` if older games would misunderstand it.
 - Database changes are new numbered files in `site/migrations/`. Never edit one that has been applied. The release doesn't apply them: do that yourself before pushing code that needs them, to staging first, with `npx cf d1 migrations apply <database ID>` in `site/` (the IDs are in `cloudflare.config.ts`; add `--local` for the local copy). Only add tables, columns and indexes, so that the version that is live keeps working.
+- Players who return after a long time still have what the Unity game saved, which was the live one until January 2027. `app/src/import.ts` brings it along: keep it, and never change or delete what Unity stored in the browser.
 - A rollback brings back code, not data. So the previous version must be able to read what the new one stores.
 - Nothing is sent to analytics before the player agrees. Invite codes, seat tokens and player secrets never go into logs, analytics or addresses, apart from the code in an invite link.
 - Don't copy code, weights or tables from GNU Backgammon. It is GPL and this project is MIT.

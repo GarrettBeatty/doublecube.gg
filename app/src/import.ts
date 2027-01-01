@@ -14,11 +14,13 @@ import { VOLUME_KEY } from "./feel";
 const DONE_KEY = "doublecube.board.imported";
 const LATEST = 5;
 
-/** Brings along what the player had in the Unity game, once. Choices already made here stay as they are. */
+/**
+ * Brings along what the player had in the Unity game, which was the live one until January 2027, once. Keep this: some
+ * players only come back after a long time. Choices already made here stay as they are.
+ */
 export async function importFromUnity(): Promise<void> {
   const done = Number(localStorage.getItem(DONE_KEY) ?? 0);
-  // An answer about statistics can still be given in the Unity game later on, and it counts here too.
-  if (done >= LATEST && localStorage.getItem(ANSWER_KEY)) return;
+  if (done >= LATEST) return;
   // Browsers have been known to leave a question like this unanswered. The next visit tries again.
   const late = Symbol();
   const save = await Promise.race([readUnitySave(), new Promise<typeof late>((resolve) => setTimeout(resolve, 1500, late))]);

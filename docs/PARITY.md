@@ -1,5 +1,7 @@
 # Moving the game out of Unity
 
+**Done on 2027-01-01.** Unity's project is in the Git history up to commit `e15dbf8`. This list stays as a record of what the game has to keep, and of what was left out on purpose.
+
 On 2027-01-01 the owner tried the board in `app/`, liked it, and decided that the whole game moves there: one set of web pages for the website and, by way of Capacitor, for the phone apps. Nothing that the Unity game can do may get lost on the way. This list was made from every button, message, setting and shortcut in the Unity project. Tick something only when it works in `app/` and has been tried, and add what turns out to be missing.
 
 **How it goes**
@@ -86,16 +88,16 @@ On 2027-01-01 the owner tried the board in `app/`, liked it, and decided that th
 - [x] The engine trainer has its own copy of the C# engine and rules (`engine-trainer/`), and gives the same answers as before. The brain and the puzzles are in `app/data/`. Unity keeps its own copies until it goes, so a new brain or new puzzles before then go to both places
 - [x] Checked in Firefox on a computer and in Safari on a simulated iPhone: every mode, with an online match between the two. Safari on a computer has the same engine, but nobody has looked at it there
 - [x] A real iPhone and a real Android phone. The owner tried it on both on 2027-01-01, before the computer was added
-- [ ] Every mode has been live on the new version for a while without new crash reports
+- [x] Every mode is live on the new version. The owner decided on 2027-01-01 not to wait a few days more before removing Unity
 
 ## 9. Removing Unity (last)
 
 The owner has agreed to this, once everything above is ticked and the new version is live and working.
 
-- [ ] Delete `unity-client/`, and what only it uses in `shared/`, `site/` and the tests
-- [ ] Take the Unity build, its cache and its checks out of `publish.yml`
+- [x] Delete `unity-client/`, and what only it uses in `shared/`, `site/` and the tests
+- [x] Take the Unity build, its cache and its checks out of `publish.yml`
 - [ ] Delete the secrets `UNITY_EMAIL` and `UNITY_PASSWORD` on GitHub with `gh secret delete`, after a release without Unity has gone live. The owner asked for this on 2027-01-01. Until then every release needs them. The Cloudflare ones stay
-- [ ] Rewrite README, CLAUDE.md and DESIGN.md without it
+- [x] Rewrite README, CLAUDE.md and DESIGN.md without it
 
 A rollback to a version with Unity has to stay possible until then, so new code must not change what Unity stored.
 

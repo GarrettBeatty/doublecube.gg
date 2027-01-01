@@ -2,7 +2,7 @@
 interface Analytics { setEnabled(enabled: boolean): void; log(name: string, parameters: Record<string, string | number>): void }
 declare global { interface Window { doubleCubeAnalytics?: Analytics } }
 
-/** The player's answer, "yes" or "no". The Unity game's page reads and writes it too. */
+/** The player's answer, "yes" or "no". */
 export const ANSWER_KEY = "doublecube.statistics";
 
 // The levels' former names, so that numbers from before and after can be compared.

@@ -4,7 +4,7 @@ import type { ApiError, MatchInfo, MatchLength, MatchList, PlayerCredentials, Pr
 import type { GameRecord } from "../../../server/src/record";
 import { seedFor } from "./dice-notes";
 
-// Shared with the website (site/landing/player.js) and the Unity game.
+// Shared with the website (site/landing/player.js).
 const PLAYER_KEY = "doublecube.player";
 const NAME_KEY = "doublecube.name";
 const TIMEOUT_MS = 15_000;

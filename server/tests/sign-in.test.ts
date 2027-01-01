@@ -46,7 +46,7 @@ function openSite() {
     return { ...body, state: new URL(body.url).searchParams.get("state") };
   };
   /** What the game finds behind the # when the browser is back. */
-  const comeBack = async (query: string, expectedPage = "/play"): Promise<string> => {
+  const comeBack = async (query: string, expectedPage = "/board"): Promise<string> => {
     const response = await send("GET", `sign-in/google/callback?${query}`);
     expect(response.status).toBe(302);
     const [page, outcome] = response.headers.get("Location")!.split("#sign-in=");

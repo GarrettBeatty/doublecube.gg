@@ -7,7 +7,6 @@ export interface SavedMatch extends SerializedMatchState {
 /**
  * Score of a match played to a fixed number of points, including the Crawford rule:
  * the first game after a player comes within one point of winning is played without the cube.
- * Mirrors DoubleCube.Core.MatchState in the Unity client.
  */
 export class Match {
   public whiteScore = 0;

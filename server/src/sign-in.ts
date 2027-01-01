@@ -100,7 +100,7 @@ export async function startSignIn(accounts: Accounts, origin: string, isForWebsi
 export async function returnFromGoogle(accounts: Accounts, request: Request, now: number): Promise<Response> {
   const { origin, searchParams } = new URL(request.url);
   const state = searchParams.get("state") ?? "";
-  const page = state.endsWith(FOR_WEBSITE) ? "/sign-in" : "/play";
+  const page = state.endsWith(FOR_WEBSITE) ? "/sign-in" : "/board";
   let outcome = "failed";
   try {
     const stateHash = await hashSecret(state);

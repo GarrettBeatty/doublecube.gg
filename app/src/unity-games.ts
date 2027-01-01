@@ -21,7 +21,7 @@ export function levelOfOldName(name: string | null): number | null {
   return index < 0 ? null : index + 1;
 }
 
-/** Unity's own form of an unfinished match (SavedMatch.cs). */
+/** Unity's own form of an unfinished match. */
 interface UnityMatch {
   mode: number;
   difficulty: number;

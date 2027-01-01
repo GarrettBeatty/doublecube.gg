@@ -53,13 +53,13 @@ describe("the script on the game's page", () => {
   function openPage() {
     const listeners: Record<string, (event: object) => void> = {};
     const reports: { message: string; stack: string; version: string; isLoading: boolean }[] = [];
-    const loading = { hidden: false };
+    const board: { firstChild: object | null } = { firstChild: null };
     const page = {
       HTMLScriptElement,
       URL,
       Error,
       location: { origin: "https://doublecube.gg" },
-      document: { currentScript: { dataset: { version: "0.1.0+abc" } }, getElementById: () => loading },
+      document: { currentScript: { dataset: { version: "0.1.0+abc" } }, getElementById: () => board },
       console: { error: () => {} } as { error(...values: unknown[]): void },
       addEventListener: (name: string, listener: (event: object) => void) => (listeners[name] = listener),
       fetch: async (_: string, { body }: { body: string }) => {
@@ -68,17 +68,17 @@ describe("the script on the game's page", () => {
       },
     };
     runInNewContext(readFileSync(new URL("../../site/crashes.js", import.meta.url), "utf8"), page);
-    return { page, listeners, reports, loading };
+    return { page, listeners, reports, board };
   }
 
   it("reports errors while loading and while playing", () => {
-    const { page, listeners, reports, loading } = openPage();
-    listeners.error({ target: new HTMLScriptElement("https://doublecube.gg/Build/WebGL.loader.js") });
-    loading.hidden = true;
-    page.console.error("NullReferenceException: Oops\n  at GameController.Update ()\n");
+    const { page, listeners, reports, board } = openPage();
+    listeners.error({ target: new HTMLScriptElement("https://doublecube.gg/assets/board-1a2b.js") });
+    board.firstChild = {};
+    page.console.error("TypeError: Oops\n  at update (board.js:1:20)\n");
     expect(reports).toMatchObject([
-      { message: "Couldn't load WebGL.loader.js", version: "0.1.0+abc", isLoading: true },
-      { message: "NullReferenceException: Oops", stack: "  at GameController.Update ()", isLoading: false },
+      { message: "Couldn't load board-1a2b.js", version: "0.1.0+abc", isLoading: true },
+      { message: "TypeError: Oops", stack: "  at update (board.js:1:20)", isLoading: false },
     ]);
   });
 

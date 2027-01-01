@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>DoubleCube</title>
+  <meta name="robots" content="noindex">
+  <script>
+    // The game was here until January 2027. Bookmarks and older links go on to the same thing where it is now.
+    const asked = new URLSearchParams(location.search);
+    const [mode, invite, game] = ["mode", "invite", "game"].map((name) => asked.get(name));
+    location.replace(
+      invite ? `/j/${encodeURIComponent(invite)}`
+      : mode === "history" ? (game ? `/board?mode=replay&game=${encodeURIComponent(game)}` : "/games")
+      : mode === "profile" ? "/profile"
+      : mode === "support" ? "/"
+      : "/board" + location.search + location.hash,
+    );
+  </script>
+</head>
+<body><a href="/new">Play backgammon</a></body>
+</html>
