@@ -38,12 +38,14 @@ const STATUS: Record<string, number> = {
 /** What the HTTP API needs from whoever keeps the matches and players. Problems are thrown as {@link RoomError}. */
 export interface Directory {
   /** Returns null when the code is taken. */
-  createMatch(code: string, hostName: string, length: MatchLength, hasClock: boolean): Promise<SeatGrant | null>;
+  createMatch(code: string, hostName: string, length: MatchLength, hasClock: boolean, isForStrangers: boolean): Promise<SeatGrant | null>;
   matchInfo(code: string): Promise<MatchInfo>;
   joinMatch(code: string, name: string, diceSeed?: DiceSeed | null): Promise<SeatGrant>;
   /** Returns null when the match has nothing more to tell this player. */
   matchSummary(seat: SeatGrant): Promise<MatchSummary | null>;
 
+  /** Whether strangers are paired here. */
+  readonly findsOpponents: boolean;
   /** How many games are open. */
   playersOnline(): Promise<number>;
   /** Notes that a game is open, and returns how many are. */
@@ -128,12 +130,12 @@ async function route(request: Request, directory: Directory): Promise<Answer> {
 
   switch (endpoint) {
     case "GET presence":
-      return { playersOnline: await directory.playersOnline() };
+      return { playersOnline: await directory.playersOnline(), findsOpponents: directory.findsOpponents };
 
     case "POST presence": {
       const { session } = await readBody(request);
       if (typeof session !== "string" || !ID_PATTERN.test(session)) throw new RoomError("INVALID_REQUEST", "The request couldn't be read.");
-      return { playersOnline: await directory.checkIn(session) };
+      return { playersOnline: await directory.checkIn(session), findsOpponents: directory.findsOpponents };
     }
 
     case "POST crashes":
@@ -291,9 +293,15 @@ export async function requireRoom(directory: Directory, player: Player): Promise
 // ------------------------------------------------------------------
 
 /** Makes a match with a code of its own, and returns the first seat. */
-export async function createMatch(directory: Directory, hostName: string, length: MatchLength, hasClock: boolean): Promise<SeatGrant> {
+export async function createMatch(
+  directory: Directory,
+  hostName: string,
+  length: MatchLength,
+  hasClock: boolean,
+  isForStrangers = false,
+): Promise<SeatGrant> {
   for (let attempt = 0; attempt < 5; attempt++) {
-    const grant = await directory.createMatch(randomCode(), hostName, length, hasClock);
+    const grant = await directory.createMatch(randomCode(), hostName, length, hasClock, isForStrangers);
     if (grant) return grant;
   }
   throw new Error("Couldn't find a free code.");

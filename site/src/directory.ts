@@ -10,15 +10,18 @@ export interface DirectoryEnv {
   LOBBY: DurableObjectNamespace<LobbyObject>;
   PLAYERS: DurableObjectNamespace<PlayerObject>;
   DATABASE: D1Database;
+  /** "on" where strangers can be paired. */
+  FIND_OPPONENT?: string;
 }
 
 /** Where things are kept on Cloudflare: matches and players each in an object of their own, finished games in a database. */
 export function directory(env: DirectoryEnv): Directory {
   return {
-    createMatch: (code, hostName, length, hasClock) => env.MATCHES.getByName(code).create(code, hostName, length, hasClock),
+    createMatch: (code, hostName, length, hasClock, isForStrangers) => env.MATCHES.getByName(code).create(code, hostName, length, hasClock, isForStrangers),
     matchInfo: async (code) => unwrap(await env.MATCHES.getByName(code).info()),
     joinMatch: async (code, name, diceSeed) => unwrap(await env.MATCHES.getByName(code).join(name, diceSeed)),
     matchSummary: ({ roomCode, seatToken }) => env.MATCHES.getByName(roomCode).summary(seatToken),
+    findsOpponents: env.FIND_OPPONENT === "on",
     playersOnline: () => env.LOBBY.getByName("everyone").count(),
     checkIn: (session) => env.LOBBY.getByName("everyone").checkIn(session),
     createPlayer: (id, secretHash) => env.PLAYERS.getByName(id).create(secretHash),

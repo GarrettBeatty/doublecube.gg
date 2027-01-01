@@ -13,8 +13,6 @@ export { PlayerObject } from "./player-object.js";
 interface Env extends DirectoryEnv {
   ASSETS: { fetch(request: Request | URL): Promise<Response> };
   MATCHMAKER: DurableObjectNamespace<MatchmakerObject>;
-  /** "on" where strangers can be paired. */
-  FIND_OPPONENT: string;
   /** The hash of the key that the release's tests use, or empty. */
   RELEASE_KEY_HASH: string;
   CREATE_LIMIT: RateLimit;

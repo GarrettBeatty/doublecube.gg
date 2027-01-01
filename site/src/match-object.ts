@@ -72,9 +72,9 @@ export class MatchObject extends DurableObject {
   // ------------------------------------------------------------------
 
   /** Returns null when this code is already in use. */
-  async create(code: string, hostName: string, length: MatchLength, hasClock: boolean): Promise<SeatGrant | null> {
+  async create(code: string, hostName: string, length: MatchLength, hasClock: boolean, isForStrangers = false): Promise<SeatGrant | null> {
     if (this.room || this.ctx.storage.kv.get(USED_KEY)) return null;
-    this.room = MatchRoom.create(code, hostName, length, Date.now(), this.options, hasClock);
+    this.room = MatchRoom.create(code, hostName, length, Date.now(), this.options, hasClock, isForStrangers);
     await this.settle();
     return this.room.hostGrant();
   }

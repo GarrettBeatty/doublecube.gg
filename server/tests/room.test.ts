@@ -4,7 +4,7 @@ import { BANK_PER_POINT_MS, FREE_MS } from "../src/clock.js";
 import { CHAT_MAX_LENGTH, ClientMessage, ClockState, MatchLength, parseClientMessage, parseMatchLength, parsePlayerName, PROTOCOL_VERSION, ServerMessage } from "../src/protocol.js";
 import { EventType } from "../src/record.js";
 import { reportOn } from "../src/report.js";
-import { CLOSED_MEMORY_MS, IDLE_LIMIT_MS, INVITE_LIMIT_MS, type KeptGame, MatchRoom, NEXT_GAME_MS, Place, SavedRoom } from "../src/room.js";
+import { CLOSED_MEMORY_MS, DICE_WAIT_MS, IDLE_LIMIT_MS, INVITE_LIMIT_MS, type KeptGame, MatchRoom, NEXT_GAME_MS, Place, SavedRoom, START_MS } from "../src/room.js";
 import { BackgammonGame } from "../src/rules.js";
 import { Connection, MAX_WATCHERS, receive, release } from "../src/table.js";
 
@@ -59,8 +59,8 @@ class TestHost {
   public readonly games: KeptGame[] = [];
   public room: MatchRoom;
 
-  constructor(length: MatchLength = 3, hasClock = false) {
-    this.room = MatchRoom.create("ABC234", "Ann", length, this.now, this.options, hasClock);
+  constructor(length: MatchLength = 3, hasClock = false, isForStrangers = false) {
+    this.room = MatchRoom.create("ABC234", "Ann", length, this.now, this.options, hasClock, isForStrangers);
   }
 
   private get options() {
@@ -702,6 +702,131 @@ describe("the turn clock", () => {
     const before = JSON.stringify(host.room.save());
     for (const type of ["roll_dice", "end_turn", "leave_match"] as const) watcher.say({ type });
     expect(JSON.stringify(host.room.save())).toBe(before);
+  });
+});
+
+describe("a match between strangers", () => {
+  let host: TestHost;
+  let tokens: [string, string];
+
+  beforeEach(() => {
+    host = new TestHost(3, true, true);
+    tokens = [host.room.hostGrant().seatToken, host.join("Bob")];
+  });
+
+  const addSeed = (client: Client, digit: string) =>
+    client.say({ type: "dice_seed", hash: client.last("waiting").nextDiceHash!, seed: digit.repeat(32) });
+
+  /** Both come, and the first game begins. Returns who has the first turn, and then the other. */
+  function begin(): [Client, Client] {
+    const [ann, bob] = tokens.map((token) => host.connect(token));
+    addSeed(ann, "a");
+    addSeed(bob, "b");
+    return ann.last("match_started").state.turn === "white" ? [ann, bob] : [bob, ann];
+  }
+
+  function moveOnce(client: Client): void {
+    const { from, to } = BackgammonGame.restore(host.room.save().game!).serialize().legalMoves[0];
+    client.say({ type: "make_move", from, to });
+  }
+
+  function playTurn(client: Client): void {
+    while (BackgammonGame.restore(host.room.save().game!).serialize().legalMoves.length > 0) moveOnce(client);
+    client.say({ type: "end_turn" });
+  }
+
+  it("begins once both are here and have added to the dice", () => {
+    const ann = host.connect(tokens[0]);
+    expect(ann.last("waiting")).toMatchObject({ opponentName: "Bob", startMs: START_MS });
+    addSeed(ann, "a");
+    const bob = host.connect(tokens[1]);
+    expect(ann.types()).toEqual(["waiting"]);
+    addSeed(bob, "b");
+    expect(host.room.save().dice).toMatchObject({ whiteSeed: "a".repeat(32), blackSeed: "b".repeat(32) });
+    for (const client of [ann, bob]) {
+      expect(client.last("match_started")).toMatchObject({ opponentIsHere: true, bothArrived: false, clock: { running: "none", startMs: START_MS } });
+    }
+  });
+
+  it("doesn't wait long for what a device adds to the dice", () => {
+    const [ann] = tokens.map((token) => host.connect(token));
+    addSeed(ann, "a");
+    host.wait(DICE_WAIT_MS - 1);
+    expect(ann.types()).not.toContain("match_started");
+    host.wait(1);
+    expect(ann.types()).toContain("match_started");
+    expect(host.room.save().dice).toMatchObject({ whiteSeed: "a".repeat(32), blackSeed: "" });
+  });
+
+  it("is called off when one of them doesn't come, which costs nobody anything", () => {
+    const ann = host.connect(tokens[0]);
+    expect(host.room.summary(tokens[1])).toMatchObject({ status: "playing", isYourTurn: true, opponentName: "Ann" });
+    host.wait(START_MS - 1);
+    expect(host.room.isClosed).toBe(false);
+    host.wait(1);
+    expect(ann.last("match_closed")).toEqual({ type: "match_closed", opponentLeft: false, calledOff: "opponent" });
+    expect(tokens.map((token) => host.room.summary(token))).toEqual([null, null]);
+    expect(host.games).toEqual([]);
+
+    const bob = host.connect(tokens[1]);
+    expect(bob.last("error")).toMatchObject({ code: "REJOIN_FAILED", message: expect.stringMatching(/You weren't there in time/) });
+  });
+
+  it("isn't begun for someone who has gone again", () => {
+    const ann = host.connect(tokens[0]);
+    host.connect(tokens[1]).drop();
+    host.wait(DICE_WAIT_MS);
+    expect(ann.types()).not.toContain("match_started");
+    host.wait(START_MS);
+    expect(ann.last("match_closed").calledOff).toBe("opponent");
+  });
+
+  it("is called off when someone doesn't play their first turn", () => {
+    const [first, second] = begin();
+    host.wait(START_MS);
+    expect(first.last("match_closed").calledOff).toBe("you");
+    expect(second.last("match_closed").calledOff).toBe("opponent");
+    expect(host.games).toEqual([]);
+  });
+
+  it("gives the second player as long as the first, and then counts", () => {
+    const [first, second] = begin();
+    host.wait(START_MS - 1);
+    moveOnce(first);
+    host.wait(START_MS - 1);
+    playTurn(first);
+    expect(second.last("state_update").clock).toMatchObject({ running: "none", startMs: START_MS });
+    host.wait(START_MS - 1);
+    // What isn't allowed doesn't count as playing.
+    second.say({ type: "end_turn" });
+    expect(host.room.save().bothArrived).toBe(false);
+    second.say({ type: "roll_dice" });
+    const { clock } = first.last("state_update");
+    expect(clock!.running).not.toBe("none");
+    expect(clock).not.toHaveProperty("startMs");
+
+    host.wait(START_MS);
+    expect(host.room.isClosed).toBe(false);
+    first.say({ type: "leave_match" });
+    expect(second.last("match_closed")).toMatchObject({ opponentLeft: true, winner: expect.any(String) });
+    expect(second.last("match_closed")).not.toHaveProperty("calledOff");
+    expect(host.games).toHaveLength(1);
+  });
+
+  it("costs nothing to leave before it counts", () => {
+    const [first, second] = begin();
+    first.say({ type: "leave_match" });
+    expect(second.last("match_closed")).toEqual({ type: "match_closed", opponentLeft: true, calledOff: "opponent" });
+    expect(tokens.map((token) => host.room.summary(token))).toEqual([null, null]);
+    expect(host.games).toEqual([]);
+  });
+
+  it("counts when the first game ends before the second player's turn", () => {
+    const [first] = begin();
+    first.say({ type: "resign", winType: "backgammon" });
+    expect(host.games).toHaveLength(1);
+    expect(host.room.save()).toMatchObject({ bothArrived: true });
+    expect(host.room.save()).not.toHaveProperty("start");
   });
 });
 

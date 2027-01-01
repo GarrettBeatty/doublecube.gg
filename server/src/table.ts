@@ -37,7 +37,7 @@ export function receive(room: MatchRoom | null, all: Iterable<Connection>, from:
     } else if (message.type === "chat") {
       room.chat(from.place, message.text, now);
     } else if (message.type === "dice_seed") {
-      room.addDiceSeed(from.place, message);
+      room.addDiceSeed(from.place, message, now);
     } else if (!wasTooLate) {
       room.act(from.place, message, now);
     }

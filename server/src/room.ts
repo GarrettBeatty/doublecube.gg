@@ -14,6 +14,13 @@ export const INVITE_LIMIT_MS = DAY;
 export const IDLE_LIMIT_MS = 3 * DAY;
 /** With a clock, the next game begins by itself after this, so that nobody has to wait for an opponent who is away. */
 export const NEXT_GAME_MS = 30_000;
+/**
+ * How long a stranger gets to come to the match, and then to begin their first turn. After that they are taken to be
+ * away, and the match is called off without a loss for either.
+ */
+export const START_MS = 30_000;
+/** How long the first game between strangers waits for what their devices add to its dice, once both are here. */
+export const DICE_WAIT_MS = 3_000;
 /** How long a closed match is remembered, so its players and its link can be told what became of it. */
 export const CLOSED_MEMORY_MS = 3 * DAY;
 
@@ -32,6 +39,16 @@ interface Seat {
   sawStart: boolean;
   /** Missing in older matches. */
   playerId?: string;
+}
+
+/** A match between strangers that hasn't really begun: one of them still has to come, or to play their first turn. */
+interface Start {
+  /** When the match is called off. */
+  by: number;
+  /** When the first game begins without the numbers for its dice that are missing. Only there while both are here. */
+  diceBy?: number;
+  /** Who has done something in the first game. */
+  acted: SeatIndex[];
 }
 
 /** Plain data, so a host can store it and carry on after a restart. */
@@ -65,6 +82,10 @@ export interface SavedRoom {
   dice?: SavedDice;
   /** The dice of the next game. */
   nextDice?: PreparedDice;
+  /** Only in a match between strangers, until both have played. */
+  start?: Start;
+  /** Who was away, or left, when a match between strangers was called off before it had begun. */
+  calledOff?: SeatIndex;
 }
 
 /** A finished game, and whose it is. */
@@ -129,6 +150,7 @@ export class MatchRoom {
     now: number,
     options: RoomOptions,
     hasClock = false,
+    isForStrangers = false,
   ): MatchRoom {
     return new MatchRoom(
       {
@@ -144,6 +166,7 @@ export class MatchRoom {
         // A code that is never used again is also what the link to the finished games needs.
         id: isPermanent(code) ? code : crypto.randomUUID(),
         ...(hasClock ? { clock: TurnClock.forMatch(length).save() } : {}),
+        ...(isForStrangers ? { start: { by: now + START_MS, acted: [] } } : {}),
       },
       options,
     );
@@ -188,13 +211,18 @@ export class MatchRoom {
     return { roomCode: this.data.code, seatToken: this.data.seats[0].token };
   }
 
-  /** Takes the free seat, which starts the match. Whoever isn't here sees the start when they come. */
+  /** Takes the free seat, which starts the match. Whoever isn't here sees the start when they come. Strangers' matches start once both are here. */
   public join(name: string, now: number, diceSeed: DiceSeed | null = null): SeatGrant {
     if (!this.info().isOpen) throw new RoomError("MATCH_FULL", "This match already has two players.");
     const seat = createSeat(name, "black");
     this.data.seats[1] = seat;
-    if (diceSeed) this.addDiceSeed(1, diceSeed);
-    this.startGame(now);
+    if (diceSeed) this.addDiceSeed(1, diceSeed, now);
+    if (this.data.start) {
+      this.data.start.by = now + START_MS;
+      this.touch(now);
+    } else {
+      this.startGame(now);
+    }
     return { roomCode: this.data.code, seatToken: seat.token };
   }
 
@@ -214,7 +242,17 @@ export class MatchRoom {
   public connect(index: SeatIndex, now: number): void {
     this.seat(index).connected = true;
     if (!this.game) {
-      this.options.send(index, { type: "waiting", roomCode: this.data.code, matchLength: this.match.length, ...this.nextDiceHash() });
+      const { start, seats } = this.data;
+      const stranger = start && seats[other(index)];
+      this.options.send(index, {
+        type: "waiting",
+        roomCode: this.data.code,
+        matchLength: this.match.length,
+        ...this.nextDiceHash(),
+        ...(stranger ? { opponentName: stranger.name, startMs: Math.max(1, start.by - now) } : {}),
+      });
+      if (start && seats.every((seat) => seat?.connected)) start.diceBy ??= now + DICE_WAIT_MS;
+      this.startIfReady(now);
       return;
     }
     const hadArrived = this.data.bothArrived;
@@ -236,12 +274,14 @@ export class MatchRoom {
     const seat = this.data.seats[index];
     if (!seat?.connected || this.data.isClosed) return;
     seat.connected = false;
+    if (!this.game) delete this.data.start?.diceBy;
     this.announcePresence(index);
   }
 
   /** The player gave the match up on purpose, which ends it, and loses it if it has really begun and isn't over. */
   public leave(index: SeatIndex, now: number): void {
     if (this.data.bothArrived && !this.match.isOver) this.forfeit(index, "left", now);
+    if (this.data.start) this.data.calledOff = index;
     this.close(index, now);
   }
 
@@ -259,7 +299,10 @@ export class MatchRoom {
   /** What to tell a player who comes back to a match that is gone, or null when there is nothing special to say. */
   public describeEnd(token: string): string | null {
     const index = this.data.seats.findIndex((seat) => seat?.token === token) as SeatIndex | -1;
-    if (index === -1 || !this.wasLeft || this.data.leftBy === index) return null;
+    if (index === -1 || this.data.leftBy === index) return null;
+    if (this.data.calledOff === index) return "You weren't there in time, so the match was called off. Nobody loses.";
+    if (this.data.calledOff !== undefined) return `${this.seat(other(index)).name} wasn't there, so the match was called off. Nobody loses.`;
+    if (!this.wasLeft) return null;
     return `${this.seat(other(index)).name} left the match, so you win it.`;
   }
 
@@ -285,7 +328,7 @@ export class MatchRoom {
   /** The match in a player's own list, or null when it has nothing more to tell them. */
   public summary(token: string): MatchSummary | null {
     const index = this.data.seats.findIndex((seat) => seat?.token === token) as SeatIndex | -1;
-    if (index === -1 || this.data.leftBy === index) return null;
+    if (index === -1 || this.data.leftBy === index || this.data.calledOff !== undefined) return null;
     // Nobody needs to hear about an invite that wasn't answered, or a match that had been played to the end.
     if (this.data.isClosed && (!this.game || (this.match.isOver && !this.wasLeft))) return null;
 
@@ -297,7 +340,7 @@ export class MatchRoom {
       roomCode: this.data.code,
       seatToken: token,
       matchLength: this.match.length,
-      status: this.data.isClosed ? "closed" : !this.game ? "waiting" : this.match.isOver ? "finished" : "playing",
+      status: this.data.isClosed ? "closed" : !this.game && !this.data.start ? "waiting" : this.match.isOver ? "finished" : "playing",
       opponentName: opponent?.name ?? "",
       opponentIsHere: opponent?.connected ?? false,
       opponentLeft: this.data.leftBy === other(index),
@@ -318,7 +361,7 @@ export class MatchRoom {
 
   /** Whether the match can't go on without this player. */
   private isWaitingFor(index: SeatIndex): boolean {
-    if (!this.game) return false;
+    if (!this.game) return this.data.start !== undefined && !this.seat(index).connected;
     if (this.game.turnPhase === "game_over") return !this.match.isOver && !this.data.votes.includes(index);
     return this.playerToAct() === this.seat(index).color;
   }
@@ -335,7 +378,8 @@ export class MatchRoom {
 
   /** The next time that {@link tick} has something to do. */
   public get nextDeadline(): number {
-    return Math.min(this.data.expiresAt, this.clock?.deadline ?? Infinity, this.data.nextGameAt ?? Infinity);
+    const { expiresAt, nextGameAt, start } = this.data;
+    return Math.min(expiresAt, this.clock?.deadline ?? Infinity, nextGameAt ?? Infinity, start?.by ?? Infinity, start?.diceBy ?? Infinity);
   }
 
   /** Acts on the deadlines that have passed. Returns false once the match can be forgotten altogether. */
@@ -346,8 +390,16 @@ export class MatchRoom {
     return true;
   }
 
-  /** Ends the match of a player whose time is up, or begins the next game when that is due. Returns whether it did either. */
+  /**
+   * Ends the match of a player whose time is up, calls off one that a stranger didn't come to, or begins the next game
+   * when that is due. Returns whether it did any of these.
+   */
   public keepTime(now: number): boolean {
+    if (this.startIfReady(now)) return true;
+    if (now >= (this.data.start?.by ?? Infinity)) {
+      this.callOff(now);
+      return true;
+    }
     const loser = this.clock?.loserAt(now);
     if (loser) {
       this.forfeit(this.data.seats.findIndex((seat) => seat?.color === loser) as SeatIndex, "time", now);
@@ -366,8 +418,51 @@ export class MatchRoom {
   private timeLeft(now: number): { clock?: ClockState } {
     if (!this.clock) return {};
     this.clock.runFor(this.data.bothArrived && !this.data.isClosed ? this.playerToAct() : null, now);
-    const { nextGameAt } = this.data;
-    return { clock: { ...this.clock.describe(now), ...(nextGameAt ? { nextGameMs: Math.max(0, nextGameAt - now) } : {}) } };
+    const { nextGameAt, start } = this.data;
+    return {
+      clock: {
+        ...this.clock.describe(now),
+        ...(nextGameAt ? { nextGameMs: Math.max(0, nextGameAt - now) } : {}),
+        ...(start ? { startMs: Math.max(1, start.by - now) } : {}),
+      },
+    };
+  }
+
+  // ------------------------------------------------------------------
+  // Strangers, who may not be there
+  // ------------------------------------------------------------------
+
+  /** Begins the first game once both are here, with a number for the dice from each or after waiting long enough for it. */
+  private startIfReady(now: number): boolean {
+    const { start, seats, nextDice } = this.data;
+    if (!start || this.game || start.diceBy === undefined) return false;
+    const isComplete = this.options.rollDie || nextDice?.seeds.every((seed) => seed !== "");
+    if (!isComplete && now < start.diceBy) return false;
+    if (!seats.every((seat) => seat?.connected)) return false;
+    this.data.start = { by: now + START_MS, acted: [] };
+    this.startGame(now);
+    return true;
+  }
+
+  /** The match counts once both have done something. Until then, each of these gives the next one the full time again. */
+  private noteActed(index: SeatIndex, now: number): void {
+    if (!this.data.start) return;
+    const acted = [...new Set([...this.data.start.acted, index])];
+    if (acted.length === 2) this.beginForReal();
+    else this.data.start = { by: now + START_MS, acted };
+  }
+
+  private beginForReal(): void {
+    if (!this.data.start) return;
+    delete this.data.start;
+    this.data.bothArrived = true;
+  }
+
+  private callOff(now: number): void {
+    const color = this.playerToAct();
+    const away = this.data.seats.findIndex((seat) => (color ? seat?.color === color : !seat?.connected));
+    this.data.calledOff = away === 1 ? 1 : 0;
+    this.close(null, now);
   }
 
   // ------------------------------------------------------------------
@@ -376,9 +471,14 @@ export class MatchRoom {
 
   public act(index: SeatIndex, action: GameAction, now: number): void {
     if (!this.game) throw new RoomError("MATCH_NOT_STARTED", "Waiting for an opponent to join.");
+    const { start, bothArrived } = this.data;
     try {
+      // First, because what is sent to the players says so.
+      this.noteActed(index, now);
       this.apply(this.game, index, action, now);
     } catch (error) {
+      // It wasn't allowed, so it doesn't count.
+      if (start) Object.assign(this.data, { start, bothArrived });
       if (error instanceof RuleError) throw new RoomError(error.code, error.message);
       throw error;
     }
@@ -512,9 +612,10 @@ export class MatchRoom {
   }
 
   /** A player's device adds its number to the next game's dice. One for another game, or a second one, doesn't count. */
-  public addDiceSeed(index: SeatIndex, { hash, seed }: DiceSeed): void {
+  public addDiceSeed(index: SeatIndex, { hash, seed }: DiceSeed, now: number): void {
     const next = this.data.nextDice;
     if (next && !next.seeds[index] && hashOf(next.secret) === hash) next.seeds[index] = seed;
+    this.startIfReady(now);
   }
 
   private nextDiceHash(): { nextDiceHash?: string } {
@@ -548,6 +649,7 @@ export class MatchRoom {
   }
 
   private finishGame(result: GameOverResult, now: number): void {
+    this.beginForReal();
     this.recordGame(result, now);
     this.match.recordResult(result);
     this.data.votes = [];
@@ -581,12 +683,15 @@ export class MatchRoom {
     this.data.updatedAt = now;
     this.data.expiresAt = now + CLOSED_MEMORY_MS;
     this.data.nextGameAt = null;
+    delete this.data.start;
     this.clock?.runFor(null, now);
+    const { calledOff } = this.data;
     const winner = this.wasLeft ? this.game?.getGameOverResult()?.winner : undefined;
     const message: ServerMessage = { type: "match_closed", opponentLeft: leaver !== null, ...(winner ? { winner } : {}) };
     this.data.seats.forEach((seat, index) => {
       if (!seat) return;
-      if (index !== leaver && seat.connected) this.options.send(index as SeatIndex, message);
+      const news = calledOff === undefined ? message : { ...message, calledOff: calledOff === index ? ("you" as const) : ("opponent" as const) };
+      if (index !== leaver && seat.connected) this.options.send(index as SeatIndex, news);
       seat.connected = false;
     });
     this.options.send("watchers", message);
@@ -613,7 +718,7 @@ export class MatchRoom {
     const opponent = this.seat(other(index));
     const isNew = !seat.sawStart;
     seat.sawStart = true;
-    if (opponent.sawStart) this.data.bothArrived = true;
+    if (opponent.sawStart && !this.data.start) this.data.bothArrived = true;
     this.options.send(index, {
       type: isNew ? "match_started" : "match_resumed",
       roomCode: this.data.code,

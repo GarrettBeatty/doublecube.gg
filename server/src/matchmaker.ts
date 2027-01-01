@@ -3,6 +3,8 @@ import { MatchLength, parseQueueMessage, PROTOCOL_VERSION, QueueServerMessage, S
 import { RoomError } from "./room.js";
 
 const MAX_MESSAGE_LENGTH = 1024;
+/** Nobody can check how long someone says they have waited, so it only counts up to here. */
+export const MAX_WAITED_MS = 10 * 60_000;
 
 /** Someone looking for an opponent. Plain data, so a host can keep it with the connection while it sleeps. */
 export interface Searcher {
@@ -74,7 +76,7 @@ export class Matchmaker {
       await requireRoom(this.directory, player);
       // They may have given up in the meantime.
       if (!from.isOpen) return;
-      const since = Math.min(now, ...this.endOtherSearches(player.id));
+      const since = Math.min(now - Math.min(message.waitedMs ?? 0, MAX_WAITED_MS), ...this.endOtherSearches(player.id));
       from.searcher = { playerId: player.id, name: message.playerName, matchLengths: message.matchLengths, since };
       from.send({ type: "searching" });
     } catch (error) {
@@ -103,7 +105,7 @@ export class Matchmaker {
     const [a, b] = [first.searcher, second.searcher];
     try {
       // Strangers always play with a clock. Both expect to finish in one sitting.
-      const seatA = await createMatch(this.directory, a.name, length, true);
+      const seatA = await createMatch(this.directory, a.name, length, true, true);
       const seatB = await this.directory.joinMatch(seatA.roomCode, b.name);
       // If one has gone in the meantime, the other keeps their place in line. Nobody hears of that match, and it runs out.
       if (isSearching(first) && isSearching(second)) {

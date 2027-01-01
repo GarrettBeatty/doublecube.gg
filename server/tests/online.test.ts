@@ -266,7 +266,9 @@ describe("playing online", () => {
     const checkIn = async (session: string) => (await call<PresenceInfo>("POST", "/presence", { session })).body.playersOnline;
     const before = await checkIn(mine);
     expect(await checkIn(other)).toBeGreaterThanOrEqual(before + 1);
-    expect((await call<PresenceInfo>("GET", "/presence")).body.playersOnline).toBeGreaterThanOrEqual(before + 1);
+    const { body } = await call<PresenceInfo>("GET", "/presence");
+    expect(body).toEqual({ playersOnline: expect.any(Number), findsOpponents: expect.any(Boolean) });
+    expect(body.playersOnline).toBeGreaterThanOrEqual(before + 1);
     expect(await call("POST", "/presence", { session: "x" })).toMatchObject({ status: 400 });
   });
 

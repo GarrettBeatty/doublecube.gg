@@ -82,6 +82,11 @@ export interface ClockState {
   blackBankMs: number;
   /** How long until the next game begins by itself. Only there between two games. */
   nextGameMs?: number;
+  /**
+   * How long whoever has to play has left to do so, before a match between strangers is called off without a loss.
+   * Gone once both have played. From then on the time runs, and whoever leaves loses.
+   */
+  startMs?: number;
 }
 
 /** The longest thing a player can say at once. The game has the same limit (GameHUD.Chat.cs). */
@@ -115,6 +120,8 @@ export interface PlayerCredentials {
 /** The answer to a game checking in with a random ID that it makes up each time it starts. */
 export interface PresenceInfo {
   playersOnline: number;
+  /** Whether this server pairs strangers (see /ws/queue). */
+  findsOpponents?: boolean;
 }
 
 /** One of a player's own matches. */
@@ -204,8 +211,11 @@ export type GameAction =
 // ============================================================================
 
 export type ServerMessage =
-  /** Seated, but nobody has joined yet. */
-  | { type: "waiting"; roomCode: string; matchLength: MatchLength; nextDiceHash?: string }
+  /**
+   * Seated, but nobody has joined yet. Between strangers: joined, but not here yet. Then it has the opponent's name, and
+   * how long they have left to come.
+   */
+  | { type: "waiting"; roomCode: string; matchLength: MatchLength; nextDiceHash?: string; opponentName?: string; startMs?: number }
   | {
       type: "match_started" | "match_resumed";
       roomCode: string;
@@ -263,9 +273,10 @@ export type ServerMessage =
   | { type: "opponent_presence"; isHere: boolean }
   /**
    * The match is gone: the opponent (or for someone watching, a player) left it, or it stood still for too long.
-   * The winner is only there when leaving decided the match.
+   * The winner is only there when leaving decided the match. A match between strangers can be called off before it has
+   * really begun, which is no loss for either. Then it says who wasn't there.
    */
-  | { type: "match_closed"; opponentLeft: boolean; winner?: PlayerColor }
+  | { type: "match_closed"; opponentLeft: boolean; winner?: PlayerColor; calledOff?: "you" | "opponent" }
   | { type: "error"; code: string; message: string }
   | { type: "pong" };
 
@@ -388,8 +399,11 @@ export function parseClientMessage(raw: string): ClientMessage | null {
 // ============================================================================
 
 export type QueueClientMessage =
-  /** The first message. The player's ID and secret are in here because addresses end up in logs. */
-  | { type: "search"; protocol: number; playerId: string; secret: string; playerName: string; matchLengths: MatchLength[] }
+  /**
+   * The first message. The player's ID and secret are in here because addresses end up in logs. Someone whose opponent
+   * wasn't there, or who lost the connection, says how long they have waited already, and gets that place in line.
+   */
+  | { type: "search"; protocol: number; playerId: string; secret: string; playerName: string; matchLengths: MatchLength[]; waitedMs?: number }
   | { type: "ping" };
 
 export type QueueServerMessage =
@@ -421,5 +435,6 @@ export function parseQueueMessage(raw: string): QueueClientMessage | null {
     secret: message.secret,
     playerName: parsePlayerName(message.playerName),
     matchLengths: [...new Set(matchLengths)],
+    ...(isInteger(message.waitedMs) && message.waitedMs > 0 ? { waitedMs: message.waitedMs } : {}),
   };
 }

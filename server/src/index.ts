@@ -65,11 +65,11 @@ export function createAppServer(heartbeatIntervalMs = HEARTBEAT_INTERVAL_MS): Ap
   const games = new GameShelf();
   const presence = new PresenceCounter();
   const directory: Directory = {
-    async createMatch(code, hostName, length, hasClock) {
+    async createMatch(code, hostName, length, hasClock, isForStrangers) {
       if (usedCodes.has(code)) return null;
       usedCodes.add(code);
       const table = new Table(
-        (send) => MatchRoom.create(code, hostName, length, Date.now(), { send, keepGame: (game) => games.add(game) }, hasClock),
+        (send) => MatchRoom.create(code, hostName, length, Date.now(), { send, keepGame: (game) => games.add(game) }, hasClock, isForStrangers),
         () => tables.delete(code),
       );
       tables.set(code, table);
@@ -83,6 +83,7 @@ export function createAppServer(heartbeatIntervalMs = HEARTBEAT_INTERVAL_MS): Ap
       return grant;
     },
     matchSummary: async ({ roomCode, seatToken }) => tables.get(roomCode)?.room.summary(seatToken) ?? null,
+    findsOpponents: true,
     playersOnline: async () => presence.count(Date.now()),
     checkIn: async (session) => presence.checkIn(session, Date.now()),
     createPlayer: async (id, secretHash) => void players.set(id, PlayerRecord.create(secretHash, Date.now())),

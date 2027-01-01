@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Directory } from "../src/api.js";
-import { findPair, Matchmaker, QueueConnection, Searcher } from "../src/matchmaker.js";
+import { findPair, Matchmaker, MAX_WAITED_MS, QueueConnection, Searcher } from "../src/matchmaker.js";
 import { hashSecret, MAX_MATCHES, PlayerRecord } from "../src/players.js";
 import { MatchLength, MatchSummary, parseQueueMessage, PROTOCOL_VERSION, QueueServerMessage, SeatGrant } from "../src/protocol.js";
 
@@ -9,11 +9,11 @@ const SECRET = crypto.randomUUID();
 /** Keeps players and makes matches, and can be told to wait or fail while making one. */
 class FakeDirectory implements Partial<Directory> {
   public readonly players = new Map<string, PlayerRecord>();
-  public readonly made: { host: string; guest: string; length: MatchLength; hasClock: boolean }[] = [];
+  public readonly made: { host: string; guest: string; length: MatchLength; hasClock: boolean; isForStrangers: boolean }[] = [];
   public beforeJoining: () => void = () => {};
 
-  createMatch = async (code: string, host: string, length: MatchLength, hasClock: boolean): Promise<SeatGrant> => {
-    this.made.push({ host, guest: "", length, hasClock });
+  createMatch = async (code: string, host: string, length: MatchLength, hasClock: boolean, isForStrangers: boolean): Promise<SeatGrant> => {
+    this.made.push({ host, guest: "", length, hasClock, isForStrangers });
     return { roomCode: code, seatToken: `${host}'s token` };
   };
   joinMatch = async (code: string, guest: string): Promise<SeatGrant> => {
@@ -78,7 +78,7 @@ describe("finding an opponent", () => {
     expect(ann.received).toEqual([{ type: "searching" }]);
     const bob = await search("Bob", [1, 5, 7], 2, bobId);
 
-    expect(directory.made).toEqual([{ host: "Ann", guest: "Bob", length: 5, hasClock: true }]);
+    expect(directory.made).toEqual([{ host: "Ann", guest: "Bob", length: 5, hasClock: true, isForStrangers: true }]);
     expect(ann.last).toMatchObject({ type: "opponent_found", seatToken: "Ann's token", opponentName: "Bob", matchLength: 5 });
     expect(bob.last).toMatchObject({ type: "opponent_found", seatToken: "Bob's token", opponentName: "Ann", matchLength: 5 });
     expect([ann.isOpen, bob.isOpen]).toEqual([false, false]);
@@ -108,6 +108,19 @@ describe("finding an opponent", () => {
     expect(old.last).toMatchObject({ type: "error", code: "SEARCH_TAKEN_OVER" });
     expect(directory.made).toHaveLength(0);
     expect(ann.searcher?.since).toBe(1);
+  });
+
+  it("gives those who have waited before their place back, up to a limit", async () => {
+    const now = 2 * MAX_WAITED_MS;
+    const since = async (waitedMs: unknown) => (await search("Ann", [7], now, undefined, { waitedMs })).searcher?.since;
+    expect(await since(5000)).toBe(now - 5000);
+    // Everyone here only accepts 7 points, so each has to be out of the way before the next one comes.
+    connections.length = 0;
+    expect(await since(now)).toBe(now - MAX_WAITED_MS);
+    for (const strange of [-5, 1.5, "9"]) {
+      connections.length = 0;
+      expect(await since(strange)).toBe(now);
+    }
   });
 
   it("forgets those who closed the connection, even while their match was being made", async () => {
