@@ -1,6 +1,6 @@
 # Playing someone online
 
-**Status:** inviting a friend is built (steps 1 and 2 in section 6). Finding an opponent is a proposal. This details sections 2.3, 3.3 and 3.4 of [DESIGN.md](DESIGN.md).
+**Status:** inviting a friend is built (steps 1 and 2 in section 6). Finding an opponent is built on the server and switched off on doublecube.gg; the game's part is still a proposal. This details sections 2.3, 3.3 and 3.4 of [DESIGN.md](DESIGN.md).
 
 ## The idea
 
@@ -86,6 +86,9 @@ Built without *Find an opponent*, which joins later:
 - **The code only gets you an empty seat.** Returning to a seat needs the secret token kept on that device. The token never appears in a link.
 - **Creating a code** fails if that match object is already in use, and tries another.
 - **Searching** keeps one socket open to the matchmaker. Closing it leaves the search, so nobody is matched with a person who has gone.
+- **The messages** are at the end of `protocol.ts`. The first one is `search`, with the player's ID and secret, a name, and the lengths they accept. The answers are `searching`, then `opponent_found` with the code, a seat token, the opponent's name and the length, or `error`. The server closes the socket after the last two.
+- **The code** is in `server/src/matchmaker.ts`, and `site/src/matchmaker-object.ts` hosts it. Searching again, from another window or after losing the connection, ends the earlier search and keeps its place in line.
+- **The switch** is `FIND_OPPONENT` in `site/cloudflare.config.ts`: on for staging and local copies, off on doublecube.gg, where `/ws/queue` answers 404. The Node server always has it on.
 - **One matchmaker is enough** for a long time: it only holds a list and pairs people. It can be split by region if that ever changes.
 - **Game review** needs the server to send the finished game's event log to both players. The match object keeps that log anyway.
 
@@ -93,7 +96,7 @@ Built without *Find an opponent*, which joins later:
 
 1. Match object with the existing rules, and create, join and rejoin.
 2. Invite link, invite page, and the new online screen. **Friends can play here.**
-3. Matchmaker, the search bar, and playing the computer while waiting.
+3. Matchmaker (done), the search bar, playing the computer while waiting, and cancelling when someone found is away (section 3, step 5).
 4. Rematch, new opponent, and reviewing online games.
 
 The turn clock and forfeits (phase 5 in DESIGN.md) should come before *Find an opponent* opens to the public. Friends can manage without them; strangers can't.

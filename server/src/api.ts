@@ -159,7 +159,7 @@ function requireCode(text: string): string {
 // Players
 // ------------------------------------------------------------------
 
-interface Player {
+export interface Player {
   id: string;
   seats: SeatGrant[];
 }
@@ -174,7 +174,13 @@ async function createPlayer(directory: Directory): Promise<PlayerCredentials> {
 
 async function identify(request: Request, directory: Directory): Promise<Player> {
   const [id, secret, ...rest] = (request.headers.get("Authorization") ?? "").replace(/^Bearer /, "").split(".");
-  if (!ID_PATTERN.test(id) || !ID_PATTERN.test(secret ?? "") || rest.length > 0) throw unknownPlayer();
+  if (rest.length > 0) throw unknownPlayer();
+  return identifyPlayer(directory, id, secret ?? "");
+}
+
+/** Throws when there is no such player, or the secret is wrong. */
+export async function identifyPlayer(directory: Directory, id: string, secret: string): Promise<Player> {
+  if (!ID_PATTERN.test(id) || !ID_PATTERN.test(secret)) throw unknownPlayer();
   const seats = await directory.seatsOf(id, await hashSecret(secret));
   if (!seats) throw unknownPlayer();
   return { id, seats };
@@ -188,7 +194,8 @@ async function openMatches(directory: Directory, player: Player): Promise<MatchS
   return summaries.filter((summary) => summary !== null).sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
-async function requireRoom(directory: Directory, player: Player): Promise<void> {
+/** Throws when the player has as many matches as anyone may have. */
+export async function requireRoom(directory: Directory, player: Player): Promise<void> {
   if (player.seats.length < MAX_MATCHES) return;
   const open = (await openMatches(directory, player)).filter((match) => match.status !== "closed");
   if (open.length >= MAX_MATCHES) {
@@ -200,7 +207,8 @@ async function requireRoom(directory: Directory, player: Player): Promise<void> 
 // Details
 // ------------------------------------------------------------------
 
-async function createMatch(directory: Directory, hostName: string, length: MatchLength): Promise<SeatGrant> {
+/** Makes a match with a code of its own, and returns the first seat. */
+export async function createMatch(directory: Directory, hostName: string, length: MatchLength): Promise<SeatGrant> {
   for (let attempt = 0; attempt < 5; attempt++) {
     const grant = await directory.createMatch(randomCode(), hostName, length);
     if (grant) return grant;

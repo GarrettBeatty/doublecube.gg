@@ -5,6 +5,8 @@ import * as entrypoint from "./src/worker.ts" with { type: "cf-worker" };
 export default defineConfig(({ mode }) => {
   const isStaging = mode === "staging";
   const name = isStaging ? "doublecube-staging" : "doublecube";
+  // Strangers need a turn clock and forfeits first. Until then only staging and local copies pair them.
+  const findOpponent = isStaging || mode === "development" ? "on" : "off";
   const limits = isStaging ? "200" : "100";
   return {
     worker: {
@@ -35,6 +37,7 @@ export default defineConfig(({ mode }) => {
         LOBBY: bindings.durableObject({ worker: name, exportName: "LobbyObject" }),
         PLAYERS: bindings.durableObject({ worker: name, exportName: "PlayerObject" }),
         MATCHMAKER: bindings.durableObject({ worker: name, exportName: "MatchmakerObject" }),
+        FIND_OPPONENT: bindings.text(findOpponent),
         // Per visitor address and minute
         CREATE_LIMIT: bindings.rateLimit({ namespace: `${limits}1`, simple: { limit: 10, period: 60 } }),
         LOOKUP_LIMIT: bindings.rateLimit({ namespace: `${limits}2`, simple: { limit: 40, period: 60 } }),

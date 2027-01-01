@@ -9,6 +9,7 @@ import {
   PlayerCredentials,
   PresenceInfo,
   PROTOCOL_VERSION,
+  QueueServerMessage,
   SeatGrant,
   ServerMessage,
 } from "../src/protocol.js";
@@ -188,33 +189,92 @@ describe("playing online", () => {
   });
 
   it("plays a whole game", async () => {
-    const [annSeat, bobSeat] = await startMatch(1);
-    const [ann, bob] = [new Player(annSeat), new Player(bobSeat)];
-    const players = { white: ann, black: bob };
-    let { state } = await ann.next("match_started");
-    await bob.next("match_started"); // Either of them may have the first turn.
-    const cy = new Player({ roomCode: annSeat.roomCode });
-    expect(await cy.next("watching")).toMatchObject({ whiteName: "Ann", blackName: "Bob", state });
-    expect((await ann.next("watchers")).count).toBe(1);
-    for (;;) {
-      const mover = players[state.turn];
-      if (state.turnPhase === "roll") mover.send({ type: "roll_dice" });
-      else if (state.legalMoves.length === 0) mover.send({ type: "end_turn" });
-      else mover.send({ type: "make_move", ...state.legalMoves[state.legalMoves.length - 1] });
-      const update = await ann.next("state_update", "game_over");
-      if (update.type === "game_over") {
-        expect(update.match.whiteScore + update.match.blackScore).toBe(1);
-        break;
-      }
-      state = update.state;
-      expect((await cy.next("state_update")).state).toEqual(state);
+    await playGame(...(await startMatch(1)));
+  });
+});
+
+/** Two players and someone watching, from the opening roll to the end. */
+async function playGame(annSeat: SeatGrant, bobSeat: SeatGrant): Promise<void> {
+  const [ann, bob] = [new Player(annSeat), new Player(bobSeat)];
+  const players = { white: ann, black: bob };
+  let { state } = await ann.next("match_started");
+  await bob.next("match_started"); // Either of them may have the first turn.
+  const cy = new Player({ roomCode: annSeat.roomCode });
+  expect(await cy.next("watching")).toMatchObject({ whiteName: "Ann", blackName: "Bob", state });
+  expect((await ann.next("watchers")).count).toBe(1);
+  for (;;) {
+    const mover = players[state.turn];
+    if (state.turnPhase === "roll") mover.send({ type: "roll_dice" });
+    else if (state.legalMoves.length === 0) mover.send({ type: "end_turn" });
+    else mover.send({ type: "make_move", ...state.legalMoves[state.legalMoves.length - 1] });
+    const update = await ann.next("state_update", "game_over");
+    if (update.type === "game_over") {
+      expect(update.match.whiteScore + update.match.blackScore).toBe(1);
+      break;
     }
-    await bob.next("game_over");
-    await cy.next("game_over");
-    cy.drop();
-    expect((await ann.next("watchers")).count).toBe(0);
-    ann.drop();
-    bob.drop();
+    state = update.state;
+    expect((await cy.next("state_update")).state).toEqual(state);
+  }
+  await bob.next("game_over");
+  await cy.next("game_over");
+  cy.drop();
+  expect((await ann.next("watchers")).count).toBe(0);
+  ann.drop();
+  bob.drop();
+}
+
+/** Looks for an opponent, and collects what the server says until it closes the connection. */
+class Search {
+  private readonly ws = new WebSocket(`${baseUrl.replace(/^http/, "ws")}/ws/queue`);
+  public readonly started: Promise<void>;
+  public readonly result: Promise<QueueServerMessage>;
+
+  constructor(who: PlayerCredentials, playerName: string, matchLengths: number[]) {
+    this.ws.on("open", () => this.ws.send(JSON.stringify({ type: "search", protocol: PROTOCOL_VERSION, ...who, playerName, matchLengths })));
+    let last: QueueServerMessage;
+    this.started = new Promise((resolve) =>
+      this.ws.on("message", (data) => {
+        last = JSON.parse(data.toString());
+        resolve();
+      }),
+    );
+    this.result = new Promise((resolve) => this.ws.on("close", () => resolve(last)));
+  }
+
+  public async cancel(): Promise<void> {
+    this.ws.close();
+    await this.result;
+  }
+}
+
+describe("finding an opponent", () => {
+  it("pairs two strangers, who then play to the end", async () => {
+    // Someone who gave up isn't paired.
+    const gone = new Search(annId, "Ann", [1, 3]);
+    await gone.started;
+    await gone.cancel();
+
+    const ann = new Search(annId, "Ann", [3, 1]);
+    await ann.started;
+    // Only one search each, and never against yourself
+    const annAgain = new Search(annId, "Ann", [7, 1]);
+    expect(await ann.result).toMatchObject({ type: "error", code: "SEARCH_TAKEN_OVER" });
+    await annAgain.started;
+    const bob = new Search(bobId, "Bob", [1, 3, 5, 7]);
+    const [forAnn, forBob] = await Promise.all([annAgain.result, bob.result]);
+    expect(forAnn).toMatchObject({ type: "opponent_found", opponentName: "Bob", matchLength: 1 });
+    expect(forBob).toMatchObject({ type: "opponent_found", opponentName: "Ann", matchLength: 1 });
+    if (forAnn.type !== "opponent_found" || forBob.type !== "opponent_found") return;
+
+    expect(forAnn.roomCode).toBe(forBob.roomCode);
+    expect((await matchesOf(annId)).map((match) => match.seatToken)).toContain(forAnn.seatToken);
+    expect((await matchesOf(bobId)).map((match) => match.seatToken)).toContain(forBob.seatToken);
+    await playGame(forAnn, forBob);
+  });
+
+  it("doesn't let anyone search as someone else", async () => {
+    const eve = new Search({ playerId: annId.playerId, secret: bobId.secret }, "Eve", [1]);
+    expect(await eve.result).toMatchObject({ type: "error", code: "UNKNOWN_PLAYER" });
   });
 });
 

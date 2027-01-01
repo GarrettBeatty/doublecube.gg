@@ -56,7 +56,7 @@ Match length and difficulty move off the home screen into each mode's own setup,
 | Mode | Details | State |
 |---|---|---|
 | Computer | Five named opponents (2.5) | **Exists** |
-| Quick Match | 1, 3, 5 or 7 points; rated or casual | Planned ([MATCHMAKING.md](MATCHMAKING.md)) |
+| Quick Match | 1, 3, 5 or 7 points; rated or casual | The server's part exists, switched off ([MATCHMAKING.md](MATCHMAKING.md)) |
 | Friend by link | `doublecube.gg/j/ABC234` opens the browser, and later the app | **Exists**, in the browser |
 | Pass and play | Board turns for each player | **Exists** |
 | Daily puzzle | One position a day, the same for everyone (2.6) | **Exists** |
@@ -197,7 +197,7 @@ DO = Durable Object: a small single-threaded server with its own database. Each 
 
 ### 3.4 Connecting
 
-**Exists**, except Quick Match. The address of each request identifies the match:
+**Exists.** Quick Match is switched off on doublecube.gg until there is a turn clock, and the game can't ask for it yet. The address of each request identifies the match:
 
 | Step | Request |
 |---|---|
@@ -332,7 +332,7 @@ Each phase ends with something playable. Sizes are relative to each other, not c
 | 2 | **Engine** (done, except timing on a real phone) | Training tool, five opponents, hints | L | Beats today's Hard AI convincingly, and answers quickly on a phone |
 | 3 | **Learning** (done) | Game review, tutorial, daily puzzle, skill trend | L | A new player can go from the rules to a reviewed game |
 | | **→ Public beta, without online play** | | | |
-| 4 | **Cloudflare** (friends can play; matchmaker to do) | Worker, Match and Matchmaker objects, new connection flow, shared rule vectors | L | An online match survives a deploy mid-game |
+| 4 | **Cloudflare** (friends can play; so can strangers, on staging only) | Worker, Match and Matchmaker objects, new connection flow, shared rule vectors | L | An online match survives a deploy mid-game |
 | 5 | **Fair play** | Turn clock, forfeits, resignation offers, checkable dice | M | Nobody can stall, dodge a loss, or steer a roll |
 | 6 | **Identity** | Anonymous players, D1, online history | M | Finish an online game, reopen the app, replay and review it |
 | | **→ Online beta** | | | |

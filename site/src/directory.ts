@@ -1,0 +1,35 @@
+import type { Directory } from "../../server/src/api.js";
+import { RoomError } from "../../server/src/room.js";
+import type { LobbyObject } from "./lobby-object.js";
+import type { MatchObject, Result } from "./match-object.js";
+import type { PlayerObject } from "./player-object.js";
+
+export interface DirectoryEnv {
+  MATCHES: DurableObjectNamespace<MatchObject>;
+  LOBBY: DurableObjectNamespace<LobbyObject>;
+  PLAYERS: DurableObjectNamespace<PlayerObject>;
+}
+
+/** Where matches and players are kept on Cloudflare: each in an object of its own. */
+export function directory(env: DirectoryEnv): Directory {
+  return {
+    createMatch: (code, hostName, length) => env.MATCHES.getByName(code).create(code, hostName, length),
+    matchInfo: async (code) => unwrap(await env.MATCHES.getByName(code).info()),
+    joinMatch: async (code, name) => unwrap(await env.MATCHES.getByName(code).join(name)),
+    matchSummary: ({ roomCode, seatToken }) => env.MATCHES.getByName(roomCode).summary(seatToken),
+    playersOnline: () => env.LOBBY.getByName("everyone").count(),
+    checkIn: (session) => env.LOBBY.getByName("everyone").checkIn(session),
+    createPlayer: (id, secretHash) => env.PLAYERS.getByName(id).create(secretHash),
+    seatsOf: (id, secretHash) => env.PLAYERS.getByName(id).seats(secretHash),
+    addSeat: async (id, seat) => {
+      await env.PLAYERS.getByName(id).addSeat(seat);
+      await env.MATCHES.getByName(seat.roomCode).assign(seat.seatToken, id);
+    },
+    dropSeats: (id, seatTokens) => env.PLAYERS.getByName(id).dropSeats(seatTokens),
+  };
+}
+
+function unwrap<T>(result: Result<T>): T {
+  if ("error" in result) throw new RoomError(result.error.code, result.error.message);
+  return result.value;
+}

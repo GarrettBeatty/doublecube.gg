@@ -39,7 +39,7 @@ Work from the top. On 2026-12-31 the owner put online play ahead of the remainin
 | 8 | **Checkable dice** | "Check these dice" proves that a finished game's rolls were fixed before it began. They already come from secure random numbers |
 | 9 | **Player profiles and deletion** | A player can change their name, see their results, and delete their profile from inside the game |
 | 10 | **Sign in with Google or Apple** | Signing in on a second device shows the same matches and history. Stays off until the owner has added the credentials and approved the privacy policy |
-| 11 | **Find an opponent** | Two strangers are paired while they play the computer, as in [MATCHMAKING.md](MATCHMAKING.md), section 3 |
+| 11 | **Find an opponent, the game's part** | Two strangers are paired while they play the computer, as in [MATCHMAKING.md](MATCHMAKING.md), section 3. Someone who was found but is away costs nobody a loss. The server already pairs people; `FIND_OPPONENT` in `site/cloudflare.config.ts` switches it on for doublecube.gg, once leaving counts as a loss and the turn clock works |
 | 12 | **Ratings** | Rated matches change both ratings once, and searching prefers similar ones |
 
 Work that touches different files can go on at the same time, in sessions of its own. Recording games, leaving, resigning, the clock and checkable dice all change the same match code, so they go one after another. Work in progress is listed in [STATUS.md](STATUS.md).
@@ -60,7 +60,7 @@ Updating dependencies and fixing problems that players can see may go ahead of t
 
 | Feature | What it does | Size |
 |---|---|---|
-| ☐ Find an opponent | Matches you with a stranger while you play the computer. Replaces the old Quick Match | L |
+| ☐ Find an opponent | Matches you with a stranger while you play the computer. The server's part is done and switched off | M |
 | ☐ Online history, replay and review | The server already keeps the moves. They still have to reach the players | M |
 | ☐ Reactions | Six preset ones, such as "Nice roll", with a mute button | S |
 | ☐ Player profiles | A page with your name, results and settings, on top of today's automatic ID | M |

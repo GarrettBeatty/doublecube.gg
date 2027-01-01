@@ -16,12 +16,12 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 
 | Item | Mostly changes |
 |---|---|
-| Find an opponent, the server's part, switched off | New matchmaker files in `server/src` and `site/src`, the route in `worker.ts` |
 | A new home page, and a game page without the main menu. The design waits for the owner's approval before it is built | `site/landing/`, `site/landing.mjs`, the title screen and menus in `unity-client/Assets/Scripts/UI` |
 | A private dashboard for the owner | New `admin/` folder, small additions to `server/src/room.ts` and `site/src/match-object.ts`, migration `0002` |
 
 ## Finished
 
+- **2027-01-01: The server can pair strangers.** It is switched off on doublecube.gg, where strangers need the turn clock and forfeits first, and on for staging, where every release plays such a match. The game has no button for it yet.
 - **2027-01-01: Names in every script.** In browsers, names outside the Latin alphabet were blank. Now the browser draws them with the device's fonts, so the download didn't grow (`WebGL.data.br` stays at 4.3 MB). Names can also be typed in any script, the longest ones fit every layout, and tags in a name no longer change how the text looks.
 - **2026-12-31: Daily puzzle.** One position a day for everyone, compared with the best play on the board, with a streak and a result to share. 730 puzzles ship with the game, found by our own engine. The title screen has a button for it beside PASS & PLAY.
 - **2027-01-01: Finished online games are stored for good**, in a database. A game waits in its match when the database has trouble. On a self-hosted server they are still lost when it stops.

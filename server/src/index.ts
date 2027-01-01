@@ -3,6 +3,7 @@ import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { WebSocket, WebSocketServer } from "ws";
 import { Directory, handleApi, matchNotFound, parseCode } from "./api.js";
+import { Matchmaker, QueueConnection } from "./matchmaker.js";
 import { PlayerRecord, unknownPlayer } from "./players.js";
 import { PresenceCounter } from "./presence.js";
 import { MatchRoom, Place } from "./room.js";
@@ -88,6 +89,9 @@ export function createAppServer(heartbeatIntervalMs = HEARTBEAT_INTERVAL_MS): Ap
     dropSeats: async (id, seatTokens) => playerOf(id).dropSeats(seatTokens),
   };
 
+  const queue = new Set<QueueConnection>();
+  const matchmaker = new Matchmaker(directory, () => queue);
+
   const server = http.createServer(async (req, res) => {
     const response =
       req.url === "/health" ? Response.json({ status: "ok", matches: tables.size }) : await handleApi(toRequest(req), directory);
@@ -99,13 +103,15 @@ export function createAppServer(heartbeatIntervalMs = HEARTBEAT_INTERVAL_MS): Ap
   const watch = startHeartbeat(wss, heartbeatIntervalMs);
   server.on("upgrade", (request, socket, head) => {
     const code = parseCode(/^\/ws\/match\/([^/?]+)$/.exec(request.url ?? "")?.[1] ?? "");
-    if (!code) {
+    const isQueue = request.url === "/ws/queue";
+    if (!code && !isQueue) {
       socket.end("HTTP/1.1 404 Not Found\r\n\r\n");
       return;
     }
     wss.handleUpgrade(request, socket, head, (ws) => {
       watch(ws);
-      seatAt(tables.get(code), ws);
+      if (code) seatAt(tables.get(code), ws);
+      else joinQueue(matchmaker, queue, ws);
     });
   });
   return { server, wss };
@@ -133,6 +139,25 @@ function seatAt(table: Table | undefined, ws: WebSocket): void {
     release(table.room, table.connections, connection);
     table.schedule();
   });
+}
+
+function joinQueue(matchmaker: Matchmaker, queue: Set<QueueConnection>, ws: WebSocket): void {
+  const connection: QueueConnection = {
+    hasAsked: false,
+    searcher: null,
+    get isOpen() {
+      return ws.readyState === WebSocket.OPEN;
+    },
+    send: (message) => {
+      if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(message));
+    },
+    close: () => ws.close(),
+  };
+  queue.add(connection);
+  ws.on("message", (data) => void matchmaker.receive(connection, data.toString(), Date.now()));
+  // An error is always followed by a close.
+  ws.on("error", () => {});
+  ws.on("close", () => queue.delete(connection));
 }
 
 function toRequest(req: http.IncomingMessage): Request {

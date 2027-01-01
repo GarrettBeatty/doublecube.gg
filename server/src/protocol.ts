@@ -286,3 +286,44 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       return null;
   }
 }
+
+// ============================================================================
+// Finding an opponent, over a WebSocket at /ws/queue. Closing it ends the search.
+// ============================================================================
+
+export type QueueClientMessage =
+  /** The first message. The player's ID and secret are in here because addresses end up in logs. */
+  | { type: "search"; protocol: number; playerId: string; secret: string; playerName: string; matchLengths: MatchLength[] }
+  | { type: "ping" };
+
+export type QueueServerMessage =
+  /** The search has begun. */
+  | { type: "searching" }
+  /** The match is ready to be played at /ws/match/{code}. The server closes this connection. */
+  | ({ type: "opponent_found"; opponentName: string; matchLength: MatchLength } & SeatGrant)
+  /** The search is over without an opponent. The server closes this connection. */
+  | { type: "error"; code: string; message: string }
+  | { type: "pong" };
+
+/** Returns null if the payload is malformed or does not match the protocol. */
+export function parseQueueMessage(raw: string): QueueClientMessage | null {
+  let message: Record<string, unknown> | null;
+  try {
+    message = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (message?.type === "ping") return { type: "ping" };
+  if (message?.type !== "search" || !isInteger(message.protocol)) return null;
+  if (!isNonEmptyString(message.playerId) || !isNonEmptyString(message.secret) || !Array.isArray(message.matchLengths)) return null;
+  const matchLengths = message.matchLengths.map(parseMatchLength).filter((length) => length !== null);
+  if (matchLengths.length === 0 || matchLengths.length !== message.matchLengths.length) return null;
+  return {
+    type: "search",
+    protocol: message.protocol,
+    playerId: message.playerId,
+    secret: message.secret,
+    playerName: parsePlayerName(message.playerName),
+    matchLengths: [...new Set(matchLengths)],
+  };
+}
