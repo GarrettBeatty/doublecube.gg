@@ -44,6 +44,7 @@ Most people who want to play backgammon online meet the same three problems: the
 | `/board?mode=earlier` | The unfinished match from before the game moved here, where another one was begun since. The two change places |
 | `/board?mode=computer&level=3&length=3` | Begins a match against the computer, at level 1 to 5, which then has the address `/j/{code}` like every online match. Older links name the level, such as `opponent=odette` |
 | `/board?mode=local&length=3` | Pass and play |
+| `/board?mode=analyze` | Standalone analysis & practice board (live top-5 plays, cube advice, *Test myself*, position editor, and XGID import/share via `#xgid=...`) |
 | `/board?mode=friend` | A new invite for a friend. The matches that are still open are in *My games* |
 | `/board?mode=opponent` | Finding an opponent. The New game page only links to it where the server pairs strangers |
 | `/board?mode=puzzle` | Today's puzzle |

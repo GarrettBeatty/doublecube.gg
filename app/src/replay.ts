@@ -3,6 +3,7 @@ import { EventType, type GameRecord } from "../../server/src/record";
 import { Board, placeOf } from "./board";
 import { feel } from "./feel";
 import { matchOf, verdictOf, type Decision } from "./engine/review";
+import { encodeXgid } from "./engine/xgid";
 import { skillOf, type SkillHistory } from "./engine/skill";
 import { review as reviewGame } from "./engine/think";
 import { finishedGames, saveSkill, type LocalRecord } from "./history";
@@ -174,6 +175,13 @@ function replay(record: LocalRecord, leave: () => void, startsReview: boolean, v
   const step = (by: number) => { stopPlaying(); goTo(at + by, by > 0); };
   find("back").addEventListener("click", () => step(-1));
   find("on").addEventListener("click", () => step(1));
+  find("analyze-from-replay").addEventListener("click", () => {
+    stopPlaying();
+    const stop = stops[at];
+    const dice = stop.position.remainingDice.length > 0 ? stop.dice : [];
+    const xgid = encodeXgid({ ...stop.position, dice }, matchOf(record)).replace(/^XGID=/, "");
+    location.assign(`/board?mode=analyze#xgid=${encodeURIComponent(xgid)}`);
+  });
   find("leave").addEventListener("click", leave);
   find("menu").addEventListener("click", () => find<HTMLDialogElement>("options").showModal());
   addEventListener("keydown", (event) => {

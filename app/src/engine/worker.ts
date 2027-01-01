@@ -22,6 +22,8 @@ const answers = {
   takesDouble: (analyst: Analyst, position: Position, match: SavedMatch, { level }: Details) => new Opponent(level!, analyst).takesDouble(position, match),
   acceptsResign: (analyst: Analyst, position: Position, match: SavedMatch, { level, winType, me }: Details) => new Opponent(level!, analyst).acceptsResign(position, match, winType!, me!),
   bestPlay: (analyst: Analyst, position: Position, match: SavedMatch) => analyst.rankPlays(position, match, 2)[0],
+  rankPlays: (analyst: Analyst, position: Position, match: SavedMatch) =>
+    analyst.rankPlays(position, match, 2).slice(0, 5).map(({ moves, chances, score }) => ({ moves, chances, score })),
   position: (analyst: Analyst, position: Position, match: SavedMatch) => {
     const chances = analyst.judge(position, match, 2);
     return { chances, advice: adviseCube(position, match, chances) };

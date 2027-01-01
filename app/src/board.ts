@@ -31,6 +31,8 @@ export interface BoardEvents {
   tapCube(): void;
   /** The checker can't go there, or can't move at all when both places are the same. */
   refuse?(from: Place, to: Place): void;
+  /** Optional hook for position editing: returns true when the board shouldn't pick up a checker. */
+  clickPlace?(place: Place, remove: boolean): boolean;
 }
 
 interface Checker {
@@ -79,6 +81,7 @@ export class Board {
     }
     new ResizeObserver(() => this.fit()).observe(space);
     root.addEventListener("pointerdown", (event) => this.press(event));
+    root.addEventListener("contextmenu", (event) => this.rightClick(event));
     root.addEventListener("pointermove", (event) => this.drag(event));
     root.addEventListener("pointerup", (event) => this.release(event));
     root.addEventListener("pointercancel", () => this.letGo());
@@ -353,6 +356,13 @@ export class Board {
     });
   }
 
+  private rightClick(event: MouseEvent): void {
+    if (!this.events.clickPlace || !this.state) return;
+    const box = this.root.getBoundingClientRect();
+    const place = this.placeAt((event.clientX - box.left) / this.scale, (event.clientY - box.top) / this.scale);
+    if (place !== null && this.events.clickPlace(place, true)) event.preventDefault();
+  }
+
   private press(event: PointerEvent): void {
     if (this.pointer !== null || event.button !== 0 || !this.state) return;
     if (!this.held && this.isOver(event, [this.cube])) return this.events.tapCube();
@@ -360,6 +370,7 @@ export class Board {
     const position = this.positionOf(event);
     const place = this.placeAt(...position);
     if (place === null) return;
+    if (this.events.clickPlace?.(place, event.shiftKey)) return;
 
     const before = this.held;
     if (before && before.checker.place !== place) {

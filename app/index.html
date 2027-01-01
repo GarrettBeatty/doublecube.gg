@@ -17,6 +17,7 @@
     <a class="name" href="/">DoubleCube</a>
     <button id="talk" class="quiet" aria-label="Chat" aria-expanded="false" hidden><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M5 3h14a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-7l-5 4.5V17H5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z"/></svg><i hidden></i></button>
     <button id="looking" class="quiet" hidden>Looking<span> for an opponent</span> <b></b></button>
+    <button id="share-position" class="quiet" hidden>Share / XGID</button>
     <button id="menu" class="quiet">Menu</button>
   </header>
 
@@ -41,12 +42,15 @@
           <button id="back" class="quiet arrow" aria-label="One step back">&#9664;&#xFE0E;</button>
           <button id="run" class="go"></button>
           <button id="on" class="quiet arrow" aria-label="One step on">&#9654;&#xFE0E;</button>
+          <button id="analyze-from-replay" class="quiet">Analyze</button>
           <button id="summary" class="quiet" hidden>Summary</button>
           <button id="leave" class="quiet">Close</button>
         </div>
       </div>
+      <div id="analyze-controls" hidden></div>
     </div>
     <div id="side" hidden>
+      <div id="analyze-panel" hidden></div>
       <section id="coach">
         <div class="top"><i hidden></i><h2></h2><span></span></div>
         <div class="body" role="status"></div>
@@ -141,6 +145,31 @@
         <button type="button" class="quiet" id="delete-theme">Delete</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="xgid-dialog" aria-labelledby="xgid-title">
+    <h2 id="xgid-title">Share or load position</h2>
+    <label class="xgid-field">XGID
+      <div class="xgid-row">
+        <input id="xgid-out" readonly aria-label="XGID string">
+        <button type="button" class="quiet" id="xgid-copy">Copy</button>
+      </div>
+    </label>
+    <label class="xgid-field">Direct link
+      <div class="xgid-row">
+        <input id="xgid-link" readonly aria-label="Shareable analysis link">
+        <button type="button" class="go" id="xgid-copy-link">Copy link</button>
+      </div>
+    </label>
+    <form id="xgid-form" class="xgid-field">
+      <label for="xgid-in">Load a position (paste XGID or link)</label>
+      <div class="xgid-row">
+        <input id="xgid-in" placeholder="XGID=..." autocomplete="off" spellcheck="false">
+        <button class="go">Load</button>
+      </div>
+    </form>
+    <p id="xgid-status" class="xgid-status" role="status"></p>
+    <button type="button" class="quiet" id="xgid-close">Close</button>
   </dialog>
 
   <dialog id="options">
