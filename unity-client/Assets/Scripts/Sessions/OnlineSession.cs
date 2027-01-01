@@ -72,7 +72,8 @@ namespace DoubleCube.Sessions
         public override void EndTurn() => Net.SendEndTurn();
         public override void OfferDouble() => Net.SendOfferDouble();
         public override void RespondDouble(bool accept) => Net.SendRespondDouble(accept);
-        public override void Resign() => Net.SendResign();
+        public override void Resign(WinType type) => Net.SendResign(type);
+        public override void RespondResign(bool accept) => Net.SendRespondResign(accept);
 
         public override void Play(IReadOnlyList<Move> route)
         {

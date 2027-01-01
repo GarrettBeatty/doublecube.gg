@@ -367,5 +367,24 @@ namespace DoubleCube.Tests
             Assert.AreEqual(TurnPhase.GameOver, state.Phase);
             Assert.AreEqual(new WinInfo(PlayerColor.Black, WinType.Normal, 4), state.Winner.Value);
         }
+
+        [Test]
+        public void Resignation_OffersOnlyWhatTheOpponentCouldRefuse()
+        {
+            var state = new BoardState();
+            state.ResetStandard();
+            CollectionAssert.AreEqual(new[] { WinType.Normal, WinType.Gammon, WinType.Backgammon }, Resignation.Choices(state, PlayerColor.White, 7));
+            CollectionAssert.AreEqual(new[] { WinType.Normal, WinType.Gammon }, Resignation.Choices(state, PlayerColor.White, 2));
+            CollectionAssert.AreEqual(new[] { WinType.Normal }, Resignation.Choices(state, PlayerColor.White, 1));
+            state.DoublingCube = 4;
+            CollectionAssert.AreEqual(new[] { WinType.Normal }, Resignation.Choices(state, PlayerColor.White, 3));
+
+            // With a checker borne off, there's no gammon to lose.
+            state.DoublingCube = 1;
+            state.Points[18]--;
+            state.WhiteOff = 1;
+            CollectionAssert.AreEqual(new[] { WinType.Normal }, Resignation.Choices(state, PlayerColor.White, 7));
+            Assert.AreEqual(3, Resignation.Choices(state, PlayerColor.Black, 7).Count);
+        }
     }
 }

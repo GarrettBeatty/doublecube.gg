@@ -22,6 +22,7 @@ namespace DoubleCube.Sessions
         {
             get
             {
+                if (ResignOffer.HasValue && !MustAnswerResign) return $"{DescribeResignOffer(ResignOffer.Value)} Waiting for an answer...";
                 float? nextGame = State.Phase == TurnPhase.GameOver ? Clock?.NextGameIn(Time.realtimeSinceStartup) : null;
                 return nextGame.HasValue ? $"The next game starts in {MatchClock.Format(MatchClock.WholeSeconds(nextGame.Value))}." : null;
             }
@@ -70,7 +71,7 @@ namespace DoubleCube.Sessions
             _resultAnnounced = false;
             if (Match.GameNumber == 1) MoveCount = 0;
             Raise(SessionEventType.GameStarted, _state.CurrentTurn, message);
-            AnnounceOpenDouble();
+            AnnounceOpenOffers();
         }
 
         /// <summary>Picks a match up exactly where the server has it.</summary>
@@ -81,12 +82,13 @@ namespace DoubleCube.Sessions
             bool isOver = _state.Phase == TurnPhase.GameOver;
             if (!isOver) _resultAnnounced = false;
             Raise(SessionEventType.GameRestored, _state.CurrentTurn, isOver ? null : message);
-            AnnounceOpenDouble();
+            AnnounceOpenOffers();
         }
 
-        /// <summary>A double that was offered before getting here is still waiting for its answer.</summary>
-        private void AnnounceOpenDouble()
+        /// <summary>An offer that was made before getting here is still waiting for its answer.</summary>
+        private void AnnounceOpenOffers()
         {
+            if (ResignOffer.HasValue) Raise(SessionEventType.ResignOffered, ResignOffer.Value.By);
             if (_state.Phase == TurnPhase.DoubleOffered) HandleDoubleOffered(_state.CurrentTurn, _state.DoublingCube * 2);
         }
 
@@ -95,6 +97,7 @@ namespace DoubleCube.Sessions
             Match = match.ToMatchState();
             MatchLoss = null;
             serialized.ApplyTo(_state);
+            ResignOffer = serialized.GetResignOffer();
             _state.PutHighDieFirst();
         }
 
@@ -113,6 +116,7 @@ namespace DoubleCube.Sessions
 
             int leftDie = _state.Dice[0];
             serialized.ApplyTo(_state);
+            ResignOffer = serialized.GetResignOffer();
             // The server doesn't know about the dice order on screen, so keep it steady here.
             if (action == "rolled" || action == "rolled_no_moves") _state.PutHighDieFirst();
             else if (_state.Dice[0] != leftDie && _state.Dice[1] == leftDie) _state.SwapDice();
@@ -139,6 +143,15 @@ namespace DoubleCube.Sessions
                 case "accepted_double":
                     Raise(SessionEventType.DoubleTaken, actor, $"{NameOf(actor)} accepted. The cube is now at {_state.DoublingCube}×.");
                     break;
+                case "offered_resignation":
+                    Raise(SessionEventType.ResignOffered, actor);
+                    break;
+                case "refused_resignation":
+                    Raise(SessionEventType.ResignRefused, actor, byOther ? $"{NameOf(actor)} refuses, and plays on." : null);
+                    break;
+                case "withdrew_resignation":
+                    Raise(SessionEventType.ResignRefused, actor, $"{NameOf(actor)} took the offer to resign back.");
+                    break;
                 case "ready_for_next_game":
                     Raise(SessionEventType.Updated, actor, byOther ? $"{NameOf(actor)} is ready for the next game." : null);
                     break;
@@ -163,6 +176,12 @@ namespace DoubleCube.Sessions
             });
         }
 
+        private string DescribeResignOffer(ResignOffer offer)
+        {
+            string what = offer.Type == WinType.Normal ? "a single game" : $"a {offer.Type.ToString().ToLowerInvariant()}";
+            return $"{NameOf(offer.By)} {(IsLocalPlayer(offer.By) ? "offer" : "offers")} to lose {what}.";
+        }
+
         private void HandleDoubleOffered(PlayerColor by, int newValue)
         {
             Raise(SessionEventType.DoubleOffered, by, DescribeDoubleOffer(by, newValue));
@@ -171,6 +190,7 @@ namespace DoubleCube.Sessions
         private void HandleGameOver(PlayerColor winner, string winType, int points, bool ranOutOfTime, SerializedBoardState serialized, SerializedMatchState match)
         {
             serialized?.ApplyTo(_state);
+            ResignOffer = null;
             WinType type = NetProtocol.ParseWinType(winType);
             if (type == WinType.None) type = WinType.Normal;
             _state.Winner = new WinInfo(winner, type, Mathf.Max(1, points));

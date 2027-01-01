@@ -87,6 +87,33 @@ namespace DoubleCube.Tests
             }
         }
 
+        [Test]
+        public void Computer_AcceptsAResignationUnlessItWouldWinMore()
+        {
+            // Black is about to finish, and White still has every checker far from home: a sure gammon.
+            var lost = new BoardState { CurrentTurn = PlayerColor.White, BlackOff = 13 };
+            lost.Points[0] = -2;
+            lost.Points[10] = 8;
+            lost.Points[11] = 7;
+            var start = new BoardState();
+            start.ResetStandard();
+            start.CurrentTurn = PlayerColor.Black;
+
+            foreach (Opponent opponent in Opponent.All)
+            {
+                var player = new ComputerPlayer(new NeuralEngine(_brain), opponent, new Random(1));
+                bool Accepts(BoardState board, WinType type, int length)
+                {
+                    player.StartResign(board, new MatchState(length), type, PlayerColor.Black);
+                    while (player.Step()) { }
+                    return player.AcceptsResign;
+                }
+                Assert.IsTrue(Accepts(start, WinType.Normal, 5), "an even game");
+                Assert.IsFalse(Accepts(lost, WinType.Normal, 5), "a gammon is coming");
+                Assert.IsTrue(Accepts(lost, WinType.Gammon, 5), "nothing more to win");
+            }
+        }
+
         [TestCase(3, 1, "8/5, 6/5")]
         [TestCase(4, 2, "8/4, 6/4")]
         [TestCase(6, 1, "13/7, 8/7")]

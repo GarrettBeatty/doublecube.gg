@@ -90,7 +90,8 @@ namespace DoubleCube.Sessions
             List<Move> plan = _computer.Moves;
             if (plan.Count == 0)
             {
-                Raise(SessionEventType.Updated, Computer, $"Computer rolled {State.Dice[0]}-{State.Dice[1]}: No legal moves.");
+                // Nothing to say when an offer to resign came in after the last move.
+                if (State.RemainingDice.Count > 0) Raise(SessionEventType.Updated, Computer, $"Computer rolled {State.Dice[0]}-{State.Dice[1]}: No legal moves.");
                 yield return new WaitForSeconds(0.95f);
                 EndTurn();
                 yield break;
@@ -105,6 +106,22 @@ namespace DoubleCube.Sessions
 
             yield return new WaitForSeconds(0.3f);
             EndTurn();
+        }
+
+        protected override void ConsiderResign()
+        {
+            Run(JudgeResign());
+        }
+
+        private IEnumerator JudgeResign()
+        {
+            Raise(SessionEventType.Updated, Computer, "Computer is considering your offer...");
+            float answerTime = Time.time + 0.75f;
+            _computer.StartResign(State, Match, ResignOffer.Value.Type, Computer);
+            while (EngineHost.WorkForAFrame(_computer.Step) || Time.time < answerTime) yield return null;
+
+            bool accept = _computer.AcceptsResign;
+            AnswerResign(accept, accept ? null : "Computer refuses, and plays on to win more.");
         }
 
         private IEnumerator ConsiderDouble()

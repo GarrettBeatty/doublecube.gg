@@ -27,6 +27,13 @@ class Client implements Connection {
     this.host.reload();
   }
 
+  /** Loses a single game. The opponent accepts, if that needs an answer. */
+  public resign(): void {
+    this.say({ type: "resign", winType: "normal" });
+    const offer = this.host.room.save().game?.state.resignOffer;
+    if (offer) [...this.host.clients].find(({ place }) => place === (this.place === 0 ? 1 : 0))!.say({ type: "respond_resign", accept: true });
+  }
+
   public drop(): void {
     this.host.clients.delete(this);
     release(this.host.room, this.host.clients, this);
@@ -170,7 +177,7 @@ describe("a match", () => {
   const comeBack = (player: Client) => host.connect(tokens.get(player)!);
 
   it("keeps score and colors between games, then swaps colors for a rematch", () => {
-    bob.say({ type: "resign" });
+    bob.resign();
     expect(ann.last("game_over").match).toMatchObject({ whiteScore: 1, blackScore: 0 });
     ann.say({ type: "rematch" });
     expect(ann.last("error").code).toBe("MATCH_IN_PROGRESS");
@@ -185,14 +192,14 @@ describe("a match", () => {
       state: { cubeEnabled: true },
     });
 
-    bob.say({ type: "resign" });
+    bob.resign();
     for (const player of [ann, bob]) player.say({ type: "next_game" });
     expect(ann.last("match_started")).toMatchObject({
       match: { gameNumber: 3, whiteScore: 2, isCrawfordGame: true },
       state: { cubeEnabled: false },
     });
 
-    bob.say({ type: "resign" });
+    bob.resign();
     ann.say({ type: "next_game" });
     expect(ann.last("error").code).toBe("MATCH_OVER");
     for (const player of [ann, bob]) player.say({ type: "rematch" });
@@ -225,7 +232,7 @@ describe("a match", () => {
 
     const stranger = new Client(host);
     host.clients.add(stranger);
-    stranger.say({ type: "resign" });
+    stranger.resign();
     expect(stranger.last("error").code).toBe("NOT_SEATED");
     expect(ann.types()).not.toContain("game_over");
   });
@@ -239,7 +246,7 @@ describe("a match", () => {
     const returning = comeBack(bob);
     const { state, match } = ann.last("match_started");
     expect(returning.last("match_resumed")).toMatchObject({ playerColor: "black", opponentIsHere: false, state, match });
-    returning.say({ type: "resign" });
+    returning.say({ type: "resign", winType: "backgammon" });
     // Every action starts the wait over.
     expect(host.wait(IDLE_LIMIT_MS - 1000)).toBe(true);
     expect(comeBack(ann).last("game_over").winner).toBe("white");
@@ -269,7 +276,7 @@ describe("a match", () => {
   });
 
   it("is also lost by leaving between two games, with a record that says so", () => {
-    bob.say({ type: "resign" });
+    bob.resign();
     ann.say({ type: "leave_match" });
     expect(bob.last("match_closed").winner).toBe("black");
     expect(host.games[1].record).toMatchObject({ gameNumber: 2, whiteScore: 1, blackScore: 0, winner: 1, points: 3, endedBy: "left" });
@@ -279,7 +286,7 @@ describe("a match", () => {
 
   it("can't be lost once it's over, by losing the connection, or by standing still", () => {
     for (let game = 0; game < 3; game++) {
-      bob.say({ type: "resign" });
+      bob.resign();
       if (game < 2) for (const player of [ann, bob]) player.say({ type: "next_game" });
     }
     ann.say({ type: "leave_match" });
@@ -326,7 +333,7 @@ describe("a match", () => {
     expect(summaries()[mover]).toMatchObject({ status: "playing", isYourTurn: true, opponentIsHere: true });
     expect(summaries()[1 - mover].isYourTurn).toBe(false);
 
-    bob.say({ type: "resign" });
+    bob.resign();
     expect(summaries()).toMatchObject([
       { yourScore: 1, opponentScore: 0, isYourTurn: true },
       { yourScore: 0, opponentScore: 1, isYourTurn: true },
@@ -336,7 +343,7 @@ describe("a match", () => {
     bob.say({ type: "next_game" });
 
     for (let game = 0; game < 2; game++) {
-      bob.say({ type: "resign" });
+      bob.resign();
       for (const player of [ann, bob]) player.say({ type: "next_game" });
     }
     expect(summaries()).toMatchObject([
@@ -354,7 +361,7 @@ describe("a match", () => {
     mover.say({ type: "undo_turn" });
     play();
     host.now += 60_000;
-    bob.say({ type: "resign" });
+    bob.resign();
     expect(host.games[0].record).toMatchObject({
       whiteName: "Ann",
       blackName: "Bob",
@@ -368,7 +375,7 @@ describe("a match", () => {
     expect(host.games[0].record.events.map((event) => event.type)).toEqual([EventType.roll, EventType.move, EventType.resign]);
 
     for (const player of [ann, bob]) player.say({ type: "next_game" });
-    bob.say({ type: "resign" });
+    bob.resign();
     expect(host.games[1].record).toMatchObject({ whiteScore: 1, gameNumber: 2 });
   });
 
@@ -376,7 +383,7 @@ describe("a match", () => {
     host.room.assign(tokens.get(ann)!, "ann-id");
     host.room.assign(tokens.get(bob)!, "bob-id");
     for (let game = 0; game < 4; game++) {
-      bob.say({ type: "resign" });
+      bob.resign();
       for (const player of [ann, bob]) player.say({ type: game === 2 ? "rematch" : "next_game" });
     }
     const colorsOfAnn = host.games.map(({ players }) => players.find(({ playerId }) => playerId === "ann-id")?.color);
@@ -390,11 +397,11 @@ describe("a match", () => {
     delete old.game!.events;
     delete old.recorded;
     host.restore(old);
-    bob.say({ type: "resign" });
+    bob.resign();
     expect(ann.last("game_over").match.whiteScore).toBe(1);
     expect(host.games).toEqual([]);
     for (const player of [ann, bob]) player.say({ type: "next_game" });
-    bob.say({ type: "resign" });
+    bob.resign();
     expect(host.games).toHaveLength(1);
   });
 
@@ -432,20 +439,59 @@ describe("a match", () => {
 
     bob.drop(); // The old connection closing late must not affect the new one.
     expect(ann.last("opponent_presence").isHere).toBe(true);
-    returning.say({ type: "resign" });
+    returning.resign();
     expect(ann.types()).toContain("game_over");
   });
 
   it("shows a result that was decided while the player was away", () => {
     bob.drop();
-    ann.say({ type: "resign" });
-    expect(comeBack(bob).last("game_over")).toMatchObject({ winner: "black", match: { blackScore: 1 } });
+    ann.say({ type: "resign", winType: "backgammon" });
+    expect(comeBack(bob).last("game_over")).toMatchObject({ winner: "black", winType: "backgammon", match: { blackScore: 3 } });
+  });
+
+  it("goes on when an offer to resign is refused or taken back, and then asks for more", () => {
+    const offer = (winType: "normal" | "gammon") => ann.say({ type: "resign", winType });
+    const turn = ann.last("match_started").state.turn;
+    offer("normal");
+    expect(bob.last("state_update")).toMatchObject({ lastEvent: "white_offered_resignation", state: { resignOffer: { by: "white", winType: "normal" } } });
+    expect([ann, bob].map((player) => host.room.summary(tokens.get(player)!)!.isYourTurn)).toEqual([false, true]);
+
+    // Nothing else can happen before the answer, not even for the one whose turn it is.
+    (turn === "white" ? ann : bob).say({ type: "undo_turn" });
+    expect((turn === "white" ? ann : bob).last("error").code).toBe("RESIGN_PENDING");
+    ann.say({ type: "respond_resign", accept: true });
+    expect(ann.last("error").code).toBe("NOT_RESPONDER");
+
+    // Somebody who comes back is asked again.
+    bob.drop();
+    bob = comeBack(bob);
+    expect(bob.last("match_resumed").state.resignOffer).toEqual({ by: "white", winType: "normal" });
+    bob.say({ type: "respond_resign", accept: false });
+    expect(ann.last("state_update").lastEvent).toBe("black_refused_resignation");
+    expect(ann.last("state_update").state.resignOffer).toBeUndefined();
+    offer("normal");
+    expect(ann.last("error").code).toBe("RESIGN_REFUSED");
+
+    offer("gammon");
+    bob.say({ type: "respond_resign", accept: true });
+    expect(ann.last("game_over")).toMatchObject({ winner: "black", winType: "gammon", pointsAwarded: 2, match: { blackScore: 2 } });
+    expect(host.games[0].record).toMatchObject({ winner: 1, points: 2 });
+    expect(host.games[0].record.events.at(-1)).toMatchObject({ type: EventType.resign, player: 0, a: 2 });
+  });
+
+  it("lets a player take an offer to resign back", () => {
+    ann.say({ type: "resign", winType: "normal" });
+    ann.say({ type: "respond_resign", accept: false });
+    expect(bob.last("state_update").lastEvent).toBe("white_withdrew_resignation");
+    bob.say({ type: "respond_resign", accept: true });
+    expect(bob.last("error").code).toBe("NO_RESIGN_OFFER");
+    expect(bob.types()).not.toContain("game_over");
   });
 
   it("starts a rematch around a player who voted and then dropped", () => {
     for (let game = 0; game < 3; game++) {
       const again = game === 2 ? "rematch" : "next_game";
-      bob.say({ type: "resign" });
+      bob.resign();
       bob.say({ type: again });
       if (game === 2) bob.drop();
       ann.say({ type: again });
@@ -612,7 +658,7 @@ describe("the turn clock", () => {
   });
 
   it("stands still between games, and begins the next one by itself", () => {
-    bob.say({ type: "resign" });
+    bob.resign();
     expect(clockFor(ann)).toMatchObject({ running: "none", nextGameMs: NEXT_GAME_MS });
     host.now += 10_000;
     bob.say({ type: "next_game" });
@@ -643,7 +689,7 @@ describe("the turn clock", () => {
     // As it was stored before there were clocks
     const { bothArrived: _, nextGameAt: __, ...old } = friends.room.save();
     friends.restore(old);
-    a.say({ type: "resign" });
+    a.resign();
     friends.wait(NEXT_GAME_MS);
     expect(a.last("game_over")).not.toHaveProperty("clock");
     expect(friends.room.save().game!.state.turnPhase).toBe("game_over");
@@ -698,7 +744,7 @@ describe("watching", () => {
   it("follows on to the next game and a rematch, with the colors swapped", () => {
     const { host, ann, bob } = start(1);
     const cy = host.watch();
-    bob.say({ type: "resign" });
+    bob.resign();
     expect(cy.last("game_over")).toMatchObject({ winner: "white" });
     expect(host.watch().types()).toEqual(["watching", "game_over", "watchers"]);
     ann.say({ type: "rematch" });
@@ -714,7 +760,7 @@ describe("watching", () => {
     const cy = host.watch();
     const before = JSON.stringify(host.room.save());
     for (const message of [
-      { type: "roll_dice" }, { type: "resign" }, { type: "leave_match" }, { type: "end_turn" },
+      { type: "roll_dice" }, { type: "resign", winType: "normal" }, { type: "leave_match" }, { type: "end_turn" },
       { type: "hello", protocol: PROTOCOL_VERSION, seatToken: "x" },
     ] as ClientMessage[]) cy.say(message);
     expect(JSON.stringify(host.room.save())).toBe(before);
@@ -782,8 +828,8 @@ describe("the owner's dashboard", () => {
     expect(bob.last("match_resumed").opponentName).toBe("Anna");
     expect(watcher.last("watching")).toMatchObject({ whiteName: "Anna", blackName: "Player", isNewGame: false });
 
-    bob.say({ type: "resign" });
-    ann.say({ type: "resign" });
+    bob.resign();
+    ann.resign();
     expect(host.games[0].record).toMatchObject({ whiteName: "Anna", blackName: "Player" });
   });
 });

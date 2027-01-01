@@ -2,7 +2,7 @@ import { type SavedClock, TurnClock } from "./clock.js";
 import { Match, SavedMatch } from "./match.js";
 import { GameAction, ClockState, MatchInfo, MatchLength, MatchLoss, MatchSummary, Move, PlayerColor, SeatGrant, ServerMessage } from "./protocol.js";
 import { createRecord, type GameRecord } from "./record.js";
-import { BackgammonGame, DieRoller, GameOverResult, RuleError, SavedGame } from "./rules.js";
+import { BackgammonGame, DieRoller, GameOverResult, opponentOf, RuleError, SavedGame } from "./rules.js";
 
 const DAY = 24 * 60 * 60_000;
 
@@ -288,10 +288,12 @@ export class MatchRoom {
     return this.playerToAct() === this.seat(index).color;
   }
 
-  /** Who has to roll, move or answer a double, or null when the game is over. */
+  /** Who has to roll, move or answer an offer, or null when the game is over. */
   private playerToAct(): PlayerColor | null {
     if (!this.game || this.game.turnPhase === "game_over") return null;
     const { turn } = this.game;
+    const resigner = this.game.getResignOffer()?.by;
+    if (resigner) return opponentOf(resigner);
     if (this.game.turnPhase !== "double_response") return turn;
     return turn === "white" ? "black" : "white";
   }
@@ -393,8 +395,14 @@ export class MatchRoom {
       }
 
       case "resign":
-        this.finishGame(game.resign(player), now);
+        this.settleResign(game.offerResign(player, action.winType, this.match.pointsToWin(opponentOf(player))), `${player}_offered_resignation`, now);
         return;
+
+      case "respond_resign": {
+        const isOwn = game.getResignOffer()?.by === player;
+        this.settleResign(game.respondResign(player, action.accept), `${player}_${isOwn ? "withdrew" : "refused"}_resignation`, now);
+        return;
+      }
 
       case "next_game":
         if (game.turnPhase !== "game_over") {
@@ -424,6 +432,11 @@ export class MatchRoom {
         this.startGame(now);
         return;
     }
+  }
+
+  private settleResign(result: GameOverResult | null, otherwise: string, now: number): void {
+    if (result) this.finishGame(result, now);
+    else this.broadcastState(otherwise, now);
   }
 
   /** Returns true once both players have voted. */

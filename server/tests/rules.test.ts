@@ -513,5 +513,21 @@ describe("BackgammonGame", () => {
       });
       expect(game.turnPhase).toBe("game_over");
     });
+
+    it("asks the opponent only when they could win more by playing on", () => {
+      const offer = (winType: "normal" | "gammon" | "backgammon", pointsToWin: number, change = {}) => {
+        const game = new BackgammonGame(makeRoller([5, 2]));
+        game.loadState(change);
+        return game.offerResign("white", winType, pointsToWin);
+      };
+      expect(offer("normal", 3)).toBeNull();
+      expect(offer("gammon", 3)).toBeNull();
+      expect(offer("backgammon", 9)).toMatchObject({ winType: "backgammon", pointsAwarded: 3 });
+      expect(offer("normal", 1)).toMatchObject({ winType: "normal", pointsAwarded: 1 });
+      expect(offer("gammon", 4, { doublingCube: 2 })).toMatchObject({ winType: "gammon", pointsAwarded: 4 });
+      // No gammon is possible once a checker is off, whatever was offered.
+      expect(offer("gammon", 7, { whiteOff: 1 })).toMatchObject({ winType: "normal", pointsAwarded: 1 });
+      expect(() => offer("gammon", 7, { turnPhase: "double_response", pendingDouble: true })).toThrow(/double has to be answered/);
+    });
   });
 });

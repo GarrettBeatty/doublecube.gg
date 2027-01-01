@@ -5,6 +5,7 @@ import {
   MatchLoss,
   Move,
   PlayerColor,
+  ResignOffer,
   SerializedBoardState,
   TurnPhase,
   WHITE_BAR,
@@ -52,6 +53,8 @@ export interface SavedGame {
   result: GameOverResult | null;
   /** Missing in games that began before the server kept them. */
   events?: GameEvent[] | null;
+  /** The most that was offered and refused this turn, as in {@link WIN_FACTORS}. Missing when nothing was. */
+  refusedResign?: number;
 }
 
 interface MoveOption {
@@ -61,6 +64,9 @@ interface MoveOption {
 }
 
 const MAX_DOUBLING_CUBE = 64;
+
+/** How many times the cube's value a game costs. */
+const WIN_FACTORS: Record<WinType, number> = { normal: 1, gammon: 2, backgammon: 3 };
 
 /** A fair die from the system's secure random numbers, which nobody can predict from earlier rolls. */
 function defaultRollDie(): number {
@@ -337,6 +343,8 @@ export class BackgammonGame {
   private gameOverResult: GameOverResult | null = null;
   /** Everything that happened since the start, leaving out moves that were taken back. Null when the start is unknown. */
   private events: GameEvent[] | null = [];
+  private resignOffer: ResignOffer | null = null;
+  private refusedResign = 0;
 
   constructor(rollDie: DieRoller = defaultRollDie, skipOpeningRoll = false, cubeEnabled = true) {
     this.rollDie = rollDie;
@@ -433,7 +441,13 @@ export class BackgammonGame {
 
   public save(): SavedGame {
     const { legalMoves: _, ...state } = this.serialize();
-    return structuredClone({ state, turnStart: this.turnStartSnapshot, result: this.gameOverResult, events: this.events });
+    return structuredClone({
+      state,
+      turnStart: this.turnStartSnapshot,
+      result: this.gameOverResult,
+      events: this.events,
+      ...(this.refusedResign ? { refusedResign: this.refusedResign } : {}),
+    });
   }
 
   public static restore(saved: SavedGame, rollDie?: DieRoller): BackgammonGame {
@@ -442,6 +456,8 @@ export class BackgammonGame {
     game.turnStartSnapshot = structuredClone(saved.turnStart);
     game.gameOverResult = structuredClone(saved.result);
     game.events = structuredClone(saved.events ?? null);
+    game.resignOffer = structuredClone(saved.state.resignOffer ?? null);
+    game.refusedResign = saved.refusedResign ?? 0;
     return game;
   }
 
@@ -479,6 +495,7 @@ export class BackgammonGame {
     // If no legal moves exist immediately after rolling, automatically pass the turn.
     if (this.getLegalMoves().length === 0) {
       this.events?.push(gameEvent("endTurn", player));
+    this.refusedResign = 0;
       this.turn = opponentOf(this.turn);
       this.remainingDice = [];
       this.turnPhase = "roll";
@@ -564,6 +581,7 @@ export class BackgammonGame {
     }
 
     this.events?.push(gameEvent("endTurn", player));
+    this.refusedResign = 0;
     this.turn = opponentOf(this.turn);
     this.remainingDice = [];
     this.turnPhase = "roll";
@@ -623,20 +641,62 @@ export class BackgammonGame {
     return { gameOver: this.gameOverResult };
   }
 
-  public resign(player: PlayerColor): GameOverResult {
+  /** The offer that waits for an answer. */
+  public getResignOffer(): ResignOffer | null {
+    return this.resignOffer;
+  }
+
+  /**
+   * Offers to lose the game. Returns the result when that ends it at once, because the opponent couldn't win more.
+   * @param pointsToWin What the opponent still needs to win the match.
+   */
+  public offerResign(player: PlayerColor, winType: WinType, pointsToWin: number): GameOverResult | null {
+    if (this.turnPhase === "game_over") throw new RuleError("GAME_ALREADY_OVER", "Game is already over.");
+    this.assertNoResignOffer();
+    if (this.pendingDouble) throw new RuleError("DOUBLE_PENDING", "The double has to be answered first.");
+    const factor = WIN_FACTORS[winType];
+    // Whoever has borne off a checker can't lose a gammon any more.
+    const isSafe = (player === "white" ? this.whiteOff : this.blackOff) > 0;
+    if (isSafe || winType === "backgammon" || factor * this.doublingCube >= pointsToWin) {
+      return this.resign(player, isSafe ? "normal" : winType);
+    }
+    if (factor <= this.refusedResign) {
+      throw new RuleError("RESIGN_REFUSED", "That was already refused. Offer more, or play on.");
+    }
+    this.resignOffer = { by: player, winType };
+    return null;
+  }
+
+  /** Accepting ends the game. The player who offered can only take the offer back, by not accepting. */
+  public respondResign(player: PlayerColor, accept: boolean): GameOverResult | null {
+    const offer = this.resignOffer;
+    if (!offer) throw new RuleError("NO_RESIGN_OFFER", "Nobody is offering to resign.");
+    if (accept) {
+      if (player === offer.by) throw new RuleError("NOT_RESPONDER", "Your opponent has to accept that.");
+      return this.resign(offer.by, offer.winType);
+    }
+    this.resignOffer = null;
+    // Also when it was taken back: otherwise offers could go back and forth without end.
+    this.refusedResign = WIN_FACTORS[offer.winType];
+    return null;
+  }
+
+  /** Loses the game without asking anyone. */
+  public resign(player: PlayerColor, winType: WinType = "normal"): GameOverResult {
     if (this.turnPhase === "game_over") {
       throw new RuleError("GAME_ALREADY_OVER", "Game is already over.");
     }
 
-    this.events?.push(gameEvent("resign", player));
+    this.events?.push(gameEvent("resign", player, WIN_FACTORS[winType]));
+    this.resignOffer = null;
     this.pendingDouble = false;
     this.remainingDice = [];
     this.turnPhase = "game_over";
     this.turnStartSnapshot = null;
     this.gameOverResult = {
       winner: opponentOf(player),
-      winType: "normal",
-      pointsAwarded: this.doublingCube,
+      winType,
+      pointsAwarded: this.doublingCube * WIN_FACTORS[winType],
     };
     return this.gameOverResult;
   }
@@ -676,13 +736,19 @@ export class BackgammonGame {
       pendingDouble: this.pendingDouble,
       turnPhase: this.turnPhase,
       legalMoves: this.getLegalMoves(),
+      ...(this.resignOffer ? { resignOffer: { ...this.resignOffer } } : {}),
     };
+  }
+
+  private assertNoResignOffer(): void {
+    if (this.resignOffer) throw new RuleError("RESIGN_PENDING", "Someone is offering to resign. That needs an answer first.");
   }
 
   private assertActivePlayer(player: PlayerColor): void {
     if (this.turnPhase === "game_over") {
       throw new RuleError("GAME_OVER", "The game has already ended.");
     }
+    this.assertNoResignOffer();
     if (player !== this.turn) {
       throw new RuleError("NOT_YOUR_TURN", `It is currently ${this.turn}'s turn.`);
     }

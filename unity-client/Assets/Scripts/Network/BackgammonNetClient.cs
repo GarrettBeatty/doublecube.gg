@@ -421,9 +421,14 @@ namespace DoubleCube.Network
             SendJson(new RespondDoubleRequest { accept = accept });
         }
 
-        public void SendResign()
+        public void SendResign(WinType type)
         {
-            SendJson(new ResignRequest());
+            SendJson(new ResignRequest { winType = type.ToString().ToLowerInvariant() });
+        }
+
+        public void SendRespondResign(bool accept)
+        {
+            SendJson(new RespondResignRequest { accept = accept });
         }
 
         public void SendNextGame()

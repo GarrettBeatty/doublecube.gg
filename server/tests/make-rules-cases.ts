@@ -134,7 +134,10 @@ function recordCases(length: MatchLength): RecordCase[] {
       if (room.summary(room.hostGrant().seatToken)!.status === "finished") return found;
       room.act(0, { type: "next_game" }, now);
       room.act(1, { type: "next_game" }, now);
-    } else if (random(900) === 0) room.act(pick([0, 1] as const), { type: "resign" }, now);
+    } else if (state!.resignOffer) room.act(state!.resignOffer.by === "white" ? 1 : 0, { type: "respond_resign", accept: random(2) === 0 }, now);
+    else if (turnPhase !== "double_response" && random(900) === 0) {
+      room.act(pick([0, 1] as const), { type: "resign", winType: pick(["normal", "gammon", "backgammon"] as const) }, now);
+    }
     else if (turnPhase === "double_response") room.act(waiting, { type: "respond_double", accept: random(3) > 0 }, now);
     else if (turnPhase === "roll") {
       const { cubeEnabled, cubeOwner, doublingCube } = state!;

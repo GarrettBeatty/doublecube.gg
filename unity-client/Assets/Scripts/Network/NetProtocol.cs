@@ -6,7 +6,7 @@ namespace DoubleCube.Network
     public static class NetProtocol
     {
         /// <summary>Has to match the server's. A server that has moved on asks the player to update.</summary>
-        public const int Version = 4;
+        public const int Version = 5;
 
         public static PlayerColor ParsePlayerColor(string value, PlayerColor fallback = PlayerColor.White)
         {
@@ -85,6 +85,13 @@ namespace DoubleCube.Network
     }
 
     [Serializable]
+    public class SerializedResignOffer
+    {
+        public string by;
+        public string winType;
+    }
+
+    [Serializable]
     public class SerializedBoardState
     {
         public int[] points;
@@ -101,6 +108,14 @@ namespace DoubleCube.Network
         public bool pendingDouble;
         public string turnPhase;
         public SerializedMove[] legalMoves;
+        /// <summary>Set while a player offers to resign. Empty otherwise.</summary>
+        public SerializedResignOffer resignOffer;
+
+        public ResignOffer? GetResignOffer()
+        {
+            if (resignOffer == null || string.IsNullOrEmpty(resignOffer.by)) return null;
+            return new ResignOffer(NetProtocol.ParsePlayerColor(resignOffer.by), NetProtocol.ParseWinType(resignOffer.winType));
+        }
 
         /// <summary>
         /// Hydrates an DoubleCube.Core.BoardState instance from this serialized snapshot.
@@ -364,6 +379,14 @@ namespace DoubleCube.Network
     public class ResignRequest
     {
         public string type = "resign";
+        public string winType;
+    }
+
+    [Serializable]
+    public class RespondResignRequest
+    {
+        public string type = "respond_resign";
+        public bool accept;
     }
 
     [Serializable]

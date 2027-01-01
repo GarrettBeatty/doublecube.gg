@@ -166,12 +166,51 @@ namespace DoubleCube.Sessions
             ContinuePlay();
         }
 
-        public override void Resign()
+        public override void Resign(WinType type)
         {
-            Game.Resign(Resigner);
+            PlayerColor player = Resigner;
+            if (Resignation.EndsAtOnce(State, player, type, Match.PointsNeeded(player.Opponent())))
+            {
+                GiveUp(player, type);
+                return;
+            }
+            // Whatever was about to happen waits for the answer. An offer isn't saved: after a break, play goes on.
+            StopRoutine();
+            ResignOffer = new ResignOffer(player, type);
+            Raise(SessionEventType.ResignOffered, player);
+            ConsiderResign();
+        }
+
+        public override void RespondResign(bool accept)
+        {
+            AnswerResign(accept, null);
+        }
+
+        protected void AnswerResign(bool accept, string message)
+        {
+            if (!ResignOffer.HasValue) return;
+            ResignOffer offer = ResignOffer.Value;
+            ResignOffer = null;
+            if (accept)
+            {
+                GiveUp(offer.By, offer.Type, message);
+                return;
+            }
+            Raise(SessionEventType.ResignRefused, offer.By.Opponent(), message);
+            ContinuePlay();
+        }
+
+        private void GiveUp(PlayerColor player, WinType type, string message = null)
+        {
+            Game.Resign(player, type);
             RecordResult();
             Save();
-            AnnounceResult();
+            AnnounceResult(message);
+        }
+
+        /// <summary>Called when somebody offers to resign, so that an opponent who isn't a person can answer.</summary>
+        protected virtual void ConsiderResign()
+        {
         }
 
         public override void Continue()

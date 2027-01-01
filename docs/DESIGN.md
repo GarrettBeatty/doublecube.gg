@@ -92,7 +92,7 @@ How inviting a friend and finding an opponent should work in detail: [MATCHMAKIN
 **To add:**
 
 - **Turn clock** (online). Each turn has a free 12 seconds, then draws from a bank of 2 minutes per match point. The clock is only prominent when you're into your bank. Running out loses the match. **Exists**, as an option in matches between friends; [MATCHMAKING.md](MATCHMAKING.md), section 8, has the details.
-- **Proper resigning.** You offer to resign a single game, gammon or backgammon, and the opponent accepts or refuses. *Today resigning always costs a single game, so a player about to lose a gammon can escape by resigning.*
+- **Proper resigning** (**exists**). You offer to lose a single game, a gammon or a backgammon, and the opponent accepts or plays on. Nothing else happens until they answer, and the clock runs for them. You can take the offer back. An offer that the opponent couldn't improve on ends the game at once: a backgammon, whatever wins them the match, or a single game once you have borne off a checker. What was refused or taken back can't be offered again in the same turn, so offers can't be used to stall. A double has to be answered first. The computer plays on when that is worth clearly more to it.
 - **Leaving counts.** Giving up a match on purpose loses it (**exists**). Losing the connection or closing the page isn't leaving: the seat stays taken.
 - **Less waiting.** Automatic rolling when doubling isn't possible, forced moves played for you (optional), and an offer to finish races that can no longer change.
 - **Reactions.** Six preset ones, such as "Nice roll" and "Good game", with a mute button. No free text, so there's nothing to moderate.
@@ -407,7 +407,6 @@ Why this order:
 
 ## 6. Known gaps today
 
-- Resigning always costs a single game, even when losing a gammon.
 - On the self-hosted server, matches and players are lost when it restarts.
 - A player who clears their browser data loses their online matches, because nothing else says who they are until there is a sign-in.
 - The browser build works, and the iPhone build works in the Simulator. Neither a real phone nor Android has been tried.

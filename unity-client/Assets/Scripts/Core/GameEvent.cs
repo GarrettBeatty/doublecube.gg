@@ -25,7 +25,7 @@ namespace DoubleCube.Core
         public GameEventType type;
         public PlayerColor player;
 
-        /// <summary>Roll: first die. Move: starting point.</summary>
+        /// <summary>Roll: first die. Move: starting point. Resign: 2 for a gammon, 3 for a backgammon, and 0 or 1 for a single game.</summary>
         public int a;
 
         /// <summary>Roll: second die. Move: destination.</summary>

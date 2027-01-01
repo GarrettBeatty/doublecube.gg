@@ -214,6 +214,17 @@ namespace DoubleCube.Presentation
                     SyncBoard(animate: true);
                     break;
 
+                case SessionEventType.ResignOffered:
+                    if (!_session.IsLocalPlayer(e.Player)) _audio.PlayTurnChime();
+                    _boardView.ReturnDroppedChecker();
+                    if (_session.MustAnswerResign) AskAboutResign(_session.ResignOffer.Value);
+                    break;
+
+                case SessionEventType.ResignRefused:
+                    _hud.HideChoices();
+                    SyncBoard(animate: true);
+                    break;
+
                 case SessionEventType.GameOver:
                     HandleGameOver(e);
                     break;
@@ -282,6 +293,7 @@ namespace DoubleCube.Presentation
         {
             SyncBoard(animate: true);
             _hud.HideDoubleOffer();
+            _hud.HideChoices();
             if (e.Repeated)
             {
                 ShowGameResult();
@@ -384,12 +396,71 @@ namespace DoubleCube.Presentation
         {
             if (_session == null || _session is ReplaySession || _session is WatchSession || State.Phase == TurnPhase.GameOver) return;
 
-            string winner = _session.NameOf(_session.Resigner.Opponent());
-            int points = State.DoublingCube;
-            _hud.ShowConfirm("RESIGN GAME?", $"{winner} will score {points} point{(points == 1 ? "" : "s")}.", "RESIGN", () =>
+            if (_session.ResignOffer.HasValue)
             {
-                if (_session != null && State.Phase != TurnPhase.GameOver) _session.Resign();
-            });
+                _hud.ShowQuestion("RESIGN GAME?", "Your offer is waiting for an answer.", "KEEP IT", null, "TAKE IT BACK", () =>
+                {
+                    if (_session?.ResignOffer != null) _session.RespondResign(false);
+                });
+                return;
+            }
+            if (State.Phase == TurnPhase.DoubleOffered)
+            {
+                _hud.ShowToast("The double has to be answered first.", 2f);
+                return;
+            }
+
+            PlayerColor player = _session.Resigner;
+            PlayerColor opponent = player.Opponent();
+            string winner = _session.NameOf(opponent);
+            List<WinType> types = Resignation.Choices(State, player, _session.Match.PointsNeeded(opponent));
+            if (types.Count == 1)
+            {
+                _hud.ShowConfirm("RESIGN GAME?", $"{winner} will score {Points(WinType.Normal)}.", "RESIGN", () => Resign(WinType.Normal));
+                return;
+            }
+
+            var choices = new List<HudChoice>();
+            foreach (WinType type in types) choices.Add(new HudChoice($"{NameOf(type)}: {Points(type)}", () => Resign(type), isDanger: true));
+            choices.Add(new HudChoice("CANCEL", null));
+            _hud.ShowChoices("RESIGN GAME?", $"{winner} can refuse if there's more to win by playing on. The biggest offer always ends the game.", choices, canDismiss: true);
+        }
+
+        private void Resign(WinType type)
+        {
+            if (_session == null || _session.ResignOffer.HasValue || State.Phase == TurnPhase.GameOver || State.Phase == TurnPhase.DoubleOffered) return;
+            _session.Resign(type);
+        }
+
+        /// <summary>The offer covers the board, because nothing else can happen before it's answered.</summary>
+        private void AskAboutResign(ResignOffer offer)
+        {
+            _hud.HidePauseMenu();
+            _hud.HideConfirm();
+            _hud.ShowChoices($"{_session.NameOf(offer.By).ToUpperInvariant()} RESIGNS",
+                $"{NameOf(offer.Type)}, which gives you {Points(offer.Type)}. Accept, or play on to win more?",
+                new[]
+                {
+                    new HudChoice("ACCEPT", () => AnswerResign(true)),
+                    new HudChoice("PLAY ON", () => AnswerResign(false))
+                }, canDismiss: false);
+        }
+
+        private void AnswerResign(bool accept)
+        {
+            _audio.PlayUiClick();
+            if (_session != null && _session.MustAnswerResign) _session.RespondResign(accept);
+        }
+
+        private static string NameOf(WinType type)
+        {
+            return type == WinType.Gammon ? "Gammon" : type == WinType.Backgammon ? "Backgammon" : "Single game";
+        }
+
+        private string Points(WinType type)
+        {
+            int points = State.DoublingCube * Resignation.Factor(type);
+            return $"{points} point{(points == 1 ? "" : "s")}";
         }
 
         private void HandleContinueClicked()

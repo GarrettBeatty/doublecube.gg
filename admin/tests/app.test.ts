@@ -48,7 +48,8 @@ function openMatch(database: D1Database) {
   const matches = { getByName: (code: string) => (code === "ABC234" ? stub : { report: async () => null }) };
   /** Finishes a game and stores it. */
   const play = async () => {
-    room.act(0, { type: "resign" }, 2_000_000);
+    room.act(0, { type: "resign", winType: "normal" }, 2_000_000);
+    room.act(1, { type: "respond_resign", accept: true }, 2_000_000);
     await archiveGame(database, games.at(-1)!);
     room.act(0, { type: "next_game" }, 2_000_000);
     room.act(1, { type: "next_game" }, 2_000_000);

@@ -176,6 +176,7 @@ namespace DoubleCube.UI
             BuildDoubleOfferModal();
             BuildPauseMenu();
             BuildConfirmModal();
+            BuildChoiceModal();
             BuildConnectionModal();
             BuildSettingsModal();
             BuildSupportModal();
@@ -210,6 +211,7 @@ namespace DoubleCube.UI
             _onlinePanel.SetActive(false);
             _matchHudRoot.SetActive(false);
             _doubleModal.SetActive(false);
+            HideChoices();
             _gameOverModal.SetActive(false);
             RefreshLevelVisuals();
         }
@@ -225,6 +227,7 @@ namespace DoubleCube.UI
             HideTutorialModals();
             LeaveThemes();
             _doubleModal.SetActive(false);
+            HideChoices();
             _gameOverModal.SetActive(false);
         }
 
@@ -323,13 +326,14 @@ namespace DoubleCube.UI
                 || (_reviewModal != null && _reviewModal.activeSelf)
                 || IsTutorialModalOpen
                 || (_doubleModal != null && _doubleModal.activeSelf)
+                || (_choiceModal != null && _choiceModal.activeSelf)
                 || (_gameOverModal != null && _gameOverModal.activeSelf);
         }
 
         /// <summary>What the Escape key does while something is open.</summary>
         public void GoBack()
         {
-            if (!CloseThemeModal()) CloseNonBlockingModals();
+            if (!CloseThemeModal() && !IsChoiceRequired) CloseNonBlockingModals();
         }
 
         public void CloseNonBlockingModals()
@@ -342,6 +346,7 @@ namespace DoubleCube.UI
             HideTutorialModals();
             HidePauseMenu();
             HideConfirm();
+            HideChoices();
         }
 
         // ------------------------------------------------------------------

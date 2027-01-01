@@ -3,6 +3,8 @@ export type CubeOwner = "none" | "white" | "black";
 export type TurnPhase = "roll" | "move" | "double_response" | "game_over";
 export type WinType = "normal" | "gammon" | "backgammon";
 
+const WIN_TYPES: readonly WinType[] = ["normal", "gammon", "backgammon"];
+
 /** Ways to lose a whole match without playing it out: leaving it on purpose, or running out of time. */
 export type MatchLoss = "left" | "time";
 
@@ -45,6 +47,14 @@ export interface SerializedBoardState {
   pendingDouble: boolean;
   turnPhase: TurnPhase;
   legalMoves: Move[];
+  /** Set while a player offers to lose this game. The other one has to answer before play goes on. */
+  resignOffer?: ResignOffer;
+}
+
+/** How the player would lose: a normal loss costs the cube's value once, a gammon twice and a backgammon three times. */
+export interface ResignOffer {
+  by: PlayerColor;
+  winType: WinType;
 }
 
 export const MATCH_LENGTHS = [1, 3, 5, 7] as const;
@@ -77,7 +87,7 @@ export interface ClockState {
  * Joining a match happens over HTTP (see api.ts), which hands out a seat token. Playing happens over a
  * WebSocket at /ws/match/{code}, where the first message has to be a hello with that token.
  */
-export const PROTOCOL_VERSION = 4;
+export const PROTOCOL_VERSION = 5;
 
 // ============================================================================
 // HTTP
@@ -170,7 +180,10 @@ export type GameAction =
   | { type: "end_turn" }
   | { type: "offer_double" }
   | { type: "respond_double"; accept: boolean }
-  | { type: "resign" }
+  /** Offers to lose the game. It ends at once if the opponent couldn't win more by playing on. */
+  | { type: "resign"; winType: WinType }
+  /** From the opponent: whether that is enough. From the player who offered: false takes the offer back. */
+  | { type: "respond_resign"; accept: boolean }
   | { type: "next_game" }
   | { type: "rematch" };
 
@@ -311,7 +324,12 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       return { type: "respond_double", accept: msg.accept };
 
     case "resign":
-      return { type: "resign" };
+      if (msg.winType !== undefined && !WIN_TYPES.includes(msg.winType as WinType)) return null;
+      return { type: "resign", winType: (msg.winType as WinType | undefined) ?? "normal" };
+
+    case "respond_resign":
+      if (typeof msg.accept !== "boolean") return null;
+      return { type: "respond_resign", accept: msg.accept };
 
     case "next_game":
       return { type: "next_game" };

@@ -77,7 +77,7 @@ it("looks after a real match", { timeout: 120_000 }, async () => {
     for (const secret of [annSeat.seatToken, bobSeat.seatToken, ...[ann, bob].map(({ login }) => login.split(".")[1])]) expect(seen.text).not.toContain(secret);
 
     // A finished game gets into the database, where its name can be replaced together with the match's.
-    players[0].say({ type: "resign" });
+    players[0].say({ type: "resign", winType: "backgammon" });
     await players[1].expect({ type: "game_over" });
     await expect.poll(async () => (await ask("search", { text: bob.playerId })).body.total, { timeout: 20_000, interval: 1_000 }).toBe(1);
     expect((await ask("replace-name", { code, from: "Trial Rude", to: "Trial Bob" })).body).toMatchObject({ isInMatch: true, games: [expect.any(String)] });

@@ -32,6 +32,12 @@ namespace DoubleCube.Sessions
         DoubleTaken,
         GameOver,
 
+        /// <summary>The player offers to lose the game. The other one has to answer before play goes on.</summary>
+        ResignOffered,
+
+        /// <summary>The offer to resign is off the table, and the game goes on.</summary>
+        ResignRefused,
+
         /// <summary>The position was replaced by another one from the same game.</summary>
         Jumped,
 
@@ -108,10 +114,15 @@ namespace DoubleCube.Sessions
         public abstract bool IsLocalPlayer(PlayerColor color);
 
         /// <summary>True when someone on this device may roll, move or double right now.</summary>
-        public virtual bool CanAct => (State.Phase == TurnPhase.WaitingForRoll || State.Phase == TurnPhase.Moving)
+        public virtual bool CanAct => !ResignOffer.HasValue && (State.Phase == TurnPhase.WaitingForRoll || State.Phase == TurnPhase.Moving)
                                       && IsLocalPlayer(State.CurrentTurn);
 
         public bool MustAnswerDouble => State.Phase == TurnPhase.DoubleOffered && IsLocalPlayer(State.CurrentTurn.Opponent());
+
+        /// <summary>The offer to resign that waits for an answer, or null.</summary>
+        public ResignOffer? ResignOffer { get; protected set; }
+
+        public bool MustAnswerResign => ResignOffer.HasValue && IsLocalPlayer(ResignOffer.Value.By.Opponent());
 
         public virtual bool CanUndo => false;
 
@@ -133,7 +144,11 @@ namespace DoubleCube.Sessions
         public virtual void EndTurn() { }
         public virtual void OfferDouble() { }
         public virtual void RespondDouble(bool accept) { }
-        public virtual void Resign() { }
+        /// <summary>Offers to lose the game. It ends at once when the opponent couldn't win more.</summary>
+        public virtual void Resign(WinType type) { }
+
+        /// <summary>Accepts the offer to resign, or refuses it. Whoever made it can only refuse, which takes it back.</summary>
+        public virtual void RespondResign(bool accept) { }
 
         /// <summary>Moves on from a finished game: to the next game, or to a rematch once the match is decided.</summary>
         public virtual void Continue() { }

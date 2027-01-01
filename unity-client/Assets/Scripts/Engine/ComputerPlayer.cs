@@ -10,11 +10,16 @@ namespace DoubleCube.Engine
     /// </summary>
     public sealed class ComputerPlayer
     {
+        /// <summary>How much more than an offer to resign the game has to be worth, where a plain win is worth 1. The engine is never quite certain.</summary>
+        private const float WorthPlayingOnFor = 0.05f;
+
         private readonly IAnalyst _analyst;
         private readonly Random _rng;
         private BoardState _board;
         private MatchState _match;
         private bool _isCube;
+        private WinType? _resignType;
+        private PlayerColor _me;
         private readonly sbyte[] _cells = new sbyte[Cells.Length];
 
         public Opponent Opponent { get; }
@@ -35,6 +40,9 @@ namespace DoubleCube.Engine
         /// <summary>For the other player: whether to accept a double.</summary>
         public bool TakesDouble { get; private set; }
 
+        /// <summary>Whether to accept an offer to resign.</summary>
+        public bool AcceptsResign { get; private set; }
+
         public void StartMoves(BoardState board, MatchState match)
         {
             Begin(board, match, isCube: false);
@@ -47,11 +55,21 @@ namespace DoubleCube.Engine
             _analyst.StartPosition(board, match, Opponent.Effort);
         }
 
+        /// <param name="me">The player who was offered the game.</param>
+        public void StartResign(BoardState board, MatchState match, WinType type, PlayerColor me)
+        {
+            Begin(board, match, isCube: false);
+            _resignType = type;
+            _me = me;
+            _analyst.StartPosition(board, match, Opponent.Effort);
+        }
+
         public bool Step()
         {
             if (_analyst.Step()) return true;
             if (_board == null) return false;
-            if (_isCube) DecideCube();
+            if (_resignType.HasValue) DecideResign(_resignType.Value);
+            else if (_isCube) DecideCube();
             else DecideMoves();
             _board = null;
             return false;
@@ -62,6 +80,7 @@ namespace DoubleCube.Engine
             _board = board.Clone();
             _match = match;
             _isCube = isCube;
+            _resignType = null;
         }
 
         private void DecideMoves()
@@ -84,6 +103,14 @@ namespace DoubleCube.Engine
             foreach (Move move in moves) BackgammonRules.ApplyMove(board, move);
             Cells.Write(board, _board.CurrentTurn, _cells);
             return _cells;
+        }
+
+        /// <summary>Plays on only when that is worth more than what's on offer.</summary>
+        private void DecideResign(WinType type)
+        {
+            Chances mine = _board.CurrentTurn == _me ? _analyst.Position : _analyst.Position.ForOpponent();
+            ResultValues values = CubeAdvice.ValuesFor(_board, _match, _me);
+            AcceptsResign = values.Score(Chances.Won(Resignation.Factor(type))) >= values.Score(mine) - WorthPlayingOnFor;
         }
 
         private void DecideCube()

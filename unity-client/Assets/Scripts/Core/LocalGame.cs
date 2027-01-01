@@ -75,9 +75,9 @@ namespace DoubleCube.Core
             Add(GameEvent.Of(accept ? GameEventType.Take : GameEventType.Drop, State.CurrentTurn.Opponent()));
         }
 
-        public void Resign(PlayerColor player)
+        public void Resign(PlayerColor player, WinType type = WinType.Normal)
         {
-            Add(GameEvent.Of(GameEventType.Resign, player));
+            Add(new GameEvent { type = GameEventType.Resign, player = player, a = Resignation.Factor(type) });
         }
 
         private void Add(GameEvent e)
@@ -169,7 +169,7 @@ namespace DoubleCube.Core
                     return true;
 
                 case GameEventType.Resign:
-                    BackgammonRules.Resign(state, e.player);
+                    BackgammonRules.Resign(state, e.player, e.a == 3 ? WinType.Backgammon : e.a == 2 ? WinType.Gammon : WinType.Normal);
                     return true;
 
                 default:

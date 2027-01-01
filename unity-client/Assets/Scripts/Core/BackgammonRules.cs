@@ -320,13 +320,13 @@ namespace DoubleCube.Core
             }
         }
 
-        /// <summary>Gives up the current game for a single game's worth of the cube.</summary>
-        public static void Resign(BoardState state, PlayerColor player)
+        /// <summary>Gives up the current game.</summary>
+        public static void Resign(BoardState state, PlayerColor player, WinType type = WinType.Normal)
         {
             if (state == null) throw new ArgumentNullException(nameof(state));
             if (state.Phase == TurnPhase.GameOver) return;
 
-            state.Winner = new WinInfo(player.Opponent(), WinType.Normal, state.DoublingCube);
+            state.Winner = new WinInfo(player.Opponent(), type, Resignation.Factor(type) * state.DoublingCube);
             state.Phase = TurnPhase.GameOver;
             state.RemainingDice.Clear();
         }

@@ -17,10 +17,11 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 
 | Item | Mostly changes |
 |---|---|
-| Proper resigning, one permanent link per match, quick chat and checkable dice, one after another | `room.ts`, `rules.ts`, `protocol.ts`, `record.ts` and `api.ts` in `server/src`, `site/src`, the online session, match screens and replay in `unity-client` |
+| One permanent link per match, quick chat and checkable dice, one after another | `room.ts`, `rules.ts`, `protocol.ts`, `record.ts` and `api.ts` in `server/src`, `site/src`, the online session, match screens and replay in `unity-client` |
 
 ## Finished
 
+- **2026-12-31: Proper resigning.** A player offers a single game, a gammon or a backgammon, and the opponent accepts or plays on, online and against the computer. Before, resigning always cost a single game, which was a way out of a gammon. Games that were opened before this release have to be reloaded to play online, because they wouldn't understand an offer. Matches in progress go on.
 - **2027-01-01: Release tests stay out of the live numbers.** A release still plays a game on doublecube.gg and reads it back, then takes it out of the database. Until then, a few seconds, the dashboard counts it. Only the release can do that, with a key it makes for itself, as section 3.12 of `docs/DESIGN.md` describes. Tried against Cloudflare's local runtime, not yet in a real release. If a release fails before its game was stored, the game can still turn up later and stay.
 - **2027-01-01: Crash reports from browsers.** When the game crashes, logs an error or can't load in a browser, its page tells our own server, and `npm run errors` lists it with the game's version and commit, the browser and the system. What goes into the log and what is taken out is in section 3.12 of `docs/DESIGN.md`. Tried with a real build in a desktop browser, in which loading failed and then errors were set off by hand.
 - **2027-01-01: Levels 1 to 5 instead of named computer opponents.** Players choose a number, and the computer is just called Computer. The strengths are the same. Matches in progress go on, older games in the history show their level, and older links work. Statistics still call the levels by their former names, so that the numbers stay comparable.
@@ -30,9 +31,6 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 - **2027-01-01: A private dashboard for the owner** at `admin.doublecube.gg`, behind Cloudflare's sign-in. It shows how the game is doing, closes matches and replaces offensive names, on the live site or on staging. It is published by hand from `admin/`, not by the release. Its actions were tried on a real match on staging, and the owner has signed in.
 - **2026-12-31: Leaving counts as a loss.** Whoever gives up a match that both players have been in loses it. Both are told why, and so are people watching, and the stored game says so. Matches that were going before this change follow it too.
 - **2027-01-01: The server can pair strangers.** It is switched off on doublecube.gg, until the game can ask for it, and on for staging, where every release plays such a match. The game has no button for it yet.
-- **2027-01-01: Names in every script.** In browsers, names outside the Latin alphabet were blank. Now the browser draws them with the device's fonts, so the download didn't grow (`WebGL.data.br` stays at 4.3 MB). Names can also be typed in any script, the longest ones fit every layout, and tags in a name no longer change how the text looks.
-- **2026-12-31: Daily puzzle.** One position a day for everyone, compared with the best play on the board, with a streak and a result to share. 730 puzzles ship with the game, found by our own engine. The title screen has a button for it beside PASS & PLAY.
-- **2027-01-01: Finished online games are stored for good**, in a database. A game waits in its match when the database has trouble. On a self-hosted server they are still lost when it stops.
 
 ## Not tested yet
 

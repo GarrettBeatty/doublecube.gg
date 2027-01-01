@@ -126,7 +126,7 @@ namespace DoubleCube.Tests
             while (BackgammonRules.GetLegalMoves(game.State).Count > 0) game.Play(BackgammonRules.GetLegalMoves(game.State)[0]);
             game.EndTurn();
             game.Roll(new Random(6));
-            game.Resign(PlayerColor.White);
+            game.Resign(PlayerColor.White, WinType.Gammon);
 
             GameTimeline timeline = GameTimeline.Create(GameRecord.Create(game, new MatchState(1), "White", "Black", 1));
             // Start, opening roll, two moves, second roll, resignation

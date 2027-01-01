@@ -14,6 +14,7 @@ What could come next, as of 2026-12-31. [DESIGN.md](DESIGN.md) and [MATCHMAKING.
 - Several online matches at once, kept open while you are away
 - A player ID made automatically, with no sign-up
 - Giving up a match counts as losing it
+- Resigning a single game, gammon or backgammon, which the opponent or the computer can refuse
 - A turn clock, as an option against friends: 12 free seconds a turn, then a time bank
 - Watching a match live, by the same link that invited the players
 - A live count of players online
@@ -37,7 +38,6 @@ Work from the top. On 2026-12-31 the owner put online play ahead of the remainin
 | # | Item | Done when |
 |---|---|---|
 | 1 | **Firebase in the phone apps** | Analytics and crash reports from test builds for iPhone and Android arrive in the Firebase console, and nothing is sent before the player agrees. The browser version, its download size and a fresh copy of the repository without the SDK must keep building. See "Keep in mind" in STATUS.md |
-| 6 | **Proper resigning** | A player can offer a single game, gammon or backgammon, and the other accepts or refuses, online and against the computer |
 | 7a | **One permanent link per match** | `/j/CODE` stays in the address bar and always leads to the same match: the invite before it starts, the board for its players, the live match for anyone else, and afterwards the replay and review for everyone with the link. `/j/CODE/2` opens its second game. As on Lichess, what you see depends on the match and on who you are. New codes have eight characters and are never used again, and six-character links work as long as they do today. The link alone never lets anyone play as someone else, and finished matches aren't listed anywhere or shown to search engines. The owner agreed that whoever has the link sees both names |
 | 7b | **Quick chat** | In an online match, a player can send one of a few ready-made phrases and reactions, such as "Nice roll", and the other player sees it on the board without it getting in the way. Either can mute the other for the match. The server accepts only phrases it knows, limits how often they are sent, and doesn't store them. It changes the match code, so it comes after leaving and the turn clock |
 | 8 | **Checkable dice** | "Check these dice" proves that a finished game's rolls were fixed before it began. They already come from secure random numbers |
@@ -46,7 +46,7 @@ Work from the top. On 2026-12-31 the owner put online play ahead of the remainin
 | 11 | **Find an opponent, the game's part** | Two strangers are paired while they play the computer, as in [MATCHMAKING.md](MATCHMAKING.md), section 3. Someone who was found but is away costs nobody a loss. The server already pairs people; `FIND_OPPONENT` in `site/cloudflare.config.ts` switches it on for doublecube.gg |
 | 12 | **Ratings** | Rated matches change both ratings once, and searching prefers similar ones |
 
-Work that touches different files can go on at the same time, in sessions of its own. Resigning, quick chat and checkable dice all change the same match code, so they go one after another. Work in progress is listed in [STATUS.md](STATUS.md).
+Work that touches different files can go on at the same time, in sessions of its own. Permanent links, quick chat and checkable dice all change the same match code, so they go one after another. Work in progress is listed in [STATUS.md](STATUS.md).
 
 Updating dependencies and fixing problems that players can see may go ahead of the queue.
 
@@ -54,7 +54,6 @@ Updating dependencies and fixing problems that players can see may go ahead of t
 
 | Feature | What it does | Size |
 |---|---|---|
-| ☐ Proper resigning | Offer a single game, gammon or backgammon, which the opponent accepts or refuses. Today resigning always costs a single game, so it's a way out of a gammon. This affects computer games too | M |
 | ☐ Checkable dice | A "Check these dice" screen proves that nobody steered the rolls | M |
 | ☐ Dice statistics | Your real roll distribution, to settle "the dice are rigged" | S |
 
