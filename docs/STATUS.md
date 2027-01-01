@@ -16,7 +16,7 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 
 ## In progress
 
-Nothing.
+- The new game: playing a friend online, and links to matches (queue items P7 and A2, first part). On the branch `autonomy`. Changes `app/` and `site/`.
 
 ## Finished
 
