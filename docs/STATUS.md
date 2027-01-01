@@ -9,7 +9,6 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 | Google sign-in credentials, made with the garrettbdev account | Only the owner can create them | Sign-in with Google |
 | Apple Developer membership and sign-in key | Costs money, and only the owner can create them | Sign-in with Apple, App Store |
 | Read and approve a privacy policy | It's a legal text. It has to say that finished online games are kept for good, with the players' names. A draft will come with the accounts work | Opening sign-in to players |
-| Approve downloading the Firebase Unity SDK, 686 MB | The owner put Firebase at the top of the queue on 2026-12-31, but hasn't approved the download yet | Analytics and crash reports in the phone apps |
 | Choose where browser crashes go: our own server, or Firebase | Crashlytics for web is a public preview, and reportedly needs Firebase's pay-as-you-go plan | Crash reports from browsers |
 | Sign in to the private dashboard once, when its session says it is published | Only the owner can sign in | Calling the dashboard finished |
 | Try the game on a real iPhone and Android phone | Nothing has been tested on one | App store releases |
@@ -43,6 +42,7 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 
 ## Keep in mind
 
+- The Firebase Unity SDK 14.3.0 is on the owner's Mac as `~/Downloads/firebase-unity-sdk-14.3.0/sdk.zip`, downloaded from Google with the owner's approval on 2026-12-31. Only `FirebaseAnalytics` and `FirebaseCrashlytics` are needed. Keep the SDK and the apps' Firebase configuration files out of this public repository, and describe how to install them instead. The iPhone and Android apps may still have to be registered in the Firebase project, which belongs to the garrettbdev account: if that needs a sign-in, ask the owner.
 - People can watch matches now. Whatever is added to the match protocol, such as forfeits, clocks and resign offers, has to reach watchers too, and they must never be able to act.
 - Cloudflare can't bring back a version from before a Durable Object class was added. So a new class goes out in a release of its own, before the code that uses it. The release that adds `MatchmakerObject` is now the oldest one to return to.
 
