@@ -305,7 +305,7 @@ The FIBS formula, backgammon's long-standing standard. It accounts for match len
 | Using an engine | Compare error rate with rating; review by hand before acting |
 | Farming rating with a second account | Limit rated games against the same opponent |
 | Spam and floods | Per-IP and per-player rate limits, message size limit |
-| Offensive names | Word filter, report button, renaming |
+| Offensive names | Word filter, report button. The owner can replace a name in a match and in stored games (3.14). **Exists** |
 
 ### 3.12 Running it
 
@@ -318,6 +318,20 @@ The FIBS formula, backgammon's long-standing standard. It accounts for match len
 ### 3.13 Cost
 
 The free plan allows 100,000 Durable Object rows written per day. Assuming about 5 writes per turn and 50 turns per game, that's roughly **400 online games a day** before paying. This is an estimate to replace with measurements. The paid plan starts at $5 a month and includes 50 million rows a month. Computer games, reviews and hints cost nothing, since they run on the device.
+
+### 3.14 The owner's dashboard
+
+**Exists** in `admin/`, as a separate Worker, so that a mistake in the game's site can't open it. README.md explains how to set it up.
+
+- **Getting in takes two checks.** Cloudflare Access stands in front of the address and lets one email address through. The Worker then checks the signed token again on every request, pages included: signature, audience, issuer, expiry and email. When a setting is missing, it refuses everyone. It has no workers.dev or preview address, which would go around Access.
+- **Other sites can't use the owner's sign-in.** Everything is a POST that must come from the dashboard's own page. That also keeps names and match codes out of addresses, and so out of logs.
+- **It reaches matches through a binding** to the game's Durable Objects. No public address leads to those methods. A match answers with a report of hand-picked values (`server/src/report.ts`), without seat tokens. The dashboard never asks player objects, which hold the hashes of secrets.
+- **Staging is a switch on the page.** One address and one sign-in cover both.
+- **Every action is noted first, in `admin_log`,** and marked as done or failed afterwards. Replacing a name notes the old name and the games it changed, so it can be put back by hand. Closing a match can't be undone.
+- **Server errors are only linked to.** Reading them would need a Cloudflare key inside the Worker.
+- Searching by name reads every stored game. That is fine for some hundred thousand of them.
+
+**Left for later:** deleting players or games, blocking a player, undoing a name change with a button, renaming someone in all their open matches at once, a message of its own for players whose match was closed (today they read that nobody played for three days), and server errors on the page.
 
 ## 4. Build order
 

@@ -39,6 +39,7 @@ doublecube/
 ├── shared/           # Cases that the game's and the server's rules must judge the same way
 ├── engine-trainer/   # Trains and measures the backgammon engine, and finds the daily puzzles (C#, uses the client's own code)
 ├── site/             # doublecube.gg on Cloudflare: the browser build and the same match server
+├── admin/            # The owner's private dashboard, a separate site on Cloudflare
 ├── docs/             # Game design, technical architecture and feature list
 ├── LICENSE           # MIT License
 └── README.md
@@ -118,6 +119,34 @@ When updating Unity, change the version in the workflow's `IMAGE` too.
 Finished online games go to a Cloudflare D1 database. For a copy of your own, create two with `npx cf d1 create --name <name>`, put their IDs in `site/cloudflare.config.ts`, and run `npx cf d1 migrations apply <ID>` for each.
 
 `site/cloudflare.config.ts` also holds the domain, which must be in the Cloudflare account you sign in to.
+
+### 5. The Owner's Dashboard
+
+`admin/` is a private site that shows how the game is doing, and can close a match or replace an offensive name. It is a Worker of its own and publishes separately from the game. Its address, `admin.doublecube.gg`, is behind Cloudflare Access, which is free for up to 50 people. Setting it up for a copy of your own:
+
+1. Change the address in `admin/cloudflare.config.ts`, and the databases and staging address if yours differ.
+2. Apply the migrations in `site/migrations/` to both databases, as above.
+3. **Before publishing**, open **Zero Trust → Access controls → Applications** in the Cloudflare dashboard and add a self-hosted application for the address, with one policy: allow, for your own email address only.
+4. Save these three as JSON in a file outside the repository, and publish with them. Later, `npm run deploy` is enough.
+
+   | Secret | What it is |
+   |---|---|
+   | `ACCESS_TEAM_DOMAIN` | `https://<your team>.cloudflareaccess.com`, from Zero Trust's settings |
+   | `ACCESS_AUDIENCE` | The application's Audience (AUD) tag |
+   | `OWNER_EMAIL` | The address you sign in with |
+
+   ```bash
+   cd admin
+   npm install
+   npm test
+   npx cf deploy --secrets-file <file>
+   ```
+
+5. Delete the file, and open the address in a private window. You should only see Cloudflare's sign-in.
+
+Without all three secrets, the dashboard refuses everyone. The switch at the top chooses between the live site and staging.
+
+`npm run try` tests the actions on a real match on staging. It publishes a copy that can't reach the live site and only accepts a key made for that run, and deletes it at the end. `npm run try -- --local` does the same on your computer, after `npx cf d1 migrations apply <staging database ID> --local` in `site/`.
 
 ## Enabling Optional SDKs (Firebase, Crashlytics, AdMob)
 

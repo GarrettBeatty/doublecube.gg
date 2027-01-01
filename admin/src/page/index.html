@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DoubleCube dashboard</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/app.js" type="module"></script>
+  </head>
+  <body>
+    <header>
+      <h1>DoubleCube</h1>
+      <label>Site <select id="place"><option value="live">Live</option><option value="staging">Staging</option></select></label>
+      <button id="refresh" type="button">Refresh</button>
+    </header>
+    <p id="banner" hidden>You are looking at staging. Nothing here touches real matches.</p>
+    <p id="problem" role="alert" hidden></p>
+
+    <main>
+      <section aria-labelledby="overview-title">
+        <h2 id="overview-title">Overview</h2>
+        <div id="overview" class="tiles">
+          <div class="tile"><span>Players online</span><strong id="online">–</strong></div>
+          <div class="tile"><span>Games today (UTC)</span><strong id="today">–</strong></div>
+          <div class="tile"><span>Games in 30 days</span><strong id="month">–</strong></div>
+          <div class="tile"><span>Site</span><strong id="health">–</strong><small id="health-details"></small></div>
+        </div>
+        <h3>Finished games per day</h3>
+        <div id="chart" aria-hidden="true"></div>
+        <details><summary>As a table</summary><div id="days"></div></details>
+        <p class="links">
+          <a href="https://dash.cloudflare.com/?to=/:account/workers/services/view/doublecube/production/observability" target="_blank" rel="noreferrer" id="errors">Server errors (Cloudflare)</a>
+          <a href="https://github.com/GarrettBeatty/doublecube.gg/actions" target="_blank" rel="noreferrer">Releases and hourly checks (GitHub)</a>
+        </p>
+      </section>
+
+      <section aria-labelledby="match-title">
+        <h2 id="match-title">Match</h2>
+        <form id="match-form">
+          <input id="code" aria-label="Match code" placeholder="Match code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="10" required />
+          <button>Look up</button>
+        </form>
+        <div id="match"></div>
+      </section>
+
+      <section aria-labelledby="games-title">
+        <h2 id="games-title">Finished games</h2>
+        <form id="search-form">
+          <input id="text" type="search" aria-label="Player ID or name" placeholder="Player ID or name" autocomplete="off" spellcheck="false" maxlength="100" />
+          <button>Search</button>
+        </form>
+        <p id="games-note"></p>
+        <div id="games"></div>
+      </section>
+
+      <section aria-labelledby="log-title">
+        <h2 id="log-title">What was done here</h2>
+        <div id="log"></div>
+      </section>
+    </main>
+
+    <dialog id="dialog" aria-labelledby="dialog-title">
+      <form method="dialog">
+        <h2 id="dialog-title"></h2>
+        <p id="dialog-text"></p>
+        <label id="dialog-name">New name <input id="new-name" maxlength="24" autocomplete="off" /></label>
+        <div class="buttons">
+          <button id="dialog-cancel" type="button">Cancel</button>
+          <button value="ok" id="dialog-ok" class="danger"></button>
+        </div>
+      </form>
+    </dialog>
+    <div id="tooltip" hidden></div>
+  </body>
+</html>

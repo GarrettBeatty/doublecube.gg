@@ -62,3 +62,9 @@ site/public/
 site/.cloudflare/
 site/.env*
 site/.dev.vars*
+
+# The owner's dashboard
+admin/node_modules/
+admin/.cloudflare/
+admin/.dev.vars*
+admin/dist/

@@ -1,0 +1,68 @@
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#f6f5f3, #111);
+  --surface: light-dark(#fff, #191919);
+  --text: light-dark(#191919, #efefef);
+  --muted: light-dark(#666, #9c9c9c);
+  --line: light-dark(#dddbd7, #333);
+  --bar: light-dark(#257de0, #338ced);
+  --danger: light-dark(#b3261e, #eb6263);
+  --staging: light-dark(#ffe9b8, #4a3600);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0 auto; max-width: 1000px; padding: 0 12px 48px; background: var(--page); color: var(--text); font: 15px/1.45 system-ui, sans-serif; }
+header { display: flex; gap: 12px; align-items: center; padding: 12px 0; }
+h1 { font-size: 20px; margin: 0 auto 0 0; }
+h2 { font-size: 17px; margin: 0 0 10px; }
+h3 { font-size: 14px; margin: 16px 0 6px; font-weight: 600; }
+section { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; margin: 0 0 12px; }
+button, input, select { font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 7px; padding: 7px 11px; min-height: 40px; }
+input { min-width: 0; font-size: 16px; }
+button { cursor: pointer; }
+button:disabled { opacity: 0.5; cursor: default; }
+button.link { border: 0; background: none; padding: 0; min-height: 0; color: var(--bar); text-align: left; text-decoration: underline; }
+button.danger { color: var(--danger); border-color: var(--danger); }
+form { display: flex; gap: 8px; }
+form > input { flex: 1; }
+#banner { background: var(--staging); padding: 8px 12px; border-radius: 8px; margin: 0 0 12px; }
+#problem { border: 1px solid var(--danger); color: var(--danger); padding: 8px 12px; border-radius: 8px; margin: 0 0 12px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.tile { min-width: 0; overflow-wrap: anywhere; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.tile span, .tile small, .muted { color: var(--muted); font-size: 13px; display: block; }
+.tile strong { font-size: 24px; font-weight: 600; }
+.loading { opacity: 0.5; }
+
+#chart { display: flex; height: 120px; border-bottom: 1px solid var(--line); }
+.day { flex: 1; display: flex; align-items: flex-end; justify-content: center; padding: 0 1px; }
+.day i { display: block; width: 100%; max-width: 22px; background: var(--bar); border-radius: 4px 4px 0 0; }
+.day:hover i { filter: brightness(1.2); }
+#tooltip { position: fixed; pointer-events: none; transform: translate(-50%, -100%); background: var(--text); color: var(--surface); border-radius: 6px; padding: 4px 8px; font-size: 13px; white-space: nowrap; }
+
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 7px 10px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 500; font-size: 13px; white-space: nowrap; }
+td { font-variant-numeric: tabular-nums; }
+code { font-size: 12px; overflow-wrap: anywhere; }
+bdi { overflow-wrap: anywhere; }
+details { margin-top: 8px; }
+summary { cursor: pointer; color: var(--muted); }
+.links { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 12px 0 0; }
+a { color: var(--bar); }
+#match:not(:empty), #log:not(:empty) { margin-top: 12px; }
+
+dialog { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--text); max-width: min(440px, calc(100vw - 24px)); }
+dialog::backdrop { background: #0008; }
+dialog form { display: block; }
+dialog label { display: block; margin-bottom: 12px; }
+dialog input { width: 100%; margin-top: 4px; }
+.buttons { display: flex; justify-content: flex-end; gap: 8px; }
+
+@media (max-width: 620px) {
+  /* Each row becomes a card, so nothing has to be scrolled sideways. */
+  .cards thead { display: none; }
+  .cards tr { display: block; border-bottom: 1px solid var(--line); padding: 8px 0; }
+  .cards td { display: block; border: 0; padding: 1px 0; }
+  .cards td[data-label]:not([data-label=""])::before { content: attr(data-label) ": "; color: var(--muted); }
+}

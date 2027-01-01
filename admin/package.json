@@ -1,0 +1,25 @@
+{
+  "name": "doublecube-admin",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "tsc && vitest run tests",
+    "try": "node trial/run.mjs",
+    "check": "cf deploy --dry-run",
+    "deploy": "npm test && cf deploy"
+  },
+  "dependencies": {
+    "jose": "^6.3.1"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.2.3",
+    "@types/node": "^26.6.12",
+    "cf": "^1.4.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "ws": "^8.23.4"
+  }
+}
