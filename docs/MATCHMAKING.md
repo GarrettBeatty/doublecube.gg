@@ -54,7 +54,7 @@ Two ways to find an opponent, and neither should ever leave you staring at a spi
 
 ## 3. Finding an opponent
 
-**Built** (`GameController.Opponent.cs`, `OpponentFinder.cs`).
+**Built** (`app/src/online/search.ts`, `finder.ts`).
 
 1. Tap *Find an opponent*. The time counts up: *Looking for an opponent · 0:07 · Stop*.
 2. Offer *Play the computer*, or going on with the unfinished match if there is one. A small bar stays above the board.
@@ -64,7 +64,7 @@ Two ways to find an opponent, and neither should ever leave you staring at a spi
 
 **A match between strangers counts once both have played** (`start` in `room.ts`). Until then no clock runs, a countdown shows how long the player has, and leaving costs nothing. The first game begins once both are there, which is also when their devices add to its dice.
 
-**A browser tab in the background leaves the search,** because browsers stop the game there, and the server soon misses it. It joins again, with its place in line, when the player returns. The game says so while it searches.
+**A browser tab in the background stays in the search for a few minutes,** and its title says when someone is found. Browsers slow such tabs down, and phones stop them, so that the server misses them in the end. The search goes on with its place in line when the player returns, and from page to page in the same tab, unless they were away from the game for over two minutes.
 
 **How long someone has waited** comes from their own device, so the server believes at most ten minutes.
 

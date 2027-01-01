@@ -71,7 +71,7 @@ On 2027-01-01 the owner tried the board in `app/`, liked it, and decided that th
 - [x] Rematch, next game, giving up the match, doubles and resignations
 - [x] Watching by link, sharing the watch link, and how many watch
 - [x] Our part of the dice, and keeping the notes that prove them
-- [ ] Finding an opponent: lengths, searching while doing something else, STOP, and calling off a match that nobody starts
+- [x] Finding an opponent: lengths, searching while doing something else, STOP, and calling off a match that nobody starts
 
 ## 8. Before Unity can go
 
@@ -82,7 +82,7 @@ On 2027-01-01 the owner tried the board in `app/`, liked it, and decided that th
 - [ ] *Settings* at the bottom of the home page opens the new game's menu. It still opens Unity's, which the modes there need
 - [x] The release tests and publishes `app/` with the website
 - [ ] The website's tools stop reading C# files: `site/landing.mjs` takes colors, levels and lengths from there
-- [ ] Old `/play` addresses lead to the same thing on the new board. Done in `site/prepare.mjs` for the puzzle, lessons, pass and play, the computer and a friend, apart from the oldest links that name an opponent, such as `opponent=odette`
+- [ ] Old `/play` addresses lead to the same thing on the new board. Done in `site/prepare.mjs` for the puzzle, lessons, pass and play, the computer, a friend and an opponent, apart from the oldest links that name an opponent, such as `opponent=odette`
 - [ ] The engine trainer uses C# code from the Unity project (`engine-trainer/`). It needs its own copy, or a port. The new game also takes `brain.bytes` from `unity-client/Assets/Resources/Engine`, and the cases for its tests come from the trainer
 - [ ] Checked in Safari and Firefox on a computer
 - [x] A real iPhone and a real Android phone. The owner tried it on both on 2027-01-01, before the computer was added

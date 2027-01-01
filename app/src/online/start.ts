@@ -1,23 +1,27 @@
-import { Capacitor } from "@capacitor/core";
 import { MATCH_LENGTHS, type SeatGrant } from "../../../server/src/protocol";
 import { ask, find } from "../screen";
 import { SITE } from "../settings";
 import { askForInvite, showGames, showInvitation } from "./lobby";
 import { openMatch, showEmptyBoard } from "./match";
+import { boardAddress, matchAddress } from "./links";
+import { startSearchPage } from "./search";
+import { searchNotes } from "./search-notes";
 import { server, ServerProblem } from "./server";
 
-/** Opens what a link such as /j/ABCD2345 leads to, or without one makes a new link for a friend. */
+/** Opens what a link such as /j/ABCD2345 leads to, or without one makes a new link for a friend, or looks for a stranger. */
 export async function start(request: URLSearchParams, link: { code: string; number: number } | null): Promise<void> {
   const menu = find<HTMLDialogElement>("options");
   if (link?.number) return replay(link, request);
-  showEmptyBoard();
+  const isSearch = request.get("mode") === "opponent" && !link;
+  showEmptyBoard(isSearch ? "Your opponent" : "Your friend");
   const openMenu = () => menu.showModal();
   find("menu").addEventListener("click", openMenu);
+  if (isSearch) return startSearchPage();
   const open = (code: string, token: string | null) => { find("menu").removeEventListener("click", openMenu); openMatch(code, token); };
 
   const takeSeat = ({ roomCode, seatToken }: SeatGrant) => {
     // So that loading the page again comes back to the match, and so does the browser's history.
-    if (!Capacitor.isNativePlatform()) history.replaceState(null, "", `/j/${roomCode}`);
+    history.replaceState(null, "", matchAddress(roomCode));
     open(roomCode, seatToken);
   };
   if (!link) return askForInvite(MATCH_LENGTHS.find((length) => String(length) === request.get("length")), takeSeat);
@@ -41,6 +45,9 @@ export async function start(request: URLSearchParams, link: { code: string; numb
       { label: "Home page", act: () => location.assign(`${SITE}/`) },
     ]);
   } catch (error) {
+    // A stranger can turn the match down before this page has opened it.
+    const isGone = error instanceof ServerProblem && error.code !== null;
+    if (isGone && searchNotes.goOn(code, "Your opponent didn't want to play right now. We're looking for someone else.")) return location.assign(boardAddress("?mode=opponent"));
     fail(error, "This match didn't open");
   }
 }

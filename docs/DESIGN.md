@@ -45,9 +45,9 @@ Most people who want to play backgammon online meet the same three problems: the
 | `/board?mode=computer&level=3&length=3` | A match against the computer, at level 1 to 5. Older links name the level, such as `/play?mode=computer&opponent=odette`, and still open the Unity game |
 | `/board?mode=local&length=3` | Pass and play |
 | `/board?mode=friend` | A new invite for a friend. The matches that are still open are in *My games* |
-| `/play?mode=opponent` | Finding an opponent. The New game page only links to it where the server pairs strangers |
+| `/board?mode=opponent` | Finding an opponent. The New game page only links to it where the server pairs strangers |
 | `/board?mode=puzzle` | Today's puzzle |
-| `/board?mode=learn&lesson=hitting` | One lesson, by its ID in `app/src/lessons/lessons.ts`, or the list without one. `/play` leads here too, as it does for the puzzle, pass and play, the computer and a friend |
+| `/board?mode=learn&lesson=hitting` | One lesson, by its ID in `app/src/lessons/lessons.ts`, or the list without one. `/play` leads here too, as it does for the puzzle, pass and play, the computer, a friend and an opponent |
 | `/play?mode=history&game=1798813498` | A game played on this device, by the time it ended. Closing it returns to *My games* |
 | `/play?mode=history`, `profile`, `settings`, `support` | That screen. Closing it returns to the page it was opened from |
 | `/j/ABCD2345` | One match, for good: the invite, then the board for its players and the live match for anyone else, and afterwards its games, to replay and review |
@@ -70,7 +70,7 @@ Most people who want to play backgammon online meet the same three problems: the
 
 **Decided on 2027-01-01: the game moves out of Unity (`app/`).** It is now mostly a website, and Unity runs in a browser as a sealed box, which made every step toward one website hard. The board becomes a plain web page with the server's own rules, and Capacitor packages the same files as phone apps. Capacitor and not React Native, because we have to draw the board ourselves either way, and the website's pages can be used as they are. [PARITY.md](PARITY.md) lists what has to come along before Unity goes. Until then the live game is still the Unity one, which the rest of this document describes.
 
-The release publishes it at `/board`, where everything but *Find an opponent* leads. It keeps its data in `localStorage` under `doublecube.board.`, apart from what Unity stores. To try it, in `app/`: `npm ci`, then `npm run dev` and open http://localhost:5210. `npm run ios` puts the current version into the iPhone project in `app/ios`, which Xcode builds. `npm run check` runs its checks. It keeps its match apart from the Unity game's. Online matches are in `app/src/online/`: `server-game.ts` shows own moves before the server has answered, and `match.ts` is the screen.
+The release publishes it at `/board`, where every way to play leads. It keeps its data in `localStorage` under `doublecube.board.`, apart from what Unity stores. To try it, in `app/`: `npm ci`, then `npm run dev` and open http://localhost:5210. `npm run ios` puts the current version into the iPhone project in `app/ios`, which Xcode builds. `npm run check` runs its checks. It keeps its match apart from the Unity game's. Online matches are in `app/src/online/`: `server-game.ts` shows own moves before the server has answered, and `match.ts` is the screen. `search.ts` looks for an opponent, and goes on from page to page in the same tab.
 
 **What the phone apps need (from the owner, 2027-01-01).** They must feel like native apps:
 

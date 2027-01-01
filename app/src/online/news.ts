@@ -1,7 +1,8 @@
 import type { MatchSummary } from "../../../server/src/protocol";
 import { feel } from "../feel";
 import { find } from "../screen";
-import { readLink } from "./links";
+import { SITE } from "../settings";
+import { currentLink, matchAddress } from "./links";
 import { newsBetween } from "./news-between";
 import { server } from "./server";
 
@@ -20,11 +21,11 @@ export function followMatches(): void {
   const look = async (): Promise<void> => {
     if (document.hidden) return;
     const matches = await server.matches();
-    const { joined, yourTurn } = newsBetween(known ?? matches, matches, readLink(location.pathname)?.code);
+    const { joined, yourTurn } = newsBetween(known ?? matches, matches, currentLink()?.code);
     known = matches;
-    if (joined.length > 0) tell(`${joined[0].opponentName} joined your match.`, joined[0].roomCode);
-    else if (yourTurn.length === 1) tell(`It's your turn against ${yourTurn[0].opponentName}.`, yourTurn[0].roomCode);
-    else if (yourTurn.length > 1) tell(`It's your turn in ${yourTurn.length} matches.`);
+    if (joined.length > 0) tell(`${joined[0].opponentName} joined your match.`, matchAddress(joined[0].roomCode));
+    else if (yourTurn.length === 1) tell(`It's your turn against ${yourTurn[0].opponentName}.`, matchAddress(yourTurn[0].roomCode));
+    else if (yourTurn.length > 1) tell(`It's your turn in ${yourTurn.length} matches.`, `${SITE}/games`);
   };
   void look().catch(() => {});
   setInterval(() => void look().catch(() => {}), REFRESH_MS);
@@ -32,11 +33,11 @@ export function followMatches(): void {
 
 let timer: ReturnType<typeof setTimeout> | undefined;
 
-function tell(text: string, code?: string): void {
+/** A note that goes away by itself. @param address What it is about. */
+export function tell(text: string, address?: string): void {
   feel.turn();
   const toast = find("toast");
-  const link = Object.assign(document.createElement("a"), { textContent: "Open", href: code ? `/j/${code}` : "/games" });
-  toast.replaceChildren(text, " ", link);
+  toast.replaceChildren(text, ...(address ? [" ", Object.assign(document.createElement("a"), { textContent: "Open", href: address })] : []));
   toast.hidden = false;
   clearTimeout(timer);
   timer = setTimeout(() => { toast.hidden = true; }, TOAST_MS);

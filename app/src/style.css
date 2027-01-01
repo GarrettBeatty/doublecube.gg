@@ -200,6 +200,10 @@ input[type=range] { flex: 1; accent-color: var(--accent); }
 #chat form { display: flex; gap: 8px; }
 #chat .go { flex: none; width: auto; min-height: 46px; padding: 0 16px; }
 #chat form input { flex: 1; width: auto; }
+#looking { flex: none; margin-left: auto; padding: 0 12px; font-weight: 600; }
+header.wrap:has(#looking:not([hidden])) { flex-wrap: nowrap; }
+#looking b { font-variant-numeric: tabular-nums; }
+#looking:not([hidden]) ~ #menu { margin-left: 0; }
 #toast { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 50%; z-index: 60; max-width: calc(100vw - 20px); width: max-content; padding: 12px 18px; border-radius: 12px; background: var(--light); color: #1B120B; font-weight: 600; translate: -50% 0; box-shadow: 0 6px 24px rgb(0 0 0 / .45); }
 #toast a { margin-left: 10px; color: inherit; }
 /* A question beside the chat and the menu, instead of over everything. */
@@ -222,13 +226,15 @@ dialog:not(:modal) { position: fixed; inset: 0; z-index: 20; margin: auto; heigh
 #friend .problem:empty { display: none; }
 #friend .code { color: var(--ink); letter-spacing: .08em; -webkit-user-select: text; user-select: text; }
 #friend .status { color: var(--ink); font-weight: 600; }
+#friend .time { color: var(--ink); font-size: 3rem; font-weight: 750; line-height: 1; font-variant-numeric: tabular-nums; }
 #friend ol { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 #friend li a { display: block; padding: 10px 14px; border-radius: 10px; background: var(--key); text-decoration: none; }
 @media (max-width: 599px), (orientation: landscape) and (max-height: 500px) {
+  #looking span { display: none; }
   .player:has(.clock:not([hidden])) { display: grid; grid-template-columns: auto 1fr auto; gap: 0 7px; padding-block: 4px; }
   .player:has(.clock:not([hidden])) .pips { display: none; }
   .player .clock { grid-area: 2 / 2; margin: 0; line-height: 1.25; }
   .player i { grid-row: 1 / 3; }
   .player .clock:not([hidden]) + .points { grid-area: 1 / 3 / 3; }
 }
-@media (orientation: landscape) and (max-height: 500px) { header.wrap:has(#talk:not([hidden])) .name { display: none; } }
+@media (orientation: landscape) and (max-height: 500px) { header.wrap:has(#talk:not([hidden]), #looking:not([hidden])) .name { display: none; } }

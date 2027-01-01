@@ -2,15 +2,19 @@ import "../../site/landing/base.css";
 import "./style.css";
 import { importFromUnity } from "./import";
 import { followMatches } from "./online/news";
-import { readLink } from "./online/links";
+import { currentLink } from "./online/links";
+import { endSearch, goOnSearching } from "./online/search";
 import { setUpSettings } from "./settings";
 
 await importFromUnity();
 setUpSettings();
 const request = new URLSearchParams(location.search);
-const link = readLink(location.pathname);
+const link = currentLink();
 followMatches();
-if (link || request.get("mode") === "friend") await (await import("./online/start")).start(request, link);
+// A search for an opponent goes on beside everything but another online match.
+if (link?.number === 0 || request.get("mode") === "friend") endSearch();
+else goOnSearching();
+if (link || request.get("mode") === "friend" || request.get("mode") === "opponent") await (await import("./online/start")).start(request, link);
 else if (request.get("mode") === "replay") (await import("./replay")).start(request);
 else if (request.get("mode") === "learn") (await import("./learn")).start(request);
 else if (request.get("mode") === "puzzle") (await import("./daily-puzzle")).start();

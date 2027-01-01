@@ -4,6 +4,8 @@ import { feel } from "../feel";
 import { find, points, share } from "../screen";
 import { SITE } from "../settings";
 import { FREE_SECONDS, MINUTES_PER_POINT } from "./clock";
+import { matchAddress } from "./links";
+import { wantedLengths } from "./search-notes";
 import { linkTo, playerName, server, ServerProblem } from "./server";
 
 // Shared with the New game page.
@@ -47,16 +49,48 @@ function onSubmit(form: HTMLFormElement, act: (name: string) => Promise<void>): 
   };
 }
 
+function showLengths(form: HTMLFormElement, type: "radio" | "checkbox", chosen: MatchLength[]): void {
+  form.querySelector(".chips")!.replaceChildren(...MATCH_LENGTHS.map((choice) => {
+    const label = document.createElement("label");
+    const input = Object.assign(document.createElement("input"), { type, name: "length", value: String(choice), checked: chosen.includes(choice) });
+    label.append(input, Object.assign(document.createElement("span"), { textContent: String(choice) }));
+    return label;
+  }));
+}
+
+/** Asks how to play a stranger. */
+export function askForOpponent(problem: string, search: (lengths: MatchLength[]) => void): void {
+  const form = open("new-search") as HTMLFormElement;
+  showLengths(form, "checkbox", wantedLengths.load());
+  const chosen = () => MATCH_LENGTHS.filter((length) => new FormData(form).getAll("length").includes(String(length)));
+  // The last one stays, because there has to be something to play.
+  form.onchange = ({ target }) => { if (chosen().length === 0) (target as HTMLInputElement).checked = true; };
+  form.querySelector(".clock-help")!.textContent = `There's a clock: ${FREE_SECONDS} free seconds a turn, then your own ${MINUTES_PER_POINT} minutes per point.`;
+  onSubmit(form, async () => {
+    wantedLengths.save(chosen());
+    await server.makeSurePlayerExists();
+    search(chosen());
+  });
+  form.querySelector(".problem")!.textContent = problem;
+}
+
+/** The search, while it goes on. @param goOn What the player does in the meantime. */
+export function showSearch(news: string, label: string, goOn: () => void, stop: () => void): void {
+  const part = open("searching");
+  part.querySelector(".status")!.textContent = news;
+  const [play, end] = part.querySelectorAll("button");
+  play.textContent = label;
+  play.onclick = () => { feel.click(); goOn(); };
+  end.onclick = () => { feel.click(); stop(); };
+}
+
+export const isShowingSearch = () => dialog.open && !find("searching").hidden;
+
 /** Asks how to play, and makes the match. */
 export function askForInvite(length: MatchLength | undefined, done: (seat: SeatGrant) => void): void {
   const form = open("new-invite") as HTMLFormElement;
   const wanted = length ?? MATCH_LENGTHS.find((known) => String(known) === localStorage.getItem(LENGTH_KEY)) ?? 3;
-  form.querySelector(".chips")!.replaceChildren(...MATCH_LENGTHS.map((choice) => {
-    const label = document.createElement("label");
-    const input = Object.assign(document.createElement("input"), { type: "radio", name: "length", value: String(choice), checked: choice === wanted });
-    label.append(input, Object.assign(document.createElement("span"), { textContent: String(choice) }));
-    return label;
-  }));
+  showLengths(form, "radio", [wanted]);
   const clock = form.elements.namedItem("clock") as HTMLInputElement;
   clock.checked = localStorage.getItem(CLOCK_KEY) === "on";
   form.querySelector("small")!.textContent = `${FREE_SECONDS} free seconds a turn, then your own ${MINUTES_PER_POINT} minutes per point`;
@@ -102,7 +136,7 @@ export function showGames(code: string, games: SharedGame[]): void {
   part.querySelector("h2")!.textContent = `${whiteName} and ${blackName}`;
   part.querySelector("ol")!.replaceChildren(...games.map(({ number, record }) => {
     const item = document.createElement("li");
-    const link = Object.assign(document.createElement("a"), { href: `${SITE}/j/${code}/${number}` });
+    const link = Object.assign(document.createElement("a"), { href: matchAddress(code, number) });
     const winner = record.winner === 0 ? record.whiteName : record.blackName;
     const score = [record.whiteScore, record.blackScore].map((before, side) => Math.min(record.matchLength, before + (record.winner === side ? record.points : 0)));
     link.append(

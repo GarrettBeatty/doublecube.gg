@@ -10,6 +10,7 @@ import { isOff } from "./paths";
 import { ask, asStep, find, points, showPlayers } from "./screen";
 import { describeDecision, describeTrend, describeVerdict, summarize, titleOf } from "./review-words";
 import { SITE } from "./settings";
+import { matchAddress } from "./online/links";
 import { checkDice } from "./online/check-dice";
 import { timelineOf, type Stop } from "./timeline";
 
@@ -30,7 +31,7 @@ export function start(request: URLSearchParams): void {
 /** An online game, by its link. Anyone can open it. @param color The side that this player had, if they were in it. */
 export function startShared(record: GameRecord, color: PlayerColor | null, code: string, request: URLSearchParams): void {
   const own = color && { [color === "white" ? "whiteName" : "blackName"]: "You" };
-  const leave = () => location.assign(color ? `${SITE}/games` : `${SITE}/j/${code}`);
+  const leave = () => location.assign(color ? `${SITE}/games` : matchAddress(code));
   replay({ ...record, ...own }, leave, request.has("review"), color);
   if (!record.dice) return;
   const button = find("check-dice");

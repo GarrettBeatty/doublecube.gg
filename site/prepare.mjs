@@ -53,7 +53,7 @@ function withCrashReports(page) {
  * from the oldest links to the computer, which name an opponent instead of a level. Those still open the Unity game.
  */
 function withMovedModes(page) {
-  const move = 'const asked = new URLSearchParams(location.search); if (/^(puzzle|learn|local|computer|friend)$/.test(asked.get("mode")) && !asked.has("opponent")) location.replace("/board" + location.search);';
+  const move = 'const asked = new URLSearchParams(location.search); if (/^(puzzle|learn|local|computer|friend|opponent)$/.test(asked.get("mode")) && !(asked.get("mode") === "computer" && asked.has("opponent"))) location.replace("/board" + location.search);';
   return page.replace("<head>", () => `<head>\n  <script>${move}</script>`);
 }
 

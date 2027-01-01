@@ -36,6 +36,8 @@ export function saveSkill(finishedAt: number, skill: Skill): SkillHistory {
   return history;
 }
 
+export const hasUnfinishedMatch = () => localStorage.getItem(MATCH_KEY) !== null;
+
 /** A line about the unfinished match, for the website's list. */
 export function rememberMatch(line: string | null): void {
   if (line) localStorage.setItem(MATCH_KEY, line);

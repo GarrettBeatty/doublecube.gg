@@ -11,7 +11,9 @@ import { Chat } from "./chat";
 import { formatTime, FREE_SECONDS, MatchClock } from "./clock";
 import { MatchConnection } from "./connection";
 import { seedFor } from "./dice-notes";
+import { boardAddress, matchAddress } from "./links";
 import { closeLobby, showOpenInvite } from "./lobby";
+import { searchNotes } from "./search-notes";
 import { linkTo, SERVER } from "./server";
 import { ServerGame } from "./server-game";
 
@@ -34,11 +36,11 @@ const board = new Board(find("board"), find("table"), {
 });
 
 /** The start of a game behind the questions that come before a match. */
-export function showEmptyBoard(): void {
+export function showEmptyBoard(opponent: string): void {
   hideForOnline();
   const position = new BackgammonGame().serialize();
   board.show(position);
-  showPlayers(position, null, { white: "You", black: "Your friend" }, false);
+  showPlayers(position, null, { white: "You", black: opponent }, false);
 }
 
 function hideForOnline(): void {
@@ -186,7 +188,7 @@ export function openMatch(code: string, seatToken: string | null): void {
       : isMatchOver() ? "It's already decided, so this only closes it."
       : clock?.startsWithin(performance.now()) != null ? "It hasn't really begun, so nobody loses."
       : `${opponent()} hasn't been here yet, so nobody loses.`;
-    ask("Give up this match?", effect + (isTimed() ? "" : " To take a break, just leave the page. Nothing is lost."), [
+    ask("Give up this match?", effect + (isTimed() || awaited ? "" : " To take a break, just leave the page. Nothing is lost."), [
       { label: "Give up", isDanger: true, act: () => {
         // The opponent may have arrived while the question was open.
         if (isLoss !== (hasBothArrived && !isMatchOver())) return askToGiveUp();
@@ -228,7 +230,11 @@ export function openMatch(code: string, seatToken: string | null): void {
     switch (message.type) {
       case "waiting":
         awaited = message.opponentName ? { name: message.opponentName, until: performance.now() + (message.startMs ?? 0) } : null;
-        if (awaited) closeLobby();
+        if (message.opponentName) {
+          names = { white: message.opponentName, black: message.opponentName };
+          find("give-up").hidden = false;
+          closeLobby();
+        }
         else showOpenInvite(code, "Waiting for your friend to open the link...", cancelInvite);
         return refresh();
 
@@ -372,7 +378,14 @@ export function openMatch(code: string, seatToken: string | null): void {
   }
 
   function describeClosing({ winner, calledOff, opponentLeft }: Extract<ServerMessage, { type: "match_closed" }>): void {
-    if (calledOff) return end("The match was called off", calledOff === "you" ? "You weren't there in time. Nobody loses." : `${awaited?.name ?? opponent()} wasn't there. Nobody loses.`);
+    if (calledOff === "opponent") {
+      const words = `${opponent()} wasn't there, so nobody loses.`;
+      if (!searchNotes.goOn(code, `${words} We're looking for someone else.`)) return end("The match was called off", words);
+      hasEnded = true;
+      feel.turn();
+      return location.assign(boardAddress("?mode=opponent"));
+    }
+    if (calledOff) return end("The match was called off", "You didn't play in time. Nobody loses.");
     if (!match) return end("This invite is no longer open", "You can make a new one.");
     if (!me) {
       return end("The match is over", winner ? `${names[opponentOf(winner)]} left, so ${names[winner]} wins the match.`
@@ -455,7 +468,7 @@ export function openMatch(code: string, seatToken: string | null): void {
     }
   }
 
-  const review = () => location.assign(`${SITE}/j/${code}/${lastNumber}?review=1`);
+  const review = () => location.assign(matchAddress(code, lastNumber, true));
 
   function askAfterGame(over: NonNullable<typeof result>): void {
     const isOver = isMatchOver();

@@ -1,11 +1,15 @@
-import { expect, test } from "vitest";
-import type { GameAction, MatchSummary, PlayerColor, SerializedBoardState, ServerMessage } from "../../server/src/protocol";
+import type { AddressInfo } from "node:net";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+import { createAppServer } from "../../server/src/index";
+import type { GameAction, MatchLength, MatchSummary, PlayerColor, PlayerCredentials, SerializedBoardState, ServerMessage } from "../../server/src/protocol";
 import { MatchRoom } from "../../server/src/room";
 import { BackgammonGame } from "../../server/src/rules";
 import { formatTime, MatchClock } from "../src/online/clock";
 import { findSeed, seedFor } from "../src/online/dice-notes";
 import { newsBetween } from "../src/online/news-between";
 import { readLink } from "../src/online/links";
+import { type FoundOpponent, OpponentFinder } from "../src/online/finder";
+import { searchNotes } from "../src/online/search-notes";
 import { ServerGame } from "../src/online/server-game";
 
 /** Numbers that look random but are the same every time. */
@@ -171,4 +175,52 @@ test("only news from other matches is told", () => {
   const after = [match("A", "playing", true), match("B", "playing", true), match("C", "playing", true), match("D", "playing", true), match("E", "playing", true)];
   const { joined, yourTurn } = newsBetween(before, after, "C");
   expect([joined, yourTurn].map((list) => list.map(({ roomCode }) => roomCode))).toEqual([["A"], ["B"]]);
+});
+
+describe("finding an opponent", () => {
+  const { server } = createAppServer();
+  let address = "";
+  beforeAll(async () => {
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    address = `127.0.0.1:${(server.address() as AddressInfo).port}`;
+  });
+  afterAll(() => { server.closeAllConnections?.(); server.close(); });
+
+  const newPlayer = async () => (await fetch(`http://${address}/api/players`, { method: "POST", body: "{}", headers: { "Content-Type": "application/json" } })).json() as Promise<PlayerCredentials>;
+  const look = (player: PlayerCredentials, name: string, lengths: MatchLength[], path = "queue") => {
+    let finder: OpponentFinder;
+    const result = new Promise<FoundOpponent | string>((resolve) => {
+      finder = new OpponentFinder(`ws://${address}/ws/${path}`, { player, name, lengths, since: Date.now() }, { found: resolve, fail: resolve });
+    });
+    return { result, drop: () => (finder as unknown as { socket: WebSocket }).socket.close() };
+  };
+
+  test("two strangers get the same match, also after one lost the connection", async () => {
+    const ann = look(await newPlayer(), "Ann", [3, 5]);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    ann.drop();
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    const bob = look(await newPlayer(), "Bob", [5, 7]);
+    const [a, b] = (await Promise.all([ann.result, bob.result])) as FoundOpponent[];
+    expect([a.opponentName, b.opponentName, a.matchLength, a.roomCode]).toEqual(["Bob", "Ann", 5, b.roomCode]);
+    expect(a.seatToken).not.toBe(b.seatToken);
+  });
+
+  test("a search that the server refuses ends with its reason", async () => {
+    expect(await look({ playerId: "nobody", secret: "x" }, "Eve", [3]).result).toMatch(/know/);
+  });
+});
+
+test("a search goes on from page to page, and after an opponent who wasn't there", () => {
+  const values = new Map<string, string>();
+  vi.stubGlobal("sessionStorage", { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => void values.set(key, value), removeItem: (key: string) => void values.delete(key) });
+  searchNotes.save({ lengths: [3, 5], since: 1000, seenAt: 50_000 });
+  expect(searchNotes.load(100_000)?.since).toBe(1000);
+  expect(searchNotes.load(200_000)).toBeNull();
+  searchNotes.found("ABCD2345", 61_000);
+  expect(searchNotes.load(61_000)).toBeNull();
+  expect(searchNotes.goOn("ABCD2345", "Nobody came", 90_000)).toBe(true);
+  expect(searchNotes.load(90_000)).toEqual({ lengths: [3, 5], since: 30_000, seenAt: 90_000, news: "Nobody came" });
+  expect(searchNotes.goOn("ABCD2345", "Nobody came")).toBe(false);
+  vi.unstubAllGlobals();
 });

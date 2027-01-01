@@ -43,7 +43,7 @@ Work from the top. On 2027-01-01 the owner decided to move the game out of Unity
 
 | # | Item | Done when |
 |---|---|---|
-| P7 | **The new game: online** | Section 7 is ticked. Playing a friend, links, watching and chat are built, so what is left is finding an opponent |
+| P7 | **The new game: online** | Section 7 is ticked. Built, and leaves this list once it is confirmed live |
 | P8 | **The new game goes live, and Unity goes** | Sections 8 and 9 are ticked |
 | A2 | **Invite a friend on the website** | *Play a friend* makes the link, shares it and waits for the friend on the website. The board opens once the friend has joined. Built with P7 as part of the new game, and leaves this list once it is confirmed live |
 | B | **House rules page** | A short page of conduct and terms, linked from the home page and the game. The text goes live when the owner has approved it |

@@ -87,6 +87,8 @@ export const server = {
     sendAsPlayer<SeatGrant>("POST", `matches/${code}/join`, { playerName: name, ...(diceHash && { diceHash, diceSeed: seedFor(diceHash) }) }),
   /** The player's own matches. Nobody is made up just to find out that there are none. */
   matches: async (): Promise<MatchList["matches"]> => (currentPlayer() ? (await sendAsPlayer<MatchList>("GET", "matches")).matches : []),
+  /** Before something that can't make one by itself. */
+  makeSurePlayerExists: async (): Promise<void> => void (await sendAsPlayer<MatchList>("GET", "matches")),
   matchInfo: (code: string) => send<MatchInfo>("GET", `matches/${code}`),
   gamesIn: async (code: string) => (await send<SharedGames>("GET", `matches/${code}/games`)).games,
   /** One of a match's finished games, and which side this player had in it. */
