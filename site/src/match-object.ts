@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { matchNotFound } from "../../server/src/api.js";
 import type { MatchInfo, MatchLength, MatchSummary, SeatGrant } from "../../server/src/protocol.js";
+import { type MatchReport, reportOn } from "../../server/src/report.js";
 import { type KeptGame, MatchRoom, RoomError, type Place, type RoomOptions, type SavedRoom } from "../../server/src/room.js";
 import { archiveGame } from "./archive.js";
 import { type Connection, receive, release } from "../../server/src/table.js";
@@ -93,6 +94,30 @@ export class MatchObject extends DurableObject {
 
   summary(seatToken: string): MatchSummary | null {
     return this.room?.summary(seatToken) ?? null;
+  }
+
+  // For the owner's dashboard in admin/, which reaches this object through a binding. No public address leads here.
+
+  /** Returns null when there is no such match. */
+  report(): MatchReport | null {
+    return this.room && reportOn(this.room.save());
+  }
+
+  async end(): Promise<void> {
+    this.room?.end(Date.now());
+    await this.settle();
+  }
+
+  /** Also changes finished games that aren't in the database yet. Returns whether anyone here had that name. */
+  async replaceName(from: string, to: string): Promise<boolean> {
+    for (const game of this.unsent.values()) {
+      if (game.record.whiteName === from) game.record.whiteName = to;
+      if (game.record.blackName === from) game.record.blackName = to;
+      this.ctx.storage.kv.put(`${UNSENT_KEY}${game.id}`, game);
+    }
+    const isFound = this.room?.replaceName(from, to) ?? false;
+    await this.settle();
+    return isFound;
   }
 
   private attempt<T>(action: (room: MatchRoom) => T): Result<T> {

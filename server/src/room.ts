@@ -193,6 +193,25 @@ export class MatchRoom {
     this.close(index, now);
   }
 
+  /** The owner of the site closes the match. Players are told that it ended, as when it stands still for too long. */
+  public end(now: number): void {
+    if (!this.data.isClosed) this.close(null, now);
+  }
+
+  /** Gives everyone here with that name another one, and shows it to whoever is connected. Returns whether anyone had it. */
+  public replaceName(from: string, to: string): boolean {
+    const seats = this.data.seats.filter((seat) => seat?.name === from) as Seat[];
+    for (const seat of seats) seat.name = to;
+    if (seats.length === 0 || !this.game || this.data.isClosed) return seats.length > 0;
+    for (const index of [0, 1] as const) {
+      if (!this.seat(index).connected) continue;
+      this.describeMatch(index);
+      this.sendResult(index);
+    }
+    for (const message of this.describeToWatcher()) this.options.send("watchers", message);
+    return true;
+  }
+
   /** The match in a player's own list, or null when it has nothing more to tell them. */
   public summary(token: string): MatchSummary | null {
     const index = this.data.seats.findIndex((seat) => seat?.token === token) as SeatIndex | -1;

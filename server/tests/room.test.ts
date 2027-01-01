@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { ClientMessage, MatchLength, parseClientMessage, parseMatchLength, parsePlayerName, PROTOCOL_VERSION, ServerMessage } from "../src/protocol.js";
 import { EventType } from "../src/record.js";
+import { reportOn } from "../src/report.js";
 import { CLOSED_MEMORY_MS, IDLE_LIMIT_MS, INVITE_LIMIT_MS, type KeptGame, MatchRoom, Place, SavedRoom } from "../src/room.js";
 import { Connection, MAX_WATCHERS, receive, release } from "../src/table.js";
 
@@ -493,5 +494,58 @@ describe("watching", () => {
     expect(old.last("error").code).toBe("UPDATE_REQUIRED");
     for (let i = 0; i < MAX_WATCHERS; i++) host.watch();
     expect(host.watch()).toMatchObject({ isClosed: true, place: null });
+  });
+});
+
+describe("the owner's dashboard", () => {
+  it("sees how a match is going, but never what opens a seat", () => {
+    const host = new TestHost();
+    const annToken = host.room.hostGrant().seatToken;
+    expect(reportOn(host.room.save())).toMatchObject({ code: "ABC234", status: "waiting", turn: null, players: [{ name: "Ann", isHere: false }] });
+
+    const bobToken = host.join("Bob");
+    host.room.assign(bobToken, "bob-id");
+    host.connect(bobToken);
+    const report = reportOn(host.room.save());
+    expect(report).toMatchObject({ status: "playing", matchLength: 3, phase: expect.any(String), cube: 1, leftBy: "" });
+    expect(report.players).toEqual([
+      { name: "Ann", color: "white", score: 0, isHere: false, playerId: "" },
+      { name: "Bob", color: "black", score: 0, isHere: true, playerId: "bob-id" },
+    ]);
+    for (const token of [annToken, bobToken]) expect(JSON.stringify(report)).not.toContain(token);
+  });
+
+  it("can close a match, which tells everyone there", () => {
+    const host = new TestHost();
+    const ann = host.connect(host.room.hostGrant().seatToken);
+    const bobToken = host.join("Bob");
+    const watcher = host.watch();
+    host.room.end(host.now);
+    host.room.end(host.now + 5_000);
+    host.reload();
+    for (const client of [ann, watcher]) expect(client.messages.filter((m) => m.type === "match_closed")).toEqual([{ type: "match_closed", opponentLeft: false }]);
+    expect(reportOn(host.room.save())).toMatchObject({ status: "closed", leftBy: "", updatedAt: host.now / 1000 });
+    expect(host.room.seatOf(bobToken)).toBeNull();
+    expect(host.room.summary(bobToken)).toMatchObject({ status: "closed", opponentLeft: false });
+  });
+
+  it("can replace a name, in the match and in its next records", () => {
+    const host = new TestHost(1);
+    const ann = host.connect(host.room.hostGrant().seatToken);
+    expect(host.room.replaceName("Ann", "Anna")).toBe(true);
+    expect(ann.types()).toEqual(["waiting"]);
+
+    const bob = host.connect(host.join("Rude"));
+    const watcher = host.watch();
+    expect(host.room.replaceName("rude", "Player")).toBe(false);
+    expect(host.room.replaceName("Rude", "Player")).toBe(true);
+    host.reload();
+    expect(ann.last("match_resumed").opponentName).toBe("Player");
+    expect(bob.last("match_resumed").opponentName).toBe("Anna");
+    expect(watcher.last("watching")).toMatchObject({ whiteName: "Anna", blackName: "Player", isNewGame: false });
+
+    bob.say({ type: "resign" });
+    ann.say({ type: "resign" });
+    expect(host.games[0].record).toMatchObject({ whiteName: "Anna", blackName: "Player" });
   });
 });
