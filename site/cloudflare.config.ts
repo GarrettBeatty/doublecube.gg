@@ -25,6 +25,12 @@ export default defineConfig(({ mode }) => {
       },
       env: {
         ASSETS: bindings.assets(),
+        // Its tables are in migrations/.
+        DATABASE: bindings.d1(
+          isStaging
+            ? { name: "doublecube-staging", id: "59312e52-54f2-4941-b036-e07cfe22eab5" }
+            : { name: "doublecube", id: "e5d923ec-d6ef-4bfc-b79c-27020cb78f67" },
+        ),
         MATCHES: bindings.durableObject({ worker: name, exportName: "MatchObject" }),
         LOBBY: bindings.durableObject({ worker: name, exportName: "LobbyObject" }),
         PLAYERS: bindings.durableObject({ worker: name, exportName: "PlayerObject" }),

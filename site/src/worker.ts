@@ -76,7 +76,10 @@ function directory(env: Env): Directory {
     checkIn: (session) => env.LOBBY.getByName("everyone").checkIn(session),
     createPlayer: (id, secretHash) => env.PLAYERS.getByName(id).create(secretHash),
     seatsOf: (id, secretHash) => env.PLAYERS.getByName(id).seats(secretHash),
-    addSeat: (id, seat) => env.PLAYERS.getByName(id).addSeat(seat),
+    addSeat: async (id, seat) => {
+      await env.PLAYERS.getByName(id).addSeat(seat);
+      await env.MATCHES.getByName(seat.roomCode).assign(seat.seatToken, id);
+    },
     dropSeats: (id, seatTokens) => env.PLAYERS.getByName(id).dropSeats(seatTokens),
   };
 }

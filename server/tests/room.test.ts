@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { ClientMessage, MatchLength, parseClientMessage, parseMatchLength, parsePlayerName, PROTOCOL_VERSION, ServerMessage } from "../src/protocol.js";
-import { EventType, type GameRecord } from "../src/record.js";
-import { CLOSED_MEMORY_MS, IDLE_LIMIT_MS, INVITE_LIMIT_MS, MatchRoom, Place, SavedRoom } from "../src/room.js";
+import { EventType } from "../src/record.js";
+import { CLOSED_MEMORY_MS, IDLE_LIMIT_MS, INVITE_LIMIT_MS, type KeptGame, MatchRoom, Place, SavedRoom } from "../src/room.js";
 import { Connection, MAX_WATCHERS, receive, release } from "../src/table.js";
 
 class Client implements Connection {
@@ -45,7 +45,7 @@ class Client implements Connection {
 class TestHost {
   public now = 1_000_000;
   public readonly clients = new Set<Client>();
-  public readonly games = new Map<number, GameRecord>();
+  public readonly games: KeptGame[] = [];
   public room: MatchRoom;
 
   constructor(length: MatchLength = 3) {
@@ -57,7 +57,7 @@ class TestHost {
       send: (to: Place, message: ServerMessage) => {
         for (const client of this.clients) if (client.place === to) client.send(message);
       },
-      keepGame: (number: number, game: GameRecord) => void this.games.set(number, game),
+      keepGame: (game: KeptGame) => void this.games.push(game),
     };
   }
 
@@ -293,7 +293,7 @@ describe("a match", () => {
     play();
     host.now += 60_000;
     bob.say({ type: "resign" });
-    expect(host.games.get(1)).toMatchObject({
+    expect(host.games[0].record).toMatchObject({
       whiteName: "Ann",
       blackName: "Bob",
       matchLength: 3,
@@ -303,11 +303,24 @@ describe("a match", () => {
       points: 1,
       finishedAt: Math.floor(host.now / 1000),
     });
-    expect(host.games.get(1)!.events.map((event) => event.type)).toEqual([EventType.roll, EventType.move, EventType.resign]);
+    expect(host.games[0].record.events.map((event) => event.type)).toEqual([EventType.roll, EventType.move, EventType.resign]);
 
     for (const player of [ann, bob]) player.say({ type: "next_game" });
     bob.say({ type: "resign" });
-    expect(host.games.get(2)).toMatchObject({ whiteScore: 1, gameNumber: 2 });
+    expect(host.games[1].record).toMatchObject({ whiteScore: 1, gameNumber: 2 });
+  });
+
+  it("knows whose games they are, also after a rematch has swapped the colors", () => {
+    host.room.assign(tokens.get(ann)!, "ann-id");
+    host.room.assign(tokens.get(bob)!, "bob-id");
+    for (let game = 0; game < 4; game++) {
+      bob.say({ type: "resign" });
+      for (const player of [ann, bob]) player.say({ type: game === 2 ? "rematch" : "next_game" });
+    }
+    const colorsOfAnn = host.games.map(({ players }) => players.find(({ playerId }) => playerId === "ann-id")?.color);
+    expect(colorsOfAnn).toEqual(["white", "white", "white", "black"]);
+    expect(new Set(host.games.map(({ id }) => id)).size).toBe(4);
+    expect(new Set(host.games.map(({ matchId }) => matchId)).size).toBe(1);
   });
 
   it("finishes a game that began before games were kept, and keeps the ones after it", () => {
@@ -317,10 +330,10 @@ describe("a match", () => {
     host.restore(old);
     bob.say({ type: "resign" });
     expect(ann.last("game_over").match.whiteScore).toBe(1);
-    expect(host.games.size).toBe(0);
+    expect(host.games).toEqual([]);
     for (const player of [ann, bob]) player.say({ type: "next_game" });
     bob.say({ type: "resign" });
-    expect([...host.games.keys()]).toEqual([1]);
+    expect(host.games).toHaveLength(1);
   });
 
   it("waits for the answer to a double from the player who has to give it", () => {

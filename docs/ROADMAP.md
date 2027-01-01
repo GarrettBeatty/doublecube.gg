@@ -17,7 +17,7 @@ What could come next, as of 2026-12-31. [DESIGN.md](DESIGN.md) and [MATCHMAKING.
 - A live count of players online
 - Save and resume, a history of the last 20 local games, replays and game review
 - A score, a luck meter and a skill trend in game review
-- Online games kept with their moves for as long as the match is, in the form that replays use
+- Finished online games stored for good, with every move, in the form that replays use
 - Shared rule tests, which keep the game and the server in agreement
 - Nine color themes, and a theme editor for making your own
 - Layouts for desktop, phone portrait and phone landscape
@@ -30,7 +30,6 @@ Work from the top. On 2026-12-31 the owner put online play ahead of the remainin
 
 | # | Item | Done when |
 |---|---|---|
-| 3 | **Store finished games** | Results and moves of finished matches are in a D1 database, written once even if a write is retried, and staging has a database of its own |
 | 4 | **Online history, replay and review** | A player finishes an online game, reopens the game, and can replay and review it |
 | 5 | **Leaving counts as a loss** | Whoever leaves a match that has started loses it, both players see why, and the stored result says so |
 | 6 | **Proper resigning** | A player can offer a single game, gammon or backgammon, and the other accepts or refuses, online and against the computer |

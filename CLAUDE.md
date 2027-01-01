@@ -38,6 +38,7 @@ cp -Rc <main folder>/unity-client/Library unity-client/Library
 - The server decides dice and legal moves. The rules exist twice, in C# (`unity-client/Assets/Scripts/Core`) and TypeScript (`server/src/rules.ts`): change both together, then run `npm run make-rules-cases` in `server/` and both test suites.
 - `server/src` stays free of Cloudflare imports, so that self-hosting keeps working. Cloudflare code goes in `site/src`.
 - Matches in progress survive a release. Stored data and messages only gain optional fields. Anything else needs a converter and a test with data in the old form, and a raised `PROTOCOL_VERSION` if older games would misunderstand it.
+- Database changes are new numbered files in `site/migrations/`. Never edit one that has been applied. The release doesn't apply them: do that yourself before pushing code that needs them, to staging first, with `npx cf d1 migrations apply <database ID>` in `site/` (the IDs are in `cloudflare.config.ts`; add `--local` for the local copy). Only add tables, columns and indexes, so that the version that is live keeps working.
 - A rollback brings back code, not data. So the previous version must be able to read what the new one stores.
 - Nothing is sent to analytics before the player agrees. Invite codes, seat tokens and player secrets never go into logs, analytics or addresses, apart from the code in an invite link.
 - Don't copy code, weights or tables from GNU Backgammon. It is GPL and this project is MIT.

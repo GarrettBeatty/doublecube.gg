@@ -81,7 +81,10 @@ export function createAppServer(heartbeatIntervalMs = HEARTBEAT_INTERVAL_MS): Ap
     checkIn: async (session) => presence.checkIn(session, Date.now()),
     createPlayer: async (id, secretHash) => void players.set(id, PlayerRecord.create(secretHash, Date.now())),
     seatsOf: async (id, secretHash) => players.get(id)?.seats(secretHash) ?? null,
-    addSeat: async (id, seat) => playerOf(id).addSeat(seat),
+    addSeat: async (id, seat) => {
+      playerOf(id).addSeat(seat);
+      tableOf(seat.roomCode).room.assign(seat.seatToken, id);
+    },
     dropSeats: async (id, seatTokens) => playerOf(id).dropSeats(seatTokens),
   };
 

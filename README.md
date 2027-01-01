@@ -114,7 +114,9 @@ For a copy of your own, change the two addresses in the workflow. It needs these
 
 When updating Unity, change the version in the workflow's `IMAGE` too.
 
-`site/cloudflare.config.ts` holds the domain, which must be in the Cloudflare account you sign in to.
+Finished online games go to a Cloudflare D1 database. For a copy of your own, create two with `npx cf d1 create --name <name>`, put their IDs in `site/cloudflare.config.ts`, and run `npx cf d1 migrations apply <ID>` for each.
+
+`site/cloudflare.config.ts` also holds the domain, which must be in the Cloudflare account you sign in to.
 
 ## Enabling Optional SDKs (Firebase, Crashlytics, AdMob)
 

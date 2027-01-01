@@ -147,7 +147,7 @@ The same list drives live play, animation, saving, reconnecting, undo, history, 
 
 Undo is an event too. The history screen hides undone moves; the log keeps them.
 
-**Exists for local games** (`GameEvent`, `LocalGame`, `GameRecord` in `Core/`). Field names there differ from the example above, and match details sit beside the list instead of in a `start` event. **Also exists on the server** (`record.ts`), which writes the same `GameRecord` format. Moves that were taken back are left out there. Finished games are stored beside their match, as `game:1`, `game:2` and so on, and deleted with it after three days. Nothing sends them to players yet.
+**Exists for local games** (`GameEvent`, `LocalGame`, `GameRecord` in `Core/`). Field names there differ from the example above, and match details sit beside the list instead of in a `start` event. **Also exists on the server** (`record.ts`), which writes the same `GameRecord` format. Moves that were taken back are left out there. Finished games go to the database (3.5). Nothing sends them to players yet.
 
 ### 3.2 Overview
 
@@ -214,20 +214,22 @@ Every connection starts with `{ "type": "hello", "protocol": 4, "seatToken": "â€
 
 ### 3.5 Shared data (D1)
 
+**Exists:** `games` and `game_players`, in one database for the live site and one for staging. `site/migrations/` has the exact tables. Each game is one row with its whole record as JSON, which names both players and holds the score and every move. `game_players` finds a player's games.
+
+The match keeps a finished game itself until the database has it, and tries again every five minutes. Storing one twice changes nothing. The rest below is the plan:
+
 ```sql
 players        (id, display_name, secret_hash, created_at, deleted_at)
 identities     (provider, subject, player_id)            -- Apple or Google, optional
 ratings        (player_id, rating, experience, updated_at)
 matches        (id, length, rated, winner_color, ended_reason, ended_at)
 match_players  (match_id, color, player_id, score, rating_before, rating_after, error_rate)
-games          (match_id, game_no, winner_color, win_type, points, dice_proof, log)
 puzzles        (day, position, answer, analysis)
 puzzle_results (day, player_id, score)
 friends        (player_id, friend_id, status)
 ```
 
-- `log` is a whole game's events in one compressed row, so history costs one read per game.
-- A D1 database holds at most 10 GB. Old logs can move to R2 without changing the API.
+- A D1 database holds at most 10 GB, which is over a million games at about 8 KB each. Old records can move to R2 without changing the API.
 
 ### 3.6 The engine
 
@@ -355,7 +357,7 @@ Why this order:
 
 ## 6. Known gaps today
 
-- Online games can't be replayed. The server keeps them, but doesn't send them to players yet.
+- Online games can't be replayed. The server stores them, but doesn't send them to players yet.
 - Resigning always costs a single game, even when losing a gammon.
 - There's no turn clock online.
 - Leaving an online match gives nobody the win.

@@ -122,7 +122,7 @@ function recordCases(length: MatchLength): RecordCase[] {
       if ("state" in message) [state, position] = [message.state, boardText(message.state)];
       if (message.type === "game_over") found.at(-1)!.end = position;
     },
-    keepGame: (_, record) => found.push({ record, end: "" }),
+    keepGame: ({ record }) => found.push({ record, end: "" }),
   });
   room.connect(0);
   room.join("Bob", 0);

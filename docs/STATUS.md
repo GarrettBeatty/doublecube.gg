@@ -8,7 +8,7 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 |---|---|---|
 | Google sign-in credentials, made with the garrettbdev account | Only the owner can create them | Sign-in with Google |
 | Apple Developer membership and sign-in key | Costs money, and only the owner can create them | Sign-in with Apple, App Store |
-| Read and approve a privacy policy | It's a legal text. A draft will come with the accounts work | Opening sign-in to players |
+| Read and approve a privacy policy | It's a legal text. It has to say that finished online games are kept for good, with the players' names. A draft will come with the accounts work | Opening sign-in to players |
 | The Firebase Unity SDK, a 686 MB download | Set aside while online play comes first. Nobody has approved the download | Analytics in the phone apps |
 | Try the game on a real iPhone and Android phone | Nothing has been tested on one | App store releases |
 
@@ -16,15 +16,16 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 
 | Item | Mostly changes |
 |---|---|
-| Store finished games, then the rest of the match queue in order | `server/src/room.ts`, `protocol.ts`, `site/src/match-object.ts`, online sessions in the game |
+| Online history, replay and review, then the rest of the match queue in order | `server/src/room.ts`, `protocol.ts`, `site/src/match-object.ts`, online sessions in the game |
 | Find an opponent, the server's part, switched off | New matchmaker files in `server/src` and `site/src`, the route in `worker.ts` |
 | Daily puzzle | New files in the game's `Core/` and `UI/` |
 | A font with more characters | The game's fonts |
 
 ## Finished
 
+- **2027-01-01: Finished online games are stored for good**, in a database. A game waits in its match when the database has trouble. On a self-hosted server they are still lost when it stops.
 - **2027-01-01: Updated dependencies.** TypeScript 7.1, and Node 26 in the Docker image, the type definitions and the release workflow. Node 26 is the newest long-term support release, until April 2029. No code had to change.
-- **2027-01-01: Online games are recorded.** The server keeps every finished game with its moves, and the game's tests replay them. Players can't see them yet. Games already in progress finish as before, without a record.
+- **2027-01-01: Online games are recorded.** The server writes down every move, and the game's tests replay such records. Players can't see them yet. Games already in progress finish as before, without a record.
 - **2027-01-01: Shared rule tests.** They found one disagreement. With a single checker left, the server made players use both dice even when one would win. Now one is enough, as in the game.
 - **2026-12-31: Set up for working unattended.** Working rules, this file, an ordered queue, a staging site, a check after every release that brings back the previous version if it fails, an hourly check, and error logs.
 

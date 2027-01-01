@@ -45,6 +45,7 @@ export interface Directory {
   createPlayer(id: string, secretHash: string): Promise<void>;
   /** Returns null when there is no such player, or the secret is wrong. */
   seatsOf(id: string, secretHash: string): Promise<SeatGrant[] | null>;
+  /** Gives a seat to a player. The match notes it too, for the history of their games. */
   addSeat(id: string, seat: SeatGrant): Promise<void>;
   dropSeats(id: string, seatTokens: string[]): Promise<void>;
 }

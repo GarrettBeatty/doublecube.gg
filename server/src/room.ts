@@ -25,6 +25,8 @@ interface Seat {
   connected: boolean;
   /** Whether this player has been shown the start of the current game. */
   sawStart: boolean;
+  /** Missing in older matches. */
+  playerId?: string;
 }
 
 /** Plain data, so a host can store it and carry on after a restart. */
@@ -44,6 +46,16 @@ export interface SavedRoom {
   leftBy: SeatIndex | null;
   /** How many games have been recorded, rematches included. Missing in older matches. */
   recorded?: number;
+  /** Never used again, unlike the code. Older matches get one when they need it. */
+  id?: string;
+}
+
+/** A finished game, and whose it is. */
+export interface KeptGame {
+  id: string;
+  matchId: string;
+  record: GameRecord;
+  players: { color: PlayerColor; playerId: string }[];
 }
 
 /** Something the caller asked for that isn't possible, with words to show the player. */
@@ -59,8 +71,8 @@ export class RoomError extends Error {
 export interface RoomOptions {
   send: (to: Place, message: ServerMessage) => void;
   rollDie?: DieRoller;
-  /** Called with each finished game, and its number among all games played in this room, so the host can keep it. */
-  keepGame?: (number: number, game: GameRecord) => void;
+  /** Called with each finished game, so the host can keep it. */
+  keepGame?: (game: KeptGame) => void;
 }
 
 /**
@@ -91,6 +103,7 @@ export class MatchRoom {
         expiresAt: now + INVITE_LIMIT_MS,
         isClosed: false,
         leftBy: null,
+        id: crypto.randomUUID(),
       },
       options,
     );
@@ -135,6 +148,12 @@ export class MatchRoom {
     this.data.seats[1] = seat;
     this.startGame(now);
     return { roomCode: this.data.code, seatToken: seat.token };
+  }
+
+  /** Notes whose seat it is, for the history of their games. */
+  public assign(token: string, playerId: string): void {
+    const seat = this.data.seats.find((seat) => seat?.token === token);
+    if (seat) seat.playerId = playerId;
   }
 
   /** Whose seat a token opens, or null when it opens none. */
@@ -343,8 +362,14 @@ export class MatchRoom {
     const events = this.game?.getEvents();
     if (!this.game || !events) return;
     const names = { whiteName: this.nameOf("white"), blackName: this.nameOf("black") };
+    const matchId = (this.data.id ??= crypto.randomUUID());
     this.data.recorded = (this.data.recorded ?? 0) + 1;
-    this.options.keepGame?.(this.data.recorded, createRecord(events, result, this.match.save(), names, this.game.cubeEnabled, now));
+    this.options.keepGame?.({
+      id: `${matchId}:${this.data.recorded}`,
+      matchId,
+      record: createRecord(events, result, this.match.save(), names, this.game.cubeEnabled, now),
+      players: this.data.seats.flatMap((seat) => (seat?.playerId ? [{ color: seat.color, playerId: seat.playerId }] : [])),
+    });
   }
 
   /** Ends the match and tells everyone except the player who left. */

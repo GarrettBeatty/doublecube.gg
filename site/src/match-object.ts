@@ -1,12 +1,14 @@
 import { DurableObject } from "cloudflare:workers";
 import { matchNotFound } from "../../server/src/api.js";
 import type { MatchInfo, MatchLength, MatchSummary, SeatGrant } from "../../server/src/protocol.js";
-import { MatchRoom, RoomError, type Place, type RoomOptions, type SavedRoom } from "../../server/src/room.js";
+import { type KeptGame, MatchRoom, RoomError, type Place, type RoomOptions, type SavedRoom } from "../../server/src/room.js";
+import { archiveGame } from "./archive.js";
 import { type Connection, receive, release } from "../../server/src/table.js";
 
 const ROOM_KEY = "room";
-/** Followed by the number of a finished game. They are deleted together with the match. */
-const GAME_KEY = "game:";
+/** Followed by the ID of a finished game that isn't in the database yet. */
+const UNSENT_KEY = "unsent:";
+const RETRY_MS = 5 * 60_000;
 
 // The client pings every 8 seconds. Phones often lose signal without closing the connection.
 const CHECK_INTERVAL_MS = 20_000;
@@ -30,19 +32,29 @@ export class MatchObject extends DurableObject {
   private room: MatchRoom | null = null;
   /** What is in storage now, to skip writes that change nothing. */
   private stored = "";
+  private readonly unsent = new Map<string, KeptGame>();
+  private isSending = false;
+  private retryAt = 0;
   private readonly options: RoomOptions = {
     send: (to, message) => {
       for (const connection of this.connections()) if (connection.place === to) connection.send(message);
     },
-    // Together with the match itself, which is stored right after this, or not at all.
-    keepGame: (number, game) => this.ctx.storage.kv.put(`${GAME_KEY}${number}`, game),
+    // Stored together with the match, right after this, or not at all. So no game is lost when the database has trouble.
+    keepGame: (game) => {
+      this.unsent.set(game.id, game);
+      this.ctx.storage.kv.put(`${UNSENT_KEY}${game.id}`, game);
+    },
   };
 
-  constructor(ctx: DurableObjectState, env: unknown) {
-    super(ctx, env as never);
+  constructor(
+    ctx: DurableObjectState,
+    private readonly bindings: { DATABASE: D1Database },
+  ) {
+    super(ctx, bindings as never);
     // Answered by Cloudflare itself, without waking this object. Has to match the client's ping exactly.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"type":"ping"}', '{"type":"pong"}'));
 
+    for (const [, game] of ctx.storage.kv.list<KeptGame>({ prefix: UNSENT_KEY })) this.unsent.set(game.id, game);
     const saved = ctx.storage.kv.get<SavedRoom>(ROOM_KEY);
     if (!saved) return;
     this.room = MatchRoom.restore(saved, this.options);
@@ -72,6 +84,11 @@ export class MatchObject extends DurableObject {
     const result = this.attempt((room) => room.join(name, Date.now()));
     await this.settle();
     return result;
+  }
+
+  async assign(seatToken: string, playerId: string): Promise<void> {
+    this.room?.assign(seatToken, playerId);
+    await this.settle();
   }
 
   summary(seatToken: string): MatchSummary | null {
@@ -127,7 +144,7 @@ export class MatchObject extends DurableObject {
       ws.close(1001, "No longer responding");
     }
 
-    if (this.room && !this.room.tick(now)) {
+    if (this.room && !this.room.tick(now) && this.unsent.size === 0) {
       this.room = null;
       await this.ctx.storage.deleteAlarm();
       await this.ctx.storage.deleteAll();
@@ -145,6 +162,24 @@ export class MatchObject extends DurableObject {
     await this.settle();
   }
 
+  /** Puts finished games in the database, and tries again later if that fails. */
+  private async sendGames(): Promise<void> {
+    if (this.isSending || Date.now() < this.retryAt) return;
+    this.isSending = true;
+    try {
+      for (const game of [...this.unsent.values()]) {
+        await archiveGame(this.bindings.DATABASE, game);
+        this.unsent.delete(game.id);
+        this.ctx.storage.kv.delete(`${UNSENT_KEY}${game.id}`);
+      }
+    } catch (error) {
+      console.error("Couldn't store a finished game:", error);
+      this.retryAt = Date.now() + RETRY_MS;
+    } finally {
+      this.isSending = false;
+    }
+  }
+
   /** Stores the match and makes sure to wake up in time for whatever is next. */
   private async settle(): Promise<void> {
     const saved = this.room?.save();
@@ -155,6 +190,12 @@ export class MatchObject extends DurableObject {
     }
 
     let next = this.room?.nextDeadline ?? Infinity;
+    if (this.unsent.size > 0) {
+      this.ctx.waitUntil(this.sendGames());
+      // A match that could be forgotten waits for its games.
+      const retry = Date.now() + RETRY_MS;
+      next = next <= Date.now() ? retry : Math.min(next, retry);
+    }
     const needsCheck = this.connections().some((connection) => connection.place === null || this.room?.hasStarted);
     if (needsCheck) next = Math.min(next, Date.now() + CHECK_INTERVAL_MS);
     // Waking up too early is harmless, and saves moving the alarm after every message.
