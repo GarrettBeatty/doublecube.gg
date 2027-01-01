@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Directory, handleApi } from "../src/api.js";
+import { GAMES_PER_PAGE, ListedGame } from "../src/history.js";
 import { MAX_MATCHES, PlayerRecord } from "../src/players.js";
 import { PRESENCE_MS, PresenceCounter } from "../src/presence.js";
 import { MatchSummary, SeatGrant } from "../src/protocol.js";
@@ -8,6 +9,7 @@ import { MatchSummary, SeatGrant } from "../src/protocol.js";
 class FakeDirectory implements Partial<Directory> {
   public readonly players = new Map<string, PlayerRecord>();
   public readonly over = new Set<string>();
+  public readonly games = Array.from({ length: GAMES_PER_PAGE + 1 }, (_, i) => ({ id: `game${i}` }) as ListedGame);
   private made = 0;
 
   createMatch = async (): Promise<SeatGrant> => ({ roomCode: `CODE${this.made}`, seatToken: `token${this.made++}` });
@@ -17,6 +19,10 @@ class FakeDirectory implements Partial<Directory> {
   seatsOf = async (id: string, hash: string) => this.players.get(id)?.seats(hash) ?? null;
   addSeat = async (id: string, seat: SeatGrant) => this.players.get(id)!.addSeat(seat);
   dropSeats = async (id: string, tokens: string[]) => this.players.get(id)!.dropSeats(tokens);
+  gamesOf = async (_: string, after: string | null, count: number) => {
+    const start = this.games.findIndex((game) => game.id === after) + 1;
+    return this.games.slice(start, start + count);
+  };
 
   async call(method: string, path: string, auth = "", body?: object) {
     const request = new Request(`http://server/api/${path}`, { method, headers: { Authorization: auth }, body: body && JSON.stringify(body) });
@@ -42,6 +48,16 @@ describe("players", () => {
     expect(matches).toHaveLength(MAX_MATCHES);
     expect(matches[0].seatToken).toBe(`token${MAX_MATCHES}`);
     expect(directory.players.get(me.playerId)!.save().seats).toHaveLength(MAX_MATCHES);
+  });
+
+  it("gives finished games in pages, and says whether there are more", async () => {
+    const directory = new FakeDirectory();
+    const { body: me } = await directory.call("POST", "players");
+    const page = async (query: string) => (await directory.call("GET", `games${query}`, `Bearer ${me.playerId}.${me.secret}`)).body;
+    expect(await page("")).toEqual({ games: directory.games.slice(0, GAMES_PER_PAGE), hasMore: true });
+    expect(await page(`?after=game${GAMES_PER_PAGE - 1}`)).toEqual({ games: directory.games.slice(GAMES_PER_PAGE), hasMore: false });
+    directory.games.pop();
+    expect(await page("")).toMatchObject({ hasMore: false });
   });
 
   it("counts each open game once, until it stops checking in", () => {

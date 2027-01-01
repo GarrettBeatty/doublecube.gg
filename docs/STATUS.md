@@ -16,10 +16,10 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 | Item | Mostly changes |
 |---|---|
 | A new home page, and a game page without the main menu | `site/landing/`, `site/landing.mjs`, the title screen and menus in `unity-client/Assets/Scripts/UI` |
-| Online history, replay and review | `server/src/api.ts`, `server/src/index.ts`, `site/src/directory.ts`, `site/src/archive.ts`, `GameHUD.History.cs` and `GameController.Review.cs` in `unity-client` |
 
 ## Finished
 
+- **2027-01-01: Online games can be replayed and reviewed.** The history screen lists them beside the games against the computer. The list loads when the history is opened, older games follow page by page, and a game that was opened once opens again without a connection. Matches that began before 2027-01-01 may be missing, because nobody noted who played them.
 - **2026-12-31: Turn clock.** Whoever invites a friend can switch it on, and matches between strangers always have it. Running out of time loses the match, also for someone who is away. Matches that were already going have no clock. What was decided along the way is in section 8 of `docs/MATCHMAKING.md`. Not tried yet: a real phone, and whether the warning sound is right.
 - **2027-01-01: A private dashboard for the owner** at `admin.doublecube.gg`, behind Cloudflare's sign-in. It shows how the game is doing, closes matches and replaces offensive names, on the live site or on staging. It is published by hand from `admin/`, not by the release. Its actions were tried on a real match on staging, and the owner has signed in.
 - **2026-12-31: Leaving counts as a loss.** Whoever gives up a match that both players have been in loses it. Both are told why, and so are people watching, and the stored game says so. Matches that were going before this change follow it too.
@@ -29,8 +29,6 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 - **2027-01-01: Finished online games are stored for good**, in a database. A game waits in its match when the database has trouble. On a self-hosted server they are still lost when it stops.
 - **2027-01-01: Updated dependencies.** TypeScript 7.1, and Node 26 in the Docker image, the type definitions and the release workflow. Node 26 is the newest long-term support release, until April 2029. No code had to change.
 - **2027-01-01: Online games are recorded.** The server writes down every move, and the game's tests replay such records. Players can't see them yet. Games already in progress finish as before, without a record.
-- **2027-01-01: Shared rule tests.** They found one disagreement. With a single checker left, the server made players use both dice even when one would win. Now one is enough, as in the game.
-- **2026-12-31: Set up for working unattended.** Working rules, this file, an ordered queue, a staging site, a check after every release that brings back the previous version if it fails, an hourly check, and error logs.
 
 ## Not tested yet
 

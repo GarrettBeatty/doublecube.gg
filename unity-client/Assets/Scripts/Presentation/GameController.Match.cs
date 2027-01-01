@@ -91,7 +91,7 @@ namespace DoubleCube.Presentation
             _boardView.SetHighlights(null, null, PlayerColor.White);
             ClearMoveTrail();
             ShowTitleScreen();
-            if (wasReplay) _hud.ShowHistory(LocalGameStore.LoadGames());
+            if (wasReplay) ShowHistory();
             if (wasLesson) ShowLessonList();
         }
 

@@ -17,7 +17,7 @@ What could come next, as of 2026-12-31. [DESIGN.md](DESIGN.md) and [MATCHMAKING.
 - A turn clock, as an option against friends: 12 free seconds a turn, then a time bank
 - Watching a match live, by the same link that invited the players
 - A live count of players online
-- Save and resume, a history of the last 20 local games, replays and game review
+- Save and resume, a history of online games and the last 20 local ones, replays and game review
 - A score, a luck meter and a skill trend in game review
 - Finished online games stored for good, with every move, in the form that replays use
 - Shared rule tests, which keep the game and the server in agreement
@@ -36,7 +36,6 @@ Work from the top. On 2026-12-31 the owner put online play ahead of the remainin
 |---|---|---|
 | 1 | **Firebase in the phone apps** | Analytics and crash reports from test builds for iPhone and Android arrive in the Firebase console, and nothing is sent before the player agrees. The browser version, its download size and a fresh copy of the repository without the SDK must keep building. See "Keep in mind" in STATUS.md |
 | 3 | **Crash reports from browsers** | A crash or error in the browser version, also one while it loads, shows up in `npm run errors` with the game's version and the kind of browser. Reports go to our own server, limited in number and size, without names, invite codes, tokens or addresses. No outside service and no added cost: the owner decided against Firebase here, because its web version needs a paid plan |
-| 4 | **Online history, replay and review** | A player finishes an online game, reopens the game, and can replay and review it |
 | 6 | **Proper resigning** | A player can offer a single game, gammon or backgammon, and the other accepts or refuses, online and against the computer |
 | 7b | **Quick chat** | In an online match, a player can send one of a few ready-made phrases and reactions, such as "Nice roll", and the other player sees it on the board without it getting in the way. Either can mute the other for the match. The server accepts only phrases it knows, limits how often they are sent, and doesn't store them. It changes the match code, so it comes after leaving and the turn clock |
 | 8 | **Checkable dice** | "Check these dice" proves that a finished game's rolls were fixed before it began. They already come from secure random numbers |
@@ -62,7 +61,6 @@ Updating dependencies and fixing problems that players can see may go ahead of t
 | Feature | What it does | Size |
 |---|---|---|
 | ☐ Find an opponent | Matches you with a stranger while you play the computer. The server's part is done and switched off | M |
-| ☐ Online history, replay and review | The server already keeps the moves. They still have to reach the players | M |
 | ☐ Quick chat | Ready-made phrases and reactions, such as "Nice roll", with a mute button | S |
 | ☐ Typed chat between friends (**idea**) | Only in matches from an invite link, never stored, with mute and report. The owner chose quick chat first | M |
 | ☐ Player profiles | A page with your name, results and settings, on top of today's automatic ID | M |

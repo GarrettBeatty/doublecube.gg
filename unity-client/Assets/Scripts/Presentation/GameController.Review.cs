@@ -73,10 +73,7 @@ namespace DoubleCube.Presentation
         /// <summary>Only the person's own decisions, or both sides' when two people shared this device.</summary>
         private static List<PlayerColor> ReviewedPlayers(ReplaySession replay)
         {
-            var players = new List<PlayerColor>();
-            if (replay.NameOf(PlayerColor.White) == "You") players.Add(PlayerColor.White);
-            if (replay.NameOf(PlayerColor.Black) == "You") players.Add(PlayerColor.Black);
-            if (players.Count > 0) return players;
+            if (replay.Viewer.HasValue) return new List<PlayerColor> { replay.Viewer.Value };
             return new List<PlayerColor> { PlayerColor.White, PlayerColor.Black };
         }
 
@@ -84,7 +81,8 @@ namespace DoubleCube.Presentation
         {
             var rows = new List<ReviewRowModel>();
             // One thing to improve is enough for somebody's very first game.
-            int mistakes = LocalGameStore.GameCount <= 1 ? 1 : MistakesShown;
+            int games = LocalGameStore.GameCount + (_onlineHistory?.Games.Count ?? 0);
+            int mistakes = games <= 1 ? 1 : MistakesShown;
             foreach (ReviewedDecision decision in _review.Costliest(mistakes)) rows.Add(DescribeRow(decision, VerdictName(decision.Verdict)));
             ReviewedDecision highlight = _review.Highlight();
             if (highlight != null) rows.Add(DescribeRow(highlight, "WELL PLAYED"));

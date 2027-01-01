@@ -3,6 +3,7 @@ import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { WebSocket, WebSocketServer } from "ws";
 import { Directory, handleApi, matchNotFound, parseCode } from "./api.js";
+import { GameShelf } from "./history.js";
 import { Matchmaker, QueueConnection } from "./matchmaker.js";
 import { PlayerRecord, unknownPlayer } from "./players.js";
 import { PresenceCounter } from "./presence.js";
@@ -13,7 +14,7 @@ import { Connection, receive, release } from "./table.js";
 const HEARTBEAT_INTERVAL_MS = 10_000;
 const MAX_TIMEOUT_MS = 2 ** 31 - 1;
 
-/** A match with its connections. Matches and players live in memory, so they are gone when this server stops. */
+/** A match with its connections. Matches, players and finished games live in memory, so they are gone when this server stops. */
 class Table {
   public readonly connections = new Set<Connection>();
   public readonly room: MatchRoom;
@@ -59,12 +60,13 @@ export function createAppServer(heartbeatIntervalMs = HEARTBEAT_INTERVAL_MS): Ap
     if (!player) throw unknownPlayer();
     return player;
   };
+  const games = new GameShelf();
   const presence = new PresenceCounter();
   const directory: Directory = {
     async createMatch(code, hostName, length, hasClock) {
       if (tables.has(code)) return null;
       const table = new Table(
-        (send) => MatchRoom.create(code, hostName, length, Date.now(), { send }, hasClock),
+        (send) => MatchRoom.create(code, hostName, length, Date.now(), { send, keepGame: (game) => games.add(game) }, hasClock),
         () => tables.delete(code),
       );
       tables.set(code, table);
@@ -87,6 +89,8 @@ export function createAppServer(heartbeatIntervalMs = HEARTBEAT_INTERVAL_MS): Ap
       tableOf(seat.roomCode).room.assign(seat.seatToken, id);
     },
     dropSeats: async (id, seatTokens) => playerOf(id).dropSeats(seatTokens),
+    gamesOf: async (id, after, count) => games.list(id, after, count),
+    gameOf: async (id, gameId) => games.get(id, gameId),
   };
 
   const queue = new Set<QueueConnection>();

@@ -161,7 +161,8 @@ namespace DoubleCube.Presentation
                     _hud.OnMainMenuFromGameOverClicked += HandleReturnToMenu;
 
                     _hud.OnOpenHistoryClicked += HandleOpenHistory;
-                    _hud.OnHistoryGameClicked += HandleWatchGame;
+                    _hud.OnHistoryGameClicked += HandleHistoryGameClicked;
+                    _hud.OnHistoryPageShown += HandleHistoryPageShown;
                     _hud.OnWatchLastGameClicked += HandleWatchLastGame;
                     _hud.OnReviewLastGameClicked += HandleReviewLastGame;
                     _hud.OnReviewRowClicked += HandleReviewRowClicked;
@@ -201,7 +202,8 @@ namespace DoubleCube.Presentation
                     _hud.OnMainMenuFromGameOverClicked -= HandleReturnToMenu;
 
                     _hud.OnOpenHistoryClicked -= HandleOpenHistory;
-                    _hud.OnHistoryGameClicked -= HandleWatchGame;
+                    _hud.OnHistoryGameClicked -= HandleHistoryGameClicked;
+                    _hud.OnHistoryPageShown -= HandleHistoryPageShown;
                     _hud.OnWatchLastGameClicked -= HandleWatchLastGame;
                     _hud.OnReviewLastGameClicked -= HandleReviewLastGame;
                     _hud.OnReviewRowClicked -= HandleReviewRowClicked;
@@ -285,29 +287,6 @@ namespace DoubleCube.Presentation
         private void OnApplicationPause(bool paused)
         {
             if (paused) PlayerPrefs.Save();
-        }
-
-        // ------------------------------------------------------------------
-        // Game History
-        // ------------------------------------------------------------------
-
-        private void HandleOpenHistory()
-        {
-            _audio.PlayUiClick();
-            _hud.ShowHistory(LocalGameStore.LoadGames());
-        }
-
-        private void HandleWatchGame(GameRecord record)
-        {
-            _audio.PlayUiClick();
-            ReplaySession replay = ReplaySession.Create(record);
-            if (replay == null)
-            {
-                _hud.ShowHistoryMessage("This recording is damaged and can't be played.");
-                return;
-            }
-            OpenSession(replay);
-            replay.Begin();
         }
 
         // ------------------------------------------------------------------

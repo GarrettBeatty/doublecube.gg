@@ -17,6 +17,7 @@ interface Env extends DirectoryEnv {
   CREATE_LIMIT: RateLimit;
   LOOKUP_LIMIT: RateLimit;
   ROUTINE_LIMIT: RateLimit;
+  HISTORY_LIMIT: RateLimit;
 }
 
 // Cloudflare serves the site's files by itself. Only these paths come through here (see cloudflare.config.ts).
@@ -43,7 +44,8 @@ async function api(request: Request, env: Env): Promise<Response> {
 
 /**
  * Creating is limited to stop floods, and looking up codes to stop anyone from guessing open invites. What every open
- * game does by itself a few times a minute has plenty of room, because many players can share one address.
+ * game does by itself a few times a minute has plenty of room, because many players can share one address. Looking
+ * through finished games has a limit of its own, so that it never keeps anyone from joining a match.
  */
 async function isAllowed(request: Request, env: Env): Promise<boolean> {
   if (request.method === "OPTIONS") return true;
@@ -52,7 +54,9 @@ async function isAllowed(request: Request, env: Env): Promise<boolean> {
 }
 
 function limitFor(request: Request, env: Env): RateLimit {
-  switch (`${request.method} ${new URL(request.url).pathname}`) {
+  const { pathname } = new URL(request.url);
+  if (/^\/api\/games(\/|$)/.test(pathname)) return env.HISTORY_LIMIT;
+  switch (`${request.method} ${pathname}`) {
     case "POST /api/matches":
     case "POST /api/players":
       return env.CREATE_LIMIT;

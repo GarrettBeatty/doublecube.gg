@@ -1,3 +1,5 @@
+import type { ListedGame, PlayedGame } from "../../server/src/history.js";
+import type { PlayerColor } from "../../server/src/protocol.js";
 import type { KeptGame } from "../../server/src/room.js";
 
 /** Stores a finished game for good. Storing it again changes nothing, so this can be repeated until it works. */
@@ -12,4 +14,32 @@ export async function archiveGame(database: D1Database, { id, matchId, record, p
         .bind(id, color, playerId, record.finishedAt),
     ),
   ]);
+}
+
+interface GameRow {
+  id: string;
+  color: PlayerColor;
+  record: string;
+}
+
+/** A player's games, newest first, beginning after the game with the ID given. Their moves are left out. */
+export async function listGames(database: D1Database, playerId: string, after: string | null, count: number): Promise<ListedGame[]> {
+  const where = after === null ? "" : "AND (p.finished_at, p.game_id) < (SELECT finished_at, game_id FROM game_players WHERE game_id = ? AND player_id = ?)";
+  const { results } = await database
+    .prepare(
+      `SELECT g.id, p.color, json_remove(g.record, '$.events') AS record FROM game_players p JOIN games g ON g.id = p.game_id
+       WHERE p.player_id = ? ${where} ORDER BY p.finished_at DESC, p.game_id DESC LIMIT ?`,
+    )
+    .bind(playerId, ...(after === null ? [] : [after, playerId]), count)
+    .all<GameRow>();
+  return results.map((row) => ({ ...row, record: JSON.parse(row.record) }));
+}
+
+/** Returns null when there is no such game, or this player wasn't in it. */
+export async function readGame(database: D1Database, playerId: string, gameId: string): Promise<PlayedGame | null> {
+  const row = await database
+    .prepare("SELECT g.id, p.color, g.record FROM game_players p JOIN games g ON g.id = p.game_id WHERE p.game_id = ? AND p.player_id = ?")
+    .bind(gameId, playerId)
+    .first<GameRow>();
+  return row && { ...row, record: JSON.parse(row.record) };
 }

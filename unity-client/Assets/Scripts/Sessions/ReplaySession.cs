@@ -25,21 +25,29 @@ namespace DoubleCube.Sessions
         public GameRecord Record => _record;
         public GameTimeline Timeline => _timeline;
 
+        /// <summary>The color that the person watching had, or null when two people shared this device.</summary>
+        public PlayerColor? Viewer { get; }
+        public override PlayerColor NearSide => Viewer ?? PlayerColor.White;
+
         public override string Notice => Stop == LastStop ? DescribeResult() : null;
 
-        private ReplaySession(GameRecord record, GameTimeline timeline)
+        private ReplaySession(GameRecord record, GameTimeline timeline, PlayerColor? viewer)
         {
             _record = record;
             _timeline = timeline;
+            Viewer = viewer;
             _state = timeline.StateAt(0);
             Match = record.ToMatchState();
         }
 
         /// <summary>Returns null if the recording is damaged.</summary>
-        public static ReplaySession Create(GameRecord record)
+        /// <param name="viewer">Needed for online games, whose recordings have both players' names.</param>
+        public static ReplaySession Create(GameRecord record, PlayerColor? viewer = null)
         {
             GameTimeline timeline = GameTimeline.Create(record);
-            return timeline == null ? null : new ReplaySession(record, timeline);
+            if (viewer == null && record.whiteName == "You") viewer = PlayerColor.White;
+            if (viewer == null && record.blackName == "You") viewer = PlayerColor.Black;
+            return timeline == null ? null : new ReplaySession(record, timeline, viewer);
         }
 
         /// <summary>Call once, after subscribing to the session's events.</summary>
@@ -52,7 +60,7 @@ namespace DoubleCube.Sessions
 
         public override string NameOf(PlayerColor color)
         {
-            return _record.NameOf(color);
+            return color == Viewer ? "You" : _record.NameOf(color);
         }
 
         public override bool IsLocalPlayer(PlayerColor color)
@@ -113,7 +121,7 @@ namespace DoubleCube.Sessions
         private void Announce(GameEvent e, BoardState before)
         {
             string name = NameOf(e.player);
-            bool isYou = name == "You";
+            bool isYou = e.player == Viewer;
             switch (e.type)
             {
                 case GameEventType.Roll:
@@ -155,7 +163,7 @@ namespace DoubleCube.Sessions
 
         private string DescribeResult()
         {
-            string matchLoss = _record.DescribeMatchLoss();
+            string matchLoss = _record.DescribeMatchLoss(Viewer);
             if (matchLoss != null) return matchLoss;
             string name = NameOf(_record.winner);
             string how = _record.events[_record.events.Count - 1].type == GameEventType.Drop ? " by a dropped double"
@@ -163,7 +171,7 @@ namespace DoubleCube.Sessions
                        : _record.winType == WinType.Gammon ? " with a gammon"
                        : _record.winType == WinType.Backgammon ? " with a backgammon"
                        : "";
-            return $"{name} {(name == "You" ? "win" : "wins")}{how}: {_record.points} point{(_record.points == 1 ? "" : "s")}.";
+            return $"{name} {(_record.winner == Viewer ? "win" : "wins")}{how}: {_record.points} point{(_record.points == 1 ? "" : "s")}.";
         }
     }
 }

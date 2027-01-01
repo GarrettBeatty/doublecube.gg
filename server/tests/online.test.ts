@@ -1,6 +1,7 @@
 import { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { WebSocket } from "ws";
+import type { GameList, PlayedGame } from "../src/history.js";
 import { createAppServer } from "../src/index.js";
 import {
   ClientMessage,
@@ -210,10 +211,39 @@ describe("playing online", () => {
     expect(await call("POST", "/presence", { session: "x" })).toMatchObject({ status: 400 });
   });
 
-  it("plays a whole game", async () => {
+  it("plays a whole game, which then is in the history of its players only", async () => {
     await playGame(...(await startMatch(1)));
+
+    const { game, list } = await latestGame(annId);
+    expect(list).toMatchObject({ hasMore: false });
+    expect(game).toMatchObject({ record: { matchLength: 1, points: expect.any(Number) } });
+    expect([game.record.whiteName, game.record.blackName].sort()).toEqual(["Ann", "Bob"]);
+    expect(game.record).not.toHaveProperty("events");
+
+    const forAnn = await call<PlayedGame>("GET", `/games/${game.id}`, undefined, annId);
+    const forBob = await call<PlayedGame>("GET", `/games/${game.id}`, undefined, bobId);
+    expect(forAnn.body.record.events.length).toBeGreaterThan(10);
+    expect(forBob.body).toEqual({ ...forAnn.body, color: forAnn.body.color === "white" ? "black" : "white" });
+    for (const { playerId } of [annId, bobId]) expect(JSON.stringify([list, forAnn.body, forBob.body])).not.toContain(playerId);
+
+    // Players who weren't in a game are tested in archive.test.ts, because servers limit how fast someone can sign up.
+    expect(await call("GET", "/games/unknown", undefined, annId)).toMatchObject({ status: 404, body: { code: "GAME_NOT_FOUND" } });
+    for (const path of ["/games", `/games/${game.id}`]) {
+      for (const who of [undefined, { playerId: annId.playerId, secret: bobId.secret }]) {
+        expect(await call("GET", path, undefined, who)).toMatchObject({ status: 401, body: { code: "UNKNOWN_PLAYER" } });
+      }
+    }
   });
 });
+
+/** The player's history and the newest game in it. Some servers need a moment to store a game. */
+async function latestGame(who: PlayerCredentials) {
+  for (;;) {
+    const { body: list } = await call<GameList>("GET", "/games", undefined, who);
+    if (list.games.length > 0) return { list, game: list.games[0] };
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+}
 
 /** Two players and someone watching, from the opening roll to the end. */
 async function playGame(annSeat: SeatGrant, bobSeat: SeatGrant): Promise<void> {

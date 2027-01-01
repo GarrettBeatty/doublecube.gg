@@ -144,6 +144,8 @@ namespace DoubleCube.Tests
                 "\"events\":[{\"type\":0,\"player\":1,\"a\":6,\"b\":2,\"die\":0},{\"type\":7,\"player\":0,\"a\":0,\"b\":0,\"die\":0}]}";
             GameRecord record = GameRecord.FromJson(json);
             Assert.AreEqual("Ann left the match, so Bob wins the match.", record.DescribeMatchLoss());
+            Assert.AreEqual("Ann left the match, so you win the match.", record.DescribeMatchLoss(record.winner));
+            Assert.AreEqual("You left the match, so Bob wins the match.", record.DescribeMatchLoss(record.winner.Opponent()));
             Assert.AreEqual(3, GameTimeline.Create(record).StopCount);
             Assert.AreEqual("Ann ran out of time, so Bob wins the match.", GameRecord.FromJson(json.Replace("\"left\"", "\"time\"")).DescribeMatchLoss());
             Assert.IsNull(GameRecord.FromJson(json.Replace(",\"endedBy\":\"left\"", "")).DescribeMatchLoss());

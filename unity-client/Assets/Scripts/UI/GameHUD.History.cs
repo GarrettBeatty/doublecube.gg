@@ -21,7 +21,7 @@ namespace DoubleCube.UI
     /// <summary>The list of finished games.</summary>
     public partial class GameHUD
     {
-        private const int HistoryRowsPerPage = 5;
+        public const int HistoryRowsPerPage = 5;
 
         private sealed class HistoryRow
         {
@@ -31,7 +31,10 @@ namespace DoubleCube.UI
         }
 
         public event Action OnOpenHistoryClicked;
-        public event Action<GameRecord> OnHistoryGameClicked;
+        public event Action<HistoryGame> OnHistoryGameClicked;
+
+        /// <summary>Tells how many games the list has up to the end of the page that came on screen.</summary>
+        public event Action<int> OnHistoryPageShown;
         public event Action OnWatchLastGameClicked;
 
         /// <summary>One step back (-1) or forward (1).</summary>
@@ -42,10 +45,11 @@ namespace DoubleCube.UI
         private GameObject _historyModal;
         private readonly List<HistoryRow> _historyRows = new List<HistoryRow>();
         private Text _historyMessage;
+        private Text _historyStatus;
         private Text _historyPageText;
         private Button _historyNewerButton;
         private Button _historyOlderButton;
-        private IReadOnlyList<GameRecord> _historyGames = Array.Empty<GameRecord>();
+        private IReadOnlyList<HistoryGame> _historyGames = Array.Empty<HistoryGame>();
         private SkillHistory _historySkill = new SkillHistory();
         private int _historyPage;
 
@@ -73,10 +77,16 @@ namespace DoubleCube.UI
                     Details = CreateText(button.transform, "Details", "", 16, FontStyle.Normal, Palette.TextMuted,
                         new Vector2(0f, -16f), new Vector2(580f, 26f), TextAnchor.MiddleLeft)
                 });
+                ShrinkToFit(_historyRows[i].Title, 11);
+                ShrinkToFit(_historyRows[i].Details, 10);
             }
 
             _historyMessage = CreateText(card, "HistoryMessage", "", 20, FontStyle.Normal, Palette.TextCream,
                 new Vector2(0f, 40f), new Vector2(560f, 90f), TextAnchor.MiddleCenter);
+
+            _historyStatus = CreateText(card, "HistoryStatus", "", 17, FontStyle.Normal, Palette.TextMuted,
+                new Vector2(0f, -193f), new Vector2(620f, 26f), TextAnchor.MiddleCenter);
+            ShrinkToFit(_historyStatus, 10);
 
             _historyNewerButton = CreateButton(card, "BtnHistoryNewer", "NEWER", new Vector2(-225f, -232f), new Vector2(170f, 48f),
                 Palette.ButtonMid, Palette.TextCream, 17, () => ShowHistoryPage(_historyPage - 1), outlineColor: Palette.ButtonLight);
@@ -90,8 +100,10 @@ namespace DoubleCube.UI
             _historyModal.SetActive(false);
         }
 
+        public bool IsHistoryOpen => _historyModal != null && _historyModal.activeSelf;
+
         /// <param name="games">Finished games, newest first.</param>
-        public void ShowHistory(IReadOnlyList<GameRecord> games)
+        public void ShowHistory(IReadOnlyList<HistoryGame> games)
         {
             _historyGames = games;
             _historySkill = SkillStore.Load();
@@ -102,6 +114,12 @@ namespace DoubleCube.UI
         public void HideHistory()
         {
             _historyModal.SetActive(false);
+        }
+
+        /// <summary>A line below the list, about games that are still on their way.</summary>
+        public void SetHistoryStatus(string status)
+        {
+            _historyStatus.text = status;
         }
 
         /// <summary>Shows a message in place of the list until it is opened again.</summary>
@@ -121,38 +139,44 @@ namespace DoubleCube.UI
                 _historyRows[i].Button.gameObject.SetActive(used);
                 if (!used) continue;
                 _historyRows[i].Title.text = DescribePlayers(_historyGames[index]) + DescribeScore(_historyGames[index]);
-                _historyRows[i].Details.text = DescribeGame(_historyGames[index]);
+                _historyRows[i].Details.text = DescribeResult(_historyGames[index]);
             }
 
-            _historyMessage.text = _historyGames.Count == 0 ? "Games you finish on this device appear here, ready to replay." : "";
+            _historyMessage.text = _historyGames.Count == 0 ? "Games you finish appear here, ready to replay." : "";
             bool hasPages = HistoryPageCount > 1;
             _historyPageText.text = hasPages ? $"{page + 1} / {HistoryPageCount}" : "";
             _historyNewerButton.gameObject.SetActive(hasPages);
             _historyOlderButton.gameObject.SetActive(hasPages);
             SetButtonInteractable(_historyNewerButton, page > 0);
             SetButtonInteractable(_historyOlderButton, page < HistoryPageCount - 1);
+            OnHistoryPageShown?.Invoke((page + 1) * HistoryRowsPerPage);
         }
 
-        private static string DescribePlayers(GameRecord game)
+        private static string DescribePlayers(HistoryGame game)
         {
-            string detail = string.IsNullOrEmpty(game.opponentDetail) ? "" : $" ({game.opponentDetail})";
-            return $"{game.whiteName} vs {game.blackName}{detail}";
+            if (game.Online != null) return $"You vs {game.NameOf(game.Online.Color.Opponent())}  ·  Online";
+            string detail = string.IsNullOrEmpty(game.Record.opponentDetail) ? "" : $" ({game.Record.opponentDetail})";
+            return $"{game.Record.whiteName} vs {game.Record.blackName}{detail}";
         }
 
         /// <summary>Only for games that have been reviewed.</summary>
-        private string DescribeScore(GameRecord game)
+        private string DescribeScore(HistoryGame game)
         {
-            int? score = _historySkill.ScoreOf(game.finishedAt);
+            int? score = _historySkill.ScoreOf(game.Record.finishedAt);
             return score.HasValue ? $"  ·  Score {score}" : "";
         }
 
-        private static string DescribeGame(GameRecord game)
+        private static string DescribeResult(HistoryGame entry)
         {
-            string winner = game.NameOf(game.winner);
+            GameRecord game = entry.Record;
+            string when = DateTimeOffset.FromUnixTimeSeconds(game.finishedAt).LocalDateTime.ToString("d MMM HH:mm", CultureInfo.InvariantCulture);
+            string matchLoss = game.DescribeMatchLoss(entry.Online?.Color);
+            if (matchLoss != null) return $"{matchLoss.TrimEnd('.')}  ·  {when}";
+
+            string winner = entry.NameOf(game.winner);
             string type = game.winType == WinType.Gammon ? "a gammon, " : game.winType == WinType.Backgammon ? "a backgammon, " : "";
             string match = game.matchLength > 1 ? $"  ·  Game {game.gameNumber}, match to {game.matchLength}" : "";
-            DateTime when = DateTimeOffset.FromUnixTimeSeconds(game.finishedAt).LocalDateTime;
-            return $"{winner} won {type}{game.points} point{(game.points == 1 ? "" : "s")}{match}  ·  {when.ToString("d MMM HH:mm", CultureInfo.InvariantCulture)}";
+            return $"{winner} won {type}{game.points} point{(game.points == 1 ? "" : "s")}{match}  ·  {when}";
         }
     }
 }

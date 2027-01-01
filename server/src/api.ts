@@ -1,3 +1,4 @@
+import { GameList, GAMES_PER_PAGE, ListedGame, PlayedGame } from "./history.js";
 import { hashSecret, MAX_MATCHES, unknownPlayer } from "./players.js";
 import {
   MatchInfo,
@@ -22,6 +23,7 @@ const STATUS: Record<string, number> = {
   UNKNOWN_PLAYER: 401,
   NOT_FOUND: 404,
   MATCH_NOT_FOUND: 404,
+  GAME_NOT_FOUND: 404,
   MATCH_FULL: 409,
   TOO_MANY_MATCHES: 409,
   MATCH_CLOSED: 410,
@@ -48,6 +50,11 @@ export interface Directory {
   /** Gives a seat to a player. The match notes it too, for the history of their games. */
   addSeat(id: string, seat: SeatGrant): Promise<void>;
   dropSeats(id: string, seatTokens: string[]): Promise<void>;
+
+  /** A player's finished games, newest first, beginning after the game with the ID given. */
+  gamesOf(id: string, after: string | null, count: number): Promise<ListedGame[]>;
+  /** Returns null when there is no such game, or this player wasn't in it. */
+  gameOf(id: string, gameId: string): Promise<PlayedGame | null>;
 }
 
 export function matchNotFound(): RoomError {
@@ -71,6 +78,9 @@ export function parseCode(text: string): string | null {
  *     GET  /api/matches/{code}                                       ->  MatchInfo
  *     POST /api/matches/{code}/join  *  { playerName }               ->  SeatGrant
  *     POST /api/matches/{code}/clear *                               ->  MatchList, without that match if it was closed
+ *     GET  /api/games                *                               ->  GameList, the player's latest finished games
+ *     GET  /api/games?after={id}     *                               ->  GameList, the ones before that game
+ *     GET  /api/games/{id}           *                               ->  PlayedGame, with its moves
  */
 export async function handleApi(request: Request, directory: Directory): Promise<Response> {
   if (request.method === "OPTIONS") return withCors(new Response(null, { status: 204 }));
@@ -87,8 +97,11 @@ export function errorResponse(error: RoomError): Response {
   return withCors(Response.json({ code: error.code, message: error.message }, { status: STATUS[error.code] ?? 400 }));
 }
 
-async function route(request: Request, directory: Directory): Promise<PresenceInfo | PlayerCredentials | MatchList | SeatGrant | MatchInfo> {
-  const [, api, collection, codeText, action, ...rest] = new URL(request.url).pathname.split("/");
+type Answer = PresenceInfo | PlayerCredentials | MatchList | SeatGrant | MatchInfo | GameList | PlayedGame;
+
+async function route(request: Request, directory: Directory): Promise<Answer> {
+  const { pathname, searchParams } = new URL(request.url);
+  const [, api, collection, codeText, action, ...rest] = pathname.split("/");
   const endpoint = `${request.method} ${collection}${codeText === undefined ? "" : "/code"}${action === undefined ? "" : `/${action}`}`;
   if (api !== "api" || rest.length > 0) throw new RoomError("NOT_FOUND", "Not found.");
 
@@ -142,6 +155,20 @@ async function route(request: Request, directory: Directory): Promise<PresenceIn
       const cleared = matches.filter((match) => match.roomCode === code && match.status === "closed");
       if (cleared.length > 0) await directory.dropSeats(player.id, cleared.map((match) => match.seatToken));
       return { matches: matches.filter((match) => !cleared.includes(match)) };
+    }
+
+    case "GET games": {
+      const player = await identify(request, directory);
+      const games = await directory.gamesOf(player.id, searchParams.get("after"), GAMES_PER_PAGE + 1);
+      return { games: games.slice(0, GAMES_PER_PAGE), hasMore: games.length > GAMES_PER_PAGE };
+    }
+
+    case "GET games/code": {
+      const player = await identify(request, directory);
+      // Whether a game exists is nobody else's business, so both cases get the same answer.
+      const game = await directory.gameOf(player.id, codeText);
+      if (!game) throw new RoomError("GAME_NOT_FOUND", "This game isn't in your history.");
+      return game;
     }
 
     default:

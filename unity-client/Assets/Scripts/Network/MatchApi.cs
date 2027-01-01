@@ -43,6 +43,19 @@ namespace DoubleCube.Network
             return SendAsPlayer(server, $"matches/{code}/clear", new EmptyRequest(), done, failed);
         }
 
+        /// <summary>The player's finished games, newest first and without their moves.</summary>
+        /// <param name="after">The ID of the last game on the page before, or null for the first page.</param>
+        public static IEnumerator ListGames(string server, string after, Action<OnlineGameList> done, Action<string> failed)
+        {
+            return SendAsPlayer(server, after == null ? "games" : $"games?after={after}", null, done, failed);
+        }
+
+        /// <summary>One of the player's finished games, with its moves.</summary>
+        public static IEnumerator LoadGame(string server, string id, Action<OnlineGame> done, Action<string> failed)
+        {
+            return SendAsPlayer(server, $"games/{id}", null, done, failed);
+        }
+
         /// <summary>Tells the server that a game is open, and gets how many are.</summary>
         /// <param name="session">A random ID that is only used until the game closes.</param>
         public static IEnumerator CheckIn(string server, string session, Action<PresenceInfo> done)

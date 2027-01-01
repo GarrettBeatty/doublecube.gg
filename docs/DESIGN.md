@@ -108,7 +108,7 @@ Each one misjudges positions by a set amount and has its own habits, such as lik
   - **The answer** is judged on the device by the engine, with the same verdicts as game review. A gammon counts double. The first answer is the one that counts.
   - **The streak** is the number of days in a row with an answer, right or wrong. It's worked out from the answers, which are all kept on the device. So a clock set wrong and put right again loses nothing, and flying west doesn't break it.
   - **Sharing** gives the number, a row of squares for how close it was, and the streak, but never the play.
-- **Skill trend:** average error per decision over time. It improves as you do, even when the dice are against you. **Built** (`SkillHistory`): each reviewed game gets a score from 0 to 100, where 100 is the engine's own play. The review compares your last games with the ones before. Only reviewed games against the computer with at least five decisions count, and the last 100 are kept on the device.
+- **Skill trend:** average error per decision over time. It improves as you do, even when the dice are against you. **Built** (`SkillHistory`): each reviewed game gets a score from 0 to 100, where 100 is the engine's own play. The review compares your last games with the ones before. Only reviewed games against the computer or online, with at least five decisions count, and the last 100 are kept on the device.
 - **Luck:** a roll's luck is how much better its best play is than the average over all 21 rolls. **Built** (`GameReview.LuckOf`): the review sets it against what your mistakes cost, both as a chance of winning the match. The opening roll is left out.
 
 ### 2.7 Fair dice
@@ -208,6 +208,8 @@ DO = Durable Object: a small single-threaded server with its own database. Each 
 | Quick Match | `WS /ws/queue` → code and seat token when paired |
 | Join | `POST /api/matches/{code}/join` → seat token |
 | Play or rejoin | `WS /ws/match/{code}`, first message carries the token |
+| Finished games | `GET /api/games` → the player's latest 20, without moves. `?after={id}` gives the ones before that game |
+| One finished game | `GET /api/games/{id}` → the same with its moves, for the replay |
 
 Playing and rejoining become the same step, which simplifies the client. Tokens go in a message, never in the URL, because URLs end up in logs.
 
@@ -220,6 +222,8 @@ Every connection starts with `{ "type": "hello", "protocol": 4, "seatToken": "�
 ### 3.5 Shared data (D1)
 
 **Exists:** `games` and `game_players`, in one database for the live site and one for staging. `site/migrations/` has the exact tables. Each game is one row with its whole record as JSON, which names both players and holds the score and every move. `game_players` finds a player's games.
+
+**Reading them.** Players only get games they played in, with the color they had. Any other game gets the same answer as one that doesn't exist, and the opponent's ID is never sent. The list leaves out the moves, which a game asks for when someone opens it. The device remembers the newest 100 in the list and the moves of up to 20 opened games, so those open without a connection. A self-hosted Node server keeps the last 1,000 games in memory.
 
 The match keeps a finished game itself until the database has it, and tries again every five minutes. Storing one twice changes nothing. The rest below is the plan:
 
@@ -375,7 +379,6 @@ Why this order:
 
 ## 6. Known gaps today
 
-- Online games can't be replayed. The server stores them, but doesn't send them to players yet.
 - Resigning always costs a single game, even when losing a gammon.
 - On the self-hosted server, matches and players are lost when it restarts.
 - A player who clears their browser data loses their online matches, because nothing else says who they are until there is a sign-in.

@@ -1,5 +1,6 @@
 import type { Directory } from "../../server/src/api.js";
 import { RoomError } from "../../server/src/room.js";
+import { listGames, readGame } from "./archive.js";
 import type { LobbyObject } from "./lobby-object.js";
 import type { MatchObject, Result } from "./match-object.js";
 import type { PlayerObject } from "./player-object.js";
@@ -8,9 +9,10 @@ export interface DirectoryEnv {
   MATCHES: DurableObjectNamespace<MatchObject>;
   LOBBY: DurableObjectNamespace<LobbyObject>;
   PLAYERS: DurableObjectNamespace<PlayerObject>;
+  DATABASE: D1Database;
 }
 
-/** Where matches and players are kept on Cloudflare: each in an object of its own. */
+/** Where things are kept on Cloudflare: matches and players each in an object of their own, finished games in a database. */
 export function directory(env: DirectoryEnv): Directory {
   return {
     createMatch: (code, hostName, length, hasClock) => env.MATCHES.getByName(code).create(code, hostName, length, hasClock),
@@ -26,6 +28,8 @@ export function directory(env: DirectoryEnv): Directory {
       await env.MATCHES.getByName(seat.roomCode).assign(seat.seatToken, id);
     },
     dropSeats: (id, seatTokens) => env.PLAYERS.getByName(id).dropSeats(seatTokens),
+    gamesOf: (id, after, count) => listGames(env.DATABASE, id, after, count),
+    gameOf: (id, gameId) => readGame(env.DATABASE, id, gameId),
   };
 }
 

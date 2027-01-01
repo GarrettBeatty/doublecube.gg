@@ -38,18 +38,23 @@ namespace DoubleCube.Core
 
         public List<GameEvent> events = new List<GameEvent>();
 
+        /// <summary>False when the moves are missing, or this comes from a newer version of the app.</summary>
+        public bool IsPlayable => version == CurrentVersion && events != null && events.Count > 0 && MatchState.IsSupportedLength(matchLength);
+
         public string NameOf(PlayerColor color)
         {
             return color == PlayerColor.White ? whiteName : blackName;
         }
 
         /// <summary>How the match was lost without being played out, as a sentence, or null when it wasn't.</summary>
-        public string DescribeMatchLoss()
+        /// <param name="viewer">The color of the person reading this, or null when it is nobody's.</param>
+        public string DescribeMatchLoss(PlayerColor? viewer = null)
         {
             string how = endedBy == "left" ? "left the match" : endedBy == "time" ? "ran out of time" : null;
             if (how == null) return null;
-            string winnerName = NameOf(winner);
-            return $"{NameOf(winner.Opponent())} {how}, so {(winnerName == "You" ? "you win" : $"{winnerName} wins")} the match.";
+            PlayerColor loser = winner.Opponent();
+            string winnerText = winner == viewer ? "you win" : $"{NameOf(winner)} wins";
+            return $"{(loser == viewer ? "You" : NameOf(loser))} {how}, so {winnerText} the match.";
         }
 
         public MatchState ToMatchState()
@@ -94,10 +99,7 @@ namespace DoubleCube.Core
             try
             {
                 GameRecord record = JsonUtility.FromJson<GameRecord>(json);
-                bool usable = record != null && record.version == CurrentVersion
-                              && record.events != null && record.events.Count > 0
-                              && MatchState.IsSupportedLength(record.matchLength);
-                return usable ? record : null;
+                return record != null && record.IsPlayable ? record : null;
             }
             catch (ArgumentException)
             {
