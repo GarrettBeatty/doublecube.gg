@@ -9,6 +9,11 @@ on:
     branches: [main]
     paths-ignore: ["**.md"]
   workflow_dispatch:
+    inputs:
+      override:
+        description: Replace versions made in Cloudflare's dashboard. Look first at what was changed there; secrets are kept.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -173,7 +178,7 @@ jobs:
           echo "RELEASE_KEY=$key" >> "$GITHUB_ENV"
           echo "RELEASE_KEY_HASH=$(printf %s "$key" | sha256sum | cut -d' ' -f1)" >> "$GITHUB_ENV"
       - name: Publish to staging
-        run: npm run deploy:staging
+        run: npm run deploy:staging -- ${{ inputs.override && '--force' || '' }}
         working-directory: site
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -186,6 +191,10 @@ jobs:
       - name: Play online on staging
         run: SERVER_URL="$STAGING_URL" npx vitest run tests/online.test.ts --testTimeout 90000 --retry.count 3 --retry.delay 20000
         working-directory: server
+      # Staging only offers to sign in while it has Google's secrets.
+      - name: Check that staging kept its secrets
+        if: inputs.override
+        run: curl -fsS "$STAGING_URL/api/presence" | jq -e '.signInWith and .hasGnubg'
 
   publish:
     name: Publish
@@ -232,7 +241,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       - name: Publish
-        run: npm run deploy
+        run: npm run deploy -- ${{ inputs.override && '--force' || '' }}
         working-directory: site
         env: *cloudflare
       # The game comes first, because it waits until the new version answers everywhere.
