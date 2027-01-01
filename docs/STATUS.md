@@ -48,7 +48,7 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 - Sharing a daily puzzle through a phone's share sheet. Copying the result was tested with a stand-in for the clipboard.
 - No crash report has been read back from Cloudflare's log yet, only from a local copy's. Every release sends one to staging, so after the next release `WORKER=doublecube-staging npm run errors` in `site/` should list "Test of the crash reports".
 - Crash reports from Safari, Firefox and phones. Their stacks look different from Chrome's.
-- Statistics from a real browser on doublecube.gg, and from the phone apps. Traks accepted test events (`connection_test`) with the addresses that the website, the iPhone app and an Android app have, but nobody has looked at how they show up in its dashboard.
+- Statistics from a real browser on doublecube.gg, and from the phone apps. Traks accepted test events (`connection_test`) with the addresses that the website, the iPhone app and an Android app have, but shortly after the release on 2027-01-01 no real events had arrived yet. Six goals are set up in Traks: first match started, first match finished, match finished, came back the next day, came back after a week, and review opened. Its code shows that they match `first_match` sent as true or false, but their counts haven't been compared with real events. Don't make funnels there: the visit's ID changes each time the page loads.
 
 ## Keep in mind
 
