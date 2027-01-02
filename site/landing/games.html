@@ -11,7 +11,7 @@
   <style>
     /* THE SHARED STYLES */
 /* THE RESULTS' STYLES */
-    .wrap { max-width: 900px; }
+    .wrap { max-width: 1080px; }
     main { display: flex; flex-direction: column; gap: 26px; padding-block: 12px 40px; }
     main p { color: var(--soft); }
     h2 { margin: 0 0 12px; font-size: 1.25rem; font-weight: 750; letter-spacing: -.01em; }
@@ -20,42 +20,47 @@
     main .button.main { background: var(--accent); color: #1B120B; }
     .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 
-    .open { display: grid; gap: 10px; }
-    .open li { display: flex; align-items: center; gap: 16px; min-height: 84px; padding: 12px 14px; border: 1px solid transparent; border-radius: 12px; background: var(--shade); }
-    .open .small-board { flex: none; width: 132px; border-radius: 6px; }
+    .open { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 14px; }
+    .open a { display: flex; flex-direction: column; gap: 12px; height: 100%; padding: 12px; border: 2px solid transparent; border-radius: 14px; background: var(--shade); text-decoration: none; }
+    .open .yours { border-color: var(--accent); }
+    .open .small-board { display: block; width: 100%; height: auto; border-radius: 8px; }
+    .open .nobody .small-board { opacity: .4; }
     .open div { flex: 1; }
     .open b { display: block; font-size: 1.125rem; overflow-wrap: anywhere; }
     .open span { display: block; font-size: .9375rem; color: var(--soft); }
-    #yours li { border-color: var(--accent); }
+    .open .action { display: grid; place-items: center; min-height: 46px; padding: 6px 12px; border-radius: 10px; background: var(--key); color: var(--ink); font-size: 1rem; font-weight: 650; text-align: center; overflow-wrap: anywhere; }
+    .open .yours .action { background: var(--accent); color: #1B120B; }
+    .open a:hover .action { filter: brightness(1.12); }
+    .open.short li:nth-child(n + 7) { display: none; }
+    #all { margin-top: 14px; }
 
-    #finished ul { padding-inline: 16px; border-radius: 12px; background: var(--shade); }
-    #finished li + li { border-top: 1px solid var(--line); }
-    #finished li a { display: flex; align-items: center; gap: 14px; min-height: 72px; padding-block: 10px; text-decoration: none; }
+    #finished .top { margin-bottom: 4px; }
+    #finished h2 { margin: 0; }
+    #finished li { border-top: 1px solid var(--line); }
+    #finished li a { display: flex; align-items: center; gap: 4px 18px; min-height: 64px; padding-block: 10px; text-decoration: none; }
     #finished li a:hover b { text-decoration: underline; }
+    #finished .result { flex: none; min-width: 5.6em; font-weight: 700; }
+    #finished .won { color: #A5EBC4; }
+    #finished .lost { color: #FFC6B6; }
     #finished .who { flex: 1; }
     #finished b { display: block; overflow-wrap: anywhere; }
     #finished .who span, #finished .score { font-size: .9375rem; color: var(--soft); }
     #finished .score { white-space: nowrap; }
-    #finished .result { padding: 4px 10px; border-radius: 7px; background: var(--key); font-size: .9375rem; font-weight: 650; white-space: nowrap; }
-    #finished .won { background: #1F4A43; color: #A5EBC4; }
-    #finished .lost { background: #56303F; color: #FFC6B6; }
     #finished .analyze { padding: 8px 12px; border-radius: 9px; background: var(--key); font-size: .9375rem; font-weight: 600; }
-    #finished .end { display: flex; align-items: center; gap: 14px; }
-    .dots { display: flex; gap: 5px; align-items: center; height: 2.025rem; }
+    .dots { display: flex; gap: 5px; align-items: center; }
     .dots i { width: 11px; height: 11px; border-radius: 50%; background: #6FCF97; }
     .dots .lost { border-radius: 2px; background: #FF8A70; }
     #older { margin-top: 12px; }
     #here { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 10px 16px; border: 1px solid var(--line); border-radius: 12px; }
     #here p { flex: 1 1 240px; color: inherit; }
     #here a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
-    @media (max-width: 639px) {
-      .open li { gap: 12px; padding: 10px; }
-      .open .small-board { width: 92px; }
-      main .open .button { min-width: 0; padding-inline: 12px; }
-      #finished ul { padding-inline: 12px; }
-      #finished .analyze { display: none; }
-      #finished .end { flex-direction: column; align-items: flex-end; gap: 4px; }
-    }
+    #none ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 12px; margin-top: 16px; }
+    #none li a { display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; height: 100%; padding: 20px 18px; border-radius: 14px; background: var(--shade); text-decoration: none; }
+    #none .icon { grid-row: span 2; align-self: center; }
+    #none b { font-size: 1.125rem; }
+    #none li a:hover b { text-decoration: underline; }
+    #none small { font-size: .9375rem; color: var(--soft); }
+    @media (max-width: 639px) { #finished .analyze { display: none; } #finished li a { gap: 4px 10px; } #finished .result { min-width: 3em; } }
   </style>
 </head>
 <body>
@@ -73,20 +78,28 @@
       <h1>My games</h1>
       <a class="button main" href="/new">New game</a>
     </div>
-    <ul class="tiles" id="results" hidden></ul>
     <p id="status" role="status">Loading your games...</p>
     <div id="here" hidden>
       <p>You can only see these games in this browser.</p>
       <a href="/sign-in">Sign in to take online games along</a>
     </div>
-    <section id="yours" hidden><h2>Your turn</h2><ul class="open"></ul></section>
-    <section id="playing" hidden><h2>Still playing</h2><ul class="open"></ul></section>
+    <section id="playing" aria-label="Still playing" hidden>
+      <ul class="open short"></ul>
+      <button class="button" id="all" hidden></button>
+    </section>
     <section id="finished" hidden>
-      <h2>Finished</h2>
+      <div class="top"><h2>Finished</h2><div class="dots" id="dots" role="img" hidden></div></div>
       <ul></ul>
       <button class="button" id="older" hidden>Show older games</button>
     </section>
-    <p id="none" hidden>The games you play in this browser show up here.</p>
+    <section id="none" hidden>
+      <p>Your games show up here. Start with one of these:</p>
+      <ul>
+        <li><a href="/new"><!-- ICON computer --><b>Play the computer</b><small>Five levels, from a gentle start to a hard match.</small></a></li>
+        <li><a href="/board?mode=friend"><!-- ICON friend --><b>Play a friend</b><small>Send them a link.</small></a></li>
+        <li><a href="/learn"><!-- ICON moving --><b>Learn to play</b><small>Six short lessons on the real board.</small></a></li>
+      </ul>
+    </section>
   </main>
 
   <!-- FOOTER -->
@@ -113,18 +126,18 @@
     const hasMoved = Number(storage.get("board.imported") ?? 0) >= 5;
 
     function showPlaying(matches) {
-      const [yours, others] = ["yours", "playing"].map((id) => find(id).querySelector("ul"));
-      yours.replaceChildren();
-      others.replaceChildren();
-      const open = matches.filter((match) => match.status === "waiting" || match.status === "playing").sort((a, b) => b.updatedAt - a.updatedAt);
+      const list = find("playing").querySelector("ul");
+      list.replaceChildren();
+      // The ones that wait for the player first, then the latest.
+      const open = matches.filter((match) => match.status === "waiting" || match.status === "playing").sort((a, b) => waitsForYou(b) - waitsForYou(a) || b.updatedAt - a.updatedAt);
       for (const match of open) {
         const address = "/j/" + match.roomCode;
         const length = match.matchLength === 1 ? "One game" : `${match.yourScore}\u2013${match.opponentScore} in a match to ${match.matchLength}`;
         const played = `Played ${ago(match.updatedAt)}`;
-        if (match.status === "waiting") addPlaying(others, "Waiting for a friend", ["Nobody has joined yet", match.matchLength === 1 ? length : `Match to ${match.matchLength}`], "Open", address);
-        else if (match.computerLevel) addPlaying(others, `Computer, level ${match.computerLevel}`, [length, played], "Continue", address, match.board);
-        else if (waitsForYou(match)) addPlaying(yours, match.opponentName, [length, played], "Play", address, match.board);
-        else addPlaying(others, match.opponentName, [length, `${match.opponentName}'s turn`], "Open", address, match.board);
+        if (match.status === "waiting") addPlaying("Waiting for a friend", ["Nobody has joined yet", match.matchLength === 1 ? length : `Match to ${match.matchLength}`], "Open", address, START, "nobody");
+        else if (match.computerLevel) addPlaying(`Computer, level ${match.computerLevel}`, [length, played], "Continue", address, match.board);
+        else if (waitsForYou(match)) addPlaying(match.opponentName, [length, played], "Your turn", address, match.board, "yours");
+        else addPlaying(match.opponentName, [length, played], `${match.opponentName}'s turn`, address, match.board);
       }
       // Lines from the game, such as "vs Computer, level 3  \u00b7  1-0". The one from the Unity game (app/src/import.ts)
       // comes along when the game opens, and waits beside another one. The computer had names before it had levels.
@@ -134,19 +147,32 @@
         const [who, score] = line.split(/\s+\u00b7\s+/);
         const saved = stored(key);
         const state = saved?.game?.state;
-        addPlaying(others, who.replace(/^vs /, ""), [score?.replace("-", "\u2013"), "Saved on this device"], "Continue", address, state && { ...state, yourColor: saved.level ? saved.color : "white" });
+        addPlaying(who.replace(/^vs /, ""), [score?.replace("-", "\u2013"), "Saved on this device"], "Continue", address, state && { ...state, yourColor: saved.level ? saved.color : "white" });
       }
-      for (const list of [yours, others]) list.parentElement.hidden = list.children.length === 0;
+      const count = list.children.length;
+      find("playing").hidden = count === 0;
+      find("all").hidden = count <= 6 || !list.classList.contains("short");
+      find("all").textContent = `Show all ${count} open games`;
     }
 
-    function addPlaying(list, who, details, action, address, board) {
-      const item = add(list, "li");
-      if (board?.points) item.append(drawBoard(board, board.yourColor ?? "white"));
-      const about = add(item, "div");
+    /** How a game begins, from the side of the player with the light checkers. */
+    const START = { points: [2, 0, 0, 0, 0, -5, 0, -3, 0, 0, 0, 5, -5, 0, 0, 0, 3, 0, 5, 0, 0, 0, 0, -2], whiteBar: 0, blackBar: 0 };
+
+    function addPlaying(who, details, action, address, board, kind = "") {
+      const link = add(add(find("playing").querySelector("ul"), "li"), "a", "", { href: address, className: kind });
+      link.append(drawBoard(board?.points ? board : START, board?.yourColor ?? "white"));
+      const about = add(link, "div");
       add(about, "b", who);
       for (const line of details) if (line) add(about, "span", line);
-      add(item, "a", action, { className: list.parentElement.id === "yours" ? "button main" : "button", href: address, ariaLabel: `${action}: ${who}` });
+      add(link, "span", action, { className: "action" });
     }
+
+    find("all").addEventListener("click", () => {
+      const list = find("playing").querySelector("ul");
+      list.classList.remove("short");
+      find("all").hidden = true;
+      list.children[6].firstChild.focus();
+    });
 
     function ago(seconds) {
       const minutes = Math.max(0, Math.floor(Date.now() / 60000 - seconds / 60));
@@ -181,23 +207,13 @@
       games.sort((a, b) => b.record.finishedAt - a.record.finishedAt);
       for (const game of games) addFinished(list, game);
       const decided = games.filter(({ color }) => color).slice(0, 8);
-      dots = decided.length < 2 ? null : { label: `Last ${decided.length} games, newest first`, wins: decided.map(({ record, color }) => (record.winner === 0) === (color === "white")) };
-      showResults();
+      const wins = decided.map(({ record, color }) => (record.winner === 0) === (color === "white"));
+      find("dots").replaceChildren();
+      for (const won of wins) add(find("dots"), "i", "", { className: won ? "won" : "lost" });
+      find("dots").hidden = wins.length < 2;
+      find("dots").title = find("dots").ariaLabel = `Last ${wins.length} games, newest first: ${wins.map((won) => (won ? "won" : "lost")).join(", ")}`;
       find("finished").hidden = games.length === 0;
       find("older").hidden = !hasOlder;
-    }
-
-    let dots = null;
-    let profile = null;
-
-    function showResults() {
-      const row = dots && Object.assign(document.createElement("div"), { className: "dots", role: "img", ariaLabel: dots.wins.map((won) => (won ? "won" : "lost")).join(", ") });
-      for (const won of dots?.wins ?? []) add(row, "i", "", { className: won ? "won" : "lost" });
-      showTiles(find("results"), [
-        { label: "Online matches won", value: profile?.matches > 0 && `${profile.matchesWon} of ${profile.matches}` },
-        { label: "Average score", value: reviews.length > 0 && String(scoreOver(reviews)), note: `In ${reviews.length} reviewed ${reviews.length === 1 ? "game" : "games"}` },
-        { label: dots?.label, value: row },
-      ]);
     }
 
     function addFinished(list, { record, color, address }) {
@@ -206,7 +222,6 @@
       const who = color === "white" ? record.blackName + level : color === "black" ? record.whiteName + level : `${record.whiteName} vs ${record.blackName}`;
       const won = color ? whiteWon === (color === "white") : null;
       const points = `${record.points} ${record.points === 1 ? "point" : "points"}`;
-      const result = won === null ? `${whiteWon ? record.whiteName : record.blackName} won ${points}` : `${won ? "Won" : "Lost"} ${points}`;
 
       const white = record.whiteScore + (whiteWon ? record.points : 0);
       const black = record.blackScore + (whiteWon ? 0 : record.points);
@@ -215,14 +230,12 @@
       const ending = record.endedBy === "left" ? `${loser} left the match` : record.endedBy === "time" ? `${loser} ran out of time` : null;
 
       const link = add(add(list, "li"), "a", "", { href: address });
-      add(link, "span", [...(who || "?")][0].toUpperCase(), { className: "avatar", ariaHidden: "true" });
+      add(link, "span", won === null ? "Played" : won ? "Won" : "Lost", { className: `result ${won === null ? "" : won ? "won" : "lost"}` });
       const about = add(link, "div", "", { className: "who" });
       add(about, "b", who);
-      const details = ending ?? (record.matchLength > 1 ? `${first}\u2013${second}, match to ${record.matchLength}` : "");
-      add(about, "span", [day(record.finishedAt), details].filter(Boolean).join(" \u00b7 "));
-      const end = add(link, "div", "", { className: "end" });
-      if (color && scores.has(record.finishedAt)) add(end, "span", `Score ${scores.get(record.finishedAt)}`, { className: "score" });
-      add(end, "span", result, { className: `result ${won === null ? "" : won ? "won" : "lost"}` });
+      const details = ending ?? (record.matchLength > 1 ? `${first}\u2060\u2013\u2060${second}, match to ${record.matchLength}` : "");
+      add(about, "span", [won === null ? `${whiteWon ? record.whiteName : record.blackName} won ${points}` : points, day(record.finishedAt), details].filter(Boolean).join(" \u00b7 "));
+      if (color && scores.has(record.finishedAt)) add(link, "span", `Score ${scores.get(record.finishedAt)}`, { className: "score" });
       add(link, "span", "Analyze", { className: "analyze" });
     }
 
@@ -254,11 +267,9 @@
         hasOlder = games.value.hasMore;
         showFinished();
       }
-      profile = results.value?.profile;
-      showResults();
       const hasFailed = matches.reason || games.reason;
       showStatus(hasFailed ? "Your online games couldn't be loaded. Reload the page to try again." : "");
-      const hasGames = !find("yours").hidden || !find("playing").hidden || !find("finished").hidden;
+      const hasGames = !find("playing").hidden || !find("finished").hidden;
       find("here").hidden = !hasGames || !results.value?.offersSignIn || results.value.isSignedIn;
       find("none").hidden = Boolean(hasFailed) || hasGames;
     }
