@@ -1,7 +1,7 @@
 import { MATCH_LENGTHS, type ColorChoice, type MatchInfo, type MatchLength, type SeatGrant } from "../../../server/src/protocol";
 import type { SharedGame } from "../../../server/src/history";
 import { feel } from "../feel";
-import { find, points, share } from "../screen";
+import { copyLater, find, points, share } from "../screen";
 import { SITE } from "../settings";
 import { FREE_SECONDS, MINUTES_PER_POINT } from "./clock";
 import { matchAddress } from "./links";
@@ -102,7 +102,11 @@ export function askForInvite(length: MatchLength | undefined, done: (seat: SeatG
     localStorage.setItem(LENGTH_KEY, String(chosen));
     localStorage.setItem(COLOR_KEY, color.value);
     localStorage.setItem(CLOCK_KEY, clock.checked ? "on" : "off");
-    done(await server.createMatch(name, chosen, clock.checked, color.value as ColorChoice));
+    const making = server.createMatch(name, chosen, clock.checked, color.value as ColorChoice);
+    void copyLater(making.then(({ roomCode }) => linkTo(roomCode))).then((isCopied) => {
+      if (isCopied) find("sending").textContent = "The link is copied. Send it to them.";
+    });
+    done(await making);
   });
 }
 

@@ -45,7 +45,7 @@ Most people who want to play backgammon online meet the same three problems: the
 | `/board?mode=computer&level=3&length=3` | Begins a match against the computer, at level 1 to 5, which then has the address `/j/{code}` like every online match. Older links name the level, such as `opponent=odette` |
 | `/board?mode=local&length=3` | Pass and play |
 | `/board?mode=analyze` | Standalone analysis & practice board (live top-5 plays, cube advice, *Test myself*, position editor, and XGID import/share via `#xgid=...`) |
-| `/board?mode=friend` | A new invite for a friend. The matches that are still open are in *My games* |
+| `/board?mode=friend` | A new invite for a friend. Making it also copies the link. The matches that are still open are in *My games* |
 | `/board?mode=opponent` | Finding an opponent. The New game page only links to it where the server pairs strangers |
 | `/board?mode=puzzle` | Today's puzzle |
 | `/board?mode=learn&lesson=hitting` | One lesson, by its ID in `app/src/lessons/lessons.ts`, or the list without one |

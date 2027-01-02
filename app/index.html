@@ -85,11 +85,11 @@
       <fieldset><legend>Your color</legend><div class="chips three"><label><input type="radio" name="color" value="white"><span>White</span></label><label><input type="radio" name="color" value="random" checked><span>Random</span></label><label><input type="radio" name="color" value="black"><span>Black</span></label></div></fieldset>
       <label class="switch"><input type="checkbox" name="clock"> <span>With a clock<small></small></span></label>
       <p class="problem" role="alert"></p>
-      <div class="buttons"><button class="go">Make the link</button><button type="button" class="quiet back">Back</button></div>
+      <div class="buttons"><button class="go">Copy a link</button><button type="button" class="quiet back">Back</button></div>
     </form>
     <div id="open-invite" hidden>
       <h2>Invite your friend</h2>
-      <p>Send them this link. You can also read them the code <b class="code"></b>.</p>
+      <p><span id="sending">Send them this link.</span> You can also read them the code <b class="code"></b>.</p>
       <input class="link" readonly aria-label="The link for your friend">
       <p class="status" role="status"></p>
       <div class="buttons"><button class="go" id="send-link"></button><button class="quiet" id="cancel-invite">Cancel it</button></div>

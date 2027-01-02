@@ -59,6 +59,16 @@ export async function share(text: string, url: string, isLinkOnly = false): Prom
   return navigator.clipboard.writeText(isLinkOnly ? url : text + url).then(() => "Copied", () => "Can't copy");
 }
 
+/** Copies a text that isn't known yet. Call it during the click: Safari doesn't allow copying that begins later. */
+export async function copyLater(text: Promise<string>): Promise<boolean> {
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ "text/plain": text.then((known) => new Blob([known], { type: "text/plain" })) })]);
+    return true;
+  } catch {
+    return false; // The browser doesn't allow it, or there is no text after all.
+  }
+}
+
 /** A button under the instructions of a lesson or puzzle. */
 export function makeButton(label: string, look: string, act: () => void): HTMLButtonElement {
   const button = document.createElement("button");
