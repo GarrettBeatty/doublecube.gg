@@ -88,9 +88,9 @@
       <ol id="rolls"></ol>
       <h2>How they fell</h2>
       <div class="picture">
-        <h3 id="zones-title">Did each number come up a normal number of times?</h3>
+        <h3 id="zones-title">How often did each number come up?</h3>
         <p id="zones-words"></p>
-        <p class="key"><span class="zone">Normal: where 95 of 100 fair results are</span><span>This game</span></p>
+        <p class="key"><span class="zone">Usual range with fair dice</span><span>This game</span></p>
         <ul id="zones"></ul>
       </div>
       <div class="picture">
@@ -156,14 +156,14 @@
     const list = (parts) => (parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`);
 
     /** Two pictures: how often each number came up beside what is normal, and the game among 100 fair ones. */
-    function showFairDice({ faceZone, doublesZone, outside, asUneven, games, place }, { faces, doubles }, rolls) {
+    function showFairDice({ faceZone, doublesZone, outside, asUneven, games, place }, { faces, doubles }, rolls, isFine) {
       const all = [...faces.map((count, i) => [`${i + 1}s`, count, faceZone]), ["Doubles", doubles, doublesZone]];
       const length = Math.max(...all.flatMap(([, count, zone]) => [count, zone[1]])) + 1;
       const percent = (count) => `${(100 * count) / length}%`;
       const verdict = (count, [from, to]) => (count > to ? "high" : count < from ? "low" : "");
       find("zones").replaceChildren(...all.map(([title, count, zone]) => {
         const look = verdict(count, zone);
-        const line = make("li", "", { className: look && "unusual" });
+        const line = make("li");
         const track = make("span", "", { className: "track", ariaHidden: "true" });
         const normal = make("i");
         normal.style.left = percent(zone[0]);
@@ -171,18 +171,20 @@
         const own = make("b");
         own.style.left = percent(count + 0.5);
         track.append(normal, own);
-        line.append(make("b", title), track, make("span", look ? `${count}, ${look}` : String(count), { title: `Normal: ${zone[0]} to ${zone[1]}` }));
+        line.append(make("b", title), track, make("span", look ? `${count}, ${look}` : String(count), { title: `Usual: ${zone[0]} to ${zone[1]}` }));
         return line;
       }));
       const named = (look) => list(all.filter(([, count, zone]) => verdict(count, zone) === look).map(([title]) => (title === "Doubles" ? "doubles" : title)));
       const [high, low] = [named("high"), named("low")];
       const often = Math.round(100 * outside);
-      find("zones-words").textContent = !high && !low ? "Yes. All six numbers and the doubles are in the normal zone."
-        : `Not all. ${[high && `More often than usual: ${high}.`, low && `Less often than usual: ${low}.`].filter(Boolean).join(" ")} Fair dice do that too: in ${often} of 100 games this long, something is outside its zone.`;
+      const words = high && low ? `${high} came up more often than usual, and ${low} less often.` : `${high || low} came up ${high ? "more" : "less"} often than usual.`;
+      // Only luck when the rolls are what the numbers lead to.
+      find("zones-words").textContent = !high && !low ? "All six numbers and the doubles came up about as often as usual."
+        : `${words[0].toUpperCase()}${words.slice(1)} ${isFine ? "That's luck, not the dice: with" : "With"} fair dice, something runs high or low in ${often} of 100 games this long.`;
 
       const inHundred = Math.round(100 * asUneven);
       find("crowd-words").textContent = asUneven >= 0.05 ? `No. Of 100 games with fair dice, ${inHundred} are at least this uneven.`
-        : `It is uncommon. Of 100 games with fair dice, ${inHundred < 1 ? "fewer than 1 is" : inHundred === 1 ? "only 1 is" : `only ${inHundred} are`} this uneven. Among many games, it still happens.`;
+        : `${isFine ? "It's a rare one, but that happens with fair dice too." : "Yes."} Of 100 games with fair dice, ${inHundred < 1 ? "fewer than 1 is" : inHundred === 1 ? "only 1 is" : `only ${inHundred} are`} this uneven.`;
       if (rolls < 15) find("crowd-words").textContent += " But a game this short says little about its dice.";
       // The last column also has everything beyond it.
       const width = (games[97] || 1) / 7;
@@ -232,7 +234,7 @@
         ...both.faces.map((count, i) => row(String(i + 1), [white.faces[i], black.faces[i], count], 2 * rolls.length)),
         row("Doubles", [white.doubles, black.doubles, both.doubles], both.rolls),
       );
-      showFairDice(compareWithFairDice(both.faces, rolls.length), both, rolls.length);
+      showFairDice(compareWithFairDice(both.faces, rolls.length), both, rolls.length, isFine);
     }
 
     const failed = (error) => {
