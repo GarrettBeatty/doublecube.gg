@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Learn backgammon - DoubleCube</title>
+  <meta name="description" content="Learn backgammon in six short lessons on a real board. You make the moves, and a wrong one gets an explanation.">
+  <meta name="theme-color" content="/* PAGE COLOR */">
+  <link rel="canonical" href="https://doublecube.gg/learn">
+  <link rel="icon" href="/icon.png">
+  <link rel="apple-touch-icon" href="/icon.png">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://doublecube.gg/learn">
+  <meta property="og:title" content="Learn backgammon">
+  <meta property="og:description" content="Six short lessons on a real board. You make the moves, and a wrong one gets an explanation.">
+  <meta property="og:image" content="https://doublecube.gg/emblem.jpg">
+  <style>
+    /* THE SHARED STYLES */
+    main { display: grid; gap: 18px; width: 100%; max-width: 860px; margin-inline: auto; padding: clamp(12px, 5vh, 40px) 20px 56px; }
+    h1 + p { margin-top: 8px; color: var(--soft); }
+    h2 { margin: 2px 0; font-size: 1.5rem; font-weight: 750; letter-spacing: -.02em; line-height: 1.2; }
+    #next { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; padding: 22px; border-radius: 14px; background: var(--shade); }
+    #next div { flex: 1 1 260px; }
+    #next p { color: var(--soft); }
+    #next .go { flex: 0 1 200px; min-height: 56px; font-size: 1.1875rem; }
+    @media (max-width: 599px) { #next .go { flex: 1 0 100%; } }
+    .cards { display: grid; margin: 0; padding: 0; list-style: none; }
+    @media (min-width: 600px) { .cards { grid-template-columns: 1fr 1fr; } }
+    /* THE LESSONS' STYLES */
+    .card { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 20px; border: 1px solid var(--line); border-radius: 12px; line-height: 1.35; text-decoration: none; }
+    .card b { display: block; font-size: 1.0625rem; }
+    .card small { font-size: .9375rem; color: var(--soft); }
+    .card:hover b { text-decoration: underline; }
+    .lessons a { position: relative; }
+    .lessons .done .icon { stroke: #6FCF97; }
+    .lessons .done .state { position: absolute; top: 14px; right: 16px; width: auto; height: auto; clip-path: none; color: #6FCF97; font-size: .875rem; font-weight: 650; }
+    .lessons .done b { padding-right: 3.5em; }
+  </style>
+</head>
+<body>
+  <header class="wrap">
+    <a class="name" href="/">DoubleCube</a>
+    <a href="/new">Play</a>
+    <a class="puzzle" href="/board?mode=puzzle"><span><span class="wide">Daily puzzle</span><span class="narrow">Puzzle</span></span></a>
+    <a class="wide" href="/learn" aria-current="page">Learn</a>
+    <a href="/games">My games<span class="badge" id="waiting" role="img" hidden></span></a>
+    <a class="button" id="account" href="/sign-in" hidden></a>
+  </header>
+  <main>
+    <div>
+      <h1>Learn backgammon</h1>
+      <p id="count">Six short lessons on the real board. You make the moves, and a wrong one gets an explanation.</p>
+    </div>
+    <section id="next" aria-label="What to do next">
+      <div><p></p><h2></h2><p></p></div>
+      <a class="go"></a>
+    </section>
+    <ul class="cards lessons"><!-- LESSONS --></ul>
+    <a class="card" href="/board?mode=puzzle"><span><b>Daily puzzle</b><small>One position a day. Find the best play and keep your days in a row going.</small></span><span aria-hidden="true">&rarr;</span></a>
+  </main>
+
+  <!-- FOOTER -->
+
+  <script>
+    /* THE SHARED SCRIPT */
+
+    /* THE LESSONS' PROGRESS */
+
+    // Also when the browser brings the page back after a lesson.
+    addEventListener("pageshow", () => {
+      const lessons = showProgress();
+      for (const { link, isDone } of lessons) link.classList.toggle("done", isDone);
+      const done = lessons.filter(({ isDone }) => isDone).length;
+      if (done > 0) document.getElementById("count").textContent = `${done} of ${lessons.length} lessons done`;
+      const next = lessons.find(({ isDone }) => !isDone);
+      const [above, title, below] = document.querySelector("#next div").children;
+      const button = document.querySelector("#next .go");
+      if (next) {
+        above.textContent = next.part > 0 ? "Go on with" : done > 0 ? "Next lesson" : "Start here";
+        title.textContent = next.link.querySelector("b").textContent;
+        below.textContent = next.link.querySelector("small").textContent;
+        button.textContent = next.part > 0 ? "Continue" : "Start";
+        button.href = next.link.href;
+      } else {
+        above.textContent = "You know backgammon!";
+        title.textContent = "Play a game";
+        below.textContent = "The computer's first level only just learned the rules, too.";
+        button.textContent = "Play";
+        button.href = "/new";
+      }
+    });
+  </script>
+</body>
+</html>

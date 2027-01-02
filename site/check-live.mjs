@@ -19,6 +19,8 @@ async function check() {
   expect((await (await get("/new")).text()).includes("mode=friend"), "The page for a new game is wrong");
   expect((await (await get("/games")).text()).includes("My games"), "The list of games is missing");
 
+  expect((await (await get("/learn")).text()).includes("lesson=moving"), "The page with the lessons is wrong");
+
   const profile = await (await get("/profile")).text();
   expect(profile.includes("Your profile"), "The profile is missing");
   const settings = profile.match(/\/assets\/site-settings-[\w-]+\.js/)?.[0];

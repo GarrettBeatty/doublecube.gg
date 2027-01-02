@@ -6,7 +6,7 @@ import { loadProgress, saveProgress } from "./lessons/progress";
 import { LessonRunner, printed, type Lesson } from "./lessons/runner";
 import { isOff, pathsFrom, quickMove, targetsFrom, withHits } from "./paths";
 import { ask, asStep, find, makeButton, say, wait } from "./screen";
-import { SITE } from "./settings";
+import { HAS_WEBSITE, SITE } from "./settings";
 import type { Move } from "../../server/src/protocol";
 
 const BEFORE_BLACK_ACTS = 1000;
@@ -139,7 +139,7 @@ async function watch(): Promise<void> {
 
 function startLesson(lesson: Lesson): void {
   list.close();
-  find("learning").hidden = false;
+  find("lesson").hidden = find("learning").hidden = false;
   // Loading the page again goes on with this lesson.
   history.replaceState(null, "", `?mode=learn&lesson=${lesson.id}`);
   runner = new LessonRunner(lesson, progress.stepOf(lesson));
@@ -184,6 +184,11 @@ function show(isNewRoll = false): void {
   board.showTrail("white", route ?? (answer ? withHits(game, answer).map(asStep) : []), true);
 
   say(`${lesson.title}  \u00b7  ${index + 1} of ${lesson.steps.length}`, step.text, runner!.feedback, runner!.isPraise ? "praise" : "problem");
+  find("lesson").querySelector(".steps")!.replaceChildren(...lesson.steps.map((_, i) => {
+    const part = document.createElement("i");
+    part.className = i < index || (i === index && isStepDone) ? "found" : i === index ? "now" : "";
+    return part;
+  }));
 
   backButton.textContent = runner!.canRetry ? "Retry" : "Back";
   backButton.disabled = !runner!.canGoBack;
@@ -197,7 +202,9 @@ function show(isNewRoll = false): void {
   main.textContent = (!isStepDone && labels[step.kind ?? ""]) || (index === lesson.steps.length - 1 ? "Finish" : "Continue");
 }
 
+/** The website has a page for them. The phone apps and a game that runs alone show a list over the board. */
 function showList(): void {
+  if (HAS_WEBSITE) return location.assign("/learn");
   const suggested = progress.nextAfter();
   list.querySelector("ol")!.replaceChildren(...LESSONS.map((lesson, i) => {
     const row = document.createElement("li");
@@ -221,7 +228,8 @@ function showList(): void {
 export function start(request: URLSearchParams): void {
   document.title = "Learn backgammon - DoubleCube";
   for (const id of ["playing", "news", "score", "match", "resign"]) find(id).hidden = true;
-  for (const id of ["lesson", "learning"]) find(id).hidden = false;
+  for (const id of ["lesson", "learning", "all-lessons"]) find(id).hidden = false;
+  document.body.classList.add("studying");
 
   const menu = find<HTMLDialogElement>("options");
   find("menu").addEventListener("click", () => menu.showModal());
@@ -242,7 +250,9 @@ export function start(request: URLSearchParams): void {
 
   const wanted = LESSONS.find(({ id }) => id === request.get("lesson"));
   if (wanted) return startLesson(wanted);
+  // Not in the browser's history, so that going back doesn't lead here again.
+  if (HAS_WEBSITE) return location.replace("/learn");
   board.show(new LessonRunner(LESSONS[0]).game.serialize());
-  find("learning").hidden = true;
+  find("lesson").hidden = find("learning").hidden = true;
   showList();
 }

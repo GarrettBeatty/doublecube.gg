@@ -192,17 +192,26 @@ div.play-row:hover { background: rgb(255 255 255 / .1); }
 #lessons small { grid-column: 1; color: var(--soft); font-size: .875rem; font-weight: 500; }
 #lessons span { grid-area: 1 / 2 / 3 / 3; color: var(--soft); font-size: .875rem; }
 
-/* Room for the longest texts, so that the board keeps its size from one step to the next. */
-#lesson { display: grid; grid-template-columns: 1fr auto; align-items: center; align-content: start; gap: 4px 12px; min-height: 9.6em; }
-#lesson p { grid-column: 1 / -1; }
-#all-lessons { min-height: 32px; padding: 0 4px; border: 0; background: none; color: var(--soft); font: 600 .875rem/1.2 system-ui, sans-serif; text-decoration: underline; cursor: pointer; }
-#lesson b { color: var(--soft); font-size: .875rem; }
+/* Lessons and the daily puzzle: what to do, and how far the player is. */
+#lesson { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+#all-lessons { align-self: start; min-height: 32px; padding: 0; border: 0; background: none; color: var(--soft); font-size: .9375rem; }
+#all-lessons:hover { color: var(--ink); text-decoration: underline; }
+#lesson b { color: var(--soft); font-size: .9375rem; }
+#lesson .steps:empty, #lesson p:empty { display: none; }
+#lesson .steps .now { background: var(--accent); }
+#lesson .words { display: grid; gap: 6px; }
 #lesson p { line-height: 1.4; }
-#lesson .task { font-weight: 650; }
+#lesson .task { font-size: 1.125rem; font-weight: 650; }
 #lesson .note { color: var(--soft); }
 #lesson .note.problem { color: #FFB59E; }
 #lesson .note.praise { color: #8FE0AE; }
-#lesson p:empty { display: none; }
+#lesson .grade { color: var(--verdict); font-size: 2rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
+#days { display: grid; gap: 8px; }
+#days p { color: var(--soft); font-size: .9375rem; }
+#days ol { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
+#days li { display: grid; place-items: center; width: 30px; height: 30px; border: 2px solid transparent; border-radius: 50%; background: var(--key); font-size: .8125rem; font-weight: 650; }
+#days .found { background: #6FCF97; color: #14301D; }
+#days .now { border-color: var(--accent); }
 
 .mistake { --verdict: #F2C14E; }
 .blunder { --verdict: #FF6B52; }
@@ -218,8 +227,6 @@ div.play-row:hover { background: rgb(255 255 255 / .1); }
   main { padding: 0 20px 16px; }
   #controls { grid-template-columns: 1fr minmax(360px, 480px); align-items: center; gap: 20px; }
   #news { text-align: left; }
-  #lesson { min-height: 5.8em; }
-  #lesson .task { font-size: 1.125rem; }
 }
 @media (orientation: landscape) and (max-height: 500px) {
   header.wrap { position: absolute; right: env(safe-area-inset-right); flex-wrap: nowrap; gap: 8px; width: 200px; min-height: 52px; padding: 0 10px; z-index: 1; }
@@ -235,9 +242,11 @@ div.play-row:hover { background: rgb(255 255 255 / .1); }
   #controls .buttons { flex-wrap: wrap; }
   #controls .go { flex: 1 0 100%; order: -1; }
   #controls .quiet { min-height: 44px; padding: 0 2px; font-size: .9375rem; }
-  #lesson { min-height: 0; }
-  main:has(#lesson:not([hidden])) #score { display: none; }
-  #lesson p { font-size: .9375rem; line-height: 1.3; }
+  main:has(#lesson:not([hidden])) #score, #days { display: none; }
+  #all-lessons { min-height: 0; line-height: 1.2; }
+  #lesson { gap: 5px; }
+  #lesson p:not(.grade) { font-size: .9375rem; line-height: 1.3; }
+  #lesson .grade { font-size: 1.375rem; }
   #learning .go { min-height: 46px; }
   #learning .answer { flex: 1 0 40%; padding: 0 4px; font-size: 1rem; }
   #learning .quiet { flex: 1 0 28%; }
@@ -429,6 +438,40 @@ header a.site, header #account.site { display: none; }
   .at-table #playing { grid-area: 5 / 2; flex-wrap: wrap; }
   .at-table #playing .quiet { padding: 0 6px; }
   .at-table #playing .go { flex: 1 0 100%; order: 1; min-height: 60px; }
+}
+
+/* Lessons and the daily puzzle: the question above the board, and the buttons below it. */
+@media (min-height: 501px) {
+  .studying main { grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); }
+  .studying #controls { display: contents; }
+  /* Room for most texts, so that the board keeps its size from one step to the next. */
+  .studying #lesson { grid-row: 1; min-height: 9em; padding: 0 4px; }
+  .studying:has(#score[hidden]) #lesson { min-height: 11em; }
+  .studying #score { grid-row: 2; }
+  .studying #table { grid-row: 3; }
+  .studying #learning { grid-row: 4; }
+}
+@media (max-width: 599px) { .studying #days { position: absolute; right: 14px; } .studying #days ol { display: none; } }
+@media (min-width: 600px) and (min-height: 501px) {
+  .studying { --wide: min(1240px, max(560px, (100dvh - 320px) * 1020 / 724 + 40px)); }
+  .studying :is(header.wrap, main) { max-width: var(--wide); padding-inline: 20px; }
+  .studying header.wrap { max-width: max(var(--wide), min(100vw, 800px)); }
+}
+/* In wide windows it is a panel beside the board, as in a match. */
+@media (min-width: 900px) and (min-height: 501px) and (min-aspect-ratio: 3/2) {
+  .studying { --wide: min(100vw, (100dvh - 72px) * 1020 / 724 + 400px); }
+  .studying main { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 340px; gap: 10px 20px; padding: 0 20px 16px; }
+  .studying #table { grid-area: 1 / 1 / 3 / 2; }
+  .studying #score { grid-area: 1 / 2; }
+  .studying .pips span { display: none; }
+  .studying #controls { display: flex; flex-direction: column; grid-area: 2 / 2; gap: 18px; padding: 18px; border-radius: 14px; background: var(--shade); overflow: auto; }
+  .studying:has(#score[hidden]) #controls { grid-area: 1 / 2 / 3 / 3; }
+  .studying #lesson, .studying:has(#score[hidden]) #lesson { flex: 1; gap: 12px; min-height: 0; padding: 0; }
+  .studying #lesson .task { font-size: 1.3125rem; line-height: 1.3; }
+  .studying #days { margin-top: auto; }
+  .studying #learning { flex-wrap: wrap; width: 100%; max-width: none; margin: 0; }
+  .studying #learning .quiet { padding: 0 6px; }
+  .studying #learning .go { flex: 1 0 100%; order: 1; min-height: 60px; }
 }
 
 /* Analysis & practice board */

@@ -18,6 +18,7 @@ const USUAL_LENGTH = 3;
 
 const FOOTER = `<footer class="wrap">
     <a href="/board?mode=puzzle">Daily puzzle</a>
+    <a href="/learn">Learn</a>
     <a href="https://github.com/GarrettBeatty/doublecube.gg">Support us on GitHub</a>${HOUSE_RULES.isApproved ? '\n    <a href="/house-rules">House rules</a>' : ""}
     <a href="/privacy">Privacy policy</a>
     <a href="/profile">Profile</a>
@@ -42,12 +43,18 @@ export function landingPage(templateFile, parts) {
     "/* THE RESULTS' STYLES */": readShared(templateFile, "results.css"),
     "/* THE RESULTS */": readShared(templateFile, "results.js"),
   };
+  const lessons = {
+    "/* THE LESSONS' STYLES */": readShared(templateFile, "lessons.css"),
+    "/* THE LESSONS' PROGRESS */": readShared(templateFile, "lessons.js"),
+    "<!-- LESSONS -->": LESSONS.map(lessonLink).join("\n          "),
+  };
   const own = {
+    "learn.html": lessons,
     "games.html": results,
     "profile.html": results,
     "index.html": {
+      ...lessons,
       "<!-- BOARD -->": board(),
-      "<!-- LESSONS -->": LESSONS.map(lessonLink).join("\n          "),
     },
     "new.html": {
       "<!-- LEVELS -->": LEVELS.map((word, i) => levelChoice(word, i + 1, i + 1 === USUAL_LEVEL)).join("\n          "),

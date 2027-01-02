@@ -30,17 +30,7 @@
     .cards li { border-top: 1px solid var(--line); }
     .cards h3 { margin: 14px 0 2px; font-size: 1.0625rem; font-weight: 700; }
     .cards h3 + p { margin-bottom: 16px; }
-    .lessons.cards { gap: 10px; }
-    .lessons.cards li { border: 0; }
-    .lessons a { display: grid; grid-template-columns: auto 1fr; align-content: start; gap: 2px 14px; height: 100%; padding: 16px; border-radius: 12px; background: var(--shade); line-height: 1.35; text-decoration: none; }
-    .lessons .icon { grid-row: span 2; align-self: center; }
-    .lessons b { font-size: 1.0625rem; }
-    .lessons small { grid-column: 2; font-size: .9375rem; color: var(--soft); }
-    .lessons a:hover b { text-decoration: underline; }
-    .progress { grid-column: 1 / 3; height: 6px; margin-top: 12px; border-radius: 3px; background: var(--key); overflow: hidden; }
-    .progress i { display: block; width: 0; height: 100%; background: #6FCF97; }
-    /* Read out, as the bar can't be */
-    .state { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    /* THE LESSONS' STYLES */
 
     @media (min-width: 600px) { .cards { grid-template-columns: 1fr 1fr; } }
     @media (min-width: 800px) {
@@ -57,7 +47,7 @@
     <a class="name" href="/">DoubleCube</a>
     <a href="/new">Play</a>
     <a class="puzzle" href="/board?mode=puzzle"><span><span class="wide">Daily puzzle</span><span class="narrow">Puzzle</span></span></a>
-    <a class="wide" href="#learn">Learn</a>
+    <a class="wide" href="/learn">Learn</a>
     <a href="/games">My games<span class="badge" id="waiting" role="img" hidden></span></a>
     <a class="button" id="account" href="/sign-in" hidden></a>
   </header>
@@ -102,16 +92,8 @@
   <script>
     /* THE SHARED SCRIPT */
 
-    // Which lessons are done, and which were left halfway (progress.ts in the game).
-    addEventListener("pageshow", () => {
-      for (const [id, isDone, step] of (storage.get("board.lessons") ?? "").split(";").map((part) => part.split(":"))) {
-        const link = document.querySelector(`.lessons a[href$="lesson=${CSS.escape(id)}"]`);
-        if (!link) continue;
-        const part = step > 0 && isDone !== "1" ? Math.min(1, step / link.dataset.steps) : isDone === "1" ? 1 : 0;
-        link.querySelector(".progress i").style.width = `${100 * part}%`;
-        link.querySelector(".state").textContent = part === 1 ? "Done" : part > 0 ? "Started" : "";
-      }
-    });
+    /* THE LESSONS' PROGRESS */
+    addEventListener("pageshow", showProgress);
 
     // An almost empty room isn't an invitation, so small numbers stay out of sight.
     presence.then(({ playersOnline }) => {

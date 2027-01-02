@@ -17,8 +17,9 @@ const MIDNIGHT = "The next puzzle comes at midnight.";
 /** Today's puzzle: the player plays a roll, and then sees it next to the best play. */
 export function start(): void {
   document.title = "Daily puzzle - DoubleCube";
-  for (const id of ["playing", "news", "match", "resign", "all-lessons"]) find(id).hidden = true;
-  for (const id of ["lesson", "learning"]) find(id).hidden = false;
+  for (const id of ["playing", "news", "match", "resign"]) find(id).hidden = true;
+  for (const id of ["lesson", "learning", "days"]) find(id).hidden = false;
+  document.body.classList.add("studying");
 
   // It stays this one when midnight passes.
   const number = numberOn(new Date());
@@ -115,22 +116,42 @@ export function start(): void {
     main.textContent = result ? "Done" : isChecking ? "Checking..." : "Check";
     main.disabled = !result && !canCheck();
     describe();
+    showDays();
   }
 
   function describe(): void {
     const title = `Daily puzzle #${number}`;
-    if (!result) return say(title, `Find the best play for ${game.dice.join("-")}.`, problem || "Winning a gammon counts double. Your first answer is the one that counts.", problem ? "problem" : "plain");
+    if (!result) return say(title, `You rolled ${game.dice.join("-")}. What's your best play?`, problem || "Winning a gammon counts double. Only your first answer counts.", problem ? "problem" : "plain");
     const { loss, best, played } = result;
     const verdict = verdictOf({ loss });
-    const streak = answers.streakOn(number);
-    const days = streak > 1 ? `${streak} days in a row. ` : "";
+    const grade = find("lesson").querySelector<HTMLElement>(".grade")!;
+    grade.hidden = false;
+    grade.className = `grade ${verdict}`;
+    grade.textContent = `${scoreOfLoss(loss)}/100`;
     const bestText = describePlay(best, "white");
     if (played) board.compare("white", best.map(asStep), verdict === "best" ? null : played.map(asStep));
     else board.compare("white", best.map(asStep), null);
-    if (verdict === "best") return say(title, `You found the best play: ${bestText}.`, `${days}${MIDNIGHT}`, "praise");
+    if (verdict === "best") return say(title, `You found the best play: ${bestText}.`, MIDNIGHT, "praise");
     const words = verdict === "fine" ? "Very close" : verdict === "mistake" ? "Not quite" : "Not this time";
-    const yours = played ? `You played ${describePlay(played, "white")}, which scores` : "You scored";
-    say(title, `${words}. Best: ${bestText}.`, `${yours} ${scoreOfLoss(loss)} out of 100. ${days}${MIDNIGHT}`, "plain");
+    const yours = played ? `You played ${describePlay(played, "white")}. ` : "";
+    say(title, `${words}. The best play was ${bestText}.`, `${yours}${MIDNIGHT}`, "plain");
+  }
+
+  /** The last seven days, with today at the end. */
+  function showDays(): void {
+    const streak = answers.streakOn(number);
+    const now = new Date();
+    find("days").querySelector("p")!.textContent = streak === 0 ? "A new puzzle every day" : streak === 1 ? "1 day so far" : `${streak} days in a row`;
+    find("days").querySelector("ol")!.replaceChildren(...Array.from({ length: 7 }, (_, i) => {
+      const ago = 6 - i;
+      const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ago);
+      const isAnswered = answers.answerTo(number - ago) !== undefined;
+      const day = document.createElement("li");
+      day.className = `${isAnswered ? "found" : ""} ${ago === 0 ? "now" : ""}`.trim();
+      day.textContent = date.toLocaleDateString("en", { weekday: "narrow" });
+      day.ariaLabel = `${date.toLocaleDateString("en", { weekday: "long" })}: ${isAnswered ? "answered" : "not answered"}`;
+      return day;
+    }));
   }
 
   const menu = find<HTMLDialogElement>("options");
