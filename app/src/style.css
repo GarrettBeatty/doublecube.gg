@@ -78,6 +78,10 @@ dialog h2 { margin: 0; font-size: 1.375rem; letter-spacing: -.02em; }
 dialog p { color: var(--soft); }
 .buttons.column { flex-direction: column; }
 .buttons.column > * { flex: none; min-height: 50px; }
+/* The settings are the same everywhere. What can be done with the match on screen is apart from them. */
+#actions { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--key); }
+#actions:not(:has(> :not(h3, [hidden]))) { display: none; }
+#actions h3 { margin: 0; font-size: 1.0625rem; }
 .danger { min-height: 50px; border: 0; border-radius: 10px; background: #8E2F2A; }
 input[type=range] { flex: 1; accent-color: var(--accent); }
 .switch select { flex: 1; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--key); color: inherit; font: 600 1rem/1.2 system-ui, sans-serif; }
@@ -189,7 +193,9 @@ div.play-row:hover { background: rgb(255 255 255 / .1); }
 #lessons span { grid-area: 1 / 2 / 3 / 3; color: var(--soft); font-size: .875rem; }
 
 /* Room for the longest texts, so that the board keeps its size from one step to the next. */
-#lesson { display: grid; align-content: start; gap: 4px; min-height: 9.6em; }
+#lesson { display: grid; grid-template-columns: 1fr auto; align-items: center; align-content: start; gap: 4px 12px; min-height: 9.6em; }
+#lesson p { grid-column: 1 / -1; }
+#all-lessons { min-height: 32px; padding: 0 4px; border: 0; background: none; color: var(--soft); font: 600 .875rem/1.2 system-ui, sans-serif; text-decoration: underline; cursor: pointer; }
 #lesson b { color: var(--soft); font-size: .875rem; }
 #lesson p { line-height: 1.4; }
 #lesson .task { font-weight: 650; }

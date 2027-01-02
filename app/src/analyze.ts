@@ -126,7 +126,7 @@ function openBoard(tree: AnalysisTree, gameCtx: GameContext | null): void {
   });
 
   // Configure page chrome
-  for (const id of ["playing", "match", "flipping", "automatic", "resign", "news", "lesson"]) {
+  for (const id of ["playing", "match", "resign", "news", "lesson"]) {
     find(id).hidden = true;
   }
   document.body.classList.add(gameCtx ? "replaying" : "analyzing");

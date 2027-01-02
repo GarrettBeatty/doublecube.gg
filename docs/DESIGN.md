@@ -336,7 +336,7 @@ online/          start.ts: what a /j/ link opens      match.ts: the match
 analyze.ts       analysis board, replay, review and branching
 learn.ts         lessons/     one lesson at a time
 daily-puzzle.ts  puzzle/
-settings.ts, theme-editor.ts    the same choices in the game's menu and on the website
+settings.ts, theme-editor.ts    the same choices on every screen, in the game's menu and on the website
 site-settings.ts                the website's settings
 engine/          network, search, cube decisions, review: in a worker
 feel.ts          sounds and haptics

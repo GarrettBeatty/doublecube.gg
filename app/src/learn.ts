@@ -220,12 +220,12 @@ function showList(): void {
 /** Opens the lesson in the address, such as "?mode=learn&lesson=hitting", or else the list. */
 export function start(request: URLSearchParams): void {
   document.title = "Learn backgammon - DoubleCube";
-  for (const id of ["playing", "news", "score", "match", "flipping", "automatic", "resign"]) find(id).hidden = true;
-  for (const id of ["lesson", "learning", "all-lessons"]) find(id).hidden = false;
+  for (const id of ["playing", "news", "score", "match", "resign"]) find(id).hidden = true;
+  for (const id of ["lesson", "learning"]) find(id).hidden = false;
 
   const menu = find<HTMLDialogElement>("options");
   find("menu").addEventListener("click", () => menu.showModal());
-  find("all-lessons").addEventListener("click", () => { menu.close(); showList(); });
+  find("all-lessons").addEventListener("click", showList);
   // Behind the list may be a lesson that was finished, or none at all.
   const close = () => (runner && !runner.isFinished ? list.close() : location.assign(`${SITE}/`));
   list.querySelector(":scope > button")!.addEventListener("click", close);

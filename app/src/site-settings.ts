@@ -11,9 +11,9 @@ const MARKUP = `
     <label>Theme <select id="theme"></select></label>
     ${preview()}
     <button id="edit-theme"></button>
-    <label><input type="checkbox" id="flip"> Turn the board to Black's side on Black's turn</label>
     <label><input type="checkbox" id="auto-roll"> Roll for me when I can't double</label>
     <label><input type="checkbox" id="auto-move"> Play forced moves for me</label>
+    <label><input type="checkbox" id="flip"> Turn the board on Black's turn when two share a screen</label>
     <label id="sharing" hidden><input type="checkbox" id="share"> Send anonymous statistics (games, device, rough location)</label>
     <button class="main" value="close">Done</button>
   </dialog>

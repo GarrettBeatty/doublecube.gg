@@ -53,7 +53,7 @@ export function showEmptyBoard(opponent: string): void {
   showPlayers(position, null, { white: "You", black: opponent }, false);
 }
 
-const OFFLINE_ONLY = ["match", "flipping", "resign", "hint", "playing"];
+const OFFLINE_ONLY = ["match", "resign", "hint", "playing"];
 
 function hideForOnline(): void {
   document.body.classList.add("at-table");
