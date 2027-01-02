@@ -59,15 +59,26 @@ export class Chat {
 
   receive(by: PlayerColor, name: string, text: string, isFromOpponent: boolean): void {
     if (isFromOpponent && this.isMuted) return;
-    const row = document.createElement("li");
-    row.append(Object.assign(document.createElement("b"), { textContent: `${name}: ` }), text);
-    this.rows.append(row);
+    this.rows.append(this.rowOf(name, text));
     if (this.rows.children.length > MAX_ROWS) this.rows.firstElementChild!.remove();
     this.rows.scrollTop = this.rows.scrollHeight;
     if (isFromOpponent) feel.click();
     if (!this.box.hidden) return;
     if (isFromOpponent) this.button.querySelector("i")!.hidden = false;
     this.showBubble(by, text);
+  }
+
+  /** What was said before this page was loaded, or the connection was lost. */
+  restore(lines: { name: string; text: string; isFromOpponent: boolean }[]): void {
+    const shown = lines.filter(({ isFromOpponent }) => !isFromOpponent || !this.isMuted);
+    this.rows.replaceChildren(...shown.map(({ name, text }) => this.rowOf(name, text)));
+    this.rows.scrollTop = this.rows.scrollHeight;
+  }
+
+  private rowOf(name: string, text: string): HTMLElement {
+    const row = document.createElement("li");
+    row.append(Object.assign(document.createElement("b"), { textContent: `${name}: ` }), text);
+    return row;
   }
 
   private showBubble(by: PlayerColor, text: string): void {

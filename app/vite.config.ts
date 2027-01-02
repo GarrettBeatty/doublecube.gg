@@ -35,8 +35,8 @@ export default defineConfig({
   build: {
     target: "es2022",
     rolldownOptions: {
-      // The second one is the website's settings, which use the game's code. site/prepare.mjs looks for it by its name.
-      input: { index: "index.html", "site-settings": "src/site-settings.ts" },
+      // The others are parts of the website that use the game's code. site/prepare.mjs looks for them by their names.
+      input: { index: "index.html", "site-settings": "src/site-settings.ts", "site-dice": "src/site-dice.ts" },
       preserveEntrySignatures: "exports-only",
     },
   },

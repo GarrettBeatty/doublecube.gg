@@ -294,6 +294,8 @@ export type ServerMessage =
   | { type: "clock"; clock: ClockState }
   /** A player said something. Sent to both players, the one who said it included, but not to those who watch. Not stored. */
   | { type: "chat"; by: PlayerColor; text: string }
+  /** What was said lately, oldest first, for a player who comes back while it is still known. Replaces what they have. */
+  | { type: "chat_history"; lines: { by: PlayerColor; text: string }[] }
   /** How many people are watching, sent to everyone in the match. */
   | { type: "watchers"; count: number }
   /** The opponent opened the match, or closed it or lost the connection. Their seat stays theirs either way. */

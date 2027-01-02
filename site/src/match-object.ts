@@ -6,7 +6,7 @@ import { computers } from "../../server/src/computer.js";
 import type { ColorChoice, MatchInfo, MatchLength, MatchSummary, SeatGrant } from "../../server/src/protocol.js";
 import { type MatchReport, reportOn } from "../../server/src/report.js";
 import { withoutPlayer } from "../../server/src/history.js";
-import { type KeptGame, isPermanent, MatchRoom, RoomError, type Place, type RoomOptions, type SavedRoom } from "../../server/src/room.js";
+import { type ChatLine, type KeptGame, isPermanent, MatchRoom, RoomError, type Place, type RoomOptions, type SavedRoom } from "../../server/src/room.js";
 import { archiveGame } from "./archive.js";
 import { MessageLimit } from "../../server/src/limits.js";
 import { type Connection, receive, release } from "../../server/src/table.js";
@@ -33,6 +33,8 @@ interface Attachment {
   /** Called this since before there were watchers, and sockets stay open across releases. */
   seat: Place | null;
   openedAt: number;
+  /** Cloudflare drops it together with the socket, so nothing that players say is stored. */
+  chat?: ChatLine[];
 }
 
 /**
@@ -270,6 +272,14 @@ class SocketConnection implements Connection {
 
   set place(place: Place | null) {
     this.ws.serializeAttachment({ ...(this.ws.deserializeAttachment() as Attachment), seat: place });
+  }
+
+  get chat(): ChatLine[] | undefined {
+    return (this.ws.deserializeAttachment() as Attachment | null)?.chat;
+  }
+
+  set chat(chat: ChatLine[] | undefined) {
+    this.ws.serializeAttachment({ ...(this.ws.deserializeAttachment() as Attachment), chat });
   }
 
   send(message: object): void {

@@ -71,17 +71,24 @@ export function rollerOf(saved: SavedDice): () => number {
   };
 }
 
+/** All rolls of a game, the higher die first. The opening roll also says which player it opens for: 0 for White, 1 for Black. */
+export function* rollsOf(proof: Omit<DiceProof, "hash">): Generator<{ a: number; b: number; opensFor: 0 | 1 | null }, never> {
+  const dice = diceOf(proof);
+  for (let isOpening = true; ; isOpening = false) {
+    let [first, second] = [dice.next().value, dice.next().value];
+    // The opening roll has one die of each player, White's first, and is repeated while they are equal.
+    while (isOpening && first === second) [first, second] = [dice.next().value, dice.next().value];
+    yield { a: Math.max(first, second), b: Math.min(first, second), opensFor: isOpening ? (first > second ? 0 : 1) : null };
+  }
+}
+
 /** Whether the rolls of a finished game are the ones that the proof leads to. */
 export function isProven(events: readonly GameEvent[], proof: DiceProof): boolean {
   if (hashOf(proof.secret) !== proof.hash) return false;
-  const dice = diceOf(proof);
-  const rolls = events.filter(({ type }) => type === EventType.roll);
-  return rolls.every(({ player, a, b }, index) => {
-    let [first, second] = [dice.next().value, dice.next().value];
-    // The opening roll has one die of each player, White's first, and is repeated while they are equal.
-    while (index === 0 && first === second) [first, second] = [dice.next().value, dice.next().value];
-    if (index === 0 && player !== (first > second ? 0 : 1)) return false;
-    return a === Math.max(first, second) && b === Math.min(first, second);
+  const rolls = rollsOf(proof);
+  return events.filter(({ type }) => type === EventType.roll).every(({ player, a, b }) => {
+    const roll = rolls.next().value;
+    return a === roll.a && b === roll.b && (roll.opensFor === null || roll.opensFor === player);
   });
 }
 

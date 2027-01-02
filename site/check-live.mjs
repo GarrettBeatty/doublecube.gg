@@ -25,6 +25,9 @@ async function check() {
   expect(settings, "The settings are missing");
   await (await get(settings)).body?.cancel();
   expect((await (await get("/dice")).text()).includes("How our dice work"), "The page about the dice is missing");
+  const diceCheck = (await (await get("/check-dice")).text()).match(/\/assets\/site-dice-[\w-]+\.js/)?.[0];
+  expect(diceCheck, "The page for checking dice is wrong");
+  await (await get(diceCheck)).body?.cancel();
   expect((await (await get("/your-dice")).text()).includes("function tallyOf"), "The dice statistics are missing");
   expect((await (await get("/sign-in")).text()).includes("Continue with Google"), "The page for signing in is missing");
 

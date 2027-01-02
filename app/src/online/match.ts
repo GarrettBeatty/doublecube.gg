@@ -363,6 +363,9 @@ export function openMatch(code: string, seatToken: string | null, level?: number
       case "chat":
         return chat.receive(message.by, nameOf(message.by), message.text, me !== null && message.by !== me);
 
+      case "chat_history":
+        return chat.restore(message.lines.map(({ by, text }) => ({ name: nameOf(by), text, isFromOpponent: by !== me })));
+
       case "match_closed":
         return describeClosing(message);
 

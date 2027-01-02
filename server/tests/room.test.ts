@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { serialize } from "node:v8";
 import { beforeEach, describe, expect, it } from "vitest";
 import { BANK_PER_POINT_MS, FREE_MS } from "../src/clock.js";
 import { CHAT_MAX_LENGTH, ClientMessage, ClockState, MatchLength, parseClientMessage, parseMatchLength, parsePlayerName, PROTOCOL_VERSION, ServerMessage } from "../src/protocol.js";
@@ -10,6 +11,7 @@ import { Connection, MAX_WATCHERS, receive, release } from "../src/table.js";
 
 class Client implements Connection {
   public place: Connection["place"] = null;
+  public chat: Connection["chat"];
   public isClosed = false;
   public readonly messages: ServerMessage[] = [];
 
@@ -947,6 +949,43 @@ describe("chat", () => {
     ann.say({ type: "chat", text: "thanks" });
     expect(eve.types()).not.toContain("chat");
     expect(JSON.stringify(host.room.save())).not.toContain("nice roll");
+  });
+
+  it("comes back after reloading, as long as one player is connected, and is gone after that", () => {
+    const { host, ann, bob } = start();
+    const [annSeat, bobSeat] = host.room.save().seats.map((seat) => seat!.token);
+    expect(host.connect(bobSeat).types()).not.toContain("chat_history");
+    ann.say({ type: "chat", text: "hello" });
+    const bobAgain = host.connect(bobSeat);
+    bobAgain.say({ type: "chat", text: "hi" });
+    bobAgain.drop();
+    ann.say({ type: "chat", text: "still there?" });
+    const lines = [{ by: "white", text: "hello" }, { by: "black", text: "hi" }, { by: "white", text: "still there?" }];
+    // Ann's page is closed after Bob's is open again, so each gets it from the other one.
+    const bobBack = host.connect(bobSeat);
+    expect(bobBack.last("chat_history").lines).toEqual(lines);
+    ann.drop();
+    const annBack = host.connect(annSeat);
+    expect(annBack.last("chat_history").lines).toEqual(lines);
+    const eve = host.watch();
+    expect(eve.types()).not.toContain("chat_history");
+    expect(eve.chat).toBeUndefined();
+    expect(JSON.stringify(host.room.save())).not.toContain("still there?");
+
+    for (const client of [annBack, bobBack]) client.drop();
+    expect(host.connect(annSeat).types()).not.toContain("chat_history");
+    expect(bob.chat).toBeUndefined();
+  });
+
+  it("only remembers the latest part, which has to fit beside a connection", () => {
+    const { host, ann } = start();
+    const say = (text: string) => { host.wait(3000); ann.say({ type: "chat", text }); };
+    for (let i = 0; i < 60; i++) say(`line ${i}`);
+    expect(ann.chat).toHaveLength(50);
+    expect(ann.chat!.at(-1)!.text).toBe("line 59");
+    for (let i = 0; i < 40; i++) say("好".repeat(CHAT_MAX_LENGTH));
+    expect(ann.chat).toHaveLength(30);
+    expect(serialize(ann.chat).length).toBeLessThan(15_000);
   });
 
   it("can't be used by someone watching, or to say nothing", () => {

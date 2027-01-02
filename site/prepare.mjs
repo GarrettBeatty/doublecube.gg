@@ -24,14 +24,19 @@ cpSync(path.join(game, "index.html"), path.join(output, "board.html"));
 cpSync(path.join(game, "crashes.js"), path.join(output, "crashes.js"));
 // play.html leads older links to the game.
 for (const file of ["play.html", "emblem.jpg", "icon.png"]) cpSync(path.join(here, "landing", file), path.join(output, file));
-const pages = ["index.html", "new.html", "games.html", "profile.html", "sign-in.html", "dice.html", "your-dice.html", "privacy.html"];
+const pages = ["index.html", "new.html", "games.html", "profile.html", "sign-in.html", "dice.html", "check-dice.html", "your-dice.html", "privacy.html"];
 if (HOUSE_RULES.isApproved) {
   if (!HOUSE_RULES.contact.includes("@")) throw new Error("The house rules need an address to write to, see app/src/house-rules.ts.");
   pages.push("house-rules.html");
 }
-const settings = readdirSync(path.join(output, "assets")).find((file) => /^site-settings-.*\.js$/.test(file));
-if (!settings) throw new Error("The game was built without the website's settings.");
-for (const page of pages) writeFileSync(path.join(output, page), landingPage(path.join(here, "landing", page), `/assets/${settings}`));
+/** The address of a part of the game that the website uses, which app/vite.config.ts names. */
+function partOfGame(name) {
+  const file = readdirSync(path.join(output, "assets")).find((file) => file.startsWith(`${name}-`) && file.endsWith(".js"));
+  if (!file) throw new Error(`The game was built without ${name}.`);
+  return `/assets/${file}`;
+}
+const parts = { settings: partOfGame("site-settings"), dice: partOfGame("site-dice") };
+for (const page of pages) writeFileSync(path.join(output, page), landingPage(path.join(here, "landing", page), parts));
 cpSync(path.join(here, "_headers"), path.join(output, "_headers"));
 if (isStaging) appendFileSync(path.join(output, "_headers"), "\n/*\n  X-Robots-Tag: noindex\n");
 

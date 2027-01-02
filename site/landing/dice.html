@@ -50,7 +50,8 @@
     </ol>
 
     <h2>Check a game</h2>
-    <p>Open a finished online game from <a href="/games">My games</a>, then choose <b>Check these dice</b> in its menu. Your own device does the calculation, and looks whether it had the fingerprint before the game.</p>
+    <p>Open a finished online game from <a href="/games">My games</a>, then choose <b>Check these dice</b> in its menu. Your own device does the calculation, and looks whether it had the fingerprint before the game. <b>See every roll</b> then shows them one by one.</p>
+    <p>Has someone sent you the numbers of a game? <a href="/check-dice">Check them here</a></p>
 
     <h2>What the check can't show</h2>
     <ul>
@@ -65,7 +66,7 @@
     <p>Games against the computer run on our server and have the same check. Without a connection they run on your device, and so does pass and play. Those games have ordinary random dice from your browser, and no check. The computer uses the same dice as you at every level. It doesn't know the next roll. A higher level only chooses better moves.</p>
 
     <h2 id="numbers">Check it with your own tools</h2>
-    <p><b>Check these dice</b> also copies the numbers of a game. With any program that can calculate SHA-256:</p>
+    <p><b>Check these dice</b> also copies the numbers of a game. You don't have to trust <a href="/check-dice">our own check</a>. With any program that can calculate SHA-256:</p>
     <ul>
       <li>The fingerprint is the SHA-256 of the secret's text, written as 64 hexadecimal digits.</li>
       <li>The dice come from the SHA-256 of <code>secret:white's number:black's number:block</code>, with block 0, then 1, 2 and so on. A number that didn't arrive is left empty.</li>

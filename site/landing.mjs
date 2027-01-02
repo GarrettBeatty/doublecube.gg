@@ -26,16 +26,16 @@ const FOOTER = `<footer class="wrap">
 
 /**
  * Every page is one file, so that it shows at once.
- * @param settingsFile The address of the settings (app/src/site-settings.ts), which open on top of every page.
+ * @param parts The addresses of the settings (app/src/site-settings.ts), which open on top of every page, and of what checks dice (site-dice.ts).
  */
-export function landingPage(templateFile, settingsFile) {
+export function landingPage(templateFile, parts) {
   const [theme] = THEMES;
   const shared = {
     "/* THE SHARED STYLES */": readShared(templateFile, "base.css"),
     "/* THEME */": variables(theme),
     "/* PAGE COLOR */": variables(theme).match(/--page: ([^;]+)/)[1],
     "/* THE SHARED SCRIPT */": readShared(templateFile, "player.js"),
-    "/* SETTINGS */": settingsFile,
+    "/* SETTINGS */": parts.settings,
     "<!-- FOOTER -->": FOOTER,
   };
   const results = {
@@ -54,6 +54,7 @@ export function landingPage(templateFile, settingsFile) {
       "<!-- LENGTHS -->": LENGTHS.map((length) => lengthChoice(length, length === USUAL_LENGTH)).join("\n          "),
     },
     "house-rules.html": { "<!-- CONTACT -->": `<a href="mailto:${escape(HOUSE_RULES.contact)}">${escape(HOUSE_RULES.contact)}</a>` },
+    "check-dice.html": { "/* DICE CHECKER */": parts.dice },
     "your-dice.html": {
       // Node has taken the types out, so they run in a browser as they are.
       "/* COUNTING ROLLS */": [rollsIn, tallyOf, chanceOf].join("\n"),

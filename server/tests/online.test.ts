@@ -248,9 +248,20 @@ describe("playing online", () => {
     await bob.next("match_started");
     expect((await ann.next("opponent_presence")).isHere).toBe(true);
 
-    bob.send({ type: "leave_match" });
+    // What was said is there again after reloading the page.
+    bob.send({ type: "chat", text: "hello" });
+    await ann.next("chat");
+    bob.drop();
+    expect((await ann.next("opponent_presence")).isHere).toBe(false);
+    ann.send({ type: "chat", text: "still there?" });
+    await ann.next("chat");
+    const back = new Player(guest);
+    await back.next("match_resumed");
+    expect((await back.next("chat_history")).lines).toEqual([{ by: "black", text: "hello" }, { by: "white", text: "still there?" }]);
+
+    back.send({ type: "leave_match" });
     expect(await ann.next("match_closed")).toMatchObject({ opponentLeft: true, winner: "white" });
-    await bob.closed;
+    await back.closed;
     expect(await call("GET", path)).toMatchObject({ status: 410, body: { code: "MATCH_CLOSED" } });
     expect(await call("GET", "/matches/ZZZZZZ")).toMatchObject({ status: 404 });
     ann.drop();

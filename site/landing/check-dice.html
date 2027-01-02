@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Check the dice of a game - DoubleCube</title>
+  <meta name="description" content="Check the dice of an online game on DoubleCube: your own browser works out every roll again from the numbers that were fixed before the game.">
+  <meta name="theme-color" content="/* PAGE COLOR */">
+  <link rel="canonical" href="https://doublecube.gg/check-dice">
+  <link rel="icon" href="/icon.png">
+  <link rel="apple-touch-icon" href="/icon.png">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://doublecube.gg/check-dice">
+  <meta property="og:title" content="Check the dice of a game">
+  <meta property="og:description" content="Your own browser works out every roll again from the numbers that were fixed before the game.">
+  <meta property="og:image" content="https://doublecube.gg/emblem.jpg">
+  <style>
+    /* THE SHARED STYLES */
+    main { display: grid; gap: 16px; width: 100%; max-width: 720px; margin-inline: auto; padding: clamp(12px, 5vh, 40px) 20px 56px; }
+    h1 + p { margin-top: 12px; }
+    p { color: var(--soft); }
+    h2 { margin: 16px 0 0; font-size: 1.375rem; font-weight: 750; letter-spacing: -.02em; line-height: 1.2; }
+    b { color: var(--ink); font-weight: 650; }
+    form { display: grid; gap: 12px; }
+    label { font-weight: 600; }
+    textarea { width: 100%; min-height: 190px; padding: 12px 14px; border: 1px solid var(--soft); border-radius: 10px; background: transparent; color: inherit; font: .875rem/1.5 ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; resize: vertical; }
+    form .button { justify-self: start; }
+    #result { display: grid; gap: 16px; }
+    #answer { padding: 18px; border-radius: 12px; background: var(--shade); border-left: 5px solid #8BD3A0; }
+    #answer.wrong { border-color: #F0907F; }
+    #answer b { font-size: 1.25rem; }
+    #facts { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+    #facts li { display: grid; grid-template-columns: 24px 1fr; gap: 10px; color: var(--soft); }
+    .mark { font-weight: 800; text-align: center; color: #8BD3A0; }
+    .mark.wrong { color: #F0907F; }
+    .mark.open { color: var(--accent); }
+    #rolls { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+    #rolls li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 48px; padding: 8px 12px; border-radius: 10px; background: var(--shade); font-variant-numeric: tabular-nums; }
+    #rolls li.wrong { outline: 2px solid #F0907F; }
+    #rolls small { width: 1.6em; color: var(--soft); }
+    #rolls .side { width: 14px; height: 14px; border: 1px solid var(--accent); border-radius: 50%; background: var(--light); }
+    #rolls .side.black { background: var(--dark); }
+    #rolls .mark { margin-left: auto; }
+    #rolls em { width: 100%; font-size: .875rem; }
+    table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    th, td { padding: 7px 8px 7px 0; border-bottom: 1px solid var(--line); text-align: right; }
+    th:first-child { text-align: left; }
+  </style>
+</head>
+<body>
+  <header class="wrap">
+    <a class="name" href="/">DoubleCube</a>
+    <a href="/new">Play</a>
+    <a class="puzzle" href="/board?mode=puzzle"><span><span class="wide">Daily puzzle</span><span class="narrow">Puzzle</span></span></a>
+    <a class="wide" href="/#learn">Learn</a>
+    <a href="/games">My games<span class="badge" id="waiting" role="img" hidden></span></a>
+    <a class="button" id="account" href="/sign-in" hidden></a>
+  </header>
+
+  <main>
+    <div>
+      <h1>Check the dice</h1>
+      <p>In online games, every roll follows from numbers that are fixed before the first move. Here your own browser works out the rolls again and compares them. <a href="/dice">How our dice work</a></p>
+    </div>
+    <div id="result" hidden>
+      <p id="answer" role="status"></p>
+      <ul id="facts"></ul>
+      <h2>Every roll</h2>
+      <ol id="rolls"></ol>
+      <h2>How they fell</h2>
+      <table>
+        <thead><tr><th scope="col">Number</th><th scope="col">White</th><th scope="col">Black</th><th scope="col">Both</th><th scope="col">To expect</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p id="luck"></p>
+      <h2>The numbers</h2>
+    </div>
+    <form>
+      <label for="numbers">The numbers of a game, or a link with them</label>
+      <textarea id="numbers" spellcheck="false" autocomplete="off" aria-describedby="problem"></textarea>
+      <p id="problem" role="alert"></p>
+      <button class="button">Check them</button>
+      <p>To get them, open a finished online game from <a href="/games">My games</a> and choose <b>Check these dice</b> in its menu. They stay in your browser.</p>
+    </form>
+  </main>
+
+  <!-- FOOTER -->
+
+  <script>
+    /* THE SHARED SCRIPT */
+
+    const find = (id) => document.getElementById(id);
+    // The game's own code, which the server uses too.
+    const checker = import("/* DICE CHECKER */");
+
+    function make(tag, text = "", properties = {}) {
+      return Object.assign(document.createElement(tag), { textContent: text, ...properties });
+    }
+
+    /** @param isRight Null for what this browser can't tell. */
+    function mark(isRight) {
+      const [sign, look, words] = isRight === null ? ["?", "open", "Can't tell"] : isRight ? ["\u2713", "", "Right"] : ["\u2717", "wrong", "Wrong"];
+      const element = make("span", sign, { className: `mark ${look}`, role: "img", ariaLabel: words });
+      return element;
+    }
+
+    function fact(isRight, text) {
+      const line = make("li");
+      line.append(mark(isRight), make("span", text));
+      return line;
+    }
+
+    function rollLine({ player, listed, expected, isRight }, i) {
+      const side = player === 0 ? "White" : "Black";
+      const line = make("li", "", { className: isRight ? "" : "wrong" });
+      line.append(make("small", `${i + 1}.`), make("span", "", { className: `side ${side.toLowerCase()}`, role: "img", ariaLabel: side, title: side }), make("b", listed.join("-")), mark(isRight));
+      if (!isRight) line.append(make("em", `The numbers lead to ${expected.join("-")}`));
+      return line;
+    }
+
+    async function check() {
+      const { readNumbers, checkNumbers, findSeed, tallyOf, chanceOf } = await checker;
+      const text = find("numbers").value;
+      const numbers = readNumbers(text);
+      find("result").hidden = !numbers;
+      find("problem").textContent = numbers || !text.trim() ? "" : "Something is missing. Please paste everything that the game copied, from the hash to the last roll.";
+      if (!numbers) return;
+
+      const { isHashRight, rolls } = checkNumbers(numbers);
+      const wrong = rolls.filter(({ isRight }) => !isRight).length;
+      const isFine = isHashRight && wrong === 0;
+      const answer = find("answer");
+      answer.className = isFine ? "" : "wrong";
+      answer.replaceChildren(make("b", isFine ? `All ${rolls.length} rolls match` : "These dice don't add up"), make("br"),
+        isFine ? "Each one is exactly what the numbers lead to." : wrong > 0 ? `${wrong} of ${rolls.length} rolls are not what the numbers lead to.` : "The rolls fit the secret, but the secret doesn't fit the fingerprint from before the game.");
+
+      const seed = findSeed(numbers.hash);
+      const missing = [["White", numbers.whiteSeed], ["Black", numbers.blackSeed]].filter(([, number]) => !number).map(([side]) => side);
+      find("facts").replaceChildren(
+        fact(isHashRight, isHashRight ? "The secret matches the fingerprint." : "The secret doesn't match the fingerprint."),
+        fact(wrong === 0, wrong === 0 ? "The secret and the players' own random numbers lead to these rolls, in this order." : "The secret and the players' own random numbers lead to other rolls."),
+        fact(seed ? true : null, seed ? "This browser got the fingerprint before the game, so the secret can't have been chosen later."
+          : "This browser has no note of the fingerprint from before the game, so it can't say when the secret was fixed. Only the two players' own devices can, for their latest games. Anyone could make up numbers that fit together."),
+        ...(seed && ![numbers.whiteSeed, numbers.blackSeed].includes(seed) ? [fact(null, "This browser's own random number isn't among them. It may have arrived too late.")] : []),
+        ...(missing.length > 0 ? [fact(null, `No random number came from ${missing.join(" or ")}. That happens when a connection is slow.`)] : []),
+      );
+      find("rolls").replaceChildren(...rolls.map(rollLine));
+
+      const groups = rolls.map(({ player, listed: [a, b] }, i) => ({ player, a, b, isOpening: i === 0, count: 1 }));
+      const [white, black] = [0, 1].map((side) => tallyOf(groups, side));
+      const both = { faces: white.faces.map((count, i) => count + black.faces[i]), rolls: white.rolls + black.rolls, doubles: white.doubles + black.doubles };
+      const row = (title, counts, all) => {
+        const line = make("tr");
+        line.append(make("th", title, { scope: "row" }), ...[...counts, (all / 6).toFixed(1)].map((count) => make("td", String(count))));
+        return line;
+      };
+      document.querySelector("tbody").replaceChildren(
+        ...both.faces.map((count, i) => row(String(i + 1), [white.faces[i], black.faces[i], count], 2 * rolls.length)),
+        row("Doubles", [white.doubles, black.doubles, both.doubles], both.rolls),
+      );
+      const chance = chanceOf(both);
+      const inHundred = Math.round(100 * (chance ?? 0));
+      find("luck").textContent = `${chance === null ? "One short game says little about whether dice are even."
+        : chance >= 0.05 ? `That is normal: fair dice are at least this uneven in ${Math.min(inHundred, 99)} of 100 games this long.`
+        : `That is uncommon: fair dice are this uneven in ${inHundred < 1 ? "fewer than 1" : `only ${inHundred}`} of 100 games this long. Among many games, it still happens.`} "To expect" is the average for both players together. In the opening roll each player throws one die, so it never counts as a double.`;
+    }
+
+    const failed = (error) => {
+      console.error(error);
+      find("problem").textContent = "The check didn't load. Reload the page to try again.";
+    };
+
+    document.querySelector("main form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      check().then(() => { if (!find("result").hidden) scrollTo({ top: 0 }); }).catch(failed);
+    });
+
+    /** A link brings the numbers of its game along. */
+    function open() {
+      if (location.hash.length < 100) return;
+      find("numbers").value = location.hash.slice(1);
+      check().catch(failed);
+    }
+    open();
+    addEventListener("hashchange", open);
+  </script>
+</body>
+</html>

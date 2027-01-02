@@ -103,6 +103,12 @@ export interface KeptGame {
   players: { color: PlayerColor; playerId: string }[];
 }
 
+/** Something a player said. */
+export interface ChatLine {
+  seat: SeatIndex;
+  text: string;
+}
+
 /** How often a player can say something: this many times in this many milliseconds. */
 const CHAT_LIMIT = 5;
 const CHAT_LIMIT_MS = 10_000;
@@ -508,7 +514,7 @@ export class MatchRoom {
     this.touch(now);
   }
 
-  /** Passes what a player typed on to both players, never to those who watch, and keeps none of it. It doesn't count as playing, so it doesn't keep the match open. */
+  /** Passes what a player typed on to both players, never to those who watch. The room keeps none of it, only their connections do (table.ts). It doesn't count as playing, so it doesn't keep the match open. */
   public chat(index: SeatIndex, text: string, now: number): void {
     if (!this.game) throw new RoomError("MATCH_NOT_STARTED", "Waiting for an opponent to join.");
     const times = (this.data.chatTimes ??= [[], []]);
@@ -516,6 +522,11 @@ export class MatchRoom {
     if (recent.length >= CHAT_LIMIT) throw new RoomError("CHAT_TOO_FAST", "One moment before you say more.");
     times[index] = [...recent, now];
     for (const place of [0, 1] as const) this.options.send(place, { type: "chat", by: this.seat(index).color, text });
+  }
+
+  /** Players can change colors between matches, so what was said is kept by seat. */
+  public describeChat(lines: readonly ChatLine[]): ServerMessage {
+    return { type: "chat_history", lines: lines.map(({ seat, text }) => ({ by: this.seat(seat).color, text })) };
   }
 
   private touch(now: number): void {
