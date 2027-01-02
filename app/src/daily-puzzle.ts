@@ -17,7 +17,7 @@ const MIDNIGHT = "The next puzzle comes at midnight.";
 /** Today's puzzle: the player plays a roll, and then sees it next to the best play. */
 export function start(): void {
   document.title = "Daily puzzle - DoubleCube";
-  for (const id of ["playing", "news", "match", "resign"]) find(id).hidden = true;
+  for (const id of ["playing", "news", "match", "resign", "all-lessons"]) find(id).hidden = true;
   for (const id of ["lesson", "learning"]) find(id).hidden = false;
 
   // It stays this one when midnight passes.
