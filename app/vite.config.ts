@@ -32,6 +32,13 @@ export default defineConfig({
   plugins: [crashReports()],
   assetsInclude: ["**/*.bin"],
   worker: { format: "es" },
-  build: { target: "es2022" },
+  build: {
+    target: "es2022",
+    rolldownOptions: {
+      // The second one is the website's settings, which use the game's code. site/prepare.mjs looks for it by its name.
+      input: { index: "index.html", "site-settings": "src/site-settings.ts" },
+      preserveEntrySignatures: "exports-only",
+    },
+  },
   server: { fs: { allow: [".."] } },
 });

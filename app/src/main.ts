@@ -4,7 +4,7 @@ import { importFromUnity } from "./import";
 import { followMatches } from "./online/news";
 import { currentLink } from "./online/links";
 import { endSearch, goOnSearching } from "./online/search";
-import { setUpSettings } from "./settings";
+import { setUpSettings, SITE } from "./settings";
 import { setUpSiteLinks } from "./site-links";
 
 await importFromUnity();
@@ -21,5 +21,5 @@ else if (request.get("mode") === "computer" && (await (await import("./online/st
 else if (location.pathname.startsWith("/a/") || request.get("mode") === "replay" || request.get("mode") === "analyze") (await import("./analyze")).start(request);
 else if (request.get("mode") === "learn") (await import("./learn")).start(request);
 else if (request.get("mode") === "puzzle") (await import("./daily-puzzle")).start();
-else if (request.get("mode") === "settings") (await import("./settings-page")).start();
+else if (request.get("mode") === "settings") location.replace(`${SITE}/profile#settings`); // For older links
 else (await import("./play")).start(request);

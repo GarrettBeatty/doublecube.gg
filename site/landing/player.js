@@ -82,3 +82,21 @@ addEventListener("pageshow", () => {
     badge.setAttribute("aria-label", `${waiting} waiting for your move`);
   }).catch(() => {});
 });
+
+// The settings open on top of the page. They are the game's own, and only load when someone wants them.
+const openSettings = async () => (await import("/* SETTINGS */")).openSettings();
+
+document.addEventListener("click", (event) => {
+  if (!event.target.closest?.('a[href="/profile#settings"]') || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  event.preventDefault();
+  openSettings().catch(() => {
+    // After a release, a page that was open before it asks for a file that is gone. The profile as it is now has the new one.
+    if (location.pathname !== "/profile") return location.assign("/profile#settings");
+    history.replaceState(null, "", "#settings");
+    location.reload();
+  });
+});
+if (location.hash === "#settings") {
+  history.replaceState(null, "", location.pathname);
+  openSettings().catch(console.error);
+}

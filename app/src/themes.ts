@@ -104,13 +104,22 @@ export function problemWith({ light, dark }: Theme): string {
   return a < b ? "The light checkers are darker than the dark ones." : "";
 }
 
+let places: (HTMLElement | SVGElement)[] | null = null;
+
+/** Shows themes only on these parts of the page, instead of on all of it. */
+export function showThemesOn(parts: (HTMLElement | SVGElement)[]): void {
+  places = parts;
+}
+
 export function applyTheme(theme = currentTheme()): void {
   const { table, frame, board, lightPoints, darkPoints, light, dark, accent } = theme;
   // The same colors as the website works out for its pages (site/landing.mjs).
   const page = darkenFor(accent, darkenFor(INK, board, 11), 4.6);
   const colors = { table, frame, board, "light-points": lightPoints, "dark-points": darkPoints, light, dark, accent, page, number: luminance(channelsOf(frame)) > 0.3 ? "#000000" : accent };
-  for (const [name, color] of Object.entries(colors)) document.documentElement.style.setProperty(`--${name}`, color);
-  document.querySelector("meta[name=theme-color]")?.setAttribute("content", page);
+  for (const place of places ?? [document.documentElement]) {
+    for (const [name, color] of Object.entries(colors)) place.style.setProperty(`--${name}`, color);
+  }
+  if (!places) document.querySelector("meta[name=theme-color]")?.setAttribute("content", page);
 }
 
 /** The page's text is always light, so its background has to be dark enough for it, even in the lightest themes. */

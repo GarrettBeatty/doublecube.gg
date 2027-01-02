@@ -51,7 +51,7 @@ Most people who want to play backgammon online meet the same three problems: the
 | `/board?mode=learn&lesson=hitting` | One lesson, by its ID in `app/src/lessons/lessons.ts`, or the list without one |
 | `/board?mode=replay&game=1798813498` | A game played on this device, by the time it ended. Closing it returns to *My games* |
 | `/board?mode=replay&online=…` | An online game from before games had links, by its ID in the player's list |
-| `/board?mode=settings` | The menu. Closing it returns to the home page |
+| `/profile#settings` | The settings, which open on top of the profile. `/board?mode=settings` leads there, for older links |
 | `/play` | Older links. They lead to the same thing above, by the same names (`site/landing/play.html`) |
 | `/j/ABCD2345` | One match, for good: the invite, then the board for its players and the live match for anyone else, and afterwards its games, to replay and review |
 | `/j/ABCD2345/2` | Its second game |
@@ -333,14 +333,17 @@ online/          start.ts: what a /j/ link opens      match.ts: the match
 analyze.ts       analysis board, replay, review and branching
 learn.ts         lessons/     one lesson at a time
 daily-puzzle.ts  puzzle/
-settings-page.ts, theme-editor.ts
+settings.ts, theme-editor.ts    the same choices in the game's menu and on the website
+site-settings.ts                the website's settings
 engine/          network, search, cube decisions, review: in a worker
 feel.ts          sounds and haptics
 ```
 
 Rules, match score and dice come straight from `server/src`. What the game keeps on the device is in `localStorage` under `doublecube.board.`, apart from what it shares with the website (2.2).
 
-**Themes.** A theme is eight colors, in `app/src/themes.ts`. They are CSS variables, and the page behind the board gets its color from them. The first one in the list, Midnight, is used until the player picks one, and the website takes its colors from the same list. To make another one the default, move it to the front. The emblem (`emblem.jpg` and `icon.png` in `site/landing/`) is a picture in Midnight's colors and has to be recolored separately. Tests check that every built-in theme can be read and played.
+**Themes.** A theme is eight colors, in `app/src/themes.ts`. They are CSS variables, and the page behind the board gets its color from them. The first one in the list, Midnight, is used until the player picks one, and the website takes its colors from the same list. To make another one the default, move it to the front. The emblem (`emblem.jpg` and `icon.png` in `site/landing/`) is a picture in Midnight's colors and has to be recolored separately. Tests check that every built-in theme can be read and played. Players make their own in the website's settings, or in the phone apps in the game's menu.
+
+**The website's settings.** *Settings*, at the bottom of every page and on the profile, opens them on top of that page. They are a second entry of the game's build, `app/src/site-settings.ts`, so that the choices, themes and sounds are the game's own code. `site/prepare.mjs` writes its address into the pages, and it only loads when someone opens it. The website itself stays in Midnight's colors, and a small board shows the theme.
 
 **The phone apps.** `npm run ios` puts the current version into the project in `app/ios`, which Xcode builds, and `npm run android` into the one in `app/android`, which Android Studio or Gradle builds. Both have the same files as the website and use doublecube.gg for online play.
 

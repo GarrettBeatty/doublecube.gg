@@ -13,8 +13,8 @@ export function listThemes(): void {
   edit.textContent = isOwn(current) ? "Edit this theme" : edit.disabled ? `You have ${MOST_OWN} themes of your own` : "Make your own theme";
 }
 
-/** The editor stands beside the board, which shows every change at once. Nothing is kept until it is saved. */
-export function setUpThemeEditor(): void {
+/** The board beside or above the editor shows every change at once. Nothing is kept until it is saved. */
+export function setUpThemeEditor(closed: () => void): void {
   const editor = find<HTMLDialogElement>("editor");
   const name = find<HTMLInputElement>("theme-name");
   const remove = find("delete-theme");
@@ -55,6 +55,7 @@ export function setUpThemeEditor(): void {
     editor.close();
     applyTheme();
     listThemes();
+    closed();
   }
 
   find("edit-theme").addEventListener("click", () => {

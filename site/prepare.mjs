@@ -29,7 +29,9 @@ if (HOUSE_RULES.isApproved) {
   if (!HOUSE_RULES.contact.includes("@")) throw new Error("The house rules need an address to write to, see app/src/house-rules.ts.");
   pages.push("house-rules.html");
 }
-for (const page of pages) writeFileSync(path.join(output, page), landingPage(path.join(here, "landing", page)));
+const settings = readdirSync(path.join(output, "assets")).find((file) => /^site-settings-.*\.js$/.test(file));
+if (!settings) throw new Error("The game was built without the website's settings.");
+for (const page of pages) writeFileSync(path.join(output, page), landingPage(path.join(here, "landing", page), `/assets/${settings}`));
 cpSync(path.join(here, "_headers"), path.join(output, "_headers"));
 if (isStaging) appendFileSync(path.join(output, "_headers"), "\n/*\n  X-Robots-Tag: noindex\n");
 

@@ -19,7 +19,11 @@ async function check() {
   expect((await (await get("/new")).text()).includes("mode=friend"), "The page for a new game is wrong");
   expect((await (await get("/games")).text()).includes("My games"), "The list of games is missing");
 
-  expect((await (await get("/profile")).text()).includes("Your profile"), "The profile is missing");
+  const profile = await (await get("/profile")).text();
+  expect(profile.includes("Your profile"), "The profile is missing");
+  const settings = profile.match(/\/assets\/site-settings-[\w-]+\.js/)?.[0];
+  expect(settings, "The settings are missing");
+  await (await get(settings)).body?.cancel();
   expect((await (await get("/dice")).text()).includes("How our dice work"), "The page about the dice is missing");
   expect((await (await get("/your-dice")).text()).includes("function tallyOf"), "The dice statistics are missing");
   expect((await (await get("/sign-in")).text()).includes("Continue with Google"), "The page for signing in is missing");

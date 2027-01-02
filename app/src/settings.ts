@@ -20,16 +20,25 @@ export const settings = {
   onAutomatic: () => {},
 };
 
-/** The part of the menu that is the same for playing and for replays. */
+/** The part of the game's menu that is the same for playing and for replays. */
 export function setUpSettings(): void {
-  applyTheme();
-  const menu = find<HTMLDialogElement>("options");
-  menu.querySelector("[value=close]")!.addEventListener("click", () => menu.close());
-  menu.addEventListener("click", (event) => { if (event.target === menu) menu.close(); });
+  setUpChoices();
   for (const link of document.querySelectorAll<HTMLAnchorElement>("a[href^='/']")) link.href = SITE + link.getAttribute("href");
 
   // In browsers it is at the bottom of the website's pages. The phone apps have none, and the stores want it inside the app.
   find("privacy").hidden = !Capacitor.isNativePlatform();
+  // Themes are made in the website's settings. The phone apps don't have those, so the menu is the only place for it there.
+  find("edit-theme").hidden = !Capacitor.isNativePlatform();
+  // Who said no in the Unity game must not be counted in the meantime.
+  if (isImported()) statistics.start();
+}
+
+/** What a player can choose, in the game's menu and in the website's settings (site-settings.ts). */
+export function setUpChoices(editorClosed = () => {}): void {
+  applyTheme();
+  const menu = find<HTMLDialogElement>("options");
+  menu.querySelector("[value=close]")!.addEventListener("click", () => menu.close());
+  menu.addEventListener("click", (event) => { if (event.target === menu) menu.close(); });
 
   const loudness = find<HTMLInputElement>("volume");
   loudness.value = String(Math.round(volume.value * 100));
@@ -38,16 +47,12 @@ export function setUpSettings(): void {
   const theme = find<HTMLSelectElement>("theme");
   listThemes();
   theme.addEventListener("change", () => { useTheme(theme.value); listThemes(); });
-  setUpThemeEditor();
-  // The phone apps have no page with the settings, so the menu is the only place for it there.
-  find("edit-theme").hidden = !Capacitor.isNativePlatform();
+  setUpThemeEditor(editorClosed);
 
   const sharing = find<HTMLInputElement>("share");
   find("sharing").hidden = !statistics.isAvailable;
   sharing.checked = statistics.isShared;
   sharing.addEventListener("change", () => { statistics.isShared = sharing.checked; });
-  // Who said no in the Unity game must not be counted in the meantime.
-  if (isImported()) statistics.start();
 
   const flip = find<HTMLInputElement>("flip");
   flip.checked = settings.flips;

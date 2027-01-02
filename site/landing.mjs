@@ -21,17 +21,21 @@ const FOOTER = `<footer class="wrap">
     <a href="https://github.com/GarrettBeatty/doublecube.gg">Support us on GitHub</a>${HOUSE_RULES.isApproved ? '\n    <a href="/house-rules">House rules</a>' : ""}
     <a href="/privacy">Privacy policy</a>
     <a href="/profile">Profile</a>
-    <a href="/board?mode=settings">Settings</a>
+    <a href="/profile#settings">Settings</a>
   </footer>`;
 
-/** Every page is one file, so that it shows at once. */
-export function landingPage(templateFile) {
+/**
+ * Every page is one file, so that it shows at once.
+ * @param settingsFile The address of the settings (app/src/site-settings.ts), which open on top of every page.
+ */
+export function landingPage(templateFile, settingsFile) {
   const [theme] = THEMES;
   const shared = {
     "/* THE SHARED STYLES */": readShared(templateFile, "base.css"),
     "/* THEME */": variables(theme),
     "/* PAGE COLOR */": variables(theme).match(/--page: ([^;]+)/)[1],
     "/* THE SHARED SCRIPT */": readShared(templateFile, "player.js"),
+    "/* SETTINGS */": settingsFile,
     "<!-- FOOTER -->": FOOTER,
   };
   const results = {
