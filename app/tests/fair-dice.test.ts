@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { compareWithFairDice, zoneOf } from "../src/fair-dice";
+import { compareLuck, compareWithFairDice, zoneOf } from "../src/fair-dice";
 
 test("knows where 95 of 100 fair results are", () => {
   // Counted in 200,000 games of 43 rolls with another program.
@@ -23,4 +23,14 @@ test("puts the most even game first and a loaded one last", () => {
   expect(compareWithFairDice([10, 10, 10, 10, 10, 10], 30)).toMatchObject({ asUneven: 1, place: 0 });
   expect(compareWithFairDice([0, 0, 0, 0, 0, 60], 30)).toMatchObject({ asUneven: 0, place: 99 });
   for (const rolls of [1, 2, 2000]) expect(compareWithFairDice([rolls, rolls, 0, 0, 0, 0], rolls).games.every(Number.isFinite)).toBe(true);
+});
+
+test("compares what both players rolled", () => {
+  const game = "63 11 66 53 62 43 41 54 51 43 66 32 54 55 65 52 52 51 52 52 11 31 61 65 52 31 62 43 61 64 53 53 32 51 51 52 44 53 51 32 22 53 66";
+  const rolls = game.split(" ").map((roll, i) => ({ player: i % 2, listed: [Number(roll[0]), Number(roll[1])] as [number, number] }));
+  const { points, asFarApart } = compareLuck(rolls);
+  expect(points).toEqual([207, 158]);
+  // 0.082 in 200,000 games with another program
+  expect(Math.abs(asFarApart - 0.082)).toBeLessThan(0.015);
+  expect(compareLuck(rolls.slice(0, 1))).toEqual({ points: [0, 0], asFarApart: 1 });
 });

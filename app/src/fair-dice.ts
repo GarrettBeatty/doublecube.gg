@@ -47,6 +47,34 @@ function randomNumbers(): () => number {
   };
 }
 
+/** Fewer for very long games, so that the page stays quick. */
+const gamesToPlay = (rolls: number) => Math.max(500, Math.min(10_000, Math.round(1_000_000 / rolls)));
+
+export interface Luck {
+  /** What White and Black rolled, where doubles count twice. Without the opening roll, which both throw. */
+  points: [number, number];
+  /** The part of fair games in which one side is at least this far ahead. */
+  asFarApart: number;
+}
+
+/** Compares what the two players rolled. They take turns, beginning with the one who won the opening roll. */
+export function compareLuck(rolls: readonly { player: number; listed: readonly [number, number] }[]): Luck {
+  const worth = (a: number, b: number) => (a === b ? 4 * a : a + b);
+  const points: [number, number] = [0, 0];
+  for (const { player, listed: [a, b] } of rolls.slice(1)) points[player] += worth(a, b);
+  const own = Math.abs(points[0] - points[1]);
+  const random = randomNumbers();
+  const die = () => 1 + Math.floor(random() * 6);
+  const count = gamesToPlay(rolls.length);
+  let asFar = 0;
+  for (let game = 0; game < count; game++) {
+    let gap = 0;
+    for (let i = 1; i < rolls.length; i++) gap += (i % 2 === 0 ? 1 : -1) * worth(die(), die());
+    if (Math.abs(gap) >= own) asFar++;
+  }
+  return { points, asFarApart: asFar / count };
+}
+
 /**
  * Plays thousands of games with fair dice, each as long as this one, and looks where this one is among them.
  * @param faces How many ones, twos and so on both players threw.
@@ -58,8 +86,7 @@ export function compareWithFairDice(faces: readonly number[], rolls: number): Fa
   const isOutside = (count: number, [from, to]: [number, number]) => count < from || count > to;
   const random = randomNumbers();
   const die = () => Math.floor(random() * 6);
-  // Fewer for very long games, so that the page stays quick.
-  const count = Math.max(500, Math.min(10_000, Math.round(1_000_000 / rolls)));
+  const count = gamesToPlay(rolls);
   let outside = 0;
   const fair = Array.from({ length: count }, () => {
     const fallen = [0, 0, 0, 0, 0, 0];

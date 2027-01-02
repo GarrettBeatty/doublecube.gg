@@ -26,9 +26,22 @@
     textarea { width: 100%; min-height: 190px; padding: 12px 14px; border: 1px solid var(--soft); border-radius: 10px; background: transparent; color: inherit; font: .875rem/1.5 ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; resize: vertical; }
     form .button { justify-self: start; }
     #result { display: grid; gap: 16px; }
-    #answer { padding: 18px; border-radius: 12px; background: var(--shade); border-left: 5px solid #8BD3A0; }
-    #answer.wrong { border-color: #F0907F; }
-    #answer b { font-size: 1.25rem; }
+    #answer { padding: 26px 18px; border-radius: 12px; background: var(--shade); text-align: center; }
+    #answer span { display: grid; place-items: center; width: 56px; height: 56px; margin: 0 auto 12px; border-radius: 50%; background: #8BD3A0; color: #14301D; font-size: 1.75rem; font-weight: 800; }
+    #answer.wrong span { background: #F0907F; color: #3D120A; }
+    #answer h2 { margin: 0 0 6px; font-size: clamp(1.625rem, 6vw, 2.125rem); }
+    #luck h2 { margin: 0 0 4px; }
+    .sides { display: flex; justify-content: space-between; margin-top: 16px; }
+    #luck dl { display: grid; gap: 12px; margin: 10px 0 0; }
+    #luck dt { color: var(--soft); font-size: .9375rem; }
+    #luck dd { display: grid; grid-template-columns: 2.5rem 1fr 2.5rem; align-items: center; gap: 10px; margin: 2px 0 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+    #luck dd > :last-child { text-align: right; }
+    .share { display: flex; gap: 2px; height: 12px; border-radius: 6px; background: var(--key); }
+    .share i { border-radius: 6px; background: var(--ink); }
+    .share i + i { background: var(--accent); opacity: .5; }
+    details { border-top: 1px solid var(--line); }
+    details[open] { padding-bottom: 12px; }
+    details > :not(summary) + * { margin-top: 14px; }
     #facts { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
     #facts li { display: grid; grid-template-columns: 24px 1fr; gap: 10px; color: var(--soft); }
     .mark { font-weight: 800; text-align: center; color: #8BD3A0; }
@@ -62,7 +75,7 @@
     #crowd i { width: calc((100% - 6px) / 3); max-width: 17px; aspect-ratio: 1; border-radius: 50%; background: var(--accent); opacity: .55; }
     #crowd .own { background: #F5C26B; opacity: 1; outline: 2px solid var(--ink); }
     .ends { display: flex; justify-content: space-between; max-width: 560px; margin: 6px auto 0; font-size: .875rem; }
-    summary { padding: 8px 0; font-weight: 600; cursor: pointer; }
+    summary { padding: 12px 0; font-weight: 600; cursor: pointer; }
     @media (max-width: 480px) { #zones li { grid-template-columns: 4rem 1fr 4.5rem; } }
   </style>
 </head>
@@ -79,44 +92,56 @@
   <main>
     <div>
       <h1>Check the dice</h1>
-      <p>In online games, every roll follows from numbers that are fixed before the first move. Here your own browser works out the rolls again and compares them. <a href="/dice">How our dice work</a></p>
+      <p id="intro">In online games, every roll follows from numbers that are fixed before the first move. Here your own browser works out the rolls again and compares them. <a href="/dice">How our dice work</a></p>
     </div>
     <div id="result" hidden>
-      <p id="answer" role="status"></p>
-      <ul id="facts"></ul>
-      <h2>Every roll</h2>
-      <ol id="rolls"></ol>
-      <h2>How they fell</h2>
-      <div class="picture">
-        <h3 id="zones-title">How often did each number come up?</h3>
-        <p id="zones-words"></p>
-        <p class="key"><span class="zone">Usual range with fair dice</span><span>This game</span></p>
-        <ul id="zones"></ul>
-      </div>
-      <div class="picture">
-        <h3>Is this game unusual?</h3>
-        <p id="crowd-words"></p>
-        <p class="key"><span class="unusual">This game</span><span style="--dot: var(--accent)">A game with fair dice, just as long</span></p>
-        <div id="crowd" role="img"></div>
-        <p class="ends"><span>Very even</span><span>Very uneven</span></p>
-      </div>
-      <details>
-      <summary>White's and Black's dice</summary>
-      <table>
-        <thead><tr><th scope="col">Number</th><th scope="col">White</th><th scope="col">Black</th><th scope="col">Both</th><th scope="col">To expect</th></tr></thead>
-        <tbody></tbody>
-      </table>
-      <p>"To expect" is the average for both players together. In the opening roll each player throws one die, so it never counts as a double.</p>
+      <div id="answer" role="status"><span aria-hidden="true"></span><h2></h2><p></p></div>
+      <section class="picture" id="luck">
+        <h2></h2>
+        <p></p>
+        <div class="sides" aria-hidden="true"><b></b><b></b></div>
+        <dl></dl>
+      </section>
+      <details id="every-roll">
+        <summary>See every roll</summary>
+        <ol id="rolls"></ol>
       </details>
-      <h2>The numbers</h2>
+      <details id="counts">
+        <summary>How often each number came up</summary>
+        <div class="picture">
+          <p id="zones-words"></p>
+          <p class="key"><span class="zone">Usual range with fair dice</span><span>This game</span></p>
+          <ul id="zones"></ul>
+        </div>
+        <div class="picture">
+          <h3>Is this game unusual?</h3>
+          <p id="crowd-words"></p>
+          <p class="key"><span class="unusual">This game</span><span style="--dot: var(--accent)">A game with fair dice, just as long</span></p>
+          <div id="crowd" role="img"></div>
+          <p class="ends"><span>Very even</span><span>Very uneven</span></p>
+        </div>
+        <table>
+          <thead><tr><th scope="col">Number</th><th scope="col">White</th><th scope="col">Black</th><th scope="col">Both</th><th scope="col">To expect</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <p>"To expect" is the average for both players together. In the opening roll each player throws one die, so it never counts as a double.</p>
+      </details>
+      <details id="how">
+        <summary>How the check works</summary>
+        <p>Before the game, our server fixes a secret and shows both players its fingerprint. Then each player's device adds a random number of its own. Every roll follows from these, so nobody can choose them. After the game the secret is shown, and your browser works out every roll again. <a href="/dice">More about our dice</a></p>
+        <ul id="facts"></ul>
+      </details>
     </div>
-    <form>
-      <label for="numbers">The numbers of a game, or a link with them</label>
-      <textarea id="numbers" spellcheck="false" autocomplete="off" aria-describedby="problem"></textarea>
-      <p id="problem" role="alert"></p>
-      <button class="button">Check them</button>
-      <p>To get them, open a finished online game from <a href="/games">My games</a> and choose <b>Check these dice</b> behind the gear. They stay in your browser.</p>
-    </form>
+    <details id="entry" open>
+      <summary>The numbers of the game</summary>
+      <form>
+        <label for="numbers">Paste the numbers, or a link with them</label>
+        <textarea id="numbers" spellcheck="false" autocomplete="off" aria-describedby="problem"></textarea>
+        <p id="problem" role="alert"></p>
+        <button class="button">Check them</button>
+        <p>To get them, open a finished online game from <a href="/games">My games</a> and choose <b>Check these dice</b> behind the gear. They stay in your browser.</p>
+      </form>
+    </details>
   </main>
 
   <!-- FOOTER -->
@@ -156,7 +181,7 @@
     const list = (parts) => (parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`);
 
     /** Two pictures: how often each number came up beside what is normal, and the game among 100 fair ones. */
-    function showFairDice({ faceZone, doublesZone, outside, asUneven, games, place }, { faces, doubles }, rolls, isFine) {
+    function showFairDice({ faceZone, doublesZone, outside, asUneven, games, place }, { faces, doubles }, rolls) {
       const all = [...faces.map((count, i) => [`${i + 1}s`, count, faceZone]), ["Doubles", doubles, doublesZone]];
       const length = Math.max(...all.flatMap(([, count, zone]) => [count, zone[1]])) + 1;
       const percent = (count) => `${(100 * count) / length}%`;
@@ -178,13 +203,12 @@
       const [high, low] = [named("high"), named("low")];
       const often = Math.round(100 * outside);
       const words = high && low ? `${high} came up more often than usual, and ${low} less often.` : `${high || low} came up ${high ? "more" : "less"} often than usual.`;
-      // Only luck when the rolls are what the numbers lead to.
       find("zones-words").textContent = !high && !low ? "All six numbers and the doubles came up about as often as usual."
-        : `${words[0].toUpperCase()}${words.slice(1)} ${isFine ? "That's luck, not the dice: with" : "With"} fair dice, something runs high or low in ${often} of 100 games this long.`;
+        : `${words[0].toUpperCase()}${words.slice(1)} That's luck, not the dice: with fair dice, something runs high or low in ${often} of 100 games this long.`;
 
       const inHundred = Math.round(100 * asUneven);
       find("crowd-words").textContent = asUneven >= 0.05 ? `No. Of 100 games with fair dice, ${inHundred} are at least this uneven.`
-        : `${isFine ? "It's a rare one, but that happens with fair dice too." : "Yes."} Of 100 games with fair dice, ${inHundred < 1 ? "fewer than 1 is" : inHundred === 1 ? "only 1 is" : `only ${inHundred} are`} this uneven.`;
+        : `It's a rare one, but that happens with fair dice too. Of 100 games with fair dice, ${inHundred < 1 ? "fewer than 1 is" : inHundred === 1 ? "only 1 is" : `only ${inHundred} are`} this uneven.`;
       if (rolls < 15) find("crowd-words").textContent += " But a game this short says little about its dice.";
       // The last column also has everything beyond it.
       const width = (games[97] || 1) / 7;
@@ -194,33 +218,67 @@
       find("crowd").ariaLabel = `100 games as dots, from very even to very uneven. This game is number ${place + 1}.`;
     }
 
+    /** Who rolled better. Only for dice that match, because otherwise it isn't luck. */
+    function showLuck({ points, asFarApart }, tallies, own) {
+      const names = ["White", "Black"].map((side, i) => (i === own ? `${side} (you)` : side));
+      const better = points[0] > points[1] ? 0 : 1;
+      const isClose = asFarApart >= 0.5;
+      const inHundred = Math.round(100 * asFarApart);
+      const who = own === -1 ? names[better] : better === own ? "You" : "Your opponent";
+      document.querySelector("#luck h2").textContent = isClose ? "Both had about the same luck" : `${who} had the better luck`;
+      document.querySelector("#luck p").textContent = isClose ? "Neither side rolled much more than the other."
+        : `That's chance. In ${inHundred < 1 ? "fewer than 1" : inHundred} of 100 fair games this long, one side is at least this far ahead.`;
+      document.querySelectorAll(".sides b").forEach((title, i) => { title.textContent = names[i]; });
+      const rows = [["Points rolled, doubles count twice", points], ["Doubles", tallies.map(({ doubles }) => doubles)], ["Sixes", tallies.map(({ faces }) => faces[5])]];
+      document.querySelector("#luck dl").replaceChildren(...rows.flatMap(([title, counts]) => {
+        const line = make("dd");
+        const share = make("span", "", { className: "share", ariaHidden: "true" });
+        share.append(...counts.map((count) => { const part = make("i"); part.style.flex = `${count} 0 0`; return part; }));
+        const numbers = counts.map((count, i) => make("span", String(count), { role: "img", ariaLabel: `${names[i]}: ${count}` }));
+        line.append(numbers[0], share, numbers[1]);
+        return [make("dt", title), line];
+      }));
+    }
+
     async function check() {
-      const { readNumbers, checkNumbers, findSeed, tallyOf, compareWithFairDice } = await checker;
+      const { readNumbers, checkNumbers, findSeed, tallyOf, compareWithFairDice, compareLuck } = await checker;
       const text = find("numbers").value;
       const numbers = readNumbers(text);
       find("result").hidden = !numbers;
+      find("intro").hidden = Boolean(numbers);
+      find("entry").open = !numbers;
       find("problem").textContent = numbers || !text.trim() ? "" : "Something is missing. Please paste everything that the game copied, from the hash to the last roll.";
       if (!numbers) return;
 
       const { isHashRight, rolls } = checkNumbers(numbers);
       const wrong = rolls.filter(({ isRight }) => !isRight).length;
       const isFine = isHashRight && wrong === 0;
+      const seed = findSeed(numbers.hash);
+      const own = seed ? [numbers.whiteSeed, numbers.blackSeed].indexOf(seed) : -1;
+      // Only a device that had the fingerprint before the game, and whose own number is in the dice, can say this much.
+      const isProven = isFine && own !== -1;
       const answer = find("answer");
       answer.className = isFine ? "" : "wrong";
-      answer.replaceChildren(make("b", isFine ? `All ${rolls.length} rolls match` : "These dice don't add up"), make("br"),
-        isFine ? "Each one is exactly what the numbers lead to." : wrong > 0 ? `${wrong} of ${rolls.length} rolls are not what the numbers lead to.` : "The rolls fit the secret, but the secret doesn't fit the fingerprint from before the game.");
+      const [sign, title, words] = answer.children;
+      sign.textContent = isFine ? "\u2713" : "\u2717";
+      title.textContent = isProven ? "These dice were fair" : isFine ? (rolls.length === 1 ? "The roll matches" : `All ${rolls.length} rolls match`) : "These dice don't add up";
+      words.textContent = isProven ? `Your browser checked ${rolls.length === 1 ? "the roll" : `all ${rolls.length} rolls`}. Nobody picked them, and nobody changed them.`
+        : isFine ? "Each one is exactly what the game's numbers lead to. Only the two players' own devices can also tell that the numbers were fixed before the game."
+        : wrong > 0 ? `${wrong} of ${rolls.length} rolls ${wrong === 1 ? "is" : "are"} not what the numbers lead to.` : "The rolls fit the secret, but the secret doesn't fit the fingerprint from before the game.";
 
-      const seed = findSeed(numbers.hash);
       const missing = [["White", numbers.whiteSeed], ["Black", numbers.blackSeed]].filter(([, number]) => !number).map(([side]) => side);
       find("facts").replaceChildren(
         fact(isHashRight, isHashRight ? "The secret matches the fingerprint." : "The secret doesn't match the fingerprint."),
         fact(wrong === 0, wrong === 0 ? "The secret and the players' own random numbers lead to these rolls, in this order." : "The secret and the players' own random numbers lead to other rolls."),
         fact(seed ? true : null, seed ? "This browser got the fingerprint before the game, so the secret can't have been chosen later."
           : "This browser has no note of the fingerprint from before the game, so it can't say when the secret was fixed. Only the two players' own devices can, for their latest games. Anyone could make up numbers that fit together."),
-        ...(seed && ![numbers.whiteSeed, numbers.blackSeed].includes(seed) ? [fact(null, "This browser's own random number isn't among them. It may have arrived too late.")] : []),
+        ...(seed && own === -1 ? [fact(null, "This browser's own random number isn't among them. It may have arrived too late.")] : []),
         ...(missing.length > 0 ? [fact(null, `No random number came from ${missing.join(" or ")}. That happens when a connection is slow.`)] : []),
       );
       find("rolls").replaceChildren(...rolls.map(rollLine));
+      find("every-roll").open = wrong > 0;
+      find("luck").hidden = find("counts").hidden = !isFine;
+      if (!isFine) return;
 
       const groups = rolls.map(({ player, listed: [a, b] }, i) => ({ player, a, b, isOpening: i === 0, count: 1 }));
       const [white, black] = [0, 1].map((side) => tallyOf(groups, side));
@@ -234,7 +292,8 @@
         ...both.faces.map((count, i) => row(String(i + 1), [white.faces[i], black.faces[i], count], 2 * rolls.length)),
         row("Doubles", [white.doubles, black.doubles, both.doubles], both.rolls),
       );
-      showFairDice(compareWithFairDice(both.faces, rolls.length), both, rolls.length, isFine);
+      showFairDice(compareWithFairDice(both.faces, rolls.length), both, rolls.length);
+      showLuck(compareLuck(rolls), [white, black], own);
     }
 
     const failed = (error) => {
