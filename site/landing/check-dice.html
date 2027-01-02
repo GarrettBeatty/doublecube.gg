@@ -45,6 +45,25 @@
     table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
     th, td { padding: 7px 8px 7px 0; border-bottom: 1px solid var(--line); text-align: right; }
     th:first-child { text-align: left; }
+    h3 { margin: 0 0 4px; font-size: 1.125rem; font-weight: 650; }
+    .picture { padding: 18px; border-radius: 12px; background: var(--shade); }
+    .key { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 14px 0 10px; font-size: .875rem; }
+    .key span::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 7px; border-radius: 50%; background: var(--dot, var(--ink)); vertical-align: -1px; }
+    .key .zone::before { width: 22px; border-radius: 4px; background: var(--accent); opacity: .4; }
+    .unusual { --dot: #F5C26B; }
+    #zones { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+    #zones li { display: grid; grid-template-columns: 4.5rem 1fr 7rem; align-items: center; gap: 10px; }
+    #zones span:last-child { text-align: right; }
+    .track { position: relative; height: 22px; background: linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat; }
+    .track i { position: absolute; inset-block: 0; border-radius: 5px; background: var(--accent); opacity: .4; }
+    .track b { position: absolute; top: 4px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--dot, var(--ink)); }
+    #crowd { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; max-width: 560px; margin-inline: auto; padding-bottom: 6px; border-bottom: 1px solid var(--soft); }
+    #crowd div { display: flex; flex-wrap: wrap-reverse; align-content: flex-start; gap: 3px; }
+    #crowd i { width: calc((100% - 6px) / 3); max-width: 17px; aspect-ratio: 1; border-radius: 50%; background: var(--accent); opacity: .55; }
+    #crowd .own { background: #F5C26B; opacity: 1; outline: 2px solid var(--ink); }
+    .ends { display: flex; justify-content: space-between; max-width: 560px; margin: 6px auto 0; font-size: .875rem; }
+    summary { padding: 8px 0; font-weight: 600; cursor: pointer; }
+    @media (max-width: 480px) { #zones li { grid-template-columns: 4rem 1fr 4.5rem; } }
   </style>
 </head>
 <body>
@@ -68,11 +87,27 @@
       <h2>Every roll</h2>
       <ol id="rolls"></ol>
       <h2>How they fell</h2>
+      <div class="picture">
+        <h3 id="zones-title">Did each number come up a normal number of times?</h3>
+        <p id="zones-words"></p>
+        <p class="key"><span class="zone">Normal: where 95 of 100 fair results are</span><span>This game</span></p>
+        <ul id="zones"></ul>
+      </div>
+      <div class="picture">
+        <h3>Is this game unusual?</h3>
+        <p id="crowd-words"></p>
+        <p class="key"><span class="unusual">This game</span><span style="--dot: var(--accent)">A game with fair dice, just as long</span></p>
+        <div id="crowd" role="img"></div>
+        <p class="ends"><span>Very even</span><span>Very uneven</span></p>
+      </div>
+      <details>
+      <summary>White's and Black's dice</summary>
       <table>
         <thead><tr><th scope="col">Number</th><th scope="col">White</th><th scope="col">Black</th><th scope="col">Both</th><th scope="col">To expect</th></tr></thead>
         <tbody></tbody>
       </table>
-      <p id="luck"></p>
+      <p>"To expect" is the average for both players together. In the opening roll each player throws one die, so it never counts as a double.</p>
+      </details>
       <h2>The numbers</h2>
     </div>
     <form>
@@ -118,8 +153,47 @@
       return line;
     }
 
+    const list = (parts) => (parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`);
+
+    /** Two pictures: how often each number came up beside what is normal, and the game among 100 fair ones. */
+    function showFairDice({ faceZone, doublesZone, outside, asUneven, games, place }, { faces, doubles }, rolls) {
+      const all = [...faces.map((count, i) => [`${i + 1}s`, count, faceZone]), ["Doubles", doubles, doublesZone]];
+      const length = Math.max(...all.flatMap(([, count, zone]) => [count, zone[1]])) + 1;
+      const percent = (count) => `${(100 * count) / length}%`;
+      const verdict = (count, [from, to]) => (count > to ? "high" : count < from ? "low" : "");
+      find("zones").replaceChildren(...all.map(([title, count, zone]) => {
+        const look = verdict(count, zone);
+        const line = make("li", "", { className: look && "unusual" });
+        const track = make("span", "", { className: "track", ariaHidden: "true" });
+        const normal = make("i");
+        normal.style.left = percent(zone[0]);
+        normal.style.width = percent(zone[1] - zone[0] + 1);
+        const own = make("b");
+        own.style.left = percent(count + 0.5);
+        track.append(normal, own);
+        line.append(make("b", title), track, make("span", look ? `${count}, ${look}` : String(count), { title: `Normal: ${zone[0]} to ${zone[1]}` }));
+        return line;
+      }));
+      const named = (look) => list(all.filter(([, count, zone]) => verdict(count, zone) === look).map(([title]) => (title === "Doubles" ? "doubles" : title)));
+      const [high, low] = [named("high"), named("low")];
+      const often = Math.round(100 * outside);
+      find("zones-words").textContent = !high && !low ? "Yes. All six numbers and the doubles are in the normal zone."
+        : `Not all. ${[high && `More often than usual: ${high}.`, low && `Less often than usual: ${low}.`].filter(Boolean).join(" ")} Fair dice do that too: in ${often} of 100 games this long, something is outside its zone.`;
+
+      const inHundred = Math.round(100 * asUneven);
+      find("crowd-words").textContent = asUneven >= 0.05 ? `No. Of 100 games with fair dice, ${inHundred} are at least this uneven.`
+        : `It is uncommon. Of 100 games with fair dice, ${inHundred < 1 ? "fewer than 1 is" : inHundred === 1 ? "only 1 is" : `only ${inHundred} are`} this uneven. Among many games, it still happens.`;
+      if (rolls < 15) find("crowd-words").textContent += " But a game this short says little about its dice.";
+      // The last column also has everything beyond it.
+      const width = (games[97] || 1) / 7;
+      const columns = Array.from({ length: 8 }, () => make("div"));
+      games.forEach((uneven, i) => columns[Math.min(7, Math.floor(uneven / width))].append(make("i", "", { className: i === place ? "own" : "" })));
+      find("crowd").replaceChildren(...columns);
+      find("crowd").ariaLabel = `100 games as dots, from very even to very uneven. This game is number ${place + 1}.`;
+    }
+
     async function check() {
-      const { readNumbers, checkNumbers, findSeed, tallyOf, chanceOf } = await checker;
+      const { readNumbers, checkNumbers, findSeed, tallyOf, compareWithFairDice } = await checker;
       const text = find("numbers").value;
       const numbers = readNumbers(text);
       find("result").hidden = !numbers;
@@ -158,11 +232,7 @@
         ...both.faces.map((count, i) => row(String(i + 1), [white.faces[i], black.faces[i], count], 2 * rolls.length)),
         row("Doubles", [white.doubles, black.doubles, both.doubles], both.rolls),
       );
-      const chance = chanceOf(both);
-      const inHundred = Math.round(100 * (chance ?? 0));
-      find("luck").textContent = `${chance === null ? "One short game says little about whether dice are even."
-        : chance >= 0.05 ? `That is normal: fair dice are at least this uneven in ${Math.min(inHundred, 99)} of 100 games this long.`
-        : `That is uncommon: fair dice are this uneven in ${inHundred < 1 ? "fewer than 1" : `only ${inHundred}`} of 100 games this long. Among many games, it still happens.`} "To expect" is the average for both players together. In the opening roll each player throws one die, so it never counts as a double.`;
+      showFairDice(compareWithFairDice(both.faces, rolls.length), both, rolls.length);
     }
 
     const failed = (error) => {
