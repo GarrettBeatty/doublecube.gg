@@ -1,9 +1,9 @@
 // Gathers the files to publish: the website's pages and the game.
-import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { HOUSE_RULES } from "../app/src/house-rules.ts";
-import { landingPage } from "./landing.mjs";
+import { addTheme, landingPage } from "./landing.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const game = path.join(here, "../app/dist");
@@ -20,7 +20,7 @@ rmSync(output, { recursive: true, force: true });
 mkdirSync(output);
 // The game is at /board. Its files have names of their own in assets/.
 cpSync(path.join(game, "assets"), path.join(output, "assets"), { recursive: true });
-cpSync(path.join(game, "index.html"), path.join(output, "board.html"));
+writeFileSync(path.join(output, "board.html"), addTheme(readFileSync(path.join(game, "index.html"), "utf8")));
 cpSync(path.join(game, "crashes.js"), path.join(output, "crashes.js"));
 // play.html leads older links to the game.
 for (const file of ["play.html", "emblem.jpg", "icon.png"]) cpSync(path.join(here, "landing", file), path.join(output, file));

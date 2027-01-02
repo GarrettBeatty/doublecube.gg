@@ -1,14 +1,13 @@
 // Fills in the website's pages with what they share and what the game itself has: the colors of its first theme, its
 // difficulty levels and lessons, and a drawing of the board.
 import { readFileSync } from "node:fs";
+import { stripTypeScriptTypes } from "node:module";
 import path from "node:path";
 import { HOUSE_RULES } from "../app/src/house-rules.ts";
 import { LESSONS } from "../app/src/lessons/lessons.ts";
-import { THEMES } from "../app/src/themes.ts";
+import { colorsOf, THEMES } from "../app/src/themes.ts";
 import { chanceOf, rollsIn, tallyOf } from "../server/src/rolls.ts";
 
-const INK = "#FAF4E8";
-const SLOTS = { table: "table", frame: "frame", board: "board", lightPoints: "light-points", darkPoints: "dark-points", light: "light", dark: "dark", accent: "accent" };
 
 // What a level is called, for screen readers, and what "New game" starts with.
 const LEVELS = ["Beginner", "Casual", "Intermediate", "Advanced", "Expert"];
@@ -30,11 +29,11 @@ const FOOTER = `<footer class="wrap">
  * @param parts The addresses of the settings (app/src/site-settings.ts), which open on top of every page, and of what checks dice (site-dice.ts).
  */
 export function landingPage(templateFile, parts) {
-  const [theme] = THEMES;
+  const colors = colorsOf(THEMES[0]);
   const shared = {
     "/* THE SHARED STYLES */": readShared(templateFile, "base.css"),
-    "/* THEME */": variables(theme),
-    "/* PAGE COLOR */": variables(theme).match(/--page: ([^;]+)/)[1],
+    "/* THEME */": Object.entries(colors).map(([name, color]) => `--${name}: ${color};`).join(" "),
+    "/* PAGE COLOR */": colors.page,
     "/* THE SHARED SCRIPT */": readShared(templateFile, "player.js"),
     "/* SETTINGS */": parts.settings,
     "<!-- FOOTER -->": FOOTER,
@@ -72,7 +71,7 @@ export function landingPage(templateFile, parts) {
     if (!page.includes(marker)) throw new Error(`${templateFile} has no place for ${marker}`);
     page = page.replace(marker, () => content);
   }
-  return page.replaceAll(/<!-- ICON ([\w-]+) -->/g, (_, name) => icon(name));
+  return addTheme(page).replaceAll(/<!-- ICON ([\w-]+) -->/g, (_, name) => icon(name));
 }
 
 /** Small drawings of lines, 24 by 24. The lessons' are named after them. */
@@ -120,26 +119,25 @@ function escape(text) {
 // Themes
 // ------------------------------------------------------------------
 
-function variables(theme) {
-  const colors = Object.entries(SLOTS).map(([slot, name]) => `--${name}: ${theme[slot]};`);
-  // The page is the color of the felt, dark enough for its light text and for links in the accent color.
-  return [`--page: ${darkenFor(theme.accent, darkenFor(INK, theme.board, 11), 4.6)};`, ...colors].join(" ");
-}
+/**
+ * Shows a page in the player's theme. It is the game's own code (app/src/themes.ts) without its types, and runs before
+ * the page is drawn, so that no other colors show first. Also after a change in another tab, or on the way back to a page.
+ */
+const THEME_SCRIPT = `<script>
+    (() => {
+${stripTypeScriptTypes(readFileSync(new URL("../app/src/themes.ts", import.meta.url), "utf8")).replaceAll(/^export /gm, "").replaceAll(/^\s*(\/\*\*.*\*\/|\/\/.*)?\n/gm, "").trim()}
+      // Without storage, the page keeps the first theme.
+      const show = () => { try { applyTheme(); } catch {} };
+      show();
+      addEventListener("pageshow", show);
+      addEventListener("storage", show);
+    })();
+  </script>
+`;
 
-/** The page's text is always light, so its background has to be dark enough for it, even in the lightest themes. */
-function darkenFor(text, background, contrast) {
-  let channels = channelsOf(background);
-  while ((luminance(channelsOf(text)) + 0.05) / (luminance(channels) + 0.05) < contrast) channels = channels.map((c) => c * 0.96);
-  return `#${channels.map((c) => Math.round(c * 255).toString(16).padStart(2, "0")).join("")}`;
-}
-
-function channelsOf(hex) {
-  return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
-}
-
-function luminance(channels) {
-  const [r, g, b] = channels.map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+export function addTheme(page) {
+  if (page.split("</head>").length !== 2) throw new Error("The theme needs a page with one head.");
+  return page.replace("</head>", () => `  ${THEME_SCRIPT}</head>`);
 }
 
 // ------------------------------------------------------------------

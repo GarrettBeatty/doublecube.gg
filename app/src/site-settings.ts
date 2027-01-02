@@ -1,6 +1,5 @@
 import { importFromUnity } from "./import";
 import look from "./site-settings.css?inline";
-import { showThemesOn } from "./themes";
 
 // The website's settings, on top of whichever page the player is on (site/landing/player.js loads this). The choices and
 // what they do are the game's own. Its code looks for these elements by the same IDs as in the game's menu.
@@ -45,8 +44,6 @@ async function setUp(): Promise<HTMLDialogElement> {
   document.head.append(style);
   document.body.append(all);
   const menu = all.querySelector<HTMLDialogElement>("#options")!;
-  // The website keeps its own colors, and only the small boards show the theme.
-  showThemesOn([...all.querySelectorAll<SVGElement>(".preview")]);
   // What was chosen in the Unity game counts, also for someone who hasn't opened the new one yet.
   await importFromUnity();
   // Not at the top, because this code looks for the elements as soon as it's loaded.

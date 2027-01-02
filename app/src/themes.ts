@@ -5,7 +5,7 @@ export const OLD_THEME_KEY = "doublecube.board.theme";
 
 export interface Theme { id: string; name: string; table: string; frame: string; board: string; lightPoints: string; darkPoints: string; light: string; dark: string; accent: string }
 
-/** The website takes its colors from the first one (site/landing.mjs). */
+/** The first one is used until the player picks another, in the game and on the website. */
 export const THEMES: Theme[] = [
   { id: "midnight", name: "Midnight", table: "#10131F", frame: "#1B2140", board: "#2A3566", lightPoints: "#A9B8E0", darkPoints: "#6A4FA3", light: "#EEF2FF", dark: "#171826", accent: "#C3CCE8" },
   { id: "walnut", name: "Walnut", table: "#261A12", frame: "#361B0C", board: "#1F5A3E", lightPoints: "#E2CAA0", darkPoints: "#923D30", light: "#F7F0E0", dark: "#28272A", accent: "#D4A543" },
@@ -104,30 +104,35 @@ export function problemWith({ light, dark }: Theme): string {
   return a < b ? "The light checkers are darker than the dark ones." : "";
 }
 
-let places: (HTMLElement | SVGElement)[] | null = null;
-
-/** Shows themes only on these parts of the page, instead of on all of it. */
-export function showThemesOn(parts: (HTMLElement | SVGElement)[]): void {
-  places = parts;
+/** The CSS variables of a theme. The website's pages start with those of the first one (site/landing.mjs). */
+export function colorsOf({ table, frame, board, lightPoints, darkPoints, light, dark, accent }: Theme): Record<string, string> {
+  // Buttons have dark text on the accent, and links have the accent on a dark page. So neither works with a very dark one.
+  const shown = lightenTo(accent, 0.2);
+  // The page is the color of the felt, dark enough for its light text and for links.
+  const page = darkenFor(shown, darkenFor(INK, board, 11), 4.6);
+  return { page, table, frame, board, "light-points": lightPoints, "dark-points": darkPoints, light, dark, accent: shown, number: luminance(channelsOf(frame)) > 0.3 ? "#000000" : shown };
 }
 
 export function applyTheme(theme = currentTheme()): void {
-  const { table, frame, board, lightPoints, darkPoints, light, dark, accent } = theme;
-  // The same colors as the website works out for its pages (site/landing.mjs).
-  const page = darkenFor(accent, darkenFor(INK, board, 11), 4.6);
-  const colors = { table, frame, board, "light-points": lightPoints, "dark-points": darkPoints, light, dark, accent, page, number: luminance(channelsOf(frame)) > 0.3 ? "#000000" : accent };
-  for (const place of places ?? [document.documentElement]) {
-    for (const [name, color] of Object.entries(colors)) place.style.setProperty(`--${name}`, color);
-  }
-  if (!places) document.querySelector("meta[name=theme-color]")?.setAttribute("content", page);
+  const colors = colorsOf(theme);
+  for (const [name, color] of Object.entries(colors)) document.documentElement.style.setProperty(`--${name}`, color);
+  document.querySelector("meta[name=theme-color]")?.setAttribute("content", colors.page);
+}
+
+function lightenTo(color: string, least: number): string {
+  let channels = channelsOf(color);
+  while (luminance(channels) < least) channels = channels.map((c) => c + (1 - c) * 0.04);
+  return hexOf(channels);
 }
 
 /** The page's text is always light, so its background has to be dark enough for it, even in the lightest themes. */
 function darkenFor(text: string, background: string, contrast: number): string {
   let channels = channelsOf(background);
   while ((luminance(channelsOf(text)) + 0.05) / (luminance(channels) + 0.05) < contrast) channels = channels.map((c) => c * 0.96);
-  return `#${channels.map((c) => Math.round(c * 255).toString(16).padStart(2, "0")).join("")}`;
+  return hexOf(channels);
 }
+
+const hexOf = (channels: number[]) => `#${channels.map((c) => Math.round(c * 255).toString(16).padStart(2, "0")).join("")}`;
 
 function channelsOf(hex: string): number[] {
   return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);

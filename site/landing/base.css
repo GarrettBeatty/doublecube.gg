@@ -1,4 +1,4 @@
-/* For every page of the website. landing.mjs puts it into them, with the colors of the game's first theme. */
+/* For every page of the website. landing.mjs puts it into them, with the colors of the game's first theme, which the player's own replaces. */
 :root { --ink: #FAF4E8; --soft: rgb(255 255 255 / .76); --line: rgb(255 255 255 / .18); --shade: rgb(0 0 0 / .27); --key: rgb(255 255 255 / .1); color-scheme: dark; /* THEME */ }
 * { box-sizing: border-box; min-width: 0; }
 html { background: var(--page); -webkit-text-size-adjust: 100%; }

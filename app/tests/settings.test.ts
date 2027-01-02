@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { copyFrom } from "../src/import";
-import { parseColor, problemWith, readThemes, THEMES, writeThemes } from "../src/themes";
+import { colorsOf, parseColor, problemWith, readThemes, THEMES, writeThemes } from "../src/themes";
 import { parseUnitySave, type UnitySave } from "../src/unity-save";
 
 const OWN = { id: "own-2", name: "Mine", colors: ["#000000", "#111111", "#222222", "#333333", "#444444", "#FFFFFF", "#101010", "#FFD400"] };
@@ -72,4 +72,16 @@ test("reads color codes, and warns about checkers that look alike", () => {
   for (const theme of THEMES) expect(problemWith(theme)).toBe("");
   expect(problemWith({ ...THEMES[0], light: "#333333", dark: "#303030" })).toContain("hard to tell apart");
   expect(problemWith({ ...THEMES[0], light: "#000000", dark: "#FFFFFF" })).toContain("darker");
+});
+
+test("keeps the page dark and its buttons light, whatever the player's colors are", () => {
+  const brightness = (color: string) => [1, 3, 5].reduce((sum, i) => sum + parseInt(color.slice(i, i + 2), 16), 0);
+  for (const accent of ["#000000", "#101040", "#FF0000", "#FFFFFF"]) {
+    for (const board of ["#000000", "#FFFFFF"]) {
+      const { page, accent: shown } = colorsOf({ ...THEMES[0], accent, board });
+      expect(page).toMatch(/^#[0-9a-f]{6}$/);
+      expect(brightness(shown)).toBeGreaterThan(brightness(page) + 150);
+    }
+  }
+  for (const theme of THEMES) expect(colorsOf(theme).accent.toUpperCase()).toBe(theme.accent);
 });
