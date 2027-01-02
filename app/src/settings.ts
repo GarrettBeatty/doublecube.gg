@@ -27,8 +27,10 @@ export function setUpSettings(): void {
 
   // In browsers it is at the bottom of the website's pages. The phone apps have none, and the stores want it inside the app.
   find("privacy").hidden = !Capacitor.isNativePlatform();
-  // Themes are made in the website's settings. The phone apps don't have those, so the menu is the only place for it there.
+  // Themes are made in the website's settings, and statistics are switched off there. The phone apps don't have those, so
+  // the menu is the only place for both there.
   find("edit-theme").hidden = !Capacitor.isNativePlatform();
+  if (!Capacitor.isNativePlatform()) find("sharing").hidden = true;
   // Who said no in the Unity game must not be counted in the meantime.
   if (isImported()) statistics.start();
 }
