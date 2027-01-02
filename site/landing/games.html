@@ -87,7 +87,6 @@
       <button class="button" id="older" hidden>Show older games</button>
     </section>
     <p id="none" hidden>The games you play in this browser show up here.</p>
-    <p id="dice" hidden><a href="/your-dice">How your dice have fallen</a></p>
   </main>
 
   <!-- FOOTER -->
@@ -184,7 +183,7 @@
       const decided = games.filter(({ color }) => color).slice(0, 8);
       dots = decided.length < 2 ? null : { label: `Last ${decided.length} games, newest first`, wins: decided.map(({ record, color }) => (record.winner === 0) === (color === "white")) };
       showResults();
-      find("finished").hidden = find("dice").hidden = games.length === 0;
+      find("finished").hidden = games.length === 0;
       find("older").hidden = !hasOlder;
     }
 
