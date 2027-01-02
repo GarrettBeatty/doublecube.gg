@@ -63,6 +63,7 @@ Kept up to date by whoever finishes a piece of work. Newest first, and only the 
 
 ## Problems seen
 
+- **GitHub warns about `ws` in `gnubg/package-lock.json`** (seen 2027-01-01): two ways to crash a server that uses it, fixed in 8.23.4. GitHub lists it as used only for development there, not by the game or the match server. Update it the next time someone works on `gnubg/`.
 - Both phone apps still have Capacitor's own picture as their icon and while they start, and are called "DoubleCube Trial".
 - Two errors in the live site's log from 2027-01-01, 21:44 UTC, with the game `app+2720d07` are tests, not crashes.
 - The live site's log has one real crash from 2027-01-01, 02:31 UTC, in Chrome on Android: "Maximum call stack size exceeded" while loading. It was in the Unity game, which is gone.
